@@ -1,0 +1,41 @@
+# Unreal regenerates these directories locally.
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+.vsconfig
+.idea/
+.vscode/
+
+# Generated IDE files and local diagnostics.
+*.sln
+*.slnx
+*.suo
+*.sdf
+*.opensdf
+*.VC.db
+*.VC.opendb
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.code-workspace
+*.log
+*.dmp
+
+# Exported builds and caches.
+BuildOutput/
+Packaged/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# Local credentials and environment files.
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
