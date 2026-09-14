@@ -14,13 +14,15 @@
 
 현재는 새 프로젝트와 시작 레벨만 준비된 상태다. 재질 변화 기능이나 조사 중인 외부 플러그인은 아직 포함하지 않았다.
 
-## Azure Repos와 대용량 파일
+## GitHub 저장소와 대용량 파일
 
 저장소는 Git으로 관리하며 Unreal 바이너리 에셋은 **Git LFS**로 저장한다. `.gitattributes`에 `.uasset`, `.umap`과 주요 모델·텍스처·오디오 확장자 규칙이 있다.
 
-원격 저장소: 학교 Microsoft 계정의 Azure DevOps 조직 생성 후 HTTPS 주소 연결 예정. 새 조직에는 활성 Azure 구독이 필요하다. 현재 이 계정에서 연결 가능한 구독이 없어 **Azure for Students 학생 인증을 기다리는 중**이다. 아직 원격 저장소 생성과 업로드는 완료되지 않았다.
+GitHub: [205sla/CapstoneDesign](https://github.com/205sla/CapstoneDesign) — 비공개 저장소, 기본 브랜치 `main`.
 
-Azure Repos의 LFS 저장소는 HTTPS로 연결한다. 웹 화면에 파일을 끌어다 놓으면 LFS가 적용되지 않으므로, 프로젝트 폴더에서 Git 명령이나 Git LFS를 지원하는 클라이언트로 업로드한다.
+로컬 `origin`은 GitHub에 연결되어 있다. Azure Repos는 향후 대용량 에셋 저장소로 연결할 예정이며, 아직 Azure 구독과 조직 생성이 완료되지 않았다. **현재 LFS 저장소는 GitHub**다. 최초 프로젝트의 LFS 파일은 시작 레벨 한 개(47,083바이트)다.
+
+파일은 프로젝트 폴더에서 Git 명령이나 Git LFS를 지원하는 클라이언트로 업로드한다. 웹 화면에 파일을 끌어다 놓는 방식으로는 LFS가 적용되지 않는다.
 
 ```powershell
 git pull --ff-only
@@ -30,9 +32,24 @@ git commit -m "Describe the change"
 git push
 ```
 
-팀원이 처음 받을 때는 Git과 Git LFS를 설치한 뒤 `git clone <HTTPS 저장소 주소>`로 내려받고, 저장소 안에서 `git lfs install --local`과 `git lfs pull`을 실행한다. 이후 `.uproject`를 우클릭해 Visual Studio 프로젝트 파일을 생성하고 에디터를 연다. 팀원도 UE 5.8.2를 사용한다.
+팀원이 처음 받을 때는 GitHub 저장소 초대를 수락한 뒤 아래 명령으로 내려받는다. Git과 Git LFS가 설치되어 있어야 한다.
+
+```powershell
+git clone https://github.com/205sla/CapstoneDesign.git
+cd CapstoneDesign
+git lfs install --local
+git lfs pull
+```
+
+이후 `.uproject`를 우클릭해 Visual Studio 프로젝트 파일을 생성하고 에디터를 연다. 팀원도 UE 5.8.2를 사용한다.
 
 `Binaries`, `Intermediate`, `Saved`, `DerivedDataCache`, IDE 파일과 로컬 인증 파일은 `.gitignore`로 제외한다. `Config`, `Content`, `Source`, `.uproject`, `.gitignore`, `.gitattributes`는 함께 관리한다. 동일한 `.uasset`이나 `.umap`을 두 사람이 동시에 수정하지 않도록 작업을 나눈다.
+
+## Azure 연결 예정
+
+Azure DevOps 조직을 새로 만들려면 활성 Azure 구독이 필요하다. 학생 구독 또는 기존 구독을 연결한 다음 비공개 저장소를 만들고, HTTPS 주소를 `azure` remote로 추가한다. Azure 인증과 파일 업로드를 먼저 확인한 뒤 LFS 저장 위치를 전환한다. 연결 전에는 `.lfsconfig`에 임시 주소를 넣지 않는다.
+
+Azure로 전환한 뒤에는 팀원도 해당 Azure 저장소 접근 권한과 학교 계정 로그인이 필요하다. GitHub 초대 수락만으로 Azure 에셋을 받을 수 있는 것은 아니다.
 
 ## 확인 결과 — 2026-09-14
 
