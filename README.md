@@ -59,6 +59,7 @@ Azure로 전환한 뒤에는 팀원도 해당 Azure 저장소 접근 권한과 �
 - Visual Studio 솔루션 생성 성공
 - `.uasset`·`.umap`의 LFS 규칙과 생성 파일 제외 규칙 확인
 - 첫 커밋 생성 및 `git lfs fsck` 통과
+- 비공개 GitHub에 첫 업로드 완료. 별도 폴더에 clone한 레벨의 SHA-256이 원본과 일치하며 LFS 무결성 검사 통과
 
 ## 공식 자료
 
