@@ -18,7 +18,7 @@
 
 저장소는 Git으로 관리하며 Unreal 바이너리 에셋은 **Git LFS**로 저장한다. `.gitattributes`에 `.uasset`, `.umap`과 주요 모델·텍스처·오디오 확장자 규칙이 있다.
 
-원격 저장소: 학교 Microsoft 계정의 Azure DevOps 조직 생성 후 HTTPS 주소 연결 예정.
+원격 저장소: 학교 Microsoft 계정의 Azure DevOps 조직 생성 후 HTTPS 주소 연결 예정. 새 조직에는 활성 Azure 구독이 필요하다. 현재 이 계정에서 연결 가능한 구독이 없어 **Azure for Students 학생 인증을 기다리는 중**이다. 아직 원격 저장소 생성과 업로드는 완료되지 않았다.
 
 Azure Repos의 LFS 저장소는 HTTPS로 연결한다. 웹 화면에 파일을 끌어다 놓으면 LFS가 적용되지 않으므로, 프로젝트 폴더에서 Git 명령이나 Git LFS를 지원하는 클라이언트로 업로드한다.
 
@@ -37,14 +37,17 @@ git push
 ## 확인 결과 — 2026-09-14
 
 - UE 5.8.2의 `CapstoneDesignEditor / Win64 / Development` 빌드 성공
+- `CapstoneDesign / Win64 / Development` 게임 타깃 빌드 성공 (패키징은 별도)
 - 기본 레벨 생성·저장 성공: Unreal commandlet 오류 0개, 경고 0개
 - Visual Studio 솔루션 생성 성공
 - `.uasset`·`.umap`의 LFS 규칙과 생성 파일 제외 규칙 확인
+- 첫 커밋 생성 및 `git lfs fsck` 통과
 
 ## 공식 자료
 
 - [UE 5.8.2 배포 공지](https://forums.unrealengine.com/t/5-8-2-hotfix-released/2746335)
 - [Azure Repos 대용량 파일 관리](https://learn.microsoft.com/en-us/azure/devops/repos/git/manage-large-files?view=azure-devops)
 - [Azure Repos 크기 제한](https://learn.microsoft.com/en-us/azure/devops/repos/git/limits?view=azure-devops)
+- [Azure DevOps 조직 생성 요건](https://learn.microsoft.com/en-us/azure/devops/organizations/accounts/create-organization?view=azure-devops)
 
 Azure DevOps Services는 Git LFS를 무료로 제공한다. 일반 Git push의 5GB 제한에는 LFS 객체가 포함되지 않지만 전송 시간과 서비스 제한은 적용된다.
