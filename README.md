@@ -20,7 +20,7 @@
 
 GitHub: [205sla/CapstoneDesign](https://github.com/205sla/CapstoneDesign) — 비공개 저장소, 기본 브랜치 `main`.
 
-로컬 `origin`은 GitHub에 연결되어 있다. Azure Repos는 향후 대용량 에셋 저장소로 연결할 예정이며, 아직 Azure 구독과 조직 생성이 완료되지 않았다. **현재 LFS 저장소는 GitHub**다. 최초 프로젝트의 LFS 파일은 시작 레벨 한 개(47,083바이트)다.
+로컬 `origin`은 GitHub, `azure`는 [Azure Repos의 CapstoneDesign](https://dev.azure.com/lyh2315-capstone/CapstoneDesign/_git/CapstoneDesign)에 연결되어 있다. **대용량 파일은 Azure Git LFS에 저장**하며, `.lfsconfig`가 이 위치를 지정한다. GitHub에서 clone해도 Unreal 에셋은 Azure에서 받는다. 최초 프로젝트의 LFS 파일은 시작 레벨 한 개(47,083바이트)다.
 
 파일은 프로젝트 폴더에서 Git 명령이나 Git LFS를 지원하는 클라이언트로 업로드한다. 웹 화면에 파일을 끌어다 놓는 방식으로는 LFS가 적용되지 않는다.
 
@@ -29,14 +29,19 @@ git pull --ff-only
 git add .
 git lfs status
 git commit -m "Describe the change"
-git push
+git push origin main
+git push azure main
 ```
 
-팀원이 처음 받을 때는 GitHub 저장소 초대를 수락한 뒤 아래 명령으로 내려받는다. Git과 Git LFS가 설치되어 있어야 한다.
+`git push origin main`으로 GitHub에 소스와 에셋 참조를 올릴 때 LFS 파일은 Azure로 전송된다. 이어서 `git push azure main`으로 Azure의 Git 기록도 맞춘다. 두 원격 저장소는 자동으로 동기화되지 않는다.
+
+팀원이 처음 받을 때는 **GitHub와 Azure의 초대를 모두 수락**한 뒤 아래 명령으로 내려받는다. Git과 Git LFS가 설치되어 있어야 하며, Azure 인증에는 초대를 수락한 Microsoft 계정을 사용한다. GitHub 로그인만으로는 Azure 에셋을 받을 수 없다.
 
 ```powershell
+git lfs install
 git clone https://github.com/205sla/CapstoneDesign.git
 cd CapstoneDesign
+git remote add azure https://dev.azure.com/lyh2315-capstone/CapstoneDesign/_git/CapstoneDesign
 git lfs install --local
 git lfs pull
 ```
@@ -45,11 +50,18 @@ git lfs pull
 
 `Binaries`, `Intermediate`, `Saved`, `DerivedDataCache`, IDE 파일과 로컬 인증 파일은 `.gitignore`로 제외한다. `Config`, `Content`, `Source`, `.uproject`, `.gitignore`, `.gitattributes`는 함께 관리한다. 동일한 `.uasset`이나 `.umap`을 두 사람이 동시에 수정하지 않도록 작업을 나눈다.
 
-## Azure 연결 예정
+## Azure 연결과 무료 사용 범위
 
-Azure DevOps 조직을 새로 만들려면 활성 Azure 구독이 필요하다. 학생 구독 또는 기존 구독을 연결한 다음 비공개 저장소를 만들고, HTTPS 주소를 `azure` remote로 추가한다. Azure 인증과 파일 업로드를 먼저 확인한 뒤 LFS 저장 위치를 전환한다. 연결 전에는 `.lfsconfig`에 임시 주소를 넣지 않는다.
+Azure DevOps 조직 `lyh2315-capstone`과 비공개 프로젝트 `CapstoneDesign`을 일반 무료 체험 구독으로 생성했다. 조직의 지역은 Asia Pacific / Southeast Asia, 시간대는 서울이다. Git과 LFS 모두 HTTPS로 접속한다.
 
-Azure로 전환한 뒤에는 팀원도 해당 Azure 저장소 접근 권한과 학교 계정 로그인이 필요하다. GitHub 초대 수락만으로 Azure 에셋을 받을 수 있는 것은 아니다.
+팀원은 Basic 접근 수준과 프로젝트 Contributors 권한을 사용한다. 처음 5명의 Basic 사용자는 무료다. 유료 Pipelines 작업은 0개, 사용량 기반 GitHub-hosted agents는 꺼짐, Artifacts는 무료 2GiB 한도로 설정되어 있다. **Artifacts의 용량 한도는 Git LFS와 별개**다.
+
+무료 체험 구독의 지출 보호를 유지한다. 종량제 전환, 유료 추가 기능 구매, 5명을 넘는 Basic 사용자 추가는 별도로 검토한다. GitHub의 기존 LFS 파일은 삭제하지 않았으며 이후 대용량 업로드 위치만 Azure로 전환했다.
+
+## Azure 검증 — 2026-09-16
+
+- 기존 Git 기록과 시작 레벨을 비공개 Azure 저장소에 업로드했다.
+- Azure 저장소를 새 폴더에 clone하여 시작 레벨의 SHA-256이 원본과 일치하고 `git lfs fsck`가 통과하는 것을 확인했다.
 
 ## 확인 결과 — 2026-09-14
 
@@ -67,5 +79,6 @@ Azure로 전환한 뒤에는 팀원도 해당 Azure 저장소 접근 권한과 �
 - [Azure Repos 대용량 파일 관리](https://learn.microsoft.com/en-us/azure/devops/repos/git/manage-large-files?view=azure-devops)
 - [Azure Repos 크기 제한](https://learn.microsoft.com/en-us/azure/devops/repos/git/limits?view=azure-devops)
 - [Azure DevOps 조직 생성 요건](https://learn.microsoft.com/en-us/azure/devops/organizations/accounts/create-organization?view=azure-devops)
+- [Azure DevOps 무료 범위와 청구 FAQ](https://learn.microsoft.com/en-us/azure/devops/organizations/billing/billing-faq?view=azure-devops)
 
 Azure DevOps Services는 Git LFS를 무료로 제공한다. 일반 Git push의 5GB 제한에는 LFS 객체가 포함되지 않지만 전송 시간과 서비스 제한은 적용된다.
