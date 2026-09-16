@@ -62,6 +62,7 @@ Azure DevOps 조직 `lyh2315-capstone`과 비공개 프로젝트 `CapstoneDesign
 
 - 기존 Git 기록과 시작 레벨을 비공개 Azure 저장소에 업로드했다.
 - Azure 저장소를 새 폴더에 clone하여 시작 레벨의 SHA-256이 원본과 일치하고 `git lfs fsck`가 통과하는 것을 확인했다.
+- GitHub도 새 폴더에 clone해 Azure LFS에서 레벨을 내려받는 경로를 검증했다. 원본과 SHA-256이 일치하고 `git lfs fsck`가 통과했다.
 
 ## 확인 결과 — 2026-09-14
 
