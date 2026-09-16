@@ -48,7 +48,9 @@ git lfs pull
 
 이후 `.uproject`를 우클릭해 Visual Studio 프로젝트 파일을 생성하고 에디터를 연다. 팀원도 UE 5.8.2를 사용한다.
 
-`Binaries`, `Intermediate`, `Saved`, `DerivedDataCache`, IDE 파일과 로컬 인증 파일은 `.gitignore`로 제외한다. `Config`, `Content`, `Source`, `.uproject`, `.gitignore`, `.gitattributes`는 함께 관리한다. 동일한 `.uasset`이나 `.umap`을 두 사람이 동시에 수정하지 않도록 작업을 나눈다.
+`Binaries`, `Intermediate`, `Saved`, `DerivedDataCache`는 플러그인 내부를 포함해 `.gitignore`로 제외한다. IDE 캐시·자동 생성 프로젝트 파일·디버그 산출물·로컬 인증 파일도 제외한다. 패키징 결과는 `BuildOutput`, `Packaged`, `StagedBuilds` 중 한 폴더에 저장한다.
+
+`Config`, `Content`, `Source`, `.uproject`, `.uplugin`과 플러그인 소스·리소스는 함께 관리한다. `Build`의 플랫폼 설정·아이콘, `SourceArt`의 원본 파일도 보존하며, `.obj` 모델과 `*_BuiltData.uasset`은 Git LFS로 관리한다. 소스 없이 바이너리만 제공되는 플러그인을 추가할 때는 해당 플러그인의 `Binaries`를 보관하도록 별도 예외가 필요하다. 동일한 `.uasset`이나 `.umap`을 두 사람이 동시에 수정하지 않도록 작업을 나눈다.
 
 ## Azure 연결과 무료 사용 범위
 
@@ -76,6 +78,8 @@ Azure DevOps 조직 `lyh2315-capstone`과 비공개 프로젝트 `CapstoneDesign
 
 ## 공식 자료
 
+- [Unreal 디렉터리 구조](https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-directory-structure)
+- [GitHub의 UnrealEngine gitignore 템플릿](https://github.com/github/gitignore/blob/main/UnrealEngine.gitignore) — 프로젝트 원본 파일을 보존하도록 조정해 적용
 - [UE 5.8.2 배포 공지](https://forums.unrealengine.com/t/5-8-2-hotfix-released/2746335)
 - [Azure Repos 대용량 파일 관리](https://learn.microsoft.com/en-us/azure/devops/repos/git/manage-large-files?view=azure-devops)
 - [Azure Repos 크기 제한](https://learn.microsoft.com/en-us/azure/devops/repos/git/limits?view=azure-devops)
