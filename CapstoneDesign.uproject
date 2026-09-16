@@ -12,6 +12,10 @@
   ],
   "Plugins": [
     {
+      "Name": "GPTLiveBridge",
+      "Enabled": true
+    },
+    {
       "Name": "AndroidFileServer",
       "Enabled": false
     },

@@ -12,7 +12,13 @@
 
 `CapstoneDesign.uproject`를 열면 된다. C++ 작업은 생성된 `CapstoneDesign.sln` 또는 `CapstoneDesign.slnx`를 열어 진행한다. 솔루션과 빌드 파일은 각 PC에서 다시 생성하며 Git에 올리지 않는다.
 
-현재는 새 프로젝트와 시작 레벨만 준비된 상태다. 재질 변화 기능이나 조사 중인 외부 플러그인은 아직 포함하지 않았다.
+재질 변화 기능이나 조사 중인 외부 재질 플러그인은 아직 포함하지 않았다.
+
+## GPT-Live 한국어 음성 출력 데모
+
+로컬 웹페이지 → GPT-Live/Responses → Node WebSocket → Unreal 화면·로그 출력 데모를 추가했다. 테스트 레벨은 `Content/LiveDemo/L_GPTLiveDemo.umap`, 연동 모듈은 `Plugins/GPTLiveBridge`다. 기존 시작 레벨은 그대로 유지한다.
+
+실행·PIE 배치·API 키 설정은 [데모 README](LiveDemo/README.md), 검증 범위는 [테스트 결과](LiveDemo/TEST_RESULTS.md), 발표 순서는 [1분 시연](LiveDemo/DEMO.md)을 참고한다. 실제 Unreal 문자 출력은 검증했으며, 실제 API·마이크 음성은 키 부재로 미검증이다.
 
 ## GitHub 저장소와 대용량 파일
 

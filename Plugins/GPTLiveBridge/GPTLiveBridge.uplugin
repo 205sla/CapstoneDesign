@@ -1,0 +1,14 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "1.0.0",
+  "FriendlyName": "GPT-Live Local Print Bridge",
+  "Description": "Local text-only WebSocket demo. No console or shell command execution.",
+  "Category": "Demo",
+  "CanContainContent": false,
+  "EnabledByDefault": true,
+  "Modules": [
+    { "Name": "GPTLiveBridge", "Type": "Runtime", "LoadingPhase": "Default" },
+    { "Name": "GPTLiveBridgeEditor", "Type": "Editor", "LoadingPhase": "Default" }
+  ]
+}

@@ -71,3 +71,9 @@ Desktop.ini
 *.p12
 *.pem
 *.key
+
+# GPT-Live local demo dependencies and browser test artifacts.
+node_modules/
+LiveDemo/coverage/
+LiveDemo/test-results/
+LiveDemo/playwright-report/
