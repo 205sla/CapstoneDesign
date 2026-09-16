@@ -16,7 +16,7 @@
 
 ## GitHub 저장소와 대용량 파일
 
-저장소는 Git으로 관리하며 Unreal 바이너리 에셋은 **Git LFS**로 저장한다. `.gitattributes`에 `.uasset`, `.umap`과 주요 모델·텍스처·오디오 확장자 규칙이 있다.
+저장소는 Git으로 관리하며 Unreal 바이너리 에셋은 **Git LFS**로 저장한다. `.gitattributes`에 `.uasset`, `.umap`과 주요 모델·텍스처·오디오 확장자 규칙이 있다. 자동 분류는 파일 크기가 아니라 이 규칙을 기준으로 한다. 목록에 없는 확장자의 대용량 파일은 처음 커밋하기 전에 LFS 추적 규칙을 추가한다.
 
 GitHub: [205sla/CapstoneDesign](https://github.com/205sla/CapstoneDesign) — 비공개 저장소, 기본 브랜치 `main`.
 
@@ -30,10 +30,11 @@ git add .
 git lfs status
 git commit -m "Describe the change"
 git push origin main
-git push azure main
 ```
 
-`git push origin main`으로 GitHub에 소스와 에셋 참조를 올릴 때 LFS 파일은 Azure로 전송된다. 이어서 `git push azure main`으로 Azure의 Git 기록도 맞춘다. 두 원격 저장소는 자동으로 동기화되지 않는다.
+**평소에는 GitHub에 push하면 된다.** `git push origin main` 한 번으로 소스·설정·에셋 참조는 GitHub에, LFS 에셋의 실제 파일은 Azure에 자동으로 업로드된다. pull과 clone에서도 LFS 파일은 Azure에서 자동으로 받는다. 에셋 전송을 위해 별도의 Azure push나 원격 저장소 추가는 필요 없다.
+
+현재 PC의 `azure` 원격은 Git 기록도 Azure에 복사해 둘 때 쓰는 선택 사항이다. `git push azure main`으로 기록을 복사할 수 있지만, 두 저장소의 Git 기록은 자동 동기화되지 않으며 평소 작업의 기준은 GitHub다.
 
 팀원이 처음 받을 때는 **GitHub와 Azure의 초대를 모두 수락**한 뒤 아래 명령으로 내려받는다. Git과 Git LFS가 설치되어 있어야 하며, Azure 인증에는 초대를 수락한 Microsoft 계정을 사용한다. GitHub 로그인만으로는 Azure 에셋을 받을 수 없다.
 
@@ -41,7 +42,6 @@ git push azure main
 git lfs install
 git clone https://github.com/205sla/CapstoneDesign.git
 cd CapstoneDesign
-git remote add azure https://dev.azure.com/lyh2315-capstone/CapstoneDesign/_git/CapstoneDesign
 git lfs install --local
 git lfs pull
 ```
