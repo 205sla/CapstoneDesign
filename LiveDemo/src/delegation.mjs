@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-/** Only the server-side Live sideband may feed this executor. Never browser messages. */
+/** Only trusted upstream Live events (sideband or primary WS) may feed this executor. */
 export class DelegationExecutor {
   constructor({ sessionId, broker, send, onError = () => {}, onUsage = () => {} }) {
     Object.assign(this, { sessionId, broker, send, onError, onUsage });

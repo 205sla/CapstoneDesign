@@ -18,7 +18,9 @@
 
 로컬 웹페이지 → GPT-Live/Responses → Node WebSocket → Unreal 화면·로그 출력 데모를 추가했다. 테스트 레벨은 `Content/LiveDemo/L_GPTLiveDemo.umap`, 연동 모듈은 `Plugins/GPTLiveBridge`다. 기존 시작 레벨은 그대로 유지한다.
 
-실행·PIE 배치·API 키 설정은 [데모 README](LiveDemo/README.md), 검증 범위는 [테스트 결과](LiveDemo/TEST_RESULTS.md), 발표 순서는 [1분 시연](LiveDemo/DEMO.md)을 참고한다. 실제 Unreal 문자 출력은 검증했으며, 실제 API·마이크 음성은 키 부재로 미검증이다.
+**현재는 웹페이지를 열지 않고 Unreal 게임 안에서 키 입력·음성 연결·마이크·AI 음성 재생·자막·수동 출력을 사용할 수 있다.** [네이티브 실행 안내](LiveDemo/NATIVE.md)를 참고한다. Node 중계 서버는 필요한 경우 엔진에서 숨김 실행한다. [이번 실제/모의 검증 결과](LiveDemo/NATIVE_TEST_RESULTS.md)도 별도로 기록했다.
+
+실행·PIE 배치·API 키 설정은 [데모 README](LiveDemo/README.md), 검증 범위는 [테스트 결과](LiveDemo/TEST_RESULTS.md), 발표 순서는 [1분 시연](LiveDemo/DEMO.md)을 참고한다. 실제 Unreal 문자 출력과 Live API 연결·정상 종료는 검증했으며, 물리 마이크를 통한 한국어 음성 대화 전체는 아직 미검증이다.
 
 ## GitHub 저장소와 대용량 파일
 

@@ -5,24 +5,31 @@ import { resolve } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { PrintBroker } from './print-broker.mjs';
 import { LiveSession, validateApiKey } from './live-session.mjs';
+import { NativeLiveSession } from './native-live-session.mjs';
+import { attachNativeController } from './native-controller.mjs';
 
 export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.env,
-  sessionFactory = (options) => new LiveSession(options) } = {}) {
+  sessionFactory = (options) => new LiveSession(options),
+  nativeSessionFactory = (options) => new NativeLiveSession(options) } = {}) {
   const configuration = { LIVE_MODEL: env.LIVE_MODEL, RESPONSES_MODEL: env.RESPONSES_MODEL };
   const app = express();
   const server = createServer(app);
   const broker = new PrintBroker({ timeoutMs });
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 16384 });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 131072 });
   const observers = new Set();
+  const nativeClients = new Map();
   let live = null;
   let actualPort = port;
   const allowedHosts = () => new Set([`localhost:${actualPort}`, `127.0.0.1:${actualPort}`]);
   const allowedOrigins = () => new Set([`http://localhost:${actualPort}`, `http://127.0.0.1:${actualPort}`]);
   const snapshot = () => ({ unreal: broker.connected ? 'connected' : 'disconnected',
-    key_mode: 'per_session_input', live: live?.snapshot() ?? { state: 'idle' }, recent: broker.recent });
+    key_mode: 'per_session_input', native_protocol: 1, native_clients: nativeClients.size,
+    live: live?.snapshot() ?? { state: 'idle' }, recent: broker.recent });
   const publish = () => {
-    const data = `data: ${JSON.stringify(snapshot())}\n\n`;
+    const state = snapshot();
+    const data = `data: ${JSON.stringify(state)}\n\n`;
     for (const response of observers) response.write(data);
+    for (const send of nativeClients.values()) send({ type: 'status', protocol: 1, ...state });
   };
   broker.on('change', publish);
 
@@ -82,7 +89,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
     res.json(target ? await target.close() : { state: 'idle', finalized: true });
   });
   app.post('/api/session/ready', (req, res) => {
-    if (!live || req.body?.id !== live.id) return res.status(409).json({ error: 'session_mismatch' });
+    if (!live || live instanceof NativeLiveSession || req.body?.id !== live.id) return res.status(409).json({ error: 'session_mismatch' });
     // Readiness only; frontend messages never enter the tool executor.
     live.markStarted();
     res.json({ ok: true });
@@ -93,13 +100,24 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
   server.on('upgrade', (req, socket, head) => {
     // UE/libwebsockets adds an Origin itself. Require a native-only custom upgrade header:
     // a browser's WebSocket API cannot set it. This is not authentication of other local apps.
-    if (req.url !== '/unreal' || req.headers['x-gptlive-bridge'] !== '1' || !allowedHosts().has(req.headers.host) ||
-        req.socket.remoteAddress !== '127.0.0.1' || broker.connected) {
+    const native = req.url === '/native' && req.headers['x-gptlive-native'] === '1' && nativeClients.size === 0;
+    const executor = req.url === '/unreal' && req.headers['x-gptlive-bridge'] === '1' && !broker.connected;
+    if ((!native && !executor) || !allowedHosts().has(req.headers.host) || req.socket.remoteAddress !== '127.0.0.1') {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
-      const helloTimeout = setTimeout(() => ws.close(1008, 'hello required'), 3000);
       ws.on('error', () => {});
+      ws.alive = true;
+      ws.on('pong', () => { ws.alive = true; });
+      if (native) {
+        const send = attachNativeController(ws, { broker, snapshot, publish, env: configuration,
+          getLive: () => live, setLive: (session) => { live = session; }, sessionFactory: nativeSessionFactory });
+        nativeClients.set(ws, send);
+        ws.once('close', () => { nativeClients.delete(ws); publish(); });
+        publish();
+        return;
+      }
+      const helloTimeout = setTimeout(() => ws.close(1008, 'hello required'), 3000);
       ws.once('close', () => clearTimeout(helloTimeout));
       ws.once('message', (data) => {
         clearTimeout(helloTimeout);
@@ -107,8 +125,6 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
         try { hello = JSON.parse(data.toString()); } catch { ws.close(1008); return; }
         if (hello.type !== 'hello' || hello.protocol !== 1 || !broker.attach(ws)) ws.close(1008, 'invalid hello');
       });
-      ws.alive = true;
-      ws.on('pong', () => { ws.alive = true; });
     });
   });
   const heartbeat = setInterval(() => {
@@ -129,6 +145,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
     },
     async close() {
       clearInterval(heartbeat);
+      if (live instanceof NativeLiveSession) await live.close();
       await live?.creation?.catch(() => {});
       await live?.close();
       broker.close();
@@ -142,16 +159,27 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const port = Number(process.env.PORT || 3000);
+  const port = Number(process.argv.find((arg) => arg.startsWith('--port='))?.split('=')[1] || process.env.PORT || 3000);
   const timeoutMs = Number(process.env.UNREAL_TIMEOUT_MS || 5000);
   if (!Number.isInteger(port) || port < 1024 || port > 65535 || !Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000)
     throw new Error('Invalid PORT or UNREAL_TIMEOUT_MS');
   const demo = createDemoServer({ port, timeoutMs });
   await demo.listen();
   console.log(`GPT-Live demo: http://localhost:${port} (loopback only)`);
-  console.log(`Enter an API key in the local page for each voice connection (not saved). Unreal: ws://127.0.0.1:${port}/unreal`);
+  console.log(`Enter an API key in Unreal or the local page for each voice connection (not saved).`);
   let stopping = false;
-  const stop = async () => { if (stopping) return; stopping = true; await demo.close(); process.exitCode = 0; };
+  let ownedWatchdog;
+  const stop = async () => { if (stopping) return; stopping = true; clearInterval(ownedWatchdog); await demo.close(); process.exitCode = 0; };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
+  if (process.argv.includes('--native-owned')) {
+    // Only engine-launched servers exit with their client. Manually launched shared
+    // servers are never terminated by the game. No API credentials enter argv.
+    let deadline = Date.now() + 60000;
+    ownedWatchdog = setInterval(() => {
+      if (demo.snapshot().native_clients) deadline = Date.now() + 5000;
+      else if (Date.now() >= deadline) void stop();
+    }, 1000);
+    ownedWatchdog.unref();
+  }
 }

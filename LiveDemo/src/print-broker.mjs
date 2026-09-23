@@ -14,7 +14,8 @@ export function validateCall(name, json) {
 }
 
 export const validJobId = (id) => typeof id === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(id);
-const failure = (job_id, error) => ({ job_id, ok: false, screen: false, logged: false, error });
+const failure = (job_id, error) => ({ job_id, ok: false, screen: false, logged: false, execution_confirmed: false, error });
+const safeCode = (value) => typeof value === 'string' && /^[a-z_]{1,50}$/.test(value);
 
 export class PrintBroker extends EventEmitter {
   constructor({ timeoutMs = 5000, maxJobs = 10000 } = {}) {
@@ -28,8 +29,8 @@ export class PrintBroker extends EventEmitter {
 
   get connected() { return this.socket?.readyState === 1; }
   get recent() {
-    return [...this.jobs.values()].slice(-20).reverse().map(({ job_id, call_id, source, text, state, result }) =>
-      ({ job_id, call_id, source, text, state, result }));
+    return [...this.jobs.values()].slice(-20).reverse().map(({ job_id, call_id, source, text, state, result, duration_ms }) =>
+      ({ job_id, call_id, source, text, state, result, duration_ms }));
   }
 
   attach(socket) {
@@ -44,9 +45,20 @@ export class PrintBroker extends EventEmitter {
       if (Date.now() >= job.deadline) { this.finish(job, failure(job.job_id, 'unreal_timeout')); return; }
       if (msg.ok === true && msg.screen === true && msg.logged === true && msg.text === job.text) {
         this.finish(job, { job_id: job.job_id, ok: true, screen: true, logged: true,
-          text: job.text, duplicate: msg.duplicate === true, display_seconds: 10 });
+          execution_confirmed: true, text: job.text, duplicate: msg.duplicate === true, display_seconds: 10 });
       } else if (msg.ok === false) {
-        this.finish(job, failure(job.job_id, /^[a-z_]{1,50}$/.test(msg.error) ? msg.error : 'unreal_failed'));
+        // A confirmed partial execution is still a failed two-channel operation.
+        // Never erase the successful channel, nor trust malformed partial ACKs.
+        if (msg.execution_confirmed === true && msg.text === job.text &&
+            typeof msg.screen === 'boolean' && typeof msg.logged === 'boolean' && !(msg.screen && msg.logged)) {
+          const result = { job_id: job.job_id, ok: false, screen: msg.screen, logged: msg.logged,
+            execution_confirmed: true, text: job.text, duplicate: msg.duplicate === true,
+            display_seconds: msg.screen ? 10 : 0, error: safeCode(msg.error) ? msg.error : 'unreal_failed' };
+          for (const field of ['screen_error', 'console_error']) if (safeCode(msg[field])) result[field] = msg[field];
+          this.finish(job, result);
+        } else if (msg.screen === true || msg.logged === true || msg.execution_confirmed === true) {
+          this.finish(job, failure(job.job_id, 'invalid_unreal_result'));
+        } else this.finish(job, failure(job.job_id, safeCode(msg.error) ? msg.error : 'unreal_failed'));
       } else {
         this.finish(job, failure(job.job_id, 'invalid_unreal_result'));
       }
@@ -82,7 +94,7 @@ export class PrintBroker extends EventEmitter {
     let resolve;
     const promise = new Promise((done) => { resolve = done; });
     const job = { job_id: id, call_id, source, text, state: 'pending', result: null,
-      resolve, promise, deadline: Date.now() + this.timeoutMs, socket: this.socket };
+      resolve, promise, startedAt: performance.now(), deadline: Date.now() + this.timeoutMs, socket: this.socket };
     this.jobs.set(id, job);
     this.emit('change');
     if (!this.connected) this.finish(job, failure(id, 'unreal_disconnected'));
@@ -103,6 +115,7 @@ export class PrintBroker extends EventEmitter {
     clearTimeout(job.timer);
     job.state = result.ok ? 'succeeded' : 'failed';
     job.result = result;
+    job.duration_ms = Math.round(performance.now() - job.startedAt);
     job.resolve(result);
     this.emit('change');
   }

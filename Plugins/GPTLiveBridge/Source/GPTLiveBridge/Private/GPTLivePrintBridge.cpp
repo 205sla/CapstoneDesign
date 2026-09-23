@@ -1,4 +1,5 @@
 #include "GPTLivePrintBridge.h"
+#include "GPTLiveVoiceComponent.h"
 
 #include "Async/Async.h"
 #include "Dom/JsonObject.h"
@@ -83,6 +84,7 @@ AGPTLivePrintBridge::AGPTLivePrintBridge()
 {
     PrimaryActorTick.bCanEverTick = true;
     bAllowTickBeforeBeginPlay = false;
+    Voice = CreateDefaultSubobject<UGPTLiveVoiceComponent>(TEXT("GPTLiveVoice"));
 }
 
 void AGPTLivePrintBridge::BeginPlay()
@@ -91,6 +93,9 @@ void AGPTLivePrintBridge::BeginPlay()
     // Local configuration only; user/model text is never parsed as a command.
     FParse::Value(FCommandLine::Get(), TEXT("GPTLivePort="), ServerPort);
     ServerPort = FMath::Clamp(ServerPort, 1024, 65535);
+    // Explicit launch-time QA options, not remotely writable settings.
+    bScreenOutputLocked |= FParse::Param(FCommandLine::Get(), TEXT("GPTLiveLockScreen"));
+    bConsoleOutputLocked |= FParse::Param(FCommandLine::Get(), TEXT("GPTLiveLockConsole"));
     Connect();
 }
 
@@ -176,28 +181,42 @@ void AGPTLivePrintBridge::HandleMessage(const FString& Message, TWeakPtr<IWebSoc
         !FMath::IsFinite(Deadline) || static_cast<double>(FDateTime::UtcNow().ToUnixTimestampDecimal()) * 1000 >= Deadline)
     { Fail(TEXT("expired")); return; }
     if (CompletedJobs.Num() >= 10000) { Fail(TEXT("dedup_capacity")); return; }
-    if (!CanPrintToScreen()) { Fail(TEXT("screen_output_unavailable")); return; }
-
-    const int32 ScreenKey = NextScreenKey++;
-    VisibleLines.Add({ScreenKey, FPlatformTime::Seconds() + 10.0});
-    FVector2D ViewSize;
-    GEngine->GameViewport->GetViewportSize(ViewSize);
-    const int32 Columns = FMath::Clamp(FMath::FloorToInt((ViewSize.X - 80.0) / 15.0), 12, 60);
-    // Only visual line wrapping changes; the authoritative text and log keep the exact input.
-    GEngine->AddOnScreenDebugMessage(ScreenKey, 10.0f, FColor::White, WrapForScreen(Text, Columns), false, FVector2D(2.0, 2.0));
-    UE_LOG(LogGPTLiveBridge, Display, TEXT("[print job=%s] %s"), *JobId, *Text);
-    Result->SetBoolField(TEXT("ok"), true);
-    Result->SetBoolField(TEXT("screen"), true);
-    Result->SetBoolField(TEXT("logged"), true);
+    // Evaluate both channels at execution time on the game thread. Never infer
+    // success from receiving the request; preserve partial outcomes honestly.
+    const bool bScreen = !bScreenOutputLocked && CanPrintToScreen();
+    const bool bLogged = !bConsoleOutputLocked && GLog && UE_LOG_ACTIVE(LogGPTLiveBridge, Display);
+    if (bScreen)
+    {
+        const int32 ScreenKey = NextScreenKey++;
+        VisibleLines.Add({ScreenKey, FPlatformTime::Seconds() + 10.0});
+        FVector2D ViewSize;
+        GEngine->GameViewport->GetViewportSize(ViewSize);
+        const int32 Columns = FMath::Clamp(FMath::FloorToInt((ViewSize.X - 80.0) / 15.0), 12, 60);
+        GEngine->AddOnScreenDebugMessage(ScreenKey, 10.0f, FColor::White, WrapForScreen(Text, Columns), false, FVector2D(2.0, 2.0));
+    }
+    if (bLogged) UE_LOG(LogGPTLiveBridge, Display, TEXT("[print job=%s] %s"), *JobId, *Text);
+    Result->SetBoolField(TEXT("ok"), bScreen && bLogged);
+    Result->SetBoolField(TEXT("screen"), bScreen);
+    Result->SetBoolField(TEXT("logged"), bLogged);
+    Result->SetBoolField(TEXT("execution_confirmed"), true);
     Result->SetStringField(TEXT("text"), Text);
-    Result->SetNumberField(TEXT("display_seconds"), 10);
+    Result->SetNumberField(TEXT("display_seconds"), bScreen ? 10 : 0);
+    if (!bScreen) Result->SetStringField(TEXT("screen_error"), bScreenOutputLocked ? TEXT("screen_output_locked") : TEXT("screen_output_unavailable"));
+    if (!bLogged) Result->SetStringField(TEXT("console_error"), bConsoleOutputLocked ? TEXT("console_output_locked") : TEXT("console_output_unavailable"));
+    if (!bScreen || !bLogged)
+    {
+        Result->SetStringField(TEXT("error"), bScreenOutputLocked && bConsoleOutputLocked ? TEXT("outputs_locked") :
+            !bScreen ? (bScreenOutputLocked ? TEXT("screen_output_locked") : TEXT("screen_output_unavailable")) :
+            bConsoleOutputLocked ? TEXT("console_output_locked") : TEXT("console_output_unavailable"));
+    }
+    // Cache failures too: unlocking must not turn a retransmission into a new action.
     CompletedJobs.Add(JobId, {Text, Result});
     SendJson(Connection, Result);
 
     // Opt-in local QA only. Never controlled by incoming text or JSON fields.
     if (FParse::Param(FCommandLine::Get(), TEXT("GPTLiveCapture")))
     {
-        LastCaptureJobId = JobId;
+        if (bScreen) LastCaptureJobId = JobId;
         const FString ImagePath = FPaths::ProjectSavedDir() / TEXT("GPTLiveDemo") / (JobId + TEXT(".png"));
         FTimerHandle CaptureTimer;
         // Allow the engine font atlas to finish its first upload before capturing.

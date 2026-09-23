@@ -10,6 +10,7 @@
     "start": "node --env-file-if-exists=.env src/server.mjs",
     "test": "node --test test/*.test.mjs",
     "test:unreal": "node scripts/test-unreal.mjs",
+    "test:locks": "node scripts/test-output-locks.mjs",
     "test:browser": "node scripts/test-browser.mjs"
   },
   "dependencies": {

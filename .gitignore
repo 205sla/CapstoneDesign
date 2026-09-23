@@ -71,6 +71,7 @@ Desktop.ini
 *.p12
 *.pem
 *.key
+gpt-live-api-key.txt
 
 # GPT-Live local demo dependencies and browser test artifacts.
 node_modules/

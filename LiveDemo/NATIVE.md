@@ -1,0 +1,151 @@
+# 브라우저 없이 Unreal 안에서 실행
+
+2026-09-21 추가. 웹페이지를 숨겨 넣은 WebView가 아니라 **Unreal C++/Slate UI + 네이티브 마이크 + 엔진 오디오 재생**이다. 기존 웹페이지는 비교/개발용으로 남겨 두었지만 사용할 필요는 없다.
+
+## 바로 실행
+
+최초 한 번 의존성과 플러그인을 준비한다. 키를 `.env`에 넣지 않는다.
+
+```powershell
+cd C:\Users\young\prg\School\CapstoneDesign\LiveDemo
+npm ci
+cd ..
+powershell -ExecutionPolicy Bypass -File .\LiveDemo\scripts\build-unreal.ps1
+```
+
+1. `CapstoneDesign.uproject`를 열고 `Content/LiveDemo/L_GPTLiveDemo` 레벨을 연다.
+2. **Play → New Editor Window (PIE)** 또는 **Selected Viewport**로 실행한다. Simulate는 사용하지 않는다.
+3. 오른쪽에 **GPT-Live | Unreal 음성 동반자** 패널이 나타난다. 서버가 없으면 Node를 숨김 프로세스로 자동 실행한다. 이미 실행 중이면 재사용한다.
+4. 서버와 Unreal이 `connected`가 되면, 먼저 `API 없이 문자 출력 테스트`의 **출력**을 누른다. 화면 왼쪽과 Output Log에 `안녕하세요`, 최근 결과에 `성공`이 보여야 한다.
+5. API 키를 패널의 가려진 입력칸에 넣고 **음성 연결**을 누른다. 키는 계속 가려진 채 유지되며 음성 종료·재연결 때 다시 입력할 필요 없다. Windows 기본 마이크를 사용한다.
+6. `Live: connected`, `마이크: ON`, 입력 바이트 증가를 확인하고 “콘솔에 안녕하세요라고 적어 줘”라고 말한다.
+7. **음소거**는 녹음 장치를 닫고, **마이크 켜기**는 다시 연다. AI 음성은 계속 들을 수 있다. **AI 음량**은 0~200%, 기본 125%다. 100%를 넘으면 게임 내부에서 증폭하며 Windows 음량은 바꾸지 않는다. 소리가 찢어지거나 너무 크면 낮춘다.
+8. **종료**는 즉시 마이크와 재생을 멈춘 뒤 Live 최종 종료를 기다린다. `Live: closed`, `마이크: OFF`를 확인한다.
+
+에디터 밖의 같은 Development 테스트 게임을 여는 간단한 방법:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\LiveDemo\scripts\run-native.ps1
+```
+
+이 스크립트는 별도 브라우저나 터미널 서버 창을 열지 않는다. Node.js 설치와 `npm ci`는 필요하다. **Node 중계 프로세스까지 C++로 대체한 것은 아니다.** 이번 범위는 사용자가 조작하는 화면·마이크·재생을 게임 안으로 옮기는 것이다.
+
+## 배치와 설정
+
+### 출력 잠금 버튼 (2026-09-22)
+
+패널의 **화면: 허용 → 잠금**, **콘솔: 허용 → 잠금** 버튼으로 두 출력을 독립적으로 잠근다. 잠긴 버튼은 **잠김 → 해제**로 표시된다. 키나 음성 연결 없이도 수동 출력으로 시험할 수 있다.
+
+기존 계약을 유지해 `print_to_screen({"text":"문구"})` 한 번은 **화면과 콘솔(Output Log) 양쪽**에 출력을 시도한다. "콘솔에" 또는 "화면에"라고 말해도 양쪽을 시도하며, 별도의 콘솔 명령을 실행하지 않는다.
+
+| 화면 잠금 | 콘솔 잠금 | 실제 출력 | 도구 결과 |
+| --- | --- | --- | --- |
+| 해제 | 해제 | 화면 + 로그 | `ok=true` |
+| 잠금 | 해제 | 로그만 | `ok=false`, `screen=false`, `logged=true` |
+| 해제 | 잠금 | 화면만 | `ok=false`, `screen=true`, `logged=false` |
+| 잠금 | 잠금 | 없음 | `ok=false`, `screen=false`, `logged=false` |
+
+- **부분 실패를 전체 성공으로 보고하지 않는다.** 실제 채널별 ACK를 모델에 전달해 성공한 곳과 잠긴 곳을 구분해 설명하도록 한다.
+- 잠금은 새 출력 작업에만 적용한다. 이미 출력한 10초 문구/과거 로그, 자막·요청 내역, 엔진 진단 로그는 지우거나 숨기지 않는다.
+- 잠금 해제 자체로 재실행하지 않는다. 실패한 작업 ID도 캐시하며, 사용자가 **새로 요청**해야 새 작업이 된다.
+- 모델·웹소켓 메시지에는 잠금 해제 권한이 없다. 게임 UI나 Actor의 `Output Locks` 속성에서만 사용자가 제어한다.
+- `screen_error` / `console_error`로 실패 이유를, `execution_confirmed`로 실행 결과 확인 여부를 전달한다. 시간 초과처럼 결과가 불명확하면 출력 여부를 단정하지 않는다.
+- 최근 결과의 **실행 왕복 ms**는 Node가 작업을 받은 시점부터 Unreal ACK까지의 시간이다. 음성 인식·모델 추론 시간은 포함하지 않으며, 대화 전체 반응속도와 혼동하지 않는다.
+
+재현: 출력 → 화면 잠금 → 출력 → 콘솔도 잠금 → 출력 → 화면만 해제 → 출력 → 콘솔 해제 → **새 출력 요청**. 각 단계의 최근 결과와 실제 화면/로그를 비교한다.
+
+### Actor / 음성 설정
+
+- 기존 `GPTLivePrintBridge` Actor에 `GPTLiveVoice` 기본 Component가 추가되었다. 기존 테스트 맵을 다시 만들 필요 없다. 다른 레벨에는 Actor 하나만 배치한다.
+- Actor의 `Server Port` 기본값은 3000이다. Voice Component는 같은 포트를 사용한다.
+- Voice Component의 `Show Voice Panel`을 끄면 기존 출력 전용 브리지만 실행한다.
+- `Auto Start Local Server`를 끄면 `LiveDemo`에서 `npm start`로 직접 실행한다.
+- `Node Executable`이 비어 있으면 `%ProgramFiles%/nodejs/node.exe`를 사용한다. 다른 위치에 설치했다면 **node.exe 경로만** 지정한다. 셸 명령은 받지 않는다.
+- `Microphone Device Index = -1`은 Windows 기본 녹음 장치다. 다른 장치를 쓰려면 Windows의 기본 입력 장치를 사용자가 변경하거나 이 인덱스를 지정한다.
+- 명령행 `-GPTLivePort=3002`로 시험 포트를, `-GPTLiveNoVoice`로 기존 출력 전용 모드를 선택할 수 있다.
+- 엔진이 시작한 서버는 마지막 네이티브 연결이 사라진 뒤 약 5초 후 정상 종료를 시작한다. 실행 중인 도구/Live 정리에는 추가 시간이 걸릴 수 있다. 수동으로 실행한 서버는 게임이 종료시키지 않는다.
+
+게임의 Output Log는 `LogGPTLiveBridge` / `LogGPTLiveVoice`로 필터한다. 자막·최근 작업은 메모리에만 보관한다. 출력 문구는 원래 요구사항대로 Output Log에 남는다.
+
+## 내부 경로
+
+```text
+Unreal Slate 패널 + 마이크 (장치 고유 sample rate)
+  → mono / 저역통과 / streaming resample / PCM16-LE 24 kHz
+  → ws://127.0.0.1:3000/native
+  → Node: wss://api.openai.com/v1/live/sessions
+  → GPT-Live ⇄ Responses delegation
+  → print_to_screen → PrintBroker → /unreal → 게임 스레드 화면/로그
+  ← 실제 job_id ACK ← function_call_output ← response.create
+  ← GPT-Live PCM 음성/자막 ← /native ← Unreal 오디오 큐/패널
+```
+
+공식 [GPT-Live WebSocket 가이드](https://developers.openai.com/api/docs/guides/voice-websockets?api=live)를 2026-09-21 확인했다. 네이티브 연결은 `session.start` → `session.started` → `session.input_audio.append` / `session.output_audio.delta` → `session.close` → `session.closed` 순서다. WebRTC의 `client.data_channel` 설정을 네이티브 세션에 넣지 않는다. `input_audio_buffer.commit` 같은 Realtime 이벤트도 사용하지 않는다.
+
+함수 처리는 기존 [Responses delegation](https://developers.openai.com/api/docs/guides/live-delegation) 구현을 공유한다. 완료된 `response.output_item.done`과 `response.completed`를 확인한 뒤 실행하며, **실제 Unreal ACK**를 받은 후 `response.item.create`의 `function_call_output`을 제출하고 `response.create`로 백엔드를 재개한다. 부분 인수, 브라우저/게임이 임의로 보낸 API 이벤트, 단순 브리지 수신 확인으로는 실행 성공을 만들지 않는다.
+
+음성 오디오는 녹음 콜백에서 thread-safe 버퍼로 모으고 게임 스레드에서 20 ms 이상 단위로 전송한다. 입력 대기는 최대 약 1초, 출력 큐는 최대 5초로 제한한다. WASAPI 시작 시의 discontinuity는 변환 상태만 초기화한다. 장치 데이터가 5초간 없거나 로컬 큐가 넘치면 연결을 안전하게 종료한다. 헤드폰을 권장하며 소프트웨어 에코 제거는 아직 구현하지 않았다.
+
+## 보안 및 지원 범위
+
+- 키는 엔진의 마스킹 입력 → loopback 서버 → OpenAI 인증에만 사용한다. 설정 속성, `.env`, 프로젝트 에셋, 로그, Git, OS 자격증명 저장소에 저장하지 않는다.
+- **키 유지 범위(2026-09-22 변경):** 에디터 프로세스의 플러그인 메모리에만 보관한다. 음성 연결/종료/연결 실패에도 입력을 지우지 않으며, PIE 정지 후 Play를 다시 해도 자동으로 가려진 입력칸을 채운다. 마이크/Live 세션은 별개로 항상 종료하고, 다시 연결 버튼을 눌러야 시작한다.
+- **키 지우기** 또는 입력란의 내용을 직접 삭제하면 기억한 키를 제거한다. 에디터 종료/플러그인 언로드, standalone 게임 프로세스 종료 시 유지가 끝난다. 다음 프로세스에서는 다시 입력해야 한다. Live Coding/플러그인 재로드는 키를 잃을 수 있다.
+- 서버는 여전히 각 연결 요청으로 키를 받고 재사용 가능한 키를 저장하지 않는다. 로컬 웹페이지는 기존 연결별 재입력 방식을 유지한다. 이 변경은 네이티브 게임 UI에 적용한다.
+- 프로세스 메모리에 키의 평문이 존재한다. 전용 버퍼는 명시적 삭제 때 최선의 메모리 소거를 수행하지만 Slate/FText/전송/OS 복사본이나 운영체제의 덤프·페이지 파일까지 완전한 소거/비기록을 보장하지는 않는다. 신뢰하는 개인 PC 데모용이다.
+- `C:\tmp\gpt-live-api-key.txt`는 이전에 사용자가 제공한 시험용 파일일 뿐이다. 정상 게임과 서버는 이 파일을 자동으로 읽지 않는다.
+- `/native`는 loopback 주소, Host, `X-GPTLive-Native: 1` 헤더를 검사한다. 브라우저 WebSocket의 임의 연결은 차단되지만 악성 로컬 프로그램에 대한 인증 장치는 아니다. 신뢰하는 개인 PC에서 사용한다.
+- 기본 마이크가 켜지는 시점은 **음성 연결 버튼을 눌렀을 때**다. 키/마이크를 자동 재연결하지 않는다. 게임 종료/PIE 중지는 서버 세션도 정리한다.
+- UE 5.8.2 Windows Editor/Development, 단일 플레이 인스턴스용이다. Shipping 패키징, 다른 운영체제, 다중 PIE, 공간 음성, NPC 립싱크, 배포용 서버 인증/설치는 이번 범위가 아니다.
+- 버전은 기존과 동일: Node 22.17.0, `openai 7.15.0`, `ws 8.21.3`, `express 5.2.1`, 모델 `gpt-live-1` / `gpt-5.6-terra`. 네이티브 전송은 `ws`로 공식 Live 이벤트를 직접 전달한다.
+
+## 재현 가능한 시험
+
+```powershell
+cd LiveDemo
+npm test                 # 서버/모의 Live/브리지 계약
+npm run test:browser     # 기존 웹페이지 회귀 시험
+npm run test:unreal      # 실제 UE의 출력/중복/시간초과/재연결 시험, API 없음
+npm run test:locks       # 실제 UE 픽셀/로그, 4가지 잠금 조합, 실패 ID 중복, 원격 해제 차단
+```
+
+실제 API 연결만 확인하려면, 사용자가 준비한 키 파일 경로를 **명시적으로** 전달한다. 비용이 발생할 수 있다. 이 시험은 합성 무음 1초를 전송하며 사람의 한국어 발화 시험이 아니다.
+
+```powershell
+node scripts/test-native-api.mjs --key-file=C:\tmp\gpt-live-api-key.txt
+```
+
+한국어 음성 → 실제 모델 도구 선택 → 실제 Unreal 실행 → 모델의 결과 설명을 자동 시험하려면 아래를 사용한다. **실제 API 비용이 발생하지만 입력은 Windows 한국어 SAPI 합성 음성**이다. 실제 사람의 마이크/청취 검증을 대신하지 않는다. 24 kHz PCM을 시간에 맞춰 보내며 모델 응답은 모의하지 않는다. 결과 JSON은 `Saved/GPTLiveDemo/live-voice-*.json`에 저장된다.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-test-speech.ps1
+node scripts/test-live-voice.mjs --key-file=C:\tmp\gpt-live-api-key.txt --case=normal
+node scripts/test-live-voice.mjs --key-file=C:\tmp\gpt-live-api-key.txt --case=screen_locked
+node scripts/test-live-voice.mjs --key-file=C:\tmp\gpt-live-api-key.txt --case=console_locked
+node scripts/test-live-voice.mjs --key-file=C:\tmp\gpt-live-api-key.txt --case=both_locked
+node scripts/test-live-voice.mjs --key-file=C:\tmp\gpt-live-api-key.txt --case=disconnected
+```
+
+`normal`은 인사 → 안녕하세요 → 테스트 123 → 준비 완료 순서다. `--rounds=3`으로 반복할 수 있다. 각 시험은 포트 3005를 사용하므로 병렬 실행하지 않는다. 상태/도구 자동 단언과 별개로 결과의 `output_transcript`가 성공/부분 실패/실패를 정확히 설명하는지 사람이 검토한다. 연속 출력 스트림의 무음은 발화 완료 이벤트가 아니므로 종료 판정은 유음·자막 간격과 백엔드 상태를 함께 사용한다.
+
+사용자 마이크 시험 후 `node scripts/capture-native-status.mjs`로 포트 3000의 상태와 작업 결과만 저장할 수 있다. 키·마이크 오디오·대화 자막은 이 스크립트가 저장하지 않는다.
+
+네이티브 UI/마이크/도구/재생을 API 비용 없이 시험하려면:
+
+1. `node scripts/native-mock-server.mjs`를 실행한다. 외부 API를 호출하지 않는다.
+2. 프로젝트 루트에서 `powershell -File .\LiveDemo\scripts\run-native.ps1 -Port 3002`를 실행한다.
+3. 게임 키 입력칸에 **`synthetic-native-test`**를 넣고 연결한다. 실제 API 키는 넣지 않는다.
+4. 기본 마이크에서 데이터가 들어오면 **모의** 함수 호출이 생성된다. 실제 Unreal에 `안녕하세요`가 출력되고 결과가 반환된 뒤 모의 자막과 짧은 440 Hz 시험 신호가 재생 큐에 들어간다.
+5. 음소거 → 마이크 켜기 → 종료를 누른다. `Saved/GPTLiveDemo/native-mock-report.json`의 바이트 수, mute/unmute, 실제 tool result, finalized를 확인한다.
+
+시험 신호/모의 자막을 실제 GPT-Live 음성이나 인식 결과로 설명하면 안 된다. [이번 검증 결과](NATIVE_TEST_RESULTS.md)에 실제/모의/미검증을 구분했다.
+
+## 문제 해결
+
+- `서버 disconnected`: `npm ci`, Node 설치 경로, 포트 충돌, 이전 버전 서버 프로세스를 확인한다. 수정된 서버를 재시작한다. 서버는 관리자 권한 없이 실행할 수 있다.
+- `openai_network_blocked`: 외부 통신이 차단된 샌드박스에서 서버를 띄운 경우다. 일반 사용자 PowerShell에서 `npm start`를 실행한다. 방화벽을 끄거나 LAN 바인딩으로 변경하지 않는다.
+- `openai_http_401` / `403`: 키 또는 프로젝트 모델 접근 권한을 확인한다. 키는 채팅/로그에 붙이지 않는다.
+- 마이크 시작 실패: 사용자가 Windows 마이크 권한과 기본 녹음 장치를 확인한다. 자동으로 보안/개인정보 설정을 바꾸지 않는다.
+- 입력 바이트는 늘지만 대화가 안 됨: 장치가 실제 음성을 수집하는지, 음량/음소거 상태, 모델 자막을 확인한다. 무음도 정상 PCM 데이터이므로 바이트 증가만으로 발화 인식을 증명하지는 못한다.
+- AI 음성이 안 들림: 게임 음량 슬라이더, Windows 출력 장치/앱 믹서, PIE 오디오 설정을 확인한다. `-nosound`로 실행하지 않는다.
+- 서버를 강제 종료하면 Live 최종 사용량 확인을 잃을 수 있다. 먼저 게임의 종료 버튼을 사용한다.

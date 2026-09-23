@@ -2,11 +2,12 @@
   "FileVersion": 3,
   "Version": 1,
   "VersionName": "1.0.0",
-  "FriendlyName": "GPT-Live Local Print Bridge",
-  "Description": "Local text-only WebSocket demo. No console or shell command execution.",
+  "FriendlyName": "GPT-Live Native Voice and Print Bridge",
+  "Description": "Native microphone, voice playback and in-game UI with a loopback-only relay. Literal text output only.",
   "Category": "Demo",
   "CanContainContent": false,
   "EnabledByDefault": true,
+  "Plugins": [ { "Name": "AudioCapture", "Enabled": true } ],
   "Modules": [
     { "Name": "GPTLiveBridge", "Type": "Runtime", "LoadingPhase": "Default" },
     { "Name": "GPTLiveBridgeEditor", "Type": "Editor", "LoadingPhase": "Default" }

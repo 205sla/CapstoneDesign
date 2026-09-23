@@ -152,6 +152,19 @@ try {
   assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
   assert.deepEqual(await context.cookies(), []);
   report.tests.push('Invalid API key failure clears input and microphone; credentials are not persisted');
+  for (const [status, code, expected, label] of [
+    [503, 'openai_network_blocked', '서버 실행 환경에서 OpenAI로의 외부 연결이 차단', 'Blocked network shows actionable server-environment guidance, not an API key error'],
+    [502, 'openai_http_502', 'OpenAI API가 HTTP 502 오류를 반환', 'Actual upstream HTTP 502 is shown separately from network permission errors'],
+  ]) {
+    await page.unroute('**/api/session');
+    await page.route('**/api/session', (route) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ error: code }) }));
+    await page.fill('#api-key', syntheticKey); await page.click('#start');
+    await page.locator('#message').filter({ hasText: expected }).waitFor();
+    assert.equal(await page.locator('#api-key').inputValue(), '');
+    assert.equal(await page.locator('#start').isEnabled(), true);
+    assert.equal(await page.evaluate(() => window.__tracks.every((track) => track.readyState === 'ended')), true);
+    report.tests.push(label);
+  }
   assert.deepEqual(errors, []);
   report.ok = true;
   console.log(`PASS browser: ${report.tests.length} scenarios; Chrome ${report.browser}`);

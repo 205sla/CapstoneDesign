@@ -28,6 +28,8 @@ test('Live config has separate prompts, one print tool, Responses delegation, no
   assert.equal(config.delegation.responses.tools[0].name, 'print_to_screen');
   assert.notEqual(config.instructions, config.delegation.responses.instructions);
   assert.equal(config.delegation.responses.tool_choice, 'auto');
+  assert.match(config.delegation.responses.instructions, /백이십삼/);
+  assert.match(config.delegation.responses.instructions, /표기를 지정하면 그 지시를 우선/);
   assert.deepEqual(config.client.data_channel.allowed_client_events, ['session.close']);
   for (const key of ['type', 'modalities', 'turn_detection', 'input_audio_format', 'output_audio_format']) assert.equal(config[key], undefined);
 });
@@ -81,6 +83,20 @@ test('Unreal failure is returned to the model without fabricated success', async
   handler.handle(created()); handler.handle(call()); handler.handle(done()); await tick();
   assert.equal(JSON.parse(commands[0].item.output).ok, false);
   assert.equal(JSON.parse(commands[0].item.output).error, 'unreal_disconnected');
+});
+
+test('partial output failure reaches the backend before continuation, without automatic retry', async () => {
+  const result = { job_id: 'locked_job_1', ok: false, screen: false, logged: true,
+    execution_confirmed: true, text: '안녕하세요', error: 'screen_output_locked', screen_error: 'screen_output_locked' };
+  const { handler, commands, calls } = setup(() => result);
+  handler.handle(created()); handler.handle(call()); handler.handle(done()); await tick();
+  assert.deepEqual(commands.map((event) => event.type), ['response.item.create', 'response.create']);
+  assert.deepEqual(JSON.parse(commands[0].item.output), result);
+  handler.handle(created('resp_confirmation')); handler.handle(done('resp_confirmation')); await tick();
+  assert.equal(calls.length, 1); assert.equal(handler.busy, false);
+  const config = sessionConfig({});
+  assert.match(config.instructions, /한쪽만 출력/);
+  assert.match(config.delegation.responses.instructions, /screen_output_locked/);
 });
 
 test('greetings or text-only backend replies never dispatch a tool', async () => {

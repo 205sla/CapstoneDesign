@@ -71,6 +71,34 @@ test('a receipt or partial acknowledgment is not successful execution', async ()
   assert.equal((await pending).error, 'invalid_unreal_result');
 });
 
+test('confirmed output locks preserve partial results and stay failed on same-ID retries', async () => {
+  for (const [screen, logged, error] of [[false, true, 'screen_output_locked'], [true, false, 'console_output_locked'], [false, false, 'outputs_locked']]) {
+    const broker = new PrintBroker(); const socket = new FakeSocket(); broker.attach(socket);
+    const pending = broker.execute(request()); const job = socket.sent[0];
+    socket.reply({ ...success(job), ok: false, screen, logged, execution_confirmed: true, error,
+      ...(!screen && { screen_error: 'screen_output_locked' }), ...(!logged && { console_error: 'console_output_locked' }) });
+    const result = await pending;
+    assert.equal(result.ok, false); assert.equal(result.screen, screen); assert.equal(result.logged, logged);
+    assert.equal(result.execution_confirmed, true); assert.equal(result.error, error);
+    assert.equal(broker.recent[0].state, 'failed'); assert.ok(broker.recent[0].duration_ms >= 0);
+    assert.deepEqual(await broker.execute(request(job.text, { jobId: job.job_id })), result);
+    assert.equal(socket.sent.length, 1);
+    const fresh = broker.execute(request(job.text)); socket.reply(success(socket.sent[1]));
+    assert.equal((await fresh).ok, true); assert.notEqual(socket.sent[1].job_id, job.job_id);
+  }
+});
+
+test('malformed or mismatched partial ACK cannot claim execution', async () => {
+  for (const changes of [{ text: 'wrong' }, { screen: 'false' }, { logged: true, screen: true }, { execution_confirmed: false }]) {
+    const broker = new PrintBroker(); const socket = new FakeSocket(); broker.attach(socket);
+    const pending = broker.execute(request());
+    socket.reply({ ...success(socket.sent[0]), ok: false, screen: false, logged: true,
+      error: 'screen_output_locked', execution_confirmed: true, ...changes });
+    const result = await pending;
+    assert.equal(result.error, 'invalid_unreal_result'); assert.equal(result.execution_confirmed, false);
+  }
+});
+
 test('HTTP + real local WebSocket transport; loopback/origin/key protections', async (t) => {
   const demo = createDemoServer({ port: 0, timeoutMs: 100, env: {} });
   const port = await demo.listen();

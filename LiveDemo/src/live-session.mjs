@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import OpenAI from 'openai';
 import WebSocket from 'ws';
 import { DelegationExecutor } from './delegation.mjs';
+import { classifyOpenAIError } from './openai-errors.mjs';
 
 const livePrompt = await readFile(new URL('../prompts/live.ko.txt', import.meta.url), 'utf8');
 const backendPrompt = await readFile(new URL('../prompts/backend.ko.txt', import.meta.url), 'utf8');
@@ -29,7 +30,7 @@ export function sessionConfig(env = process.env) {
         parallel_tool_calls: false,
         tool_choice: 'auto',
         tools: [{ type: 'function', name: 'print_to_screen', strict: true,
-          description: '명시적으로 요청한 문구를 언리얼 화면과 Output Log에 문자 그대로 출력한다. 명령 실행 기능은 없다.',
+          description: '명시적으로 요청한 문구를 언리얼 화면과 Output Log 양쪽에 문자 그대로 출력한다. 각 채널 잠금으로 일부 또는 전체 실패할 수 있다. 실제 결과의 screen/logged와 실패 이유를 확인한다. 명령 실행이나 잠금 해제 기능은 없다.',
           parameters: { type: 'object', properties: { text: { type: 'string', minLength: 1, maxLength: 200 } },
             required: ['text'], additionalProperties: false } }],
       },
@@ -125,12 +126,13 @@ export class LiveSession {
       if (this.state === 'connecting') this.startTimer = setTimeout(() => { void this.close(); }, 30000);
       return result;
     } catch (error) {
-      this.error = error instanceof OpenAI.APIError ? `openai_http_${error.status ?? 502}` : 'live_connection_failed';
+      const failure = classifyOpenAIError(error);
+      this.error = failure.code;
       this.update('error');
       // If attachment succeeded, close through the official Live command.
       if (this.socket?.readyState === WebSocket.OPEN) await this.close();
       else this.socket?.terminate();
-      throw Object.assign(new Error(this.error), { status: error.status || 502 });
+      throw Object.assign(new Error(failure.code), { status: failure.status });
     } finally {
       // Drop application references. JavaScript/OS memory cannot be securely zeroed here.
       apiKey = '';

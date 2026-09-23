@@ -22,7 +22,7 @@ const engineEnv = { ...process.env };
 delete engineEnv.OPENAI_API_KEY;
 const child = spawn(executable, [join(root, 'CapstoneDesign.uproject'), '/Game/LiveDemo/L_GPTLiveDemo',
   '-game', '-windowed', '-ResX=1100', '-ResY=700', '-unattended', '-nosplash', '-nosound', '-NoLoadingScreen',
-  '-GPTLivePort=3001', '-GPTLiveCapture', `-abslog=${logPath}`], { cwd: root, windowsHide: true, stdio: 'ignore', env: engineEnv });
+  '-GPTLivePort=3001', '-GPTLiveNoVoice', '-GPTLiveCapture', `-abslog=${logPath}`], { cwd: root, windowsHide: true, stdio: 'ignore', env: engineEnv });
 let exited = false;
 child.once('exit', () => { exited = true; });
 child.once('error', (error) => { console.error('Unreal launch failed:', error.code); exited = true; });

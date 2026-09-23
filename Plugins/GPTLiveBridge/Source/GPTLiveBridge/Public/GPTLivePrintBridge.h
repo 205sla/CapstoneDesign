@@ -5,6 +5,7 @@
 #include "GPTLivePrintBridge.generated.h"
 
 class IWebSocket;
+class UGPTLiveVoiceComponent;
 
 /** Place one in the test map. Only literal text is ever processed. */
 UCLASS(Blueprintable)
@@ -17,6 +18,16 @@ public:
 
     UPROPERTY(EditAnywhere, Category = "GPT Live", meta = (ClampMin = "1024", ClampMax = "65535"))
     int32 ServerPort = 3000;
+
+    UPROPERTY(VisibleAnywhere, Category = "GPT Live")
+    TObjectPtr<UGPTLiveVoiceComponent> Voice;
+
+    /** Local execution gates only. They never mute engine diagnostics or accept model commands. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GPT Live|Output Locks")
+    bool bScreenOutputLocked = false;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GPT Live|Output Locks")
+    bool bConsoleOutputLocked = false;
 
     virtual void Tick(float DeltaSeconds) override;
 
