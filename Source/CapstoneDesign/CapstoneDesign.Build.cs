@@ -7,7 +7,14 @@ public class CapstoneDesign : ModuleRules
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[]
         {
-            "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput"
+            "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
+
+            "HTTP",
+            "Json",
+            "JsonUtilities",
+            "AIModule",
+            "NavigationSystem",
+            "UMG"
         });
     }
 }
