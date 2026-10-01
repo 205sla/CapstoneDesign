@@ -7,6 +7,7 @@ import { classifyOpenAIError } from './openai-errors.mjs';
 
 const livePrompt = await readFile(new URL('../prompts/live.ko.txt', import.meta.url), 'utf8');
 const backendPrompt = await readFile(new URL('../prompts/backend.ko.txt', import.meta.url), 'utf8');
+const gamePrompt = await readFile(new URL('../prompts/game-live.ko.txt', import.meta.url), 'utf8');
 
 export function validateApiKey(value) {
   if (value === undefined || value === null || (typeof value === 'string' && !value.trim()))
@@ -17,6 +18,11 @@ export function validateApiKey(value) {
 }
 
 export function sessionConfig(env = process.env) {
+  if (env.COORDINATOR_MODE && env.COORDINATOR_MODE !== 'off') return {
+    model: env.LIVE_MODEL || 'gpt-live-1', instructions: gamePrompt, store: false,
+    client: { data_channel: { allowed_client_events: ['session.close'], allowed_server_events: 'all' } },
+    delegation: { type: 'client' },
+  };
   return {
     model: env.LIVE_MODEL || 'gpt-live-1',
     instructions: livePrompt,
@@ -39,10 +45,11 @@ export function sessionConfig(env = process.env) {
 }
 
 export class LiveSession {
-  constructor({ broker, onChange = () => {}, env = process.env,
+  constructor({ broker, onChange = () => {}, env = process.env, dialogueFactory = null,
     clientFactory = (options) => new OpenAI(options), socketFactory = (url, options) => new WebSocket(url, options) }) {
     // Keep only non-secret configuration. Never fall back to an environment API key.
-    Object.assign(this, { broker, onChange, env: { LIVE_MODEL: env.LIVE_MODEL, RESPONSES_MODEL: env.RESPONSES_MODEL }, clientFactory, socketFactory });
+    Object.assign(this, { broker, onChange, dialogueFactory, env: { LIVE_MODEL: env.LIVE_MODEL, RESPONSES_MODEL: env.RESPONSES_MODEL,
+      COORDINATOR_MODE: env.COORDINATOR_MODE }, clientFactory, socketFactory });
     this.state = 'idle';
     this.error = null;
     this.finalized = false;
@@ -66,6 +73,17 @@ export class LiveSession {
     this.socket.send(JSON.stringify(event));
   }
 
+  createExecutor() {
+    if (this.env.COORDINATOR_MODE && this.env.COORDINATOR_MODE !== 'off') {
+      if (!this.dialogueFactory) throw new Error('game_dialogue_not_configured');
+      return this.dialogueFactory({ send: (event) => this.send(event), onChange: this.onChange });
+    }
+    return new DelegationExecutor({ sessionId: this.id, broker: this.broker,
+      send: (event) => this.send(event), onError: (code) => { this.error = code; this.onChange(); },
+      onUsage: (id, usage) => { this.backendUsage.set(id, usage); },
+    });
+  }
+
   async create(sdp, apiKey) {
     apiKey = validateApiKey(apiKey);
     let client;
@@ -76,11 +94,7 @@ export class LiveSession {
       this.update('connecting');
       const result = await client.live.create({ session: sessionConfig(this.env), transport: { type: 'webrtc', sdp } });
       this.id = result.session.id;
-      this.executor = new DelegationExecutor({ sessionId: this.id, broker: this.broker,
-        send: (event) => this.send(event),
-        onError: (code) => { this.error = code; this.onChange(); },
-        onUsage: (id, usage) => { this.backendUsage.set(id, usage); },
-      });
+      this.executor = this.createExecutor();
       // Attach before returning the SDP answer so private tools have one owner from the start.
       this.socket = this.socketFactory(`wss://api.openai.com/v1/live/sessions/${encodeURIComponent(this.id)}/attach`, {
         headers: { Authorization: `Bearer ${apiKey}` }, handshakeTimeout: 15000,

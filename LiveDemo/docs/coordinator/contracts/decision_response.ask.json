@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "session_id": "session_sample",
+  "map_instance_id": "map_run_sample",
+  "request_id": "decision_sample",
+  "task_id": "task_sample",
+  "task_epoch": 1,
+  "observation_revision": 1,
+  "kind": "ask",
+  "question": "어느 발판인가요?"
+}

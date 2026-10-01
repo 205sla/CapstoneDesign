@@ -1,5 +1,7 @@
 # GPT-Live → Unreal 한국어 음성 출력 데모
 
+**2026-09-30:** [게임 조정기와 대화 연결](docs/coordinator/README.md)을 추가했다. 기본 `COORDINATOR_MODE=off`는 기존 출력 데모, `mock`은 조정기 모의 시연, `unreal`은 팀원 게임·모델 어댑터 연결 모드다. [팀원 안내](docs/coordinator/INTEGRATION.md)와 [이번 검증 범위](docs/coordinator/TEST_RESULTS.md)를 구분해서 참고한다. 설치 엔진은 현재 5.8.3이며 아래 5.8.2 표는 이전 검증 기록이다.
+
 **2026-09-21: 브라우저 없이 게임 안에서 쓰는 네이티브 UI·마이크·음성 재생을 추가했다. [엔진 안 실행 안내](NATIVE.md)와 [네이티브 검증 결과](NATIVE_TEST_RESULTS.md)를 먼저 참고한다.** 아래 WebRTC 안내는 남겨 둔 기존 브라우저 경로다. 두 경로를 동시에 음성 연결하지 않는다.
 
 **2026-09-22: 게임 내부에 화면/콘솔 독립 잠금 버튼을 추가했다. 사용자의 실제 마이크와 API로 정상 출력·잠금 실패·해제 후 새 요청을 확인했다. 채널별 성공/실패를 AI가 설명하며, 최신 검증 범위는 [네이티브 검증 결과](NATIVE_TEST_RESULTS.md)를 따른다.**

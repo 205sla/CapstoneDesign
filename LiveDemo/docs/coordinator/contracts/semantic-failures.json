@@ -1,0 +1,33 @@
+[
+  {
+    "name": "hidden_target",
+    "expected": "undisclosed_action_target",
+    "description": "known_objects에서 fixture_exit을 제거하고 행동 후보의 exit_id는 유지"
+  },
+  {
+    "name": "invented_arguments",
+    "expected": "action_not_available",
+    "description": "유효한 hold_plate args의 exit_id를 관측의 다른 ID로 교체"
+  },
+  {
+    "name": "arrival_only",
+    "expected": "hold_not_completed",
+    "event": {
+      "schema_version": 1,
+      "session_id": "session_sample",
+      "map_instance_id": "map_run_sample",
+      "task_id": "task_sample",
+      "task_epoch": 1,
+      "operation_id": "operation_sample",
+      "sequence": 4,
+      "status": "completed",
+      "phase": null,
+      "result": {
+        "confirmed": true,
+        "detail": "도착만 확인",
+        "arrived": true
+      },
+      "error": null
+    }
+  }
+]

@@ -6,8 +6,9 @@
 
 class IWebSocket;
 class UGPTLiveVoiceComponent;
+class UGPTLiveGameComponent;
 
-/** Place one in the test map. Only literal text is ever processed. */
+/** Local bridge; literal print demo and optional allowlisted game adapter share one connection. */
 UCLASS(Blueprintable)
 class GPTLIVEBRIDGE_API AGPTLivePrintBridge : public AActor
 {
@@ -21,6 +22,9 @@ public:
 
     UPROPERTY(VisibleAnywhere, Category = "GPT Live")
     TObjectPtr<UGPTLiveVoiceComponent> Voice;
+
+    /** Add a Blueprint subclass of GPTLiveGameComponent to this actor to supply game functions. */
+    void SendGameMessage(const FString& Message);
 
     /** Local execution gates only. They never mute engine diagnostics or accept model commands. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GPT Live|Output Locks")

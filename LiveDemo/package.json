@@ -11,7 +11,10 @@
     "test": "node --test test/*.test.mjs",
     "test:unreal": "node scripts/test-unreal.mjs",
     "test:locks": "node scripts/test-output-locks.mjs",
-    "test:browser": "node scripts/test-browser.mjs"
+    "test:browser": "node scripts/test-browser.mjs",
+    "test:coordinator-ui": "node scripts/test-coordinator-ui.mjs",
+    "demo:coordinator": "node scripts/demo-coordinator.mjs",
+    "contracts:export": "node scripts/export-coordinator-contracts.mjs"
   },
   "dependencies": {
     "express": "5.2.1",

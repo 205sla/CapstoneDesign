@@ -75,6 +75,7 @@ private:
 
     FString LiveState = TEXT("idle"), UnrealState = TEXT("disconnected"), Notice, Transcript, LastSpeaker, Recent;
     FString DeviceName;
+    FString GameStatus, GameDraft, GameDraftId;
     FString LocalFailure;
     int32 Port = 3000;
     double NextConnectAt = 0, LastAudioAt = 0;

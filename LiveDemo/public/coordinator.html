@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>협동 게임 조정기</title><link rel="stylesheet" href="/style.css"><script type="module" src="/coordinator.js"></script></head>
+<body><main><header><p class="eyebrow">CAPSTONE / COORDINATOR</p><h1>요청과 게임 상태 연결</h1>
+<p><a href="/">음성 연결·출력 데모</a> · 이 화면은 확정 텍스트로도 사용할 수 있습니다.</p></header>
+<section><h2>연결과 작업</h2><p id="mode">확인 중</p><p id="task-state" role="status"></p><p id="error" role="alert"></p>
+<form id="request-form"><label for="request">확정할 지시</label><textarea id="request" maxlength="4000" rows="3" required>내가 문을 통과할 때까지 파란 발판을 밟고 있어</textarea>
+<div class="actions"><button id="submit">지시 전달</button><button type="button" id="cancel" class="secondary">행동 취소</button><button type="button" id="restart" class="secondary">새 세션</button></div></form></section>
+<section><h2>음성 요청 확인</h2><p>음성 위임 후 표시된 문장을 확인하세요. 말을 고치면 이전 후보는 무효가 됩니다.</p>
+<p id="draft">확정할 음성 요청 없음</p><button id="confirm" disabled>요청 확정</button><p id="delivery" class="muted"></p></section>
+<section id="mock-controls" hidden><h2>모의 실행 이벤트</h2><p>아래 버튼은 실제 게임 결과가 아닌 테스트용 이벤트를 만듭니다.</p>
+<div class="actions"><button data-phase="moving">이동 중</button><button data-phase="holding">발판 접촉·유지</button><button data-phase="waiting_for_player">통과 대기·유지</button><button data-phase="player_passed">플레이어 통과</button><button data-phase="failed">실패</button></div></section>
+<section><h2>진행 기록</h2><pre id="events"></pre><details><summary>현재 입력·결과 추적 ID</summary><pre id="details"></pre></details></section>
+</main></body></html>

@@ -177,6 +177,17 @@ void UGPTLiveVoiceComponent::BuildPanel()
                 + SScrollBox::Slot()
                 [ SNew(STextBlock).Font(BodyFont).Text_Lambda([this] { return FText::FromString(Transcript); }).AutoWrapText(true) ] ] ]
         + SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 4)
+        [ SNew(STextBlock).Font(BodyFont).Text_Lambda([this] { return FText::FromString(GameStatus + TEXT("\n") + GameDraft); }).AutoWrapText(true) ]
+        + SVerticalBox::Slot().AutoHeight()
+        [ SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 5, 0)
+            [ SNew(SButton).TextStyle(&ButtonText).Text(Text(TEXT("게임 요청 확정")))
+                .IsEnabled_Lambda([this] { return !GameDraftId.IsEmpty() && Control && Control->IsConnected(); })
+                .OnClicked_Lambda([this] { auto R = Command(TEXT("task.confirm")); R->SetStringField(TEXT("draft_id"), GameDraftId); Send(R); GameDraftId.Empty(); return FReply::Handled(); }) ]
+            + SHorizontalBox::Slot().FillWidth(1)
+            [ SNew(SButton).TextStyle(&ButtonText).Text(Text(TEXT("게임 행동 취소")))
+                .OnClicked_Lambda([this] { SendCommand(TEXT("task.cancel")); return FReply::Handled(); }) ] ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 4)
         [ SNew(STextBlock).Font(BodyFont).Text(Text(TEXT("API 없이 문자 출력 테스트"))) ]
         + SVerticalBox::Slot().AutoHeight()
         [ SNew(SHorizontalBox)
@@ -440,6 +451,21 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
     if (Type == TEXT("status"))
     {
         UnrealState = StringField(Object, TEXT("unreal"));
+        const TSharedPtr<FJsonObject>* Game = nullptr;
+        GameStatus.Empty(); GameDraft.Empty(); GameDraftId.Empty();
+        if (Object->TryGetObjectField(TEXT("game"), Game) && StringField(*Game, TEXT("mode")) != TEXT("off"))
+        {
+            GameStatus = TEXT("게임 조정기: ") + StringField(*Game, TEXT("mode"));
+            const TSharedPtr<FJsonObject>* State = nullptr;
+            const TSharedPtr<FJsonObject>* Task = nullptr;
+            if ((*Game)->TryGetObjectField(TEXT("state"), State) && (*State)->TryGetObjectField(TEXT("task"), Task))
+                GameStatus += TEXT(" | ") + StringField(*Task, TEXT("state")) + TEXT(" ") + StringField(*Task, TEXT("phase")) +
+                    TEXT(" ") + StringField(*Task, TEXT("question")) + TEXT(" ") + StringField(*Task, TEXT("error"));
+            const TSharedPtr<FJsonObject>* Dialogue = nullptr;
+            const TSharedPtr<FJsonObject>* Draft = nullptr;
+            if ((*Game)->TryGetObjectField(TEXT("dialogue"), Dialogue) && (*Dialogue)->TryGetObjectField(TEXT("draft"), Draft))
+            { GameDraft = TEXT("확인할 요청: ") + StringField(*Draft, TEXT("text")); GameDraftId = StringField(*Draft, TEXT("draft_id")); }
+        }
         const TSharedPtr<FJsonObject>* Live = nullptr;
         if (Object->TryGetObjectField(TEXT("live"), Live))
         {

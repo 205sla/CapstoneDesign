@@ -3,7 +3,7 @@ import { validateApiKey } from './live-session.mjs';
 
 // A deliberately small local protocol. Clients cannot inject Responses events,
 // tool outputs, console commands, or arbitrary Live commands through this socket.
-export function attachNativeController(ws, { broker, snapshot, publish, getLive, setLive, sessionFactory, env }) {
+export function attachNativeController(ws, { broker, snapshot, publish, getLive, setLive, sessionFactory, env, game }) {
   let ownedSession = null;
   let disposed = false;
   const send = (event) => {
@@ -24,7 +24,8 @@ export function attachNativeController(ws, { broker, snapshot, publish, getLive,
           try { key = validateApiKey(request.api_key); } finally { delete request.api_key; }
           const current = getLive();
           if (current && ['connecting', 'connected', 'closing'].includes(current.state)) throw new Error('session_already_active');
-          ownedSession = sessionFactory({ broker, onChange: publish, onEvent: send, env });
+          ownedSession = sessionFactory({ broker, onChange: publish, onEvent: send, env,
+            dialogueFactory: (options) => game.createDialogue(options) });
           const session = ownedSession;
           setLive(session);
           try {
@@ -40,6 +41,9 @@ export function attachNativeController(ws, { broker, snapshot, publish, getLive,
           break;
         case 'voice.mute': ownedSession?.setMuted(request.muted); break;
         case 'audio.input': ownedSession?.appendAudio(request.audio); break;
+        case 'task.submit': send({ type: 'task.received', task: game.submit(request.request) }); break;
+        case 'task.confirm': send({ type: 'task.received', task: game.confirm(request) }); break;
+        case 'task.cancel': game.cancel(); break;
         case 'test.print': {
           const result = await broker.execute({ name: 'print_to_screen', arguments: JSON.stringify({ text: request.text }),
             jobId: request.job_id, source: 'native_manual' });

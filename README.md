@@ -1,10 +1,14 @@
 # CapstoneDesign
 
-환경 조건에 따른 재질 상태 변화를 구현할 Unreal Engine 캡스톤 프로젝트.
+사람과 AI 동료가 음성으로 협력하는 퍼즐 게임의 Unreal 구현 저장소. 초기 재질 변화 주제의 기본 프로젝트에서 이어서 개발한다.
+
+학기 전체의 현재 기준·결정·연구 자료·과제는 [프로젝트 지식 관리](../게임캡스톤디자인/지식관리/README.md)에서 찾는다. 기획·발표·진행 기록은 기존 문서 폴더에, 실행 방법·계약·코드는 이 저장소에 유지한다.
+
+**2026-09-30:** 요청·양쪽 발화·최신 관측을 행동 AI 입력으로 조립하는 조정기, 공통 계약, 모의 왕복 검증, 팀원 모듈용 어댑터를 추가했다. [실행·구조 안내](LiveDemo/docs/coordinator/README.md), [팀원 연결 위치](LiveDemo/docs/coordinator/INTEGRATION.md), [검증 결과](LiveDemo/docs/coordinator/TEST_RESULTS.md)를 참고한다. 실제 팀원 퍼즐·행동 모델은 아직 연결되지 않았다.
 
 ## 개발 환경
 
-- 엔진: **Unreal Engine 5.8.2** (EngineAssociation: `5.8`)
+- 엔진 계열: **Unreal Engine 5.8**. 기존 검증은 5.8.2, 2026-09-30 설치 엔진과 이번 빌드는 **5.8.3** (EngineAssociation: `5.8`). 팀의 통일 버전은 별도 확인한다.
 - 프로젝트: Games / Blank 기반 C++, Windows 데스크톱
 - 그래픽: DirectX 12, Shader Model 6, Lumen, Virtual Shadow Maps
 - 시작 레벨: `Content/Maps/L_Main.umap` — 엔진의 기본 낮 장면에서 생성
@@ -20,7 +24,7 @@
 
 **현재는 웹페이지를 열지 않고 Unreal 게임 안에서 키 입력·음성 연결·마이크·AI 음성 재생·자막·수동 출력을 사용할 수 있다.** [네이티브 실행 안내](LiveDemo/NATIVE.md)를 참고한다. Node 중계 서버는 필요한 경우 엔진에서 숨김 실행한다. [이번 실제/모의 검증 결과](LiveDemo/NATIVE_TEST_RESULTS.md)도 별도로 기록했다.
 
-실행·PIE 배치·API 키 설정은 [데모 README](LiveDemo/README.md), 검증 범위는 [테스트 결과](LiveDemo/TEST_RESULTS.md), 발표 순서는 [1분 시연](LiveDemo/DEMO.md)을 참고한다. 실제 Unreal 문자 출력과 Live API 연결·정상 종료는 검증했으며, 물리 마이크를 통한 한국어 음성 대화 전체는 아직 미검증이다.
+실행·PIE 배치·API 키 설정은 [데모 README](LiveDemo/README.md), 검증 범위는 [테스트 결과](LiveDemo/TEST_RESULTS.md), 발표 순서는 [1분 시연](LiveDemo/DEMO.md)을 참고한다. 기존 출력 데모는 [9/22 네이티브 검증 기록](LiveDemo/NATIVE_TEST_RESULTS.md)에 사람 마이크·실제 API·실행 결과와 사용자 청취 확인이 있다. 9/30 새 게임 모드의 실제 퍼즐·행동 모델·음성 종단 통합은 아직 미검증이며, 두 검증 범위를 구분한다.
 
 ## GitHub 저장소와 대용량 파일
 
@@ -54,7 +58,7 @@ git lfs install --local
 git lfs pull
 ```
 
-이후 `.uproject`를 우클릭해 Visual Studio 프로젝트 파일을 생성하고 에디터를 연다. 팀원도 UE 5.8.2를 사용한다.
+이후 `.uproject`를 우클릭해 Visual Studio 프로젝트 파일을 생성하고 에디터를 연다. 기존 팀 안내는 UE 5.8.2이며 현재 로컬 설치는 5.8.3이다. 팀원과 통일 버전을 확인한다.
 
 `Binaries`, `Intermediate`, `Saved`, `DerivedDataCache`는 플러그인 내부를 포함해 `.gitignore`로 제외한다. IDE 캐시·자동 생성 프로젝트 파일·디버그 산출물·로컬 인증 파일도 제외한다. 패키징 결과는 `BuildOutput`, `Packaged`, `StagedBuilds` 중 한 폴더에 저장한다.
 

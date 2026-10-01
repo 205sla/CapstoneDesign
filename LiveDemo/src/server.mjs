@@ -7,11 +7,13 @@ import { PrintBroker } from './print-broker.mjs';
 import { LiveSession, validateApiKey } from './live-session.mjs';
 import { NativeLiveSession } from './native-live-session.mjs';
 import { attachNativeController } from './native-controller.mjs';
+import { CoordinatorRuntime } from './coordinator/runtime.mjs';
 
 export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.env,
+  actionModel = null,
   sessionFactory = (options) => new LiveSession(options),
   nativeSessionFactory = (options) => new NativeLiveSession(options) } = {}) {
-  const configuration = { LIVE_MODEL: env.LIVE_MODEL, RESPONSES_MODEL: env.RESPONSES_MODEL };
+  const configuration = { LIVE_MODEL: env.LIVE_MODEL, RESPONSES_MODEL: env.RESPONSES_MODEL, COORDINATOR_MODE: env.COORDINATOR_MODE };
   const app = express();
   const server = createServer(app);
   const broker = new PrintBroker({ timeoutMs });
@@ -19,12 +21,13 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
   const observers = new Set();
   const nativeClients = new Map();
   let live = null;
+  let game;
   let actualPort = port;
   const allowedHosts = () => new Set([`localhost:${actualPort}`, `127.0.0.1:${actualPort}`]);
   const allowedOrigins = () => new Set([`http://localhost:${actualPort}`, `http://127.0.0.1:${actualPort}`]);
   const snapshot = () => ({ unreal: broker.connected ? 'connected' : 'disconnected',
     key_mode: 'per_session_input', native_protocol: 1, native_clients: nativeClients.size,
-    live: live?.snapshot() ?? { state: 'idle' }, recent: broker.recent });
+    live: live?.snapshot() ?? { state: 'idle' }, recent: broker.recent, game: game?.snapshot() ?? null });
   const publish = () => {
     const state = snapshot();
     const data = `data: ${JSON.stringify(state)}\n\n`;
@@ -32,6 +35,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
     for (const send of nativeClients.values()) send({ type: 'status', protocol: 1, ...state });
   };
   broker.on('change', publish);
+  game = new CoordinatorRuntime({ env, actionModel, onChange: publish });
 
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -48,6 +52,15 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
   });
   app.use(express.json({ limit: '64kb', strict: true }));
   app.get('/api/status', (_req, res) => res.json(snapshot()));
+  app.get('/api/game/status', (_req, res) => res.json(game.snapshot()));
+  for (const [path, handler] of [
+    ['request', (body) => game.submit(body)], ['cancel', () => game.cancel()],
+    ['confirm', (body) => game.confirm(body)], ['restart', () => game.restart()],
+    ['mock-event', (body) => game.advance(body.phase)],
+  ]) app.post(`/api/game/${path}`, (req, res) => {
+    try { res.status(202).json(handler(req.body)); }
+    catch (error) { res.status(400).json({ error: error.code || 'invalid_game_request' }); }
+  });
   app.get('/api/events', (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Connection', 'keep-alive');
@@ -72,7 +85,8 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
     }
     if (typeof req.body?.sdp !== 'string' || !req.body.sdp.trim()) return res.status(400).json({ error: 'missing_sdp' });
     if (live && ['connecting', 'connected', 'closing'].includes(live.state)) return res.status(409).json({ error: 'session_already_active' });
-    const session = sessionFactory({ broker, onChange: publish, env: configuration });
+    const session = sessionFactory({ broker, onChange: publish, env: configuration,
+      dialogueFactory: (options) => game.createDialogue(options) });
     live = session;
     try {
       session.creation = session.create(req.body.sdp, apiKey);
@@ -110,7 +124,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
       ws.alive = true;
       ws.on('pong', () => { ws.alive = true; });
       if (native) {
-        const send = attachNativeController(ws, { broker, snapshot, publish, env: configuration,
+        const send = attachNativeController(ws, { broker, snapshot, publish, env: configuration, game,
           getLive: () => live, setLive: (session) => { live = session; }, sessionFactory: nativeSessionFactory });
         nativeClients.set(ws, send);
         ws.once('close', () => { nativeClients.delete(ws); publish(); });
@@ -124,6 +138,10 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
         let hello;
         try { hello = JSON.parse(data.toString()); } catch { ws.close(1008); return; }
         if (hello.type !== 'hello' || hello.protocol !== 1 || !broker.attach(ws)) ws.close(1008, 'invalid hello');
+        else {
+          try { game.attachUnreal(ws, hello); }
+          catch { ws.close(1013, 'game session cannot start'); }
+        }
       });
     });
   });
@@ -137,7 +155,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
   }, 10000);
   heartbeat.unref();
 
-  return { server, broker, snapshot,
+  return { server, broker, game, snapshot,
     async listen() {
       await new Promise((done, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', done); });
       actualPort = server.address().port;
@@ -148,6 +166,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
       if (live instanceof NativeLiveSession) await live.close();
       await live?.creation?.catch(() => {});
       await live?.close();
+      game.close();
       broker.close();
       for (const res of observers) res.end();
       for (const ws of wss.clients) ws.terminate();

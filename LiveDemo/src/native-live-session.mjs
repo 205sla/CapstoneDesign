@@ -1,6 +1,5 @@
 import WebSocket from 'ws';
 import { LiveSession, sessionConfig, validateApiKey } from './live-session.mjs';
-import { DelegationExecutor } from './delegation.mjs';
 
 // GPT-Live primary WebSocket, NOT the Realtime API and NOT a WebRTC sideband.
 export function nativeSessionConfig(env) {
@@ -51,11 +50,8 @@ export class NativeLiveSession extends LiveSession {
           if (event.type === 'session.started' && this.state === 'connecting') {
             this.id = event.session?.id;
             if (typeof this.id !== 'string') { reject(new Error('invalid_session_started')); return; }
-            this.executor = new DelegationExecutor({ sessionId: this.id, broker: this.broker,
-              send: (command) => this.send(command),
-              onError: (code) => { this.error = code; this.onChange(); },
-              onUsage: (id, usage) => this.backendUsage.set(id, usage),
-            });
+            try { this.executor = this.createExecutor(); }
+            catch (error) { reject(error); return; }
             this.markStarted();
             resolve(this.snapshot());
           } else if (event.type === 'session.output_audio.delta' && this.state === 'connected') {

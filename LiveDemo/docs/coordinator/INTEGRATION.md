@@ -1,0 +1,115 @@
+# 팀원 연결 안내 — 2026-09-30 초안
+
+현재 확정된 팀 역할을 유지한다. 아래 함수/JSON/행동 이름은 구현한 임시 경계다. 경민의 `LV_Kyungmin`, 준영의 RedCube 이동/API는 회의록에만 있으며 이 체크아웃에서는 찾지 못했다. 사용자도 현재 연결 정보를 갖고 있지 않아, 연결부 교체가 쉽도록 작성했다. **모의 통과를 팀원 게임·모델 연결 성공으로 취급하지 않는다.**
+
+## 바뀌는 것별 수정 위치
+
+| 이후 변경 | 주 수정 위치 | 조정기 핵심 |
+|---|---|---|
+| 맵·색·액터 이름/배치 | 게임 필터의 공개 객체/후보, 실행기 객체 ID 매핑 | 수정 불필요 |
+| 모델 주소 | `ACTION_MODEL_URL` | 수정 불필요 |
+| API 응답 모양/모델 종류 | `HttpActionModel` 대신 `decide` 어댑터 주입 | 수정 불필요 |
+| 관측의 Blueprint 필드명 | `BuildGameObservation`에서 공통 계약으로 변환 | 수정 불필요 |
+| 기존 행동 enum 표현 | `mapKyungminState` 또는 Unreal 경계 매핑 | 수정 불필요 |
+| 지원 행동 추가 | contracts의 행동 스키마 + 관측 후보 + 실행 allowlist/실제 매핑 + 샘플/테스트 | 수명 정책이 같으면 수정 불필요 |
+| 음성 확정 UX | `GameDialogueAdapter` 및 UI | 수정 불필요 |
+| 다단계 계획/동시 실행 | 후속 범위. 수명 정책까지 설계해야 함 | 별도 설계 필요 |
+
+## 영호의 공통 코드 호출 경계
+
+```js
+new Coordinator({
+  context: { session_id, map_instance_id, observer_id }, config,
+  observationProvider: {
+    getObservation: async (context, { signal }) => observation,
+    subscribe: (onWorldEvent) => unsubscribe, // 선택. 현재는 단절/맵 변경 무효화
+  },
+  actionModel: {
+    // 실제 원격 취소 확인을 구현했을 때만 'acknowledged'. HTTP abort만으로 선언 금지.
+    cancellation: 'local_only',
+    decide: async (decisionInput, { signal }) => decisionResponse,
+  },
+  actionExecutor: {
+    execute: async (command, { signal }) => { /* 전송; 성공/완료의 뜻이 아님 */ },
+    cancel: async (operationIdentity, { signal }) => { /* 취소 전송 */ },
+    subscribe: (onExecutionEvent) => unsubscribe,
+  },
+});
+```
+
+`runtime.mjs`가 실제 서버의 조립 위치다. 모듈 직접 통합은 위 함수를 주입한다. 별도 서비스를 만들 필요 없다. 같은 Unreal 소켓을 쓰더라도 `observationProvider`와 `actionExecutor`는 서로 다른 역할 객체다. 테스트는 이 경계만 바꿔 다른 ID·모델로 동작시킨다.
+
+## 방경민 — 관측 함수와 게임 이벤트
+
+1. 기존 퍼즐의 GPTLivePrintBridge Actor에 **UGPTLiveGameComponent의 Blueprint/C++ 서브클래스**를 추가한다. `bEnabled=true`, 고유 ObserverId를 설정한다. 기본 출력 데모 레벨에는 이 컴포넌트를 임의로 추가하지 않았다.
+2. `BuildGameObservation(ContextJson)`을 구현한다. Context에는 Node 발급 session_id, 컴포넌트 BeginPlay 발급 map_instance_id, observer_id, schema_version이 있다. [정상 관측 예제](contracts/observation.valid.json)의 형식을 만들어 반환한다. 미구현 시 `observation_not_implemented`로 실패하며 빈 관측으로 실행하지 않는다.
+3. 현재 게임 스레드에서 빠르게 관측 가능한 상태만 수집한다. 대화는 넣지 않는다. 관측 호출 자체에서 NavMesh 검색/네트워크/모델 응답을 동기 대기하지 않는다.
+4. 위치·장애물·발판 점유·문 열림·플레이어 통과 등 판단에 필요한 공개 사실을 state와 후보에 넣는다. 숨은 문/발판/목표는 known_objects뿐 아니라 candidate/depends_on/exit_id에서도 제외한다. 모름은 `null` 또는 명시적 `unknown`으로 표현하고 false로 꾸미지 않는다.
+5. `observation_revision`은 같은 인스턴스에서 단조 증가, `observed_at`은 조회 시점 UTC ISO8601이다. 이전 관측 캐시를 현재 시각만 바꿔 최신이라고 보내지 않는다. 실행 전제나 길이 바뀌면 후보 guard_token도 바꾼다.
+6. 선택형 변화 알림은 공유 소켓에 `{type:'game.observation.changed', schema_version:1, session_id, map_instance_id, observation_revision}`를 보낸다. C++에서는 소유 Bridge의 `SendGameMessage()`를 사용한다. 현재 조정기는 이 이벤트를 매 프레임 추론 트리거로 사용하지 않는다. 새 맵은 새 hello/인스턴스로 연결한다. 범용 조건부 예약은 후속 범위다.
+
+**좌표·객체 기준:** 예제는 Unreal 월드 좌표/cm/왼손 좌표계/X 전방/Y 오른쪽/Z 위/원점 [0,0,0]이다. 실제 맵 원점과 rebasing 여부를 반영해야 한다. 그리드면 셀 단위, cell_size, 원점, 축, 층 z 의미를 함께 합의한다. 서로 다른 표현을 같은 revision/좌표계로 보내지 않는다. 객체 ID는 표시명·색·매번 변하는 런타임 Actor 이름 대신 맵 정의의 고유 태그나 명시적 ID 표를 사용한다. 위치/표시색 변경에도 ID가 유지되고 같은 ID가 두 액터를 가리키지 않아야 한다. 새 플레이 인스턴스는 map_instance_id로 구분한다.
+
+`execution_idle`은 새 실행을 받아도 되는 실제 엔진 상태다. 기존 BeginPlay MoveTo, 이전 소켓의 미확인 동작까지 포함한다. 컴포넌트도 자기 장부에 미종결 실행이 있으면 이 필드를 false로 덮어쓴다. 기존 자동 이동과 새 실행기가 동시에 캐릭터를 조종하지 않게 연결해야 한다.
+
+경민이 제공/합의할 것: 퍼즐 브랜치·커밋·레벨 경로, AI/플레이어/발판/문 ID 표, 좌표계, 공개 범위, 관측 샘플(이동 전/유지/통과), revision/guard 갱신 조건, 통과를 판정하는 실제 이벤트.
+
+## 서준영 — 모델 입출력
+
+기본 `HttpActionModel`은 **확인된 정확한 endpoint**에 decision_input JSON을 POST하고 decision_response JSON을 받는다. `/v1/chat/completions`, `/responses`, 임의 모델명/포트를 추측하지 않는다. URL에는 인증정보/쿼리를 넣지 않으며 redirect를 따르지 않는다. 프로젝트 키 처리 원칙상 인증이 필요하면 명시적으로 주입한 클라이언트/헤더 어댑터에서 관리한다.
+
+```powershell
+$env:COORDINATOR_MODE = 'unreal'
+# ACTION_MODEL_URL에는 실제 받은 주소를 설정한다.
+npm start
+```
+
+모델 API가 이미 다른 형태면 **새 어댑터의 decide(input,{signal})만 구현**한다. 실제 API 프롬프트에 `input.user_request`, `input.dialogue`, `input.memory`, `input.observation`, `input.current_execution`, `input.recent_results`를 함께 넣고 반환을 공통 응답으로 변환한다. 모델에 관측 ID만 주고 본문을 빠뜨리지 않는다. 요청/응답 ID는 앱이 발급한 것을 wrapper에서 검증하고 복사하며, 다른 호출의 결과를 현재 요청 ID로 재포장하지 않는다.
+
+선택형 `ResponsesActionModel({client,model})`도 있다. SDK의 standalone `client.responses.create`를 사용한다. 이 어댑터는 행동 모델 자리 하나이며 Live의 managed Responses 백엔드는 켜지 않는다. client와 model은 호출자가 명시적으로 주입한다. 현재 코드가 사용자 키나 모델명을 자동 탐색하지 않는다. 실제 이 어댑터의 API 호출은 이번 작업에서 검증하지 않았다.
+
+모델 취소 확인 지원 여부, 서버의 timeout/연결 종료 후 계산 정책을 알려 달라. 단순 fetch abort를 원격 계산 종료로 볼 수 없어 현재 HTTP 어댑터는 그 상태에서 후속 판단을 보류한다. 자동 재시도는 없다.
+
+## 서준영 — 실제 이동·상호작용
+
+- `CanExecuteGameAction(CommandJson)`: **기본 false**. candidate_id/guard_token/target_id/arguments를 현재 관측과 ID→액터 매핑으로 다시 검사한다. 객체 생존·접근·발판/문 조건과 담당 실행기의 idle까지 게임 스레드에서 확인한다. 이 검사 직후 `ExecuteGameAction`이 같은 스레드에서 호출된다.
+- `ExecuteGameAction(OperationId,CommandJson)`: 허용된 move_to/hold_plate/wait만 기존 AIController/MoveTo/유지 로직으로 연결한다. 코드 문자열/콘솔 명령/임의 UFunction 호출로 일반화하지 않는다.
+- `ReportGameAction(OperationId,Status,Phase,ResultJson,ErrorCode)`: 실제 엔진 이벤트를 보고한다. 컴포넌트가 저장한 session/map/task/epoch/operation과 증가 sequence를 붙인다. 모델의 “성공” 문장을 result로 사용하지 않는다.
+- `CancelGameAction(OperationId)`: MoveTo·유지 작업을 실제로 정지/해제하고 나서 cancelled + confirmed=true를 보고한다. 취소 수신만으로 완료 이벤트를 만들지 않는다. EndPlay도 미종결 작업에 취소를 요청한다.
+
+동일 operation_id는 다시 실행하지 않는다. 컴포넌트의 인스턴스당 장부 상한은 2,000이다. 상한/중복/잘못된 envelope는 거부하며, 애플리케이션에서 접수를 확인할 수 없으면 unknown이 된다. 임의 재발급·재실행하지 않는다.
+
+### 기존 enum을 바꾸지 않는 매핑
+
+| 기존 값 | 공통 status/phase | 필요한 실제 증거 |
+|---|---|---|
+| Idle | 실행 중 작업 없는 상태. 완료로 변환하지 않음 | idle 여부 |
+| MovingToPlate | running / moving | 이동 시작/진행 |
+| HoldingPlate | running / holding | `plate_held=true`, 실제 접촉 |
+| WaitingForPlayer | running / waiting_for_player | `plate_held=true`, 발판 계속 유지 |
+| Completed | completed / null | hold 작업이면 `player_passed=true`, `held_until_passage=true` |
+| Failed | failed / null | `confirmed=true`, 실제 실패 사유 |
+
+accepted는 공통 실행 수신 단계다. 기존 enum에 추가하도록 강제하지 않는다. cancelled와 unknown도 기존 enum을 임의로 바꾼 값이 아니라 **경계에서 협의할 실행 수명 초안**이다. unknown은 앱의 미확인 상태이므로 엔진 status 목록에는 없다. 실패/취소/부분 실행의 실제 의미는 세 사람이 확인해야 한다.
+
+### 공유 소켓 envelope
+
+기존 hello의 protocol:1과 print/result 메시지는 그대로다. 게임 컴포넌트가 활성화되면 hello에 `game:{schema_version:1,map_instance_id,observer_id}`가 붙는다.
+
+| Node → Unreal | Unreal → Node |
+|---|---|
+| `{type:'game.observation.request',request_id,context}` | `{type:'game.observation',request_id,observation}` 또는 error |
+| `{type:'game.action.execute',command}` | `{type:'game.execution.event',event}` (accepted 후 running/terminal) |
+| `{type:'game.action.cancel',command:{schema_version,session_id,map_instance_id,task_id,task_epoch,operation_id}}` | 같은 operation의 cancelled 또는 실제 실패/완료 |
+
+## 합의가 필요한 항목과 통합 시연
+
+공통으로 계약 필드/행동 이름, 확인 질문과 수정 UX, 관측/실행 한도·timeout, 결과 미확인 재조회 방식, 취소 확정 근거, 출력 잠금과 게임 행동 간 관계를 합의해야 한다. 임의 지연 목표를 정하지 않았다. 게임 모드에서 print 도구를 행동 모델에 추가하지 않았고 수동 출력 회귀 경로만 유지한다.
+
+1. 실제 모듈로 개발 화면의 확정 텍스트 “내가 문을 통과할 때까지 파란 발판을 밟고 있어”를 입력한다. 실제 맵의 이름/ID/규칙에 맞게 문장을 바꾼다.
+2. 동일 request_id에 대해 조정기의 decision_input 로그와 모델 서버 수신 로그를 함께 확보한다. session/map/task/epoch/revision도 확인한다.
+3. 동일 operation_id로 엔진 접수 → MoveTo 진행 → 실제 발판 접촉·유지 → 플레이어 통과 → 완료를 남긴다. 시작/도착/완료 시각을 분리한다.
+4. 최신 관측 실패, 모호한 대상, 모델 응답 오류, 취소, 느린 이전 응답, 연결 단절을 각각 확인한다.
+5. 실제 Live 세션·마이크로 같은 흐름을 시험한다. Unreal 패널의 음성 후보 확인, 이동/판단 중 질문과 답변, actual output PCM과 사람의 청취, 취소/끼어들기를 별도 확인한다. API 문맥 접수, 음성 데이터 수신, 실제 스피커 재생을 서로 대체하지 않는다.
+
+전체 payload 로그가 필요하면 Coordinator의 `decision_input`, `decision_response`, `execution_command`, `execution_result` 이벤트에 로컬 기록기를 연결한다(`scripts/demo-coordinator.mjs` 예제). 실험 문장/게임 상태만 저장하고 자격증명·원본 마이크를 함께 저장하지 않는다. 현재 서버가 자동으로 대화를 장기 보관하지는 않는다.

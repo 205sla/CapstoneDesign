@@ -1,5 +1,6 @@
 #include "GPTLivePrintBridge.h"
 #include "GPTLiveVoiceComponent.h"
+#include "GPTLiveGameComponent.h"
 
 #include "Async/Async.h"
 #include "Dom/JsonObject.h"
@@ -117,7 +118,7 @@ void AGPTLivePrintBridge::Connect()
     Headers.Add(TEXT("X-GPTLive-Bridge"), TEXT("1"));
     Socket = FWebSocketsModule::Get().CreateWebSocket(
         FString::Printf(TEXT("ws://127.0.0.1:%d/unreal"), ServerPort), FString(), Headers);
-    Socket->SetTextMessageMemoryLimit(16384);
+    Socket->SetTextMessageMemoryLimit(131072);
     const TWeakObjectPtr<AGPTLivePrintBridge> WeakThis(this);
     const TWeakPtr<IWebSocket> WeakSocket(Socket);
     Socket->OnConnected().AddWeakLambda(this, [this, WeakSocket]()
@@ -126,6 +127,8 @@ void AGPTLivePrintBridge::Connect()
         Hello->SetStringField(TEXT("type"), TEXT("hello"));
         Hello->SetNumberField(TEXT("protocol"), 1);
         Hello->SetStringField(TEXT("engine"), TEXT("Unreal"));
+        if (const auto* Game = FindComponentByClass<UGPTLiveGameComponent>())
+            if (const auto GameHello = Game->Hello()) Hello->SetObjectField(TEXT("game"), GameHello);
         SendJson(WeakSocket.Pin(), Hello);
         UE_LOG(LogGPTLiveBridge, Display, TEXT("Local bridge connected (port %d)"), ServerPort);
     });
@@ -156,7 +159,13 @@ void AGPTLivePrintBridge::HandleMessage(const FString& Message, TWeakPtr<IWebSoc
     TSharedPtr<FJsonObject> Request;
     if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Message), Request) || !Request.IsValid()) return;
     FString Type, JobId, Text;
-    if (!Request->TryGetStringField(TEXT("type"), Type) || Type != TEXT("print")) return;
+    if (!Request->TryGetStringField(TEXT("type"), Type)) return;
+    if (Type.StartsWith(TEXT("game.")))
+    {
+        if (auto* Game = FindComponentByClass<UGPTLiveGameComponent>()) Game->HandleMessage(Request);
+        return;
+    }
+    if (Type != TEXT("print")) return;
     if (!Request->TryGetStringField(TEXT("job_id"), JobId) || !ValidId(JobId)) return;
 
     auto Result = MakeShared<FJsonObject>();
@@ -243,6 +252,12 @@ void AGPTLivePrintBridge::Tick(float DeltaSeconds)
             FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("GPTLiveDemo") /
                 (TEXT("cleared-") + LastCaptureJobId + TEXT(".png")), true, false);
     }
+}
+
+void AGPTLivePrintBridge::SendGameMessage(const FString& Message)
+{
+    check(IsInGameThread());
+    if (Message.Len() <= 65536 && Socket.IsValid() && Socket->IsConnected()) Socket->Send(Message);
 }
 
 void AGPTLivePrintBridge::ResetSocket()
