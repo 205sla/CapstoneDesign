@@ -30,6 +30,8 @@ void UGPTLiveGameComponent::BeginPlay()
 
 FString UGPTLiveGameComponent::BuildGameObservation_Implementation(const FString& ContextJson) { return FString(); }
 bool UGPTLiveGameComponent::CanExecuteGameAction_Implementation(const FString& CommandJson) { return false; }
+void UGPTLiveGameComponent::ExecuteGameAction_Implementation(const FString& OperationId, const FString& CommandJson) {}
+void UGPTLiveGameComponent::CancelGameAction_Implementation(const FString& OperationId) {}
 
 TSharedPtr<FJsonObject> UGPTLiveGameComponent::Hello() const
 {

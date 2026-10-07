@@ -123,7 +123,7 @@ void UInitialLevelStateExporterSubsystem::OnWorldBeginPlay(UWorld& InWorld)
     ExportInitialState(InWorld);
 }
 
-void UInitialLevelStateExporterSubsystem::ExportInitialState(UWorld& World) const
+void UInitialLevelStateExporterSubsystem::ExportInitialState(UWorld& World)
 {
     using namespace InitialLevelStateExporter;
 
@@ -296,6 +296,7 @@ void UInitialLevelStateExporterSubsystem::ExportInitialState(UWorld& World) cons
         return;
     }
 
+    InitialStateJson = JsonText;
     const FString OutputDirectory = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("AI"));
     IFileManager::Get().MakeDirectory(*OutputDirectory, true);
     const FString OutputPath = FPaths::Combine(OutputDirectory, TEXT("InitialGameState.json"));

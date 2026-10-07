@@ -36,6 +36,28 @@ const resultSchema = object({ confirmed: { const: true }, detail: str(400),
 const operationSummary = object({ operation_id: id, task_id: id, task_epoch: integer(1),
   status: str(40), action: actionSchema, result: nullable(resultSchema) });
 
+// Kyungmin's exporter v2 is a static prior, NOT a v1 runtime observation.
+// Preserve its authored IDs, graph edges, and XYZ objects without inventing live state.
+const sceneId = str(200);
+const sceneVector = object({ x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' } });
+const sceneEntity = object({ id: sceneId,
+  role: enumeration('player', 'agent', 'pressure_plate', 'door', 'obstacle', 'goal', 'interactable'),
+  position: sceneVector,
+  rotation: object({ pitch: { type: 'number' }, yaw: { type: 'number' }, roll: { type: 'number' } }),
+  affordances: array(str(100), 100),
+  bounds: object({ origin: sceneVector, extent: sceneVector }),
+}, ['bounds']);
+export const initialSceneSchema = object({ schema_version: { const: 2 }, snapshot_type: { const: 'initial_only' },
+  representation: { const: 'task_relevant_scene_subgraphs' }, generated_at_utc: str(40), map: sceneId,
+  coordinate_system: { const: 'Unreal world coordinates, centimeters' }, player: nullable(sceneEntity),
+  puzzles: array(object({ id: sceneId, entities: array(sceneEntity, 1000),
+    relations: array(object({ subject: sceneId, predicate: str(100), object: sceneId }), 2000) }), 100),
+  // A vocabulary advertised by the exporter; these are not executable candidates.
+  available_actions: array(enumeration('move_to', 'follow_player', 'hold_position', 'hold_switch', 'interact', 'cancel_action', 'wait'), 7),
+});
+const initialSceneContext = object({ source_sha256: { ...str(64), pattern: '^[a-f0-9]{64}$' },
+  omitted_relation_count: integer(), snapshot: initialSceneSchema });
+
 export const schemas = {
   observation: object({ ...identity, observation_revision: integer(), observed_at: str(40),
     observer_id: id, map_id: id,
@@ -65,7 +87,8 @@ schemas.decision_input = object({ ...taskIdentity, observation_revision: integer
   memory: array(object({ source: enumeration('user_request', 'engine_result'), task_id: id, text: str(4000) }), 100),
   observation: schemas.observation, current_execution: nullable(operationSummary),
   recent_results: array(operationSummary, 100),
-});
+  initial_scene: initialSceneContext,
+}, ['initial_scene']);
 schemas.execution_command = object({ ...taskIdentity, observation_revision: integer(), operation_id: id,
   candidate_id: id, action: actionSchema, guard_token: id, deadline_unix_ms: integer(1) });
 
@@ -102,6 +125,13 @@ export function validate(name, value, maxBytes = 65536) {
   if (Buffer.byteLength(JSON.stringify(value) ?? '') > maxBytes) fail('payload_too_large');
   if (value?.schema_version !== 1) fail('unsupported_schema_version');
   matches(value, schemas[name], name);
+  return value;
+}
+export function validateInitialScene(value, maxBytes = 1048576) {
+  if (Buffer.byteLength(JSON.stringify(value) ?? '') > maxBytes) fail('initial_scene_too_large');
+  if (value?.schema_version !== 2) fail('unsupported_initial_scene_version');
+  matches(value, initialSceneSchema, 'initial_scene');
+  if (!/Z$/.test(value.generated_at_utc) || !Number.isFinite(Date.parse(value.generated_at_utc))) fail('invalid_initial_scene_time');
   return value;
 }
 export function sameIdentity(value, context, keys = ['session_id', 'map_instance_id']) {

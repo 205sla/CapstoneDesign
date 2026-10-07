@@ -5,6 +5,7 @@ import { GameDialogueAdapter } from './dialogue-adapter.mjs';
 import { MockWorld, MockActionModel } from './mock.mjs';
 import { HttpActionModel, UnrealGameTransport } from './adapters.mjs';
 import { fail } from './contracts.mjs';
+import { InitialSceneBridgeProvider, InitialSceneFileProvider } from './initial-scene.mjs';
 
 /** Composition root; session/model/world changes never change coordinator logic. */
 export class CoordinatorRuntime {
@@ -23,7 +24,9 @@ export class CoordinatorRuntime {
     const actionModel = this.injectedModel ?? (this.config.modelUrl ? new HttpActionModel({ url: this.config.modelUrl, maxBytes: this.config.maxInputBytes }) :
       this.config.mode === 'mock' ? new MockActionModel() : { decide: async () => fail('action_model_not_configured') });
     this.coordinator = new Coordinator({ context: { session_id: randomUUID(), ...worldContext }, observationProvider,
-      actionModel, actionExecutor, config: this.config });
+      actionModel, actionExecutor, config: this.config,
+      initialSceneProvider: this.config.initialScene ? new InitialSceneFileProvider(this.config.initialScene) :
+        this.bridgeInitialScene ? new InitialSceneBridgeProvider(this.bridgeInitialScene) : null });
     this.coordinator.on('update', this.onChange);
     this.onChange();
   }
@@ -31,7 +34,11 @@ export class CoordinatorRuntime {
     if (this.config.mode !== 'unreal') return;
     const game = hello.game;
     if (!game || game.schema_version !== 1 || !['map_instance_id', 'observer_id'].every((key) => typeof game[key] === 'string' && /^[A-Za-z0-9_.:-]{1,100}$/.test(game[key]))) return;
+    const bridgeScene = ('initial_scene' in game || 'initial_scene_puzzle_ids' in game) ?
+      { snapshot: game.initial_scene, puzzleIds: game.initial_scene_puzzle_ids, mapInstanceId: game.map_instance_id } : null;
+    if (bridgeScene) new InitialSceneBridgeProvider(bridgeScene);
     this.dialogue?.dispose(); this.transport?.close();
+    this.bridgeInitialScene = bridgeScene ? structuredClone(bridgeScene) : null;
     this.transport = new UnrealGameTransport(socket, { timeoutMs: this.config.observationTimeoutMs });
     this.start({ map_instance_id: game.map_instance_id, observer_id: game.observer_id }, this.transport.observationProvider, this.transport.actionExecutor);
   }

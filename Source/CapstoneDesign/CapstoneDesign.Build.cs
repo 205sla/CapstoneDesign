@@ -9,14 +9,13 @@ public class CapstoneDesign : ModuleRules
         PublicDependencyModuleNames.AddRange(new[]
         {
             "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
-
             "HTTP",
             "Json",
             "JsonUtilities",
             "AIModule",
             "NavigationSystem",
-            "UMG"
-            "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "AIModule", "Json"
+            "UMG",
+            "GPTLiveBridge"
         });
         PrivateDependencyModuleNames.AddRange(new[] { "Slate", "SlateCore" });
     }

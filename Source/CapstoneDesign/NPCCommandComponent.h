@@ -49,6 +49,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="Natural Language")
     static void CompleteCooperativeTask(AActor* NPC);
 
+    /** Adapter for the current BP-owned door and its player exit overlap. */
+    UFUNCTION(BlueprintCallable, Category="Natural Language")
+    static void ObserveCooperativePassage(AActor* NPC, AActor* OtherActor, AActor* Door);
+
     /** Validates against the current snapshot; also used by deterministic tests. */
     UFUNCTION(BlueprintCallable, Category="Natural Language")
     void ExecuteAction(FLLMAction Action);

@@ -1,8 +1,10 @@
 # 협동 NPC 자연어 명령 사용법
 
+현재 맵 기준: **2026-10-08 SJY 병합본**. 경민의 최신 BP 발판·문 구조에 자연어 연결을 복구했다. [병합 수정 내역과 검증 범위](SJY_MAIN_MERGE_20261008.md). 아래 9/30·10/1 검증 기록은 당시 결과이며 현재 실행 환경을 보장하지 않는다.
+
 ## 실행
 
-1. 프로젝트를 UE 5.8.2에서 열고 `Content/Maps/LV_Kyungmin`을 연다. 기본 시작 맵은 변경하지 않았다.
+1. 프로젝트를 UE 5.8에서 열고 `Content/Maps/LV_Kyungmin`을 연다. 10/8 빌드·엔진 검증 버전은 5.8.3이다. 기본 시작 맵은 변경하지 않았다.
 2. 로컬 모델 서버에서 `qwen3-4b-instruct-2507` 모델을 로드하고 `http://127.0.0.1:1234/v1/chat/completions` 요청을 받을 수 있도록 실행한다.
 3. 다른 서버 주소나 모델 ID를 사용하면 `BP_AICharacter`의 `LocalActionModel` 컴포넌트에서 `ServerUrl`, `ModelId`를 변경한다.
 4. Play 후 Tab으로 명령창을 열고 한국어를 입력한다. Enter 또는 전송 버튼으로 전송하고, Tab을 다시 눌러 명령창을 닫고 게임 조작에 복귀한다. Esc는 명령창 닫기에 사용하지 않는다(에디터의 PIE 종료 단축키).
@@ -16,11 +18,11 @@
 
 - `BP_AICharacter`의 부모 클래스, 메시, AnimBP, `BP_CoopAIController`는 유지했다.
 - BP에 `LocalActionModel`과 `NaturalLanguageCommands` 컴포넌트를 추가했다.
-- 기존 숫자 1 → `MoveAIToPlate`와 자연어 이동은 같은 C++ 이동 실행기를 사용한다.
-- `Trigger_AIPlate`, `Trigger_PlayerPlate`, `Trigger_PlayerPlate2`에 대상 컴포넌트를 등록했다. 모두 같은 `Plate` 태그를 사용하지만 내부 ID는 인스턴스별로 다르다.
-- AI 발판과 플레이어 발판을 모두 밟으면 기존 문 열림 로직이 실행된다. 기존 그래프는 `PuzzleActivated`로 개방을 유지하고, 플레이어가 출구를 통과하면 1초 후 문을 닫는다. 발판에서 내려오는 즉시 문을 닫는 방식으로 바꾸지 않았다.
-- AI 발판 이탈 시 무조건 그 발판으로 되돌아가던 실행 연결을 해제했다. 이 연결은 새 이동 명령을 덮어쓸 수 있었다.
-- 플레이어의 문 통과 이벤트에 기존 `Completed` 상태 갱신을 추가했다.
+- 숫자 1과 자연어 이동은 같은 C++ `MoveCooperativeNPC`/이동 실행기를 사용한다.
+- 현재 `BP_AIPlate`, `BP_PlayerPlate`, `Trigger_PlayerPlate2`에 대상 컴포넌트를 등록했다. 모두 같은 `Plate` 태그를 사용하지만 내부 ID는 인스턴스별로 다르다. 앞의 두 액터는 초기 장면 그래프의 `ai_plate`, `player_plate`다.
+- 발판 접촉·문 개폐는 최신 `BP_PuzzlePressurePlate`·`BP_PuzzleDoubleDoor` 규칙을 유지한다. 예전 레벨 그래프의 `PuzzleActivated`와 통과 1초 후 닫기 로직을 다시 설치하지 않는다.
+- 새 이동 명령으로 AI 발판에서 나와 다른 발판으로 이동할 수 있다.
+- `Trigger_DoorExit`의 플레이어 진입 시 문이 열려 있고 NPC가 실제 AI 발판을 점유 중이면 `Completed` 상태로 갱신한다. 문이 닫혔거나 NPC 자신이 출구에 들어간 경우는 완료로 처리하지 않는다.
 - 문 건너편 발판은 이동 대상으로만 등록되어 있다. 기존 협동 문 개폐 이벤트에는 연결되어 있지 않다.
 
 ## 같은 BP/같은 태그의 인스턴스 구분
@@ -79,4 +81,12 @@
 
 ## 편집 도구
 
-`CapstoneDesignTools`는 Editor 전용 모듈이다. `NaturalLanguageSetup` commandlet은 기본적으로 노드·액터 구성을 `Saved/NaturalLanguageAudit.txt`에 기록한다. `-Configure`를 명시하면 현재 조사된 레벨 구조를 검증한 뒤 컴포넌트와 연결을 설치한다. 해당 레벨의 구조가 바뀌면 이름이 일치하지 않을 수 있으므로 도구를 함께 수정한다. 일반 플레이에는 commandlet 실행이 필요 없다.
+`CapstoneDesignTools`는 Editor 전용 모듈이다. `NaturalLanguageSetup` commandlet은 기본적으로 노드·액터 구성을 `Saved/NaturalLanguageAudit.txt`에 기록하며 에셋을 저장하지 않는다. **현재 맵 복구에는 `-Configure -CurrentPuzzle`을 함께 사용한다.** `-Configure`만 주는 경로는 과거 트리거 맵용이다. 도구는 확인된 액터 ID·노드·enum을 검사한 뒤 AI 캐릭터와 맵 두 패키지만 저장한다. 해당 구조가 바뀌면 도구도 다시 검토한다. 병합본에는 연결이 저장되어 있으므로 일반 플레이에는 commandlet 실행이 필요 없다.
+
+## 검증 상태 — 2026-10-08
+
+- UE 5.8.3 Editor·Game Development 빌드 성공.
+- `Capstone.NaturalLanguage.Validation`, `Capstone.NaturalLanguage.CooperativePIE` 2개 성공, 오류 0개. PIE에 NavMesh 편집/종료 경고 2개가 있었지만 실제 이동·중지·발판 진입·문 열림·통과 완료·다른 발판 이동·요청 취소를 통과했다.
+- 같은 맵에서 기존 조정기 실제 엔진 시나리오 12개, Node 시험 70개 통과. 조정기 구현은 변경하지 않았다.
+- `TestLevel` 에디터 로딩에서 액터 10개와 `BP_LLMNPC` 1개 확인.
+- 모델 선택은 시험에서 정한 행동으로 대체했다. 실제 로컬 모델의 한국어 판단·지연, 사람의 Tab 입력/음성 시연, 조정기와 준영 모델/실행기의 단일 연결은 이번에 검증하지 않았다.

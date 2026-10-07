@@ -2,6 +2,7 @@
 #include "LLMActionComponent.h"
 #include "NPCCommandComponent.h"
 #include "CommandTargetComponent.h"
+#include "PuzzleContextComponent.h"
 #include "Tests/AutomationEditorCommon.h"
 #include "Editor.h"
 #include "FileHelpers.h"
@@ -54,19 +55,24 @@ public:
             for (TActorIterator<AActor> It(World); It; ++It)
             {
                 if (auto* Found = It->FindComponentByClass<UNPCCommandComponent>()) Commands = Found;
+                if (auto* Context = It->FindComponentByClass<UPuzzleContextComponent>(); Context && Context->EntityId == TEXT("door_01")) Door = *It;
+                if (It->GetActorLabel() == TEXT("Trigger_DoorExit")) Exit = *It;
                 if (auto* Target = It->FindComponentByClass<UCommandTargetComponent>())
                 {
                     if (Target->Role == TEXT("ai_plate")) AIPlate = Target;
                     if (Target->DisplayName == TEXT("입구 쪽 플레이어 발판")) PlayerPlate = Target;
                 }
             }
-            if (!Commands.IsValid() || !AIPlate.IsValid() || !PlayerPlate.IsValid())
+            if (!Commands.IsValid() || !AIPlate.IsValid() || !PlayerPlate.IsValid() || !Door.IsValid() || !Exit.IsValid())
             { Test->AddError(TEXT("Configured NPC/targets missing in PIE")); return true; }
             Commands->RefreshTargets();
             Test->TestEqual(TEXT("Three uniquely identified plate instances"), Commands->GetTargetIds().Num(), 3);
             Test->TestTrue(TEXT("Shared Plate tag on AI instance"), AIPlate->GetOwner()->ActorHasTag(TEXT("Plate")));
             Test->TestTrue(TEXT("Shared Plate tag on player instance"), PlayerPlate->GetOwner()->ActorHasTag(TEXT("Plate")));
             Test->TestTrue(TEXT("Context includes spatial information"), Commands->BuildSceneContext().Contains(TEXT("player_right_m")));
+            UNPCCommandComponent::ObserveCooperativePassage(Commands->GetOwner(), UGameplayStatics::GetPlayerPawn(World, 0), Door.Get());
+            const FByteProperty* State = FindFProperty<FByteProperty>(Commands->GetOwner()->GetClass(), TEXT("AIState"));
+            Test->TestTrue(TEXT("Closed door cannot complete the task"), State && State->GetPropertyValue_InContainer(Commands->GetOwner()) != 4);
             InitialPosition = Commands->GetOwner()->GetActorLocation();
             Move(PlayerPlate.Get());
             Next(1, Now);
@@ -106,14 +112,18 @@ public:
         }
         else if (Stage == 5 && Now - StageStart > 1)
         {
-            Test->TestTrue(TEXT("Both plates activate door"), LevelFlag(World, TEXT("PuzzleActivated")));
+            const FBoolProperty* Open = FindFProperty<FBoolProperty>(Door->GetClass(), TEXT("bDoorOpen"));
+            Test->TestTrue(TEXT("Both plates activate actual Blueprint door"), Open && Open->GetPropertyValue_InContainer(Door.Get()));
+            UNPCCommandComponent::ObserveCooperativePassage(Commands->GetOwner(), Commands->GetOwner(), Door.Get());
+            const FByteProperty* State = FindFProperty<FByteProperty>(Commands->GetOwner()->GetClass(), TEXT("AIState"));
+            Test->TestTrue(TEXT("NPC exit cannot complete a player passage"), State && State->GetPropertyValue_InContainer(Commands->GetOwner()) != 4);
             APawn* Player = UGameplayStatics::GetPlayerPawn(World, 0);
             Player->SetActorLocation(FVector(240, 100, 120), false, nullptr, ETeleportType::TeleportPhysics);
             Next(6, Now);
         }
         else if (Stage == 6 && Now - StageStart > 1.5)
         {
-            Test->TestTrue(TEXT("Player exit detected"), LevelFlag(World, TEXT("PlayerPassedDoor")));
+            Test->TestTrue(TEXT("Player exit overlap detected"), Exit->IsOverlappingActor(UGameplayStatics::GetPlayerPawn(World, 0)));
             const FByteProperty* State = FindFProperty<FByteProperty>(Commands->GetOwner()->GetClass(), TEXT("AIState"));
             Test->TestTrue(TEXT("Actual passage sets Completed"), State && State->GetPropertyValue_InContainer(Commands->GetOwner()) == 4);
             Move(PlayerPlate.Get());
@@ -144,6 +154,7 @@ private:
     FAutomationTestBase* Test;
     TWeakObjectPtr<UNPCCommandComponent> Commands;
     TWeakObjectPtr<UCommandTargetComponent> AIPlate, PlayerPlate;
+    TWeakObjectPtr<AActor> Door, Exit;
     FVector InitialPosition;
     int32 Stage = 0;
     double Started, StageStart = 0;
@@ -153,12 +164,6 @@ private:
     {
         FLLMAction Action; Action.Action = TEXT("move_to"); Action.TargetId = Target->GetTargetId();
         Commands->ExecuteAction(Action);
-    }
-    bool LevelFlag(UWorld* World, FName Name)
-    {
-        ALevelScriptActor* Level = World->PersistentLevel->GetLevelScriptActor();
-        const FBoolProperty* Property = Level ? FindFProperty<FBoolProperty>(Level->GetClass(), Name) : nullptr;
-        return Property && Property->GetPropertyValue_InContainer(Level);
     }
 };
 

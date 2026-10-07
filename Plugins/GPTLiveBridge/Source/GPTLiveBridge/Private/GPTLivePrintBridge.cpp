@@ -36,7 +36,7 @@ namespace
         Connection->Send(Json);
     }
 
-    bool ValidId(const FString& Id)
+    bool ValidPrintJobId(const FString& Id)
     {
         if (Id.Len() < 8 || Id.Len() > 80) return false;
         for (TCHAR C : Id)
@@ -166,7 +166,7 @@ void AGPTLivePrintBridge::HandleMessage(const FString& Message, TWeakPtr<IWebSoc
         return;
     }
     if (Type != TEXT("print")) return;
-    if (!Request->TryGetStringField(TEXT("job_id"), JobId) || !ValidId(JobId)) return;
+    if (!Request->TryGetStringField(TEXT("job_id"), JobId) || !ValidPrintJobId(JobId)) return;
 
     auto Result = MakeShared<FJsonObject>();
     Result->SetStringField(TEXT("type"), TEXT("result"));

@@ -51,7 +51,7 @@ int32 UCapstoneActorAuditCommandlet::Main(const FString& Params)
             }
 
             TSharedRef<FJsonObject> Json = MakeShared<FJsonObject>();
-            Json->SetStringField(TEXT("label"), Actor->GetActorLabel());
+            Json->SetStringField(TEXT("label"), Actor->GetActorNameOrLabel());
             Json->SetStringField(TEXT("name"), Actor->GetName());
             Json->SetStringField(TEXT("class"), Actor->GetClass()->GetPathName());
             Json->SetStringField(TEXT("level"), Level->GetPathName());

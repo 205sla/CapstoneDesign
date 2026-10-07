@@ -26,10 +26,10 @@ public:
     bool CanExecuteGameAction(const FString& CommandJson);
 
     /** Junyoung: map an allowlisted command to the existing movement/interaction module. */
-    UFUNCTION(BlueprintImplementableEvent, Category = "Game Contract")
+    UFUNCTION(BlueprintNativeEvent, Category = "Game Contract")
     void ExecuteGameAction(const FString& OperationId, const FString& CommandJson);
 
-    UFUNCTION(BlueprintImplementableEvent, Category = "Game Contract")
+    UFUNCTION(BlueprintNativeEvent, Category = "Game Contract")
     void CancelGameAction(const FString& OperationId);
 
     /** Report actual engine evidence. Accepted is emitted separately; a hold completes only on passage. */
@@ -37,7 +37,7 @@ public:
     bool ReportGameAction(const FString& OperationId, const FString& Status, const FString& Phase,
         const FString& ResultJson, const FString& ErrorCode);
 
-    TSharedPtr<FJsonObject> Hello() const;
+    virtual TSharedPtr<FJsonObject> Hello() const;
     void HandleMessage(const TSharedPtr<FJsonObject>& Message);
 
 protected:

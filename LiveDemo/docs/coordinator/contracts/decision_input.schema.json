@@ -924,6 +924,399 @@
         "additionalProperties": false
       },
       "maxItems": 100
+    },
+    "initial_scene": {
+      "type": "object",
+      "properties": {
+        "source_sha256": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "omitted_relation_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "snapshot": {
+          "type": "object",
+          "properties": {
+            "schema_version": {
+              "const": 2
+            },
+            "snapshot_type": {
+              "const": "initial_only"
+            },
+            "representation": {
+              "const": "task_relevant_scene_subgraphs"
+            },
+            "generated_at_utc": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "map": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "coordinate_system": {
+              "const": "Unreal world coordinates, centimeters"
+            },
+            "player": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "role": {
+                      "enum": [
+                        "player",
+                        "agent",
+                        "pressure_plate",
+                        "door",
+                        "obstacle",
+                        "goal",
+                        "interactable"
+                      ]
+                    },
+                    "position": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "z": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y",
+                        "z"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "rotation": {
+                      "type": "object",
+                      "properties": {
+                        "pitch": {
+                          "type": "number"
+                        },
+                        "yaw": {
+                          "type": "number"
+                        },
+                        "roll": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "pitch",
+                        "yaw",
+                        "roll"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "affordances": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "maxItems": 100
+                    },
+                    "bounds": {
+                      "type": "object",
+                      "properties": {
+                        "origin": {
+                          "type": "object",
+                          "properties": {
+                            "x": {
+                              "type": "number"
+                            },
+                            "y": {
+                              "type": "number"
+                            },
+                            "z": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "x",
+                            "y",
+                            "z"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "extent": {
+                          "type": "object",
+                          "properties": {
+                            "x": {
+                              "type": "number"
+                            },
+                            "y": {
+                              "type": "number"
+                            },
+                            "z": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "x",
+                            "y",
+                            "z"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "origin",
+                        "extent"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "role",
+                    "position",
+                    "rotation",
+                    "affordances"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "puzzles": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "entities": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "role": {
+                          "enum": [
+                            "player",
+                            "agent",
+                            "pressure_plate",
+                            "door",
+                            "obstacle",
+                            "goal",
+                            "interactable"
+                          ]
+                        },
+                        "position": {
+                          "type": "object",
+                          "properties": {
+                            "x": {
+                              "type": "number"
+                            },
+                            "y": {
+                              "type": "number"
+                            },
+                            "z": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "x",
+                            "y",
+                            "z"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "rotation": {
+                          "type": "object",
+                          "properties": {
+                            "pitch": {
+                              "type": "number"
+                            },
+                            "yaw": {
+                              "type": "number"
+                            },
+                            "roll": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "pitch",
+                            "yaw",
+                            "roll"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "affordances": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "maxItems": 100
+                        },
+                        "bounds": {
+                          "type": "object",
+                          "properties": {
+                            "origin": {
+                              "type": "object",
+                              "properties": {
+                                "x": {
+                                  "type": "number"
+                                },
+                                "y": {
+                                  "type": "number"
+                                },
+                                "z": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "x",
+                                "y",
+                                "z"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "extent": {
+                              "type": "object",
+                              "properties": {
+                                "x": {
+                                  "type": "number"
+                                },
+                                "y": {
+                                  "type": "number"
+                                },
+                                "z": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "x",
+                                "y",
+                                "z"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "origin",
+                            "extent"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "role",
+                        "position",
+                        "rotation",
+                        "affordances"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 1000
+                  },
+                  "relations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "subject": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "predicate": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "object": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "subject",
+                        "predicate",
+                        "object"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 2000
+                  }
+                },
+                "required": [
+                  "id",
+                  "entities",
+                  "relations"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 100
+            },
+            "available_actions": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "move_to",
+                  "follow_player",
+                  "hold_position",
+                  "hold_switch",
+                  "interact",
+                  "cancel_action",
+                  "wait"
+                ]
+              },
+              "maxItems": 7
+            }
+          },
+          "required": [
+            "schema_version",
+            "snapshot_type",
+            "representation",
+            "generated_at_utc",
+            "map",
+            "coordinate_system",
+            "player",
+            "puzzles",
+            "available_actions"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "source_sha256",
+        "omitted_relation_count",
+        "snapshot"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

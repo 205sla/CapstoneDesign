@@ -1,0 +1,57 @@
+"""Test-only player inputs in the isolated LV_Kyungmin process. Never saves assets.
+
+Loaded explicitly by test-coordinator-unreal.mjs --with-player-fixture through
+the editor's Python plugin. This is not part of the game protocol or production adapter.
+"""
+import json
+import os
+from pathlib import Path
+import unreal
+
+directory = Path(os.environ["CAPSTONE_COORDINATOR_TEST_DIR"])
+last_id = None
+
+
+def tick(_delta):
+    global last_id
+    try:
+        command = json.loads((directory / "player-command.json").read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return
+    if command.get("id") == last_id:
+        return
+    last_id = command.get("id")
+    result = {"id": last_id, "step": command.get("step")}
+    try:
+        world = unreal.find_object(None, "/Game/Maps/LV_Kyungmin.LV_Kyungmin")
+        actors = unreal.GameplayStatics.get_all_actors_of_class(world, unreal.Actor)
+        player = unreal.GameplayStatics.get_player_pawn(world, 0)
+        if command["step"] == "inspect":
+            result["actors"] = [{"name": a.get_name(), "label": a.get_actor_label(),
+                                 "class": a.get_class().get_name(), "position": str(a.get_actor_location())}
+                                for a in actors if "Trigger" in a.get_name() or "Plate" in a.get_name()]
+        else:
+            if command["step"] == "player_plate":
+                target = next(a for a in actors if a.get_actor_label() == "BP_PlayerPlate")
+                destination = target.get_actor_location() + unreal.Vector(0, 0, 100)
+                moving = player
+            elif command["step"] == "door_exit":
+                target = next(a for a in actors if a.get_actor_label() == "Trigger_DoorExit")
+                destination = target.get_actor_location()
+                moving = player
+            elif command["step"] == "release_ai":
+                moving = next(a for a in actors if a.get_class().get_name() == "BP_AICharacter_C")
+                destination = unreal.Vector(-240, -180, 110.4)
+            else:
+                raise ValueError("Unsupported test step")
+            moving.set_actor_location(destination, False, True)
+            result["position"] = str(moving.get_actor_location())
+        result["ok"] = True
+    except Exception as error:
+        result["ok"] = False
+        result["error"] = str(error)
+    (directory / "player-result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+handle = unreal.register_slate_post_tick_callback(tick)
+unreal.log("COORDINATOR_PLAYER_FIXTURE_READY")

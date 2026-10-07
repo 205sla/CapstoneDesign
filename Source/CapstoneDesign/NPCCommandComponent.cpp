@@ -312,6 +312,17 @@ void UNPCCommandComponent::CompleteCooperativeTask(AActor* NPC)
         { Commands->SetCoopState(4); Commands->SetStatus(TEXT("플레이어의 문 통과를 확인했습니다. 협동 완료.")); }
 }
 
+void UNPCCommandComponent::ObserveCooperativePassage(AActor* NPC, AActor* OtherActor, AActor* Door)
+{
+    if (!IsValid(NPC) || !IsValid(Door) || !IsValid(OtherActor)
+        || Door->GetWorld() != NPC->GetWorld()
+        || OtherActor != UGameplayStatics::GetPlayerPawn(NPC, 0)) return;
+    const FBoolProperty* Open = FindFProperty<FBoolProperty>(Door->GetClass(), TEXT("bDoorOpen"));
+    UNPCCommandComponent* Commands = NPC->FindComponentByClass<UNPCCommandComponent>();
+    if (Open && Open->GetPropertyValue_InContainer(Door) && Commands && Commands->IsOnAIPlate())
+        CompleteCooperativeTask(NPC);
+}
+
 void UNPCCommandComponent::ToggleCommandUI() { if (CommandWidget) CommandWidget->ToggleInput(); }
 void UNPCCommandComponent::HandleModelError(FString Error) { SetStatus(TEXT("로컬 AI 오류: ") + Error); }
 void UNPCCommandComponent::SetStatus(const FString& Status)
