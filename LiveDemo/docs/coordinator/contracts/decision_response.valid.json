@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "session_id": "session_sample",
+  "map_instance_id": "map_run_sample",
+  "request_id": "decision_sample",
+  "task_id": "task_sample",
+  "task_epoch": 1,
+  "observation_revision": 1,
+  "kind": "action",
+  "candidate_id": "hold_1",
+  "action": {
+    "action": "hold_plate",
+    "target_id": "fixture_plate",
+    "arguments": {
+      "until": "player_passed",
+      "exit_id": "fixture_exit"
+    }
+  }
+}

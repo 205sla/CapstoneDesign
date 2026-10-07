@@ -1,0 +1,160 @@
+#include "GPTLiveGameComponent.h"
+#include "GPTLivePrintBridge.h"
+#include "Dom/JsonObject.h"
+#include "Misc/DateTime.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+
+namespace
+{
+    FString Field(const TSharedPtr<FJsonObject>& O, const TCHAR* Key)
+    { FString S; if (O) O->TryGetStringField(Key, S); return S; }
+    FString Json(const TSharedPtr<FJsonObject>& O)
+    { FString S; FJsonSerializer::Serialize(O.ToSharedRef(), TJsonWriterFactory<>::Create(&S)); return S; }
+    bool ValidId(const FString& S)
+    {
+        if (S.IsEmpty() || S.Len() > 100) return false;
+        for (TCHAR C : S) if (!((C >= 'a' && C <= 'z') || (C >= 'A' && C <= 'Z') ||
+            (C >= '0' && C <= '9') || C == '_' || C == '-' || C == '.' || C == ':')) return false;
+        return true;
+    }
+    bool Flag(const TSharedPtr<FJsonObject>& O, const TCHAR* Name)
+    { bool B = false; return O && O->TryGetBoolField(Name, B) && B; }
+}
+
+void UGPTLiveGameComponent::BeginPlay()
+{
+    Super::BeginPlay();
+    MapInstanceId = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphensLower);
+}
+
+FString UGPTLiveGameComponent::BuildGameObservation_Implementation(const FString& ContextJson) { return FString(); }
+bool UGPTLiveGameComponent::CanExecuteGameAction_Implementation(const FString& CommandJson) { return false; }
+
+TSharedPtr<FJsonObject> UGPTLiveGameComponent::Hello() const
+{
+    if (!bEnabled || !ValidId(ObserverId)) return nullptr;
+    auto O = MakeShared<FJsonObject>();
+    O->SetNumberField(TEXT("schema_version"), 1);
+    O->SetStringField(TEXT("map_instance_id"), MapInstanceId);
+    O->SetStringField(TEXT("observer_id"), ObserverId);
+    return O;
+}
+
+void UGPTLiveGameComponent::Send(const TSharedPtr<FJsonObject>& Message) const
+{
+    if (auto* Bridge = Cast<AGPTLivePrintBridge>(GetOwner())) Bridge->SendGameMessage(Json(Message));
+}
+
+void UGPTLiveGameComponent::HandleMessage(const TSharedPtr<FJsonObject>& Message)
+{
+    check(IsInGameThread());
+    if (!bEnabled) return;
+    const FString Type = Field(Message, TEXT("type"));
+    if (Type == TEXT("game.observation.request"))
+    {
+        const TSharedPtr<FJsonObject>* Context = nullptr;
+        const FString RequestId = Field(Message, TEXT("request_id"));
+        if (!ValidId(RequestId) || !Message->TryGetObjectField(TEXT("context"), Context)) return;
+        double Version = 0;
+        if (!(*Context)->TryGetNumberField(TEXT("schema_version"), Version) || Version != 1 ||
+            Field(*Context, TEXT("map_instance_id")) != MapInstanceId || Field(*Context, TEXT("observer_id")) != ObserverId ||
+            !ValidId(Field(*Context, TEXT("session_id")))) return;
+        SessionId = Field(*Context, TEXT("session_id"));
+        const FString Data = BuildGameObservation(Json(*Context));
+        auto Reply = MakeShared<FJsonObject>();
+        Reply->SetStringField(TEXT("type"), TEXT("game.observation")); Reply->SetStringField(TEXT("request_id"), RequestId);
+        TSharedPtr<FJsonObject> Observation;
+        if (Data.Len() > 32768 || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Data), Observation) || !Observation)
+            Reply->SetStringField(TEXT("error"), TEXT("observation_not_implemented"));
+        else
+        {
+            // An old operation cannot disappear just because the Node/voice session changed.
+            for (const auto& Pair : Operations) if (!Pair.Value.bTerminal) Observation->SetBoolField(TEXT("execution_idle"), false);
+            Reply->SetObjectField(TEXT("observation"), Observation);
+        }
+        Send(Reply); return;
+    }
+    const TSharedPtr<FJsonObject>* Command = nullptr;
+    if (!Message->TryGetObjectField(TEXT("command"), Command)) return;
+    const FString OperationId = Field(*Command, TEXT("operation_id"));
+    double Version = 0;
+    if (!ValidId(OperationId) || !(*Command)->TryGetNumberField(TEXT("schema_version"), Version) || Version != 1 ||
+        Field(*Command, TEXT("map_instance_id")) != MapInstanceId) return;
+    if (Type == TEXT("game.action.cancel"))
+    {
+        FOperation* Op = Operations.Find(OperationId);
+        if (Op && !Op->bTerminal && !Op->bCancelRequested &&
+            Field(Op->Command, TEXT("session_id")) == Field(*Command, TEXT("session_id")))
+        { Op->bCancelRequested = true; CancelGameAction(OperationId); }
+        return;
+    }
+    if (Type != TEXT("game.action.execute") || Operations.Contains(OperationId) || Operations.Num() >= 2000) return;
+    if (SessionId.IsEmpty() || Field(*Command, TEXT("session_id")) != SessionId || !ValidId(Field(*Command, TEXT("task_id"))) ) return;
+    const TSharedPtr<FJsonObject>* Action = nullptr;
+    const TSharedPtr<FJsonObject>* Args = nullptr;
+    if (!(*Command)->TryGetObjectField(TEXT("action"), Action) || !(*Action)->TryGetObjectField(TEXT("arguments"), Args)) return;
+    const FString Name = Field(*Action, TEXT("action"));
+    bool bValid = false;
+    if (Name == TEXT("move_to")) bValid = ValidId(Field(*Action, TEXT("target_id"))) && (*Args)->Values.IsEmpty();
+    else if (Name == TEXT("hold_plate")) bValid = ValidId(Field(*Action, TEXT("target_id"))) && (*Args)->Values.Num() == 2 &&
+        Field(*Args, TEXT("until")) == TEXT("player_passed") && ValidId(Field(*Args, TEXT("exit_id")));
+    else if (Name == TEXT("wait"))
+    {
+        double Duration = 0;
+        const auto* Target = (*Action)->Values.Find(TEXT("target_id"));
+        bValid = Target && (*Target)->IsNull() && (*Args)->Values.Num() == 1 && (*Args)->TryGetNumberField(TEXT("duration_ms"), Duration) &&
+            Duration >= 1 && Duration <= 60000 && FMath::FloorToDouble(Duration) == Duration;
+    }
+    double Epoch = 0, Deadline = 0;
+    if (!bValid || (*Action)->Values.Num() != 3 || !(*Command)->TryGetNumberField(TEXT("task_epoch"), Epoch) || Epoch < 1 ||
+        !ValidId(Field(*Command, TEXT("candidate_id"))) || !ValidId(Field(*Command, TEXT("guard_token"))) ||
+        !(*Command)->TryGetNumberField(TEXT("deadline_unix_ms"), Deadline)) return;
+    FOperation Op; Op.Command = *Command; Operations.Add(OperationId, Op);
+    bool bBusy = false;
+    for (const auto& Pair : Operations) if (Pair.Key != OperationId && !Pair.Value.bTerminal) bBusy = true;
+    if (bBusy || static_cast<double>(FDateTime::UtcNow().ToUnixTimestampDecimal()) * 1000 >= Deadline || !CanExecuteGameAction(Json(*Command)))
+    {
+        ReportGameAction(OperationId, TEXT("failed"), TEXT(""), TEXT("{\"confirmed\":true,\"detail\":\"Engine preflight rejected\"}"), TEXT("engine_precondition_failed")); return;
+    }
+    ReportGameAction(OperationId, TEXT("accepted"), TEXT(""), TEXT(""), TEXT(""));
+    ExecuteGameAction(OperationId, Json(*Command));
+}
+
+bool UGPTLiveGameComponent::ReportGameAction(const FString& OperationId, const FString& Status,
+    const FString& Phase, const FString& ResultJson, const FString& ErrorCode)
+{
+    check(IsInGameThread());
+    FOperation* Op = Operations.Find(OperationId);
+    if (!Op || Op->bTerminal) return false;
+    const bool bTerminal = Status == TEXT("completed") || Status == TEXT("failed") || Status == TEXT("cancelled");
+    if (!bTerminal && Status != TEXT("accepted") && Status != TEXT("running")) return false;
+    if (!Phase.IsEmpty() && Phase != TEXT("moving") && Phase != TEXT("holding") && Phase != TEXT("waiting_for_player") && Phase != TEXT("waiting")) return false;
+    TSharedPtr<FJsonObject> Result;
+    if (!ResultJson.IsEmpty() && (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(ResultJson), Result) || !Result)) return false;
+    if (bTerminal && !Flag(Result, TEXT("confirmed"))) return false;
+    if ((Phase == TEXT("holding") || Phase == TEXT("waiting_for_player")) && !Flag(Result, TEXT("plate_held"))) return false;
+    const TSharedPtr<FJsonObject>* Action = nullptr;
+    Op->Command->TryGetObjectField(TEXT("action"), Action);
+    if (Status == TEXT("completed") && Action && Field(*Action, TEXT("action")) == TEXT("hold_plate") &&
+        (!Flag(Result, TEXT("player_passed")) || !Flag(Result, TEXT("held_until_passage")))) return false;
+    auto Event = MakeShared<FJsonObject>();
+    for (const TCHAR* Key : { TEXT("schema_version"), TEXT("session_id"), TEXT("map_instance_id"), TEXT("task_id"), TEXT("task_epoch"), TEXT("operation_id") })
+        Event->SetField(Key, Op->Command->Values[Key]);
+    Event->SetNumberField(TEXT("sequence"), ++Op->Sequence); Event->SetStringField(TEXT("status"), Status);
+    if (Phase.IsEmpty()) Event->SetField(TEXT("phase"), MakeShared<FJsonValueNull>()); else Event->SetStringField(TEXT("phase"), Phase);
+    if (Result) Event->SetObjectField(TEXT("result"), Result); else Event->SetField(TEXT("result"), MakeShared<FJsonValueNull>());
+    if (ErrorCode.IsEmpty()) Event->SetField(TEXT("error"), MakeShared<FJsonValueNull>()); else Event->SetStringField(TEXT("error"), ErrorCode);
+    Op->bTerminal = bTerminal;
+    auto Envelope = MakeShared<FJsonObject>(); Envelope->SetStringField(TEXT("type"), TEXT("game.execution.event")); Envelope->SetObjectField(TEXT("event"), Event);
+    Send(Envelope); return true;
+}
+
+void UGPTLiveGameComponent::EndPlay(const EEndPlayReason::Type Reason)
+{
+    TArray<FString> Pending;
+    for (const auto& Pair : Operations) if (!Pair.Value.bTerminal) Pending.Add(Pair.Key);
+    for (const FString& Id : Pending) CancelGameAction(Id);
+    Operations.Reset(); SessionId.Empty();
+    Super::EndPlay(Reason);
+}

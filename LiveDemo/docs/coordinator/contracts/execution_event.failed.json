@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "session_id": "session_sample",
+  "map_instance_id": "map_run_sample",
+  "task_id": "task_sample",
+  "task_epoch": 1,
+  "operation_id": "operation_sample",
+  "sequence": 4,
+  "status": "failed",
+  "phase": null,
+  "result": {
+    "confirmed": true,
+    "detail": "실제 이동 실패"
+  },
+  "error": "navigation_failed"
+}

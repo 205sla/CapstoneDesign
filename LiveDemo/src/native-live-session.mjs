@@ -1,0 +1,143 @@
+import WebSocket from 'ws';
+import { LiveSession, sessionConfig, validateApiKey } from './live-session.mjs';
+
+// GPT-Live primary WebSocket, NOT the Realtime API and NOT a WebRTC sideband.
+export function nativeSessionConfig(env) {
+  const { client: _browserOnly, ...session } = sessionConfig(env);
+  return { ...session, audio: { format: { type: 'audio/pcm', rate: 24000 }, output: { voice: 'marin' } } };
+}
+
+export function decodePCM(audio, maxEncodedLength = 64000) {
+  if (typeof audio !== 'string' || audio.length < 4 || audio.length > maxEncodedLength || audio.length % 4 ||
+      !/^[A-Za-z0-9+/]*={0,2}$/.test(audio))
+    throw new Error('invalid_pcm');
+  const bytes = Buffer.from(audio, 'base64');
+  if (!bytes.length || bytes.length % 2 || bytes.toString('base64') !== audio) throw new Error('invalid_pcm');
+  return bytes;
+}
+
+export class NativeLiveSession extends LiveSession {
+  constructor({ onEvent = () => {}, startupTimeoutMs = 20000, ...options }) {
+    super(options);
+    Object.assign(this, { onEvent, startupTimeoutMs, muted: false, inputBytes: 0, outputBytes: 0 });
+  }
+
+  snapshot() {
+    return { ...super.snapshot(), transport: 'native_websocket', muted: this.muted,
+      input_bytes: this.inputBytes, output_bytes: this.outputBytes };
+  }
+
+  async create(apiKey) {
+    apiKey = validateApiKey(apiKey);
+    this.update('connecting');
+    try {
+      await new Promise((resolve, reject) => {
+        this.rejectStartup = reject;
+        this.socket = this.socketFactory('wss://api.openai.com/v1/live/sessions', {
+          headers: { Authorization: `Bearer ${apiKey}` }, handshakeTimeout: 15000, maxPayload: 2 * 1024 * 1024,
+        });
+        this.startTimer = setTimeout(() => reject(new Error('openai_timeout')), this.startupTimeoutMs);
+        this.socket.on('open', () => this.send({ type: 'session.start', session: nativeSessionConfig(this.env) }));
+        this.socket.on('unexpected-response', (_request, response) => {
+          // Never read/log the response body or request headers (which contain the key).
+          const status = response.statusCode;
+          response.resume();
+          reject(new Error(Number.isInteger(status) ? `openai_http_${status}` : 'live_connection_failed'));
+        });
+        this.socket.on('message', (data) => {
+          let event;
+          try { event = JSON.parse(data.toString()); } catch { return; }
+          if (event.type === 'session.started' && this.state === 'connecting') {
+            this.id = event.session?.id;
+            if (typeof this.id !== 'string') { reject(new Error('invalid_session_started')); return; }
+            try { this.executor = this.createExecutor(); }
+            catch (error) { reject(error); return; }
+            this.markStarted();
+            resolve(this.snapshot());
+          } else if (event.type === 'session.output_audio.delta' && this.state === 'connected') {
+            try {
+              const bytes = decodePCM(event.delta, 1500000);
+              this.outputBytes += bytes.length;
+              // Upstream chunk boundaries are arbitrary. Keep local frames bounded
+              // without dropping, reordering or cutting through a PCM16 sample.
+              for (let offset = 0; offset < bytes.length; offset += 48000)
+                this.onEvent({ type: 'audio.output', audio: bytes.subarray(offset, offset + 48000).toString('base64') });
+            } catch { this.error = 'invalid_output_pcm'; this.onChange(); }
+          } else if (['session.input_transcript.delta', 'session.output_transcript.delta'].includes(event.type)) {
+            if (typeof event.delta === 'string') this.onEvent({ type: 'transcript',
+              speaker: event.type === 'session.input_transcript.delta' ? 'user' : 'ai', delta: event.delta.slice(0, 8000) });
+          } else if (event.type === 'session.usage.updated') {
+            this.usage = event.usage;
+          } else if (event.type === 'session.closed') {
+            clearTimeout(this.startTimer);
+            this.finalized = true;
+            this.usage = event.usage;
+            this.executor?.dispose();
+            this.update('closed');
+            this.resolveClosed(true);
+            reject(new Error('session_closed_before_ready'));
+            this.socket.close();
+          } else if (event.type === 'error') {
+            this.error = /^[a-z0-9_]+$/i.test(event.error?.code) ? event.error.code : 'live_error';
+            this.executor?.fail(this.error);
+            this.onChange();
+            if (this.state === 'connecting') reject(new Error(this.error));
+          }
+          this.executor?.handle(event);
+        });
+        this.socket.on('error', (error) => {
+          this.error = ['EACCES', 'EPERM'].includes(error.code) ? 'openai_network_blocked' : 'openai_connection_failed';
+          reject(new Error(this.error));
+          this.onChange();
+        });
+        this.socket.on('close', () => {
+          clearTimeout(this.startTimer);
+          this.executor?.dispose();
+          if (!this.finalized) {
+            this.error ||= 'incomplete_finalization';
+            this.update('disconnected');
+            this.resolveClosed(false);
+            reject(new Error(this.error));
+          }
+        });
+      });
+      return this.snapshot();
+    } catch (error) {
+      this.error = /^[a-z0-9_]+$/i.test(error.message) ? error.message : 'live_connection_failed';
+      this.update('error');
+      this.socket?.terminate();
+      throw new Error(this.error);
+    } finally {
+      clearTimeout(this.startTimer);
+      apiKey = '';
+      this.rejectStartup = null;
+    }
+  }
+
+  appendAudio(audio) {
+    if (this.state !== 'connected' || this.muted) return;
+    const bytes = decodePCM(audio);
+    if (this.socket.bufferedAmount > 192000) throw new Error('audio_backpressure');
+    this.inputBytes += bytes.length;
+    this.send({ type: 'session.input_audio.append', audio });
+  }
+
+  setMuted(muted) {
+    if (typeof muted !== 'boolean') throw new Error('invalid_mute');
+    if (this.state !== 'connected') return;
+    this.muted = muted;
+    this.send({ type: muted ? 'session.input_audio.mute' : 'session.input_audio.unmute' });
+    this.onChange();
+  }
+
+  async close() {
+    if (this.state === 'connecting') {
+      this.error = 'session_cancelled';
+      this.rejectStartup?.(new Error(this.error));
+      this.socket?.terminate();
+      this.update('disconnected');
+      return this.snapshot();
+    }
+    return super.close();
+  }
+}

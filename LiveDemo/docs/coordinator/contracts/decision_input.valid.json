@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "session_id": "session_sample",
+  "map_instance_id": "map_run_sample",
+  "request_id": "decision_sample",
+  "task_id": "task_sample",
+  "task_epoch": 1,
+  "observation_revision": 1,
+  "user_request": {
+    "text": "내가 문을 통과할 때까지 파란 발판을 밟고 있어",
+    "utterance_ids": [
+      "utterance_sample"
+    ],
+    "source": "text"
+  },
+  "dialogue": [
+    {
+      "utterance_id": "utterance_sample",
+      "speaker": "user",
+      "text": "파란 발판을 밟고 있어",
+      "task_id": "task_sample",
+      "source": "confirmed_text",
+      "status": "confirmed",
+      "start_ms": null,
+      "end_ms": null
+    },
+    {
+      "utterance_id": "assistant_sample",
+      "speaker": "assistant",
+      "text": "확인할게",
+      "task_id": "task_sample",
+      "source": "live_transcript",
+      "status": "fragment",
+      "start_ms": 100,
+      "end_ms": 200
+    }
+  ],
+  "memory": [
+    {
+      "source": "user_request",
+      "task_id": "task_sample",
+      "text": "플레이어 통과까지 유지"
+    }
+  ],
+  "observation": {
+    "schema_version": 1,
+    "session_id": "session_sample",
+    "map_instance_id": "map_run_sample",
+    "observer_id": "companion_sample",
+    "map_id": "mock_puzzle",
+    "observation_revision": 1,
+    "observed_at": "2026-09-30T00:00:00.000Z",
+    "execution_idle": true,
+    "coordinate_frame": {
+      "kind": "world",
+      "unit": "cm",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "axes": {
+        "x": "forward",
+        "y": "right",
+        "z": "up"
+      },
+      "handedness": "left"
+    },
+    "known_objects": [
+      {
+        "id": "fixture_plate",
+        "kind": "pressure_plate",
+        "label": "파란 발판",
+        "position": [
+          300,
+          0,
+          0
+        ],
+        "visibility": "visible",
+        "state": {
+          "pressed": false
+        }
+      },
+      {
+        "id": "fixture_exit",
+        "kind": "door",
+        "label": "출구",
+        "position": [
+          500,
+          0,
+          0
+        ],
+        "visibility": "visible",
+        "state": {
+          "open": false,
+          "player_passed": false
+        }
+      }
+    ],
+    "available_actions": [
+      {
+        "candidate_id": "hold_1",
+        "action": "hold_plate",
+        "target_id": "fixture_plate",
+        "arguments": {
+          "until": "player_passed",
+          "exit_id": "fixture_exit"
+        },
+        "guard_token": "guard_1",
+        "depends_on": [
+          "fixture_plate",
+          "fixture_exit"
+        ]
+      },
+      {
+        "candidate_id": "move_1",
+        "action": "move_to",
+        "target_id": "fixture_plate",
+        "arguments": {},
+        "guard_token": "guard_1",
+        "depends_on": [
+          "fixture_plate"
+        ]
+      },
+      {
+        "candidate_id": "wait_1",
+        "action": "wait",
+        "target_id": null,
+        "arguments": {
+          "duration_ms": 1000
+        },
+        "guard_token": "guard_1",
+        "depends_on": []
+      }
+    ]
+  },
+  "current_execution": null,
+  "recent_results": []
+}

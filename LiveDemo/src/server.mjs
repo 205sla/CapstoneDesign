@@ -1,0 +1,204 @@
+import express from 'express';
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { WebSocketServer } from 'ws';
+import { PrintBroker } from './print-broker.mjs';
+import { LiveSession, validateApiKey } from './live-session.mjs';
+import { NativeLiveSession } from './native-live-session.mjs';
+import { attachNativeController } from './native-controller.mjs';
+import { CoordinatorRuntime } from './coordinator/runtime.mjs';
+
+export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.env,
+  actionModel = null,
+  sessionFactory = (options) => new LiveSession(options),
+  nativeSessionFactory = (options) => new NativeLiveSession(options) } = {}) {
+  const configuration = { LIVE_MODEL: env.LIVE_MODEL, RESPONSES_MODEL: env.RESPONSES_MODEL, COORDINATOR_MODE: env.COORDINATOR_MODE };
+  const app = express();
+  const server = createServer(app);
+  const broker = new PrintBroker({ timeoutMs });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 131072 });
+  const observers = new Set();
+  const nativeClients = new Map();
+  let live = null;
+  let game;
+  let actualPort = port;
+  const allowedHosts = () => new Set([`localhost:${actualPort}`, `127.0.0.1:${actualPort}`]);
+  const allowedOrigins = () => new Set([`http://localhost:${actualPort}`, `http://127.0.0.1:${actualPort}`]);
+  const snapshot = () => ({ unreal: broker.connected ? 'connected' : 'disconnected',
+    key_mode: 'per_session_input', native_protocol: 1, native_clients: nativeClients.size,
+    live: live?.snapshot() ?? { state: 'idle' }, recent: broker.recent, game: game?.snapshot() ?? null });
+  const publish = () => {
+    const state = snapshot();
+    const data = `data: ${JSON.stringify(state)}\n\n`;
+    for (const response of observers) response.write(data);
+    for (const send of nativeClients.values()) send({ type: 'status', protocol: 1, ...state });
+  };
+  broker.on('change', publish);
+  game = new CoordinatorRuntime({ env, actionModel, onChange: publish });
+
+  app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    if (!allowedHosts().has(req.headers.host)) return res.status(403).json({ error: 'unexpected_host' });
+    if (req.method !== 'GET' && !allowedOrigins().has(req.headers.origin))
+      return res.status(403).json({ error: 'unexpected_origin' });
+    if (req.headers.origin && !allowedOrigins().has(req.headers.origin))
+      return res.status(403).json({ error: 'unexpected_origin' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'");
+    res.setHeader('Permissions-Policy', 'microphone=(self)');
+    next();
+  });
+  app.use(express.json({ limit: '64kb', strict: true }));
+  app.get('/api/status', (_req, res) => res.json(snapshot()));
+  app.get('/api/game/status', (_req, res) => res.json(game.snapshot()));
+  for (const [path, handler] of [
+    ['request', (body) => game.submit(body)], ['cancel', () => game.cancel()],
+    ['confirm', (body) => game.confirm(body)], ['restart', () => game.restart()],
+    ['mock-event', (body) => game.advance(body.phase)],
+  ]) app.post(`/api/game/${path}`, (req, res) => {
+    try { res.status(202).json(handler(req.body)); }
+    catch (error) { res.status(400).json({ error: error.code || 'invalid_game_request' }); }
+  });
+  app.get('/api/events', (req, res) => {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders();
+    res.write(`data: ${JSON.stringify(snapshot())}\n\n`);
+    observers.add(res);
+    req.on('close', () => observers.delete(res));
+  });
+  app.post('/api/test-print', async (req, res) => {
+    const body = req.body ?? {};
+    if (typeof body.arguments !== 'string') return res.status(400).json({ error: 'arguments_must_be_json_string' });
+    const result = await broker.execute({ name: body.name, arguments: body.arguments, jobId: body.job_id, source: 'manual' });
+    res.json(result);
+  });
+  app.post('/api/session', async (req, res) => {
+    let apiKey;
+    try { apiKey = validateApiKey(req.body?.api_key); }
+    catch (error) { return res.status(error.status).json({ error: error.message }); }
+    finally {
+      // Never retain credentials in the parsed request, status events, or request logging.
+      if (req.body && typeof req.body === 'object') delete req.body.api_key;
+    }
+    if (typeof req.body?.sdp !== 'string' || !req.body.sdp.trim()) return res.status(400).json({ error: 'missing_sdp' });
+    if (live && ['connecting', 'connected', 'closing'].includes(live.state)) return res.status(409).json({ error: 'session_already_active' });
+    const session = sessionFactory({ broker, onChange: publish, env: configuration,
+      dialogueFactory: (options) => game.createDialogue(options) });
+    live = session;
+    try {
+      session.creation = session.create(req.body.sdp, apiKey);
+      apiKey = '';
+      const result = await session.creation;
+      if (res.destroyed) { await session.close(); return; }
+      res.status(201).json(result);
+    } catch (error) { res.status(error.status || 502).json({ error: error.message }); }
+    finally { apiKey = ''; }
+  });
+  app.post('/api/session/close', async (_req, res) => {
+    const target = live;
+    await target?.creation?.catch(() => {});
+    res.json(target ? await target.close() : { state: 'idle', finalized: true });
+  });
+  app.post('/api/session/ready', (req, res) => {
+    if (!live || live instanceof NativeLiveSession || req.body?.id !== live.id) return res.status(409).json({ error: 'session_mismatch' });
+    // Readiness only; frontend messages never enter the tool executor.
+    live.markStarted();
+    res.json({ ok: true });
+  });
+  app.use(express.static(fileURLToPath(new URL('../public', import.meta.url)), { etag: false }));
+  app.use((error, _req, res, _next) => res.status(error.status || 500).json({ error: 'invalid_request' }));
+
+  server.on('upgrade', (req, socket, head) => {
+    // UE/libwebsockets adds an Origin itself. Require a native-only custom upgrade header:
+    // a browser's WebSocket API cannot set it. This is not authentication of other local apps.
+    const native = req.url === '/native' && req.headers['x-gptlive-native'] === '1' && nativeClients.size === 0;
+    const executor = req.url === '/unreal' && req.headers['x-gptlive-bridge'] === '1' && !broker.connected;
+    if ((!native && !executor) || !allowedHosts().has(req.headers.host) || req.socket.remoteAddress !== '127.0.0.1') {
+      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      ws.on('error', () => {});
+      ws.alive = true;
+      ws.on('pong', () => { ws.alive = true; });
+      if (native) {
+        const send = attachNativeController(ws, { broker, snapshot, publish, env: configuration, game,
+          getLive: () => live, setLive: (session) => { live = session; }, sessionFactory: nativeSessionFactory });
+        nativeClients.set(ws, send);
+        ws.once('close', () => { nativeClients.delete(ws); publish(); });
+        publish();
+        return;
+      }
+      const helloTimeout = setTimeout(() => ws.close(1008, 'hello required'), 3000);
+      ws.once('close', () => clearTimeout(helloTimeout));
+      ws.once('message', (data) => {
+        clearTimeout(helloTimeout);
+        let hello;
+        try { hello = JSON.parse(data.toString()); } catch { ws.close(1008); return; }
+        if (hello.type !== 'hello' || hello.protocol !== 1 || !broker.attach(ws)) ws.close(1008, 'invalid hello');
+        else {
+          try { game.attachUnreal(ws, hello); }
+          catch { ws.close(1013, 'game session cannot start'); }
+        }
+      });
+    });
+  });
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!ws.alive) { ws.terminate(); continue; }
+      ws.alive = false;
+      ws.ping();
+    }
+    for (const res of observers) res.write(': heartbeat\n\n');
+  }, 10000);
+  heartbeat.unref();
+
+  return { server, broker, game, snapshot,
+    async listen() {
+      await new Promise((done, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', done); });
+      actualPort = server.address().port;
+      return actualPort;
+    },
+    async close() {
+      clearInterval(heartbeat);
+      if (live instanceof NativeLiveSession) await live.close();
+      await live?.creation?.catch(() => {});
+      await live?.close();
+      game.close();
+      broker.close();
+      for (const res of observers) res.end();
+      for (const ws of wss.clients) ws.terminate();
+      wss.close();
+      server.closeAllConnections();
+      await new Promise((done) => server.close(done));
+    },
+  };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const port = Number(process.argv.find((arg) => arg.startsWith('--port='))?.split('=')[1] || process.env.PORT || 3000);
+  const timeoutMs = Number(process.env.UNREAL_TIMEOUT_MS || 5000);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535 || !Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000)
+    throw new Error('Invalid PORT or UNREAL_TIMEOUT_MS');
+  const demo = createDemoServer({ port, timeoutMs });
+  await demo.listen();
+  console.log(`GPT-Live demo: http://localhost:${port} (loopback only)`);
+  console.log(`Enter an API key in Unreal or the local page for each voice connection (not saved).`);
+  let stopping = false;
+  let ownedWatchdog;
+  const stop = async () => { if (stopping) return; stopping = true; clearInterval(ownedWatchdog); await demo.close(); process.exitCode = 0; };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+  if (process.argv.includes('--native-owned')) {
+    // Only engine-launched servers exit with their client. Manually launched shared
+    // servers are never terminated by the game. No API credentials enter argv.
+    let deadline = Date.now() + 60000;
+    ownedWatchdog = setInterval(() => {
+      if (demo.snapshot().native_clients) deadline = Date.now() + 5000;
+      else if (Date.now() >= deadline) void stop();
+    }, 1000);
+    ownedWatchdog.unref();
+  }
+}

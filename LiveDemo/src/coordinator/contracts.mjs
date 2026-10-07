@@ -1,0 +1,140 @@
+// Provisional team contract v1. These schemas are also exported as JSON for teammates.
+// The small validator below implements only the JSON Schema keywords used here.
+export class ContractError extends Error {
+  constructor(code, path = '') { super(code); this.code = code; this.path = path; }
+}
+export const fail = (code, path) => { throw new ContractError(code, path); };
+const str = (maxLength = 200) => ({ type: 'string', minLength: 1, maxLength });
+const id = { ...str(100), pattern: '^[A-Za-z0-9_.:-]+$' };
+const integer = (minimum = 0, maximum = Number.MAX_SAFE_INTEGER) => ({ type: 'integer', minimum, maximum });
+const nullable = (schema) => ({ anyOf: [schema, { type: 'null' }] });
+const array = (items, maxItems = 100) => ({ type: 'array', items, maxItems });
+const object = (properties, optional = []) => ({ type: 'object', properties,
+  required: Object.keys(properties).filter((key) => !optional.includes(key)), additionalProperties: false });
+const enumeration = (...values) => ({ enum: values });
+const scalar = { anyOf: [str(300), { type: 'number' }, { type: 'boolean' }, { type: 'null' }] };
+const state = { type: 'object', additionalProperties: scalar, maxProperties: 30 };
+const point = { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 };
+const identity = { schema_version: { const: 1 }, session_id: id, map_instance_id: id };
+const taskIdentity = { ...identity, request_id: id, task_id: id, task_epoch: integer(1) };
+const args = {
+  move_to: object({}),
+  hold_plate: object({ until: { const: 'player_passed' }, exit_id: id }),
+  wait: object({ duration_ms: integer(1, 60000) }),
+};
+const actionShape = (name) => ({ action: { const: name }, target_id: name === 'wait' ? { type: 'null' } : id,
+  arguments: args[name] });
+export const actionSchema = { anyOf: Object.keys(args).map((name) => object(actionShape(name))) };
+const candidateSchema = { anyOf: Object.keys(args).map((name) => object({ candidate_id: id,
+  ...actionShape(name), guard_token: id, depends_on: array(id, 30) })) };
+const utteranceSchema = object({ utterance_id: id, speaker: enumeration('user', 'assistant'), text: str(4000),
+  task_id: nullable(id), source: enumeration('live_transcript', 'confirmed_text'),
+  status: enumeration('fragment', 'confirmed'), start_ms: nullable({ type: 'number', minimum: 0 }), end_ms: nullable({ type: 'number', minimum: 0 }) });
+const resultSchema = object({ confirmed: { const: true }, detail: str(400),
+  arrived: { type: 'boolean' }, plate_held: { type: 'boolean' }, player_passed: { type: 'boolean' },
+  held_until_passage: { type: 'boolean' } }, ['arrived', 'plate_held', 'player_passed', 'held_until_passage']);
+const operationSummary = object({ operation_id: id, task_id: id, task_epoch: integer(1),
+  status: str(40), action: actionSchema, result: nullable(resultSchema) });
+
+export const schemas = {
+  observation: object({ ...identity, observation_revision: integer(), observed_at: str(40),
+    observer_id: id, map_id: id,
+    coordinate_frame: object({ kind: enumeration('world', 'grid'), unit: str(30), origin: point,
+      axes: object({ x: str(80), y: str(80), z: str(80) }), handedness: enumeration('left', 'right'),
+      cell_size: point }, ['cell_size']),
+    known_objects: array(object({ id, kind: str(60), label: str(100), position: point,
+      visibility: enumeration('visible', 'remembered'), state }), 200),
+    available_actions: array(candidateSchema, 100),
+    // Engine-owned gate: true only after it has verified there is no untracked operation.
+    execution_idle: { type: 'boolean' },
+  }),
+  decision_response: { anyOf: [
+    object({ ...taskIdentity, observation_revision: integer(), kind: { const: 'action' },
+      candidate_id: id, action: actionSchema }),
+    object({ ...taskIdentity, observation_revision: integer(), kind: { const: 'ask' }, question: str(300) }),
+  ] },
+  execution_event: object({ ...identity, operation_id: id, task_id: id, task_epoch: integer(1),
+    sequence: integer(1), status: enumeration('accepted', 'running', 'completed', 'failed', 'cancelled'),
+    phase: nullable(enumeration('moving', 'holding', 'waiting_for_player', 'waiting')),
+    result: nullable(resultSchema), error: nullable(id),
+  }),
+};
+schemas.decision_input = object({ ...taskIdentity, observation_revision: integer(),
+  user_request: object({ text: str(4000), utterance_ids: array(id, 50), source: enumeration('text', 'voice_confirmed') }),
+  dialogue: array(utteranceSchema, 100),
+  memory: array(object({ source: enumeration('user_request', 'engine_result'), task_id: id, text: str(4000) }), 100),
+  observation: schemas.observation, current_execution: nullable(operationSummary),
+  recent_results: array(operationSummary, 100),
+});
+schemas.execution_command = object({ ...taskIdentity, observation_revision: integer(), operation_id: id,
+  candidate_id: id, action: actionSchema, guard_token: id, deadline_unix_ms: integer(1) });
+
+function matches(value, schema, path) {
+  if (schema.anyOf) {
+    if (!schema.anyOf.some((branch) => { try { matches(value, branch, path); return true; } catch { return false; } })) fail('invalid_schema', path);
+    return;
+  }
+  if ('const' in schema && value !== schema.const) fail('invalid_schema', path);
+  if (schema.enum && !schema.enum.includes(value)) fail('invalid_schema', path);
+  if (schema.type) {
+    const type = value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
+    if (schema.type === 'integer' ? !Number.isSafeInteger(value) : type !== schema.type) fail('invalid_schema', path);
+  }
+  if (typeof value === 'number' && (!Number.isFinite(value) || value < (schema.minimum ?? -Infinity) || value > (schema.maximum ?? Infinity))) fail('invalid_schema', path);
+  if (typeof value === 'string' && (!value.isWellFormed() || value.includes('\0') ||
+      value.length < (schema.minLength ?? 0) || value.length > (schema.maxLength ?? Infinity) ||
+      (schema.pattern && !new RegExp(schema.pattern).test(value)))) fail('invalid_schema', path);
+  if (Array.isArray(value)) {
+    if (value.length < (schema.minItems ?? 0) || value.length > (schema.maxItems ?? Infinity)) fail('invalid_schema', path);
+    value.forEach((item, i) => matches(item, schema.items, `${path}[${i}]`));
+  } else if (value && typeof value === 'object') {
+    if (Object.keys(value).length > (schema.maxProperties ?? Infinity)) fail('invalid_schema', path);
+    for (const key of schema.required ?? []) if (!Object.hasOwn(value, key)) fail('invalid_schema', `${path}.${key}`);
+    for (const [key, item] of Object.entries(value)) {
+      if (['__proto__', 'constructor', 'prototype'].includes(key)) fail('invalid_schema', path);
+      const field = schema.properties?.[key] ?? schema.additionalProperties;
+      if (!field) fail('invalid_schema', `${path}.${key}`);
+      if (field !== true) matches(item, field, `${path}.${key}`);
+    }
+  }
+}
+export function validate(name, value, maxBytes = 65536) {
+  if (Buffer.byteLength(JSON.stringify(value) ?? '') > maxBytes) fail('payload_too_large');
+  if (value?.schema_version !== 1) fail('unsupported_schema_version');
+  matches(value, schemas[name], name);
+  return value;
+}
+export function sameIdentity(value, context, keys = ['session_id', 'map_instance_id']) {
+  if (keys.some((key) => value[key] !== context[key])) fail('identity_mismatch');
+}
+export function validateObservation(value, context, maxBytes) {
+  validate('observation', value, maxBytes); sameIdentity(value, context);
+  if (value.observer_id !== context.observer_id || !Number.isFinite(Date.parse(value.observed_at))) fail('invalid_observation');
+  if (value.coordinate_frame.kind === 'grid' && (!value.coordinate_frame.cell_size || value.coordinate_frame.cell_size.some((n) => n <= 0))) fail('invalid_coordinate_frame');
+  const objects = new Map(value.known_objects.map((item) => [item.id, item]));
+  if (objects.size !== value.known_objects.length || new Set(value.available_actions.map((a) => a.candidate_id)).size !== value.available_actions.length) fail('duplicate_object_or_candidate');
+  for (const candidate of value.available_actions) {
+    const references = [...candidate.depends_on, candidate.target_id, candidate.arguments.exit_id].filter(Boolean);
+    if (references.some((ref) => objects.get(ref)?.visibility !== 'visible')) fail('undisclosed_action_target');
+    if (candidate.target_id && !candidate.depends_on.includes(candidate.target_id)) fail('missing_action_dependency');
+    if (candidate.arguments.exit_id && !candidate.depends_on.includes(candidate.arguments.exit_id)) fail('missing_action_dependency');
+  }
+  return value;
+}
+export const stableJSON = (value) => JSON.stringify(value, function (_key, item) {
+  return item && typeof item === 'object' && !Array.isArray(item)
+    ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]])) : item;
+});
+export function allowedCandidate(decision, observation) {
+  const candidate = observation.available_actions.find((item) => item.candidate_id === decision.candidate_id);
+  if (!candidate || stableJSON(decision.action) !== stableJSON({ action: candidate.action, target_id: candidate.target_id, arguments: candidate.arguments })) fail('action_not_available');
+  return candidate;
+}
+export function revalidateDecision(decision, before, after) {
+  const old = allowedCandidate(decision, before), current = allowedCandidate(decision, after);
+  if (after.observation_revision < before.observation_revision) fail('observation_regressed');
+  const projection = (obs, candidate) => ({ candidate, frame: obs.coordinate_frame,
+    objects: candidate.depends_on.map((id) => obs.known_objects.find((obj) => obj.id === id)) });
+  if (stableJSON(projection(before, old)) !== stableJSON(projection(after, current))) fail('execution_precondition_changed');
+  return current;
+}

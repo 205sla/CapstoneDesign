@@ -1,0 +1,604 @@
+#include "GPTLiveVoiceComponent.h"
+#include "GPTLivePrintBridge.h"
+#include "GPTLivePCM.h"
+#include "GPTLiveRuntimeKey.h"
+#include "Async/Async.h"
+#include "AudioCaptureCore.h"
+#include "Components/AudioComponent.h"
+#include "Dom/JsonObject.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformProcess.h"
+#include "IWebSocket.h"
+#include "Misc/Base64.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopeLock.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Sound/SoundWaveProcedural.h"
+#include "Styling/CoreStyle.h"
+#include "WebSocketsModule.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/Input/SSlider.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogGPTLiveVoice, Log, All);
+
+struct FGPTLiveCaptureState
+{
+    FCriticalSection Lock;
+    FGPTLivePCM Converter;
+    TArray<uint8> Pending;
+    float Peak = 0;
+    bool bOverflow = false;
+};
+
+namespace
+{
+    TSharedRef<FJsonObject> Command(const TCHAR* Type)
+    {
+        auto Object = MakeShared<FJsonObject>();
+        Object->SetStringField(TEXT("type"), Type);
+        return Object;
+    }
+    FText Text(const TCHAR* Value) { return FText::FromString(Value); }
+    FString StringField(const TSharedPtr<FJsonObject>& Object, const TCHAR* Key)
+    {
+        FString Value;
+        if (Object) Object->TryGetStringField(Key, Value);
+        return Value;
+    }
+    FString OutputResultText(const TSharedPtr<FJsonObject>& Result)
+    {
+        bool bOK = false, bScreen = false, bLogged = false, bConfirmed = false;
+        Result->TryGetBoolField(TEXT("ok"), bOK);
+        Result->TryGetBoolField(TEXT("screen"), bScreen);
+        Result->TryGetBoolField(TEXT("logged"), bLogged);
+        Result->TryGetBoolField(TEXT("execution_confirmed"), bConfirmed);
+        if (bOK && bScreen && bLogged) return TEXT("성공 | 화면: 출력 / 콘솔: 출력");
+        const FString Error = StringField(Result, TEXT("error"));
+        if (!bConfirmed) return TEXT("실패·결과 미확인: ") + Error;
+        const auto Channel = [&](bool bSuccess, const TCHAR* Field)
+        {
+            if (bSuccess) return FString(TEXT("출력"));
+            return StringField(Result, Field).EndsWith(TEXT("_locked")) ? FString(TEXT("잠김")) : FString(TEXT("출력 불가"));
+        };
+        return FString(bScreen || bLogged ? TEXT("부분 실패") : TEXT("실패")) + TEXT(" | 화면: ") +
+            Channel(bScreen, TEXT("screen_error")) + TEXT(" / 콘솔: ") + Channel(bLogged, TEXT("console_error"));
+    }
+}
+
+UGPTLiveVoiceComponent::UGPTLiveVoiceComponent()
+{
+    PrimaryComponentTick.bCanEverTick = true;
+    PrimaryComponentTick.bTickEvenWhenPaused = true;
+}
+
+void UGPTLiveVoiceComponent::BeginPlay()
+{
+    Super::BeginPlay();
+    bEnabled = bShowVoicePanel && !IsRunningDedicatedServer() && !IsRunningCommandlet() &&
+        !FParse::Param(FCommandLine::Get(), TEXT("GPTLiveNoVoice"));
+    if (!bEnabled) { SetComponentTickEnabled(false); return; }
+    if (const auto* Bridge = Cast<AGPTLivePrintBridge>(GetOwner())) Port = Bridge->ServerPort;
+    FParse::Value(FCommandLine::Get(), TEXT("GPTLivePort="), Port);
+    Port = FMath::Clamp(Port, 1024, 65535);
+    Notice = TEXT("연결을 누르면 기본 마이크를 사용합니다. 헤드폰을 권장합니다.");
+    BuildPanel();
+    ConnectControl();
+}
+
+void UGPTLiveVoiceComponent::BuildPanel()
+{
+    if (Panel || !GEngine || !GEngine->GameViewport || !FSlateApplication::IsInitialized()) return;
+    const FSlateFontInfo TitleFont = FCoreStyle::GetDefaultFontStyle("Bold", 23);
+    const FSlateFontInfo BodyFont = FCoreStyle::GetDefaultFontStyle("Regular", 17);
+    static const FTextBlockStyle ButtonText = FTextBlockStyle(FCoreStyle::Get().GetWidgetStyle<FTextBlockStyle>("NormalText"))
+        .SetFont(FCoreStyle::GetDefaultFontStyle("Regular", 17));
+    TSharedRef<SVerticalBox> Content = SNew(SVerticalBox)
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+        [ SNew(STextBlock).Text(Text(TEXT("GPT-Live | Unreal 음성 동반자"))).Font(TitleFont) ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
+        [ SNew(STextBlock).Font(BodyFont).Text_Lambda([this] { return FText::FromString(StatusText()); }).AutoWrapText(true) ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 5)
+        [ SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 5, 0)
+            [ SAssignNew(KeyInput, SEditableTextBox).IsPassword(true).Font(BodyFont)
+                .Text(FText::FromString(GetGPTLiveRuntimeKey().Get()))
+                .HintText(Text(TEXT("API 키 (에디터 실행 중에만 유지)")))
+                .OnTextChanged_Lambda([](const FText& Value) { GetGPTLiveRuntimeKey().Set(Value.ToString()); })
+                .IsEnabled_Lambda([this] { return !IsVoiceBusy(); }) ]
+            + SHorizontalBox::Slot().AutoWidth()
+            [ SNew(SButton).TextStyle(&ButtonText).Text(Text(TEXT("키 지우기")))
+                .IsEnabled_Lambda([this] { return !IsVoiceBusy(); })
+                .OnClicked_Lambda([this]
+                {
+                    GetGPTLiveRuntimeKey().Clear();
+                    if (KeyInput) KeyInput->SetText(FText::GetEmpty());
+                    Notice = TEXT("기억한 키를 지웠습니다. 다시 연결하려면 입력하세요.");
+                    return FReply::Handled();
+                }) ] ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
+        [ SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 4, 0)
+            [ SNew(SButton).TextStyle(&ButtonText).Text(Text(TEXT("음성 연결")))
+                .IsEnabled_Lambda([this] { return Control && Control->IsConnected() && !IsVoiceBusy(); })
+                .OnClicked_Lambda([this] { StartVoice(); return FReply::Handled(); }) ]
+            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 4, 0)
+            [ SNew(SButton).TextStyle(&ButtonText).Text(Text(TEXT("종료")))
+                .IsEnabled_Lambda([this] { return bStartRequested; })
+                .OnClicked_Lambda([this] { StopVoice(); return FReply::Handled(); }) ]
+            + SHorizontalBox::Slot().FillWidth(1)
+            [ SNew(SButton).TextStyle(&ButtonText).Text_Lambda([this] { return Text(bMuted ? TEXT("마이크 켜기") : TEXT("음소거")); })
+                .IsEnabled_Lambda([this] { return bStartRequested && LiveState == TEXT("connected"); })
+                .OnClicked_Lambda([this] { ToggleMute(); return FReply::Handled(); }) ] ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 5)
+        [ SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)
+            [ SNew(STextBlock).Font(BodyFont).Text_Lambda([this]
+                { return FText::FromString(FString::Printf(TEXT("AI 음량 %d%%"), FMath::RoundToInt(OutputVolume * 100))); }) ]
+            + SHorizontalBox::Slot().FillWidth(1)
+            [ SNew(SSlider).Value(OutputVolume / 2.0f).OnValueChanged_Lambda([this](float Value)
+                { OutputVolume = FMath::Clamp(Value * 2.0f, 0.0f, 2.0f); if (VoicePlayer) VoicePlayer->SetVolumeMultiplier(OutputVolume); }) ] ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 5)
+        [ SNew(STextBlock).Font(BodyFont).Text_Lambda([this] { return FText::FromString(Notice); }).AutoWrapText(true)
+            .ColorAndOpacity(FLinearColor(0.65f, 0.85f, 1.0f)) ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 5)
+        [ SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 5, 0)
+            [ SNew(SButton).TextStyle(&ButtonText).Text_Lambda([this]
+                { const auto* Bridge = Cast<AGPTLivePrintBridge>(GetOwner());
+                  return Text(Bridge && Bridge->bScreenOutputLocked ? TEXT("화면: 잠김 → 해제") : TEXT("화면: 허용 → 잠금")); })
+                .OnClicked_Lambda([this] { ToggleOutputLock(true); return FReply::Handled(); }) ]
+            + SHorizontalBox::Slot().FillWidth(1)
+            [ SNew(SButton).TextStyle(&ButtonText).Text_Lambda([this]
+                { const auto* Bridge = Cast<AGPTLivePrintBridge>(GetOwner());
+                  return Text(Bridge && Bridge->bConsoleOutputLocked ? TEXT("콘솔: 잠김 → 해제") : TEXT("콘솔: 허용 → 잠금")); })
+                .OnClicked_Lambda([this] { ToggleOutputLock(false); return FReply::Handled(); }) ] ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
+        [ SNew(STextBlock).Font(BodyFont).Text(Text(TEXT("잠금은 새 출력 작업에 적용됩니다. 자막·요청 내역은 유지됩니다."))).AutoWrapText(true) ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 7, 0, 3)
+        [ SNew(STextBlock).Font(BodyFont).Text(Text(TEXT("대화 자막"))) ]
+        + SVerticalBox::Slot().AutoHeight()
+        [ SNew(SBox).HeightOverride(120)
+            [ SAssignNew(TranscriptScroll, SScrollBox)
+                + SScrollBox::Slot()
+                [ SNew(STextBlock).Font(BodyFont).Text_Lambda([this] { return FText::FromString(Transcript); }).AutoWrapText(true) ] ] ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 4)
+        [ SNew(STextBlock).Font(BodyFont).Text_Lambda([this] { return FText::FromString(GameStatus + TEXT("\n") + GameDraft); }).AutoWrapText(true) ]
+        + SVerticalBox::Slot().AutoHeight()
+        [ SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 5, 0)
+            [ SNew(SButton).TextStyle(&ButtonText).Text(Text(TEXT("게임 요청 확정")))
+                .IsEnabled_Lambda([this] { return !GameDraftId.IsEmpty() && Control && Control->IsConnected(); })
+                .OnClicked_Lambda([this] { auto R = Command(TEXT("task.confirm")); R->SetStringField(TEXT("draft_id"), GameDraftId); Send(R); GameDraftId.Empty(); return FReply::Handled(); }) ]
+            + SHorizontalBox::Slot().FillWidth(1)
+            [ SNew(SButton).TextStyle(&ButtonText).Text(Text(TEXT("게임 행동 취소")))
+                .OnClicked_Lambda([this] { SendCommand(TEXT("task.cancel")); return FReply::Handled(); }) ] ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 4)
+        [ SNew(STextBlock).Font(BodyFont).Text(Text(TEXT("API 없이 문자 출력 테스트"))) ]
+        + SVerticalBox::Slot().AutoHeight()
+        [ SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 5, 0)
+            [ SAssignNew(PrintInput, SEditableTextBox).Font(BodyFont).Text(Text(TEXT("안녕하세요"))) ]
+            + SHorizontalBox::Slot().AutoWidth()
+            [ SNew(SButton).TextStyle(&ButtonText).Text(Text(TEXT("출력")))
+                .IsEnabled_Lambda([this] { return Control && Control->IsConnected(); })
+                .OnClicked_Lambda([this] { PrintText(); return FReply::Handled(); }) ] ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 3)
+        [ SNew(STextBlock).Font(BodyFont).Text(Text(TEXT("최근 요청 / 실제 실행 결과 (최대 20개)"))) ]
+        + SVerticalBox::Slot().AutoHeight()
+        [ SNew(SBox).HeightOverride(110)
+            [ SNew(SScrollBox) + SScrollBox::Slot()
+                [ SNew(STextBlock).Font(BodyFont).Text_Lambda([this] { return FText::FromString(Recent); }).AutoWrapText(true) ] ] ];
+
+    Panel = SNew(SOverlay)
+        + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(12)
+        [ SNew(SBox).WidthOverride(600).MaxDesiredHeight(900)
+            [ SNew(SBorder).Padding(14).BorderBackgroundColor(FLinearColor(0.035f, 0.06f, 0.085f, 0.98f))
+                [ SNew(SScrollBox) + SScrollBox::Slot()[Content] ] ] ];
+    GEngine->GameViewport->AddViewportWidgetContent(Panel.ToSharedRef(), 50);
+    if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+    {
+        LocalController = PC;
+        bWasMouseVisible = PC->bShowMouseCursor;
+        PC->bShowMouseCursor = true;
+        FInputModeGameAndUI Mode;
+        Mode.SetHideCursorDuringCapture(false);
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        PC->SetInputMode(Mode);
+    }
+    UE_LOG(LogGPTLiveVoice, Display, TEXT("Native voice panel ready (microphone is OFF)."));
+}
+
+bool UGPTLiveVoiceComponent::IsVoiceBusy() const
+{
+    return bStartRequested || LiveState == TEXT("connecting") || LiveState == TEXT("connected") || LiveState == TEXT("closing");
+}
+
+FString UGPTLiveVoiceComponent::StatusText() const
+{
+    const bool bCapturing = Capture && Capture->IsCapturing();
+    return FString::Printf(TEXT("서버: %s  |  Unreal: %s\nLive: %s  |  마이크: %s (%d%%)\n입력 %lld B / AI 음성 수신 %lld B%s"),
+        Control && Control->IsConnected() ? TEXT("connected") : TEXT("disconnected"), *UnrealState, *LiveState,
+        bCapturing ? TEXT("ON") : TEXT("OFF"), FMath::RoundToInt(MicLevel * 100), CapturedBytes, PlayedBytes,
+        VoiceWave && VoiceWave->GetAvailableAudioByteCount() > 0 ? TEXT(" / 재생 중") : TEXT(""));
+}
+
+void UGPTLiveVoiceComponent::Send(const TSharedRef<FJsonObject>& Message)
+{
+    if (!Control || !Control->IsConnected()) return;
+    FString Json;
+    FJsonSerializer::Serialize(Message, TJsonWriterFactory<>::Create(&Json));
+    Control->Send(Json);
+    // Never log Json: voice.start contains the user's one-session key.
+}
+void UGPTLiveVoiceComponent::SendCommand(const TCHAR* Type) { Send(Command(Type)); }
+
+void UGPTLiveVoiceComponent::ResetControl()
+{
+    if (!Control) return;
+    Control->OnConnected().Clear(); Control->OnConnectionError().Clear();
+    Control->OnClosed().Clear(); Control->OnMessage().Clear();
+    Control->Close(); Control.Reset();
+}
+
+void UGPTLiveVoiceComponent::ConnectControl()
+{
+    ResetControl();
+    TMap<FString, FString> Headers;
+    Headers.Add(TEXT("X-GPTLive-Native"), TEXT("1"));
+    Control = FWebSocketsModule::Get().CreateWebSocket(FString::Printf(TEXT("ws://127.0.0.1:%d/native"), Port), TEXT(""), Headers);
+    Control->SetTextMessageMemoryLimit(262144);
+    TWeakObjectPtr<UGPTLiveVoiceComponent> Self(this);
+    TWeakPtr<IWebSocket> Source(Control);
+    Control->OnConnected().AddLambda([Self, Source]
+    {
+        AsyncTask(ENamedThreads::GameThread, [Self, Source]
+        {
+            if (Self.IsValid() && Self->Control == Source.Pin())
+                Self->Notice = TEXT("서버 연결됨. 키를 입력하고 음성 연결을 누르세요.");
+        });
+    });
+    const auto Lost = [Self, Source]
+    {
+        AsyncTask(ENamedThreads::GameThread, [Self, Source]
+        {
+            if (!Self.IsValid() || Self->bEnding || Self->Control != Source.Pin()) return;
+            Self->StopMicrophone(); Self->StopPlayback(); Self->bStartRequested = false;
+            Self->LiveState = TEXT("disconnected"); Self->UnrealState = TEXT("disconnected");
+            Self->Notice = TEXT("로컬 서버 연결 끊김. 자동 재연결 중 (음성은 자동 시작하지 않음).");
+            Self->NextConnectAt = FPlatformTime::Seconds() + 2;
+            Self->TryStartServer();
+        });
+    };
+    Control->OnConnectionError().AddLambda([Lost](const FString&) { Lost(); });
+    Control->OnClosed().AddLambda([Lost](int32, const FString&, bool) { Lost(); });
+    Control->OnMessage().AddLambda([Self, Source](const FString& Message)
+    {
+        AsyncTask(ENamedThreads::GameThread, [Self, Source, Message]
+        {
+            if (Self.IsValid() && !Self->bEnding && Self->Control == Source.Pin()) Self->HandleMessage(Message);
+        });
+    });
+    NextConnectAt = FPlatformTime::Seconds() + 5;
+    Control->Connect();
+}
+
+void UGPTLiveVoiceComponent::TryStartServer()
+{
+    if (!bAutoStartLocalServer || bServerLaunchAttempted || bEnding) return;
+    bServerLaunchAttempted = true;
+    const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("LiveDemo"));
+    const FString Script = Folder / TEXT("src/server.mjs");
+    FString Node = NodeExecutable;
+    if (Node.IsEmpty()) Node = FPlatformMisc::GetEnvironmentVariable(TEXT("ProgramFiles")) / TEXT("nodejs/node.exe");
+    if (!FPaths::FileExists(Node) || !FPaths::FileExists(Script) || !FPaths::DirectoryExists(Folder / TEXT("node_modules")))
+    {
+        Notice = TEXT("서버 자동 시작 불가: Node.js / LiveDemo / npm ci 확인. 수동 npm start도 가능합니다.");
+        return;
+    }
+    const FString Args = FString::Printf(TEXT("--env-file-if-exists=\"%s\" \"%s\" --native-owned --port=%d"),
+        *(Folder / TEXT(".env")), *Script, Port);
+    uint32 PID = 0;
+    FProcHandle Handle = FPlatformProcess::CreateProc(*Node, *Args, true, true, true, &PID, 0, *Folder, nullptr);
+    if (Handle.IsValid())
+    {
+        FPlatformProcess::CloseProc(Handle);
+        Notice = TEXT("로컬 중계 서버 시작 중… 브라우저는 필요하지 않습니다.");
+        UE_LOG(LogGPTLiveVoice, Display, TEXT("Started owned loopback relay (PID %u, port %d)."), PID, Port);
+    }
+    else Notice = TEXT("서버 프로세스 시작 실패. LiveDemo에서 npm start를 실행하세요.");
+}
+
+bool UGPTLiveVoiceComponent::StartMicrophone()
+{
+    StopMicrophone();
+    Capture = MakeShared<Audio::FAudioCapture>();
+    Audio::FCaptureDeviceInfo Info;
+    if (!Capture->GetCaptureDeviceInfo(Info, MicrophoneDeviceIndex))
+    {
+        Notice = TEXT("마이크를 찾을 수 없습니다. Windows 기본 녹음 장치와 마이크 권한을 확인하세요.");
+        Capture.Reset(); return false;
+    }
+    DeviceName = Info.DeviceName;
+    CaptureState = MakeShared<FGPTLiveCaptureState, ESPMode::ThreadSafe>();
+    auto State = CaptureState.ToSharedRef();
+    Audio::FAudioCaptureDeviceParams Params;
+    Params.DeviceIndex = MicrophoneDeviceIndex;
+    Params.PCMAudioEncoding = Audio::EPCMAudioEncoding::FLOATING_POINT_32;
+    Params.bUseHardwareAEC = Info.bSupportsHardwareAEC;
+    // UE 5.8's binary SDK does not export OpenAudioCaptureStream; the exported
+    // compatibility wrapper forwards to that same implementation with float PCM.
+    PRAGMA_DISABLE_DEPRECATION_WARNINGS
+    const bool bOpened = Capture->OpenCaptureStream(Params,
+        [State](const float* Samples, int32 Frames, int32 Channels, int32 Rate, double, bool bOverflow)
+        {
+            FScopeLock Guard(&State->Lock);
+            // Keep at most one second while the game thread is stalled. Fail closed;
+            // do not send minutes of stale microphone audio after a debugger pause.
+            if (State->Pending.Num() > 48000) { State->bOverflow = true; return; }
+            // WASAPI also flags a discontinuity on the first captured packet. It
+            // is not an application buffer overflow and must not kill a new call.
+            if (bOverflow) State->Converter = FGPTLivePCM();
+            State->Converter.Append(Samples, Frames, Channels, Rate, State->Pending);
+            float Peak = 0;
+            for (int32 I = 0; Samples && I < Frames * Channels; ++I) Peak = FMath::Max(Peak, FMath::Abs(Samples[I]));
+            State->Peak = FMath::Clamp(Peak, 0.0f, 1.0f);
+        }, 480);
+    PRAGMA_ENABLE_DEPRECATION_WARNINGS
+    if (!bOpened || !Capture->StartStream())
+    {
+        StopMicrophone();
+        Notice = TEXT("마이크 시작 실패. Windows 설정 > 개인정보 > 마이크 > 데스크톱 앱 허용을 확인하세요.");
+        return false;
+    }
+    LastAudioAt = FPlatformTime::Seconds();
+    return true;
+}
+
+void UGPTLiveVoiceComponent::StopMicrophone()
+{
+    if (Capture)
+    {
+        if (Capture->IsCapturing()) Capture->StopStream();
+        if (Capture->IsStreamOpen()) Capture->CloseStream();
+        Capture.Reset();
+    }
+    CaptureState.Reset(); MicLevel = 0;
+}
+
+void UGPTLiveVoiceComponent::StopPlayback()
+{
+    if (VoicePlayer) { VoicePlayer->Stop(); VoicePlayer->DestroyComponent(); VoicePlayer = nullptr; }
+    if (VoiceWave) { VoiceWave->ResetAudio(); VoiceWave = nullptr; }
+}
+
+void UGPTLiveVoiceComponent::StartVoice()
+{
+    if (!KeyInput || IsVoiceBusy() || !Control || !Control->IsConnected()) return;
+    LocalFailure.Empty();
+    FString Key = KeyInput->GetText().ToString().TrimStartAndEnd();
+    if (Key.IsEmpty() || Key.Len() > 512) { Notice = TEXT("유효한 API 키를 입력하세요. 에디터 실행 중에는 다시 사용할 수 있습니다."); return; }
+    for (TCHAR C : Key) if (C < 33 || C > 126) { Notice = TEXT("API 키 형식이 올바르지 않습니다."); return; }
+    GetGPTLiveRuntimeKey().Set(Key);
+    if (!StartMicrophone()) return;
+    bStartRequested = true; bMuted = false;
+    CapturedBytes = PlayedBytes = 0; Transcript.Empty(); LastSpeaker.Empty();
+    Notice = TEXT("Live 연결 중… 마이크 장치: ") + DeviceName;
+    auto Request = Command(TEXT("voice.start"));
+    Request->SetStringField(TEXT("api_key"), Key);
+    Send(Request);
+    Request->RemoveField(TEXT("api_key"));
+    // Drop this send copy; the masked field and module-owned key survive voice/PIE stop.
+    Key.Empty();
+}
+
+void UGPTLiveVoiceComponent::StopVoice()
+{
+    StopMicrophone(); StopPlayback();
+    bStartRequested = false; bMuted = false;
+    SendCommand(TEXT("voice.stop"));
+    Notice = TEXT("마이크와 재생 종료. Live 최종 종료 결과를 기다리는 중…");
+}
+
+void UGPTLiveVoiceComponent::ToggleMute()
+{
+    if (!bStartRequested || LiveState != TEXT("connected")) return;
+    if (bMuted && !StartMicrophone()) return;
+    bMuted = !bMuted;
+    if (bMuted) StopMicrophone();
+    auto Request = Command(TEXT("voice.mute")); Request->SetBoolField(TEXT("muted"), bMuted); Send(Request);
+    Notice = bMuted ? TEXT("마이크 꺼짐. AI 음성은 계속 재생됩니다.") : TEXT("마이크 켜짐.");
+}
+
+void UGPTLiveVoiceComponent::PrintText()
+{
+    if (!PrintInput) return;
+    auto Request = Command(TEXT("test.print")); Request->SetStringField(TEXT("text"), PrintInput->GetText().ToString()); Send(Request);
+}
+
+void UGPTLiveVoiceComponent::ToggleOutputLock(bool bScreen)
+{
+    check(IsInGameThread());
+    if (auto* Bridge = Cast<AGPTLivePrintBridge>(GetOwner()))
+    {
+        if (bScreen) Bridge->bScreenOutputLocked = !Bridge->bScreenOutputLocked;
+        else Bridge->bConsoleOutputLocked = !Bridge->bConsoleOutputLocked;
+        const bool bLocked = bScreen ? Bridge->bScreenOutputLocked : Bridge->bConsoleOutputLocked;
+        Notice = FString(bScreen ? TEXT("화면 출력") : TEXT("콘솔(Output Log) 출력")) +
+            (bLocked ? TEXT("을 잠갔습니다. 다음 요청은 이 채널에서 실패합니다.") : TEXT(" 잠금 해제. 자동 재시도하지 않으므로 새로 요청하세요."));
+    }
+}
+
+void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
+{
+    TSharedPtr<FJsonObject> Object;
+    if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Message), Object) || !Object) return;
+    const FString Type = StringField(Object, TEXT("type"));
+    if (Type == TEXT("status"))
+    {
+        UnrealState = StringField(Object, TEXT("unreal"));
+        const TSharedPtr<FJsonObject>* Game = nullptr;
+        GameStatus.Empty(); GameDraft.Empty(); GameDraftId.Empty();
+        if (Object->TryGetObjectField(TEXT("game"), Game) && StringField(*Game, TEXT("mode")) != TEXT("off"))
+        {
+            GameStatus = TEXT("게임 조정기: ") + StringField(*Game, TEXT("mode"));
+            const TSharedPtr<FJsonObject>* State = nullptr;
+            const TSharedPtr<FJsonObject>* Task = nullptr;
+            if ((*Game)->TryGetObjectField(TEXT("state"), State) && (*State)->TryGetObjectField(TEXT("task"), Task))
+                GameStatus += TEXT(" | ") + StringField(*Task, TEXT("state")) + TEXT(" ") + StringField(*Task, TEXT("phase")) +
+                    TEXT(" ") + StringField(*Task, TEXT("question")) + TEXT(" ") + StringField(*Task, TEXT("error"));
+            const TSharedPtr<FJsonObject>* Dialogue = nullptr;
+            const TSharedPtr<FJsonObject>* Draft = nullptr;
+            if ((*Game)->TryGetObjectField(TEXT("dialogue"), Dialogue) && (*Dialogue)->TryGetObjectField(TEXT("draft"), Draft))
+            { GameDraft = TEXT("확인할 요청: ") + StringField(*Draft, TEXT("text")); GameDraftId = StringField(*Draft, TEXT("draft_id")); }
+        }
+        const TSharedPtr<FJsonObject>* Live = nullptr;
+        if (Object->TryGetObjectField(TEXT("live"), Live))
+        {
+            const FString PreviousState = LiveState;
+            LiveState = StringField(*Live, TEXT("state"));
+            if (LiveState == TEXT("connected") && PreviousState != LiveState)
+                Notice = bStartRequested ? TEXT("음성 연결됨. 한국어로 말씀하세요. 헤드폰을 권장합니다.") : TEXT("다른 클라이언트에서 음성을 사용 중입니다.");
+            const FString Error = StringField(*Live, TEXT("error"));
+            if (!Error.IsEmpty()) Notice = TEXT("Live 오류: ") + Error;
+            if (LiveState == TEXT("closed") || LiveState == TEXT("error") || LiveState == TEXT("disconnected"))
+            {
+                StopMicrophone(); StopPlayback(); bStartRequested = false; bMuted = false;
+                bool bFinalized = false; (*Live)->TryGetBoolField(TEXT("finalized"), bFinalized);
+                if (LiveState == TEXT("closed")) Notice = !LocalFailure.IsEmpty() ? LocalFailure :
+                    bFinalized ? TEXT("Live 정상 종료됨. 마이크 OFF.") : TEXT("종료됨 (최종 사용량 미확인).");
+            }
+        }
+        const TArray<TSharedPtr<FJsonValue>>* Jobs = nullptr;
+        if (Object->TryGetArrayField(TEXT("recent"), Jobs))
+        {
+            Recent.Empty();
+            for (int32 I = 0; I < FMath::Min(Jobs->Num(), 20); ++I)
+            {
+                auto Job = (*Jobs)[I]->AsObject();
+                if (!Job) continue;
+                const TSharedPtr<FJsonObject>* Result = nullptr;
+                FString Outcome = StringField(Job, TEXT("state"));
+                if (Job->TryGetObjectField(TEXT("result"), Result))
+                {
+                    Outcome = OutputResultText(*Result);
+                    double Duration = 0;
+                    if (Job->TryGetNumberField(TEXT("duration_ms"), Duration)) Outcome += FString::Printf(TEXT(" (실행 왕복 %.0f ms)"), Duration);
+                }
+                Recent += StringField(Job, TEXT("text")) + TEXT(" — ") + Outcome + TEXT("\n") +
+                    StringField(Job, TEXT("job_id")) + TEXT("\n");
+            }
+        }
+        // Explicit opt-in, API-free native UI smoke test. Never runs in a normal PIE session.
+        if (!bSmokePrinted && UnrealState == TEXT("connected") && FParse::Param(FCommandLine::Get(), TEXT("GPTLiveNativeSmoke")))
+        {
+            bSmokePrinted = true; PrintText();
+        }
+    }
+    else if (Type == TEXT("audio.output") && bStartRequested && LiveState == TEXT("connected"))
+    {
+        TArray<uint8> Bytes;
+        const FString Encoded = StringField(Object, TEXT("audio"));
+        if (Encoded.Len() > 64000 || !FBase64::Decode(Encoded, Bytes) || Bytes.IsEmpty() || Bytes.Num() % 2) return;
+        if (!VoiceWave)
+        {
+            VoiceWave = NewObject<USoundWaveProcedural>(this);
+            VoiceWave->SetSampleRate(24000); VoiceWave->NumChannels = 1;
+            VoiceWave->Duration = INDEFINITELY_LOOPING_DURATION;
+            VoiceWave->SoundGroup = SOUNDGROUP_Voice;
+            VoicePlayer = NewObject<UAudioComponent>(GetOwner());
+            VoicePlayer->bAutoActivate = false; VoicePlayer->bIsUISound = true;
+            VoicePlayer->bAllowSpatialization = false; VoicePlayer->SetVolumeMultiplier(OutputVolume);
+            VoicePlayer->RegisterComponent(); VoicePlayer->SetSound(VoiceWave);
+        }
+        if (VoiceWave->GetAvailableAudioByteCount() + Bytes.Num() > 48000 * 5)
+        {
+            StopVoice(); LocalFailure = Notice = TEXT("음성 재생 지연이 5초를 넘어 연결을 종료했습니다."); return;
+        }
+        VoiceWave->QueueAudio(Bytes.GetData(), Bytes.Num()); PlayedBytes += Bytes.Num();
+        if (!VoicePlayer->IsPlaying()) VoicePlayer->Play();
+    }
+    else if (Type == TEXT("transcript") && bStartRequested)
+    {
+        const FString Speaker = StringField(Object, TEXT("speaker"));
+        if (LastSpeaker != Speaker) Transcript += Speaker == TEXT("user") ? TEXT("\n나: ") : TEXT("\nAI: ");
+        LastSpeaker = Speaker;
+        Transcript += StringField(Object, TEXT("delta"));
+        if (Transcript.Len() > 6000) Transcript = Transcript.Right(5000);
+        if (TranscriptScroll) TranscriptScroll->ScrollToEnd();
+    }
+    else if (Type == TEXT("error"))
+    {
+        Notice = TEXT("요청 실패: ") + StringField(Object, TEXT("code"));
+        if (LiveState != TEXT("connected") || StringField(Object, TEXT("code")) == TEXT("session_already_active"))
+        { StopMicrophone(); StopPlayback(); bStartRequested = false; }
+    }
+    else if (Type == TEXT("print.result"))
+    {
+        const TSharedPtr<FJsonObject>* Result = nullptr;
+        if (Object->TryGetObjectField(TEXT("result"), Result))
+        {
+            Notice = OutputResultText(*Result);
+        }
+    }
+}
+
+void UGPTLiveVoiceComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTick)
+{
+    Super::TickComponent(DeltaTime, TickType, ThisTick);
+    if (!bEnabled || bEnding) return;
+    if (!Panel) BuildPanel();
+    const double Now = FPlatformTime::Seconds();
+    if ((!Control || !Control->IsConnected()) && Now >= NextConnectAt) ConnectControl();
+    if (!CaptureState) return;
+    TArray<uint8> Bytes;
+    bool bOverflow;
+    {
+        FScopeLock Guard(&CaptureState->Lock);
+        MicLevel = CaptureState->Peak;
+        bOverflow = CaptureState->bOverflow;
+        if (!CaptureState->Pending.IsEmpty()) LastAudioAt = Now;
+        if (LiveState != TEXT("connected")) CaptureState->Pending.Reset();
+        else if (CaptureState->Pending.Num() >= 960) Swap(Bytes, CaptureState->Pending); // >= 20 ms
+    }
+    if (bOverflow) { StopVoice(); LocalFailure = Notice = TEXT("마이크 버퍼 초과. 게임 일시정지/디버거 상태를 확인하고 다시 연결하세요."); return; }
+    if (!Bytes.IsEmpty() && bStartRequested && !bMuted)
+    {
+        LastAudioAt = Now;
+        CapturedBytes += Bytes.Num();
+        auto Request = Command(TEXT("audio.input")); Request->SetStringField(TEXT("audio"), FBase64::Encode(Bytes)); Send(Request);
+    }
+    if (LiveState == TEXT("connected") && !bMuted && Now - LastAudioAt > 5)
+    { StopVoice(); LocalFailure = Notice = TEXT("5초 동안 마이크 데이터가 없습니다. 장치를 확인하고 다시 연결하세요."); }
+}
+
+void UGPTLiveVoiceComponent::EndPlay(const EEndPlayReason::Type Reason)
+{
+    bEnding = true;
+    if (bEnabled)
+    {
+        StopVoice(); ResetControl();
+        if (GEngine && GEngine->GameViewport && Panel) GEngine->GameViewport->RemoveViewportWidgetContent(Panel.ToSharedRef());
+        Panel.Reset(); KeyInput.Reset(); PrintInput.Reset(); TranscriptScroll.Reset();
+        if (LocalController.IsValid())
+        {
+            LocalController->bShowMouseCursor = bWasMouseVisible;
+            LocalController->SetInputMode(FInputModeGameOnly());
+        }
+    }
+    Super::EndPlay(Reason);
+}

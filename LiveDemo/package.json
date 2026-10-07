@@ -1,0 +1,27 @@
+{
+  "name": "capstone-gpt-live-unreal-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.17.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:unreal": "node scripts/test-unreal.mjs",
+    "test:locks": "node scripts/test-output-locks.mjs",
+    "test:browser": "node scripts/test-browser.mjs",
+    "test:coordinator-ui": "node scripts/test-coordinator-ui.mjs",
+    "demo:coordinator": "node scripts/demo-coordinator.mjs",
+    "contracts:export": "node scripts/export-coordinator-contracts.mjs"
+  },
+  "dependencies": {
+    "express": "5.2.1",
+    "openai": "7.15.0",
+    "ws": "8.21.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

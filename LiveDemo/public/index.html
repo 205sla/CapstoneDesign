@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GPT-Live × Unreal · 음성 출력 데모</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <header><p class="eyebrow">CAPSTONE / LOCAL DEMO</p><h1>말하면, 화면에.</h1><p><a href="/coordinator.html">게임 조정기 · 요청 확정과 진행 상태</a></p>
+      <p>한국어 음성 요청 → GPT-Live → 실행 중인 Unreal Engine</p></header>
+    <section class="status-grid" aria-label="연결 상태">
+      <div><span>LIVE 음성</span><strong id="live-status">연결 안 됨</strong></div>
+      <div><span>UNREAL 게임</span><strong id="unreal-status">확인 중</strong></div>
+      <div><span>로컬 서버</span><strong id="server-status">확인 중</strong></div>
+    </section>
+    <section>
+      <h2>음성 대화</h2>
+      <label for="api-key">OpenAI API 키 · 이번 연결에만 사용</label>
+      <div class="actions">
+        <input id="api-key" type="password" placeholder="API 키 입력 (화면에서는 ***로 표시)" maxlength="512"
+          autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="key-help" data-1p-ignore data-lpignore="true">
+        <button id="clear-key" type="button" class="secondary">입력 지우기</button>
+      </div>
+      <p id="key-help" class="muted">키는 파일·브라우저 저장소에 저장하지 않습니다. 연결 요청을 보내면 입력란을 비우며, 다음 연결 때 다시 입력합니다. 브라우저의 비밀번호 저장 제안은 거절해 주세요.</p>
+      <p class="example">“콘솔에 안녕하세요라고 적어 줘”</p>
+      <p>AI가 생성한 음성을 재생합니다. 연결하면 마이크 음성이 OpenAI로 전송됩니다.</p>
+      <div class="actions"><button id="start">음성 연결</button><button id="stop" class="secondary" disabled>종료</button></div>
+      <p id="message" role="status">서버와 언리얼 연결을 확인하고 시작하세요.</p>
+      <audio id="audio" autoplay controls></audio>
+      <details><summary>대화 자막</summary><pre id="transcript" aria-live="polite"></pre></details>
+    </section>
+    <section>
+      <h2>API 없이 브리지 확인</h2>
+      <p>이 버튼은 AI를 거치지 않는 수동 시험입니다. 성공은 언리얼의 실행 결과로 확인합니다.</p>
+      <form id="manual-form"><label for="text">출력할 문구 (최대 200자)</label>
+        <div class="actions"><input id="text" value="안녕하세요" required><button id="manual">테스트 출력</button></div>
+      </form><p id="manual-result" role="status"></p>
+    </section>
+    <section><h2>최근 출력 요청</h2><p class="muted">전송 중은 성공이 아닙니다. 작업 ID를 펼쳐 실행 결과를 확인하세요.</p>
+      <div id="jobs"><p>아직 출력 요청이 없습니다.</p></div></section>
+    <footer>로컬 전용 · 콘솔/운영체제 명령 실행 없음 · 출력 유지 시간 10초</footer>
+  </main>
+</body>
+</html>

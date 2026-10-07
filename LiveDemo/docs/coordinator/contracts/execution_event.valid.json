@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_id": "session_sample",
+  "map_instance_id": "map_run_sample",
+  "task_id": "task_sample",
+  "task_epoch": 1,
+  "operation_id": "operation_sample",
+  "sequence": 4,
+  "status": "running",
+  "phase": "waiting_for_player",
+  "result": {
+    "confirmed": true,
+    "detail": "실제 접촉 확인 후 통과 대기",
+    "arrived": true,
+    "plate_held": true
+  },
+  "error": null
+}
