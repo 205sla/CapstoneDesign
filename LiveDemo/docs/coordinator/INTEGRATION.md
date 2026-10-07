@@ -1,6 +1,12 @@
 # 팀원 연결 안내 — 2026-09-30 초안
 
+**2026-10-08 후속 연결:** 사용자 허용으로 경민 Exporter에 읽기 전용 캐시/getter를 최소 추가했다. `LV_Kyungmin/two_plate_door`의 실제 관측과 AIController·접촉·출구 이벤트는 우리 `CoordinatorPuzzleBridge`에서 연결했다. [현재 실행 방법·매핑·취소 의미·검증](KYUNGMIN_CONNECTION.md)을 따른다. 아래 일반 함수 경계는 유지하며, 이 맵의 기본 연결은 구현/실제 엔진 검증 완료, 준영 모델/API·실제 음성은 미검증이다.
+
 현재 확정된 팀 역할을 유지한다. 아래 함수/JSON/행동 이름은 구현한 임시 경계다. 경민의 `LV_Kyungmin`, 준영의 RedCube 이동/API는 회의록에만 있으며 이 체크아웃에서는 찾지 못했다. 사용자도 현재 연결 정보를 갖고 있지 않아, 연결부 교체가 쉽도록 작성했다. **모의 통과를 팀원 게임·모델 연결 성공으로 취급하지 않는다.**
+
+처음 읽는 팀원은 [연결부 5종 사용 안내](TEAM_USAGE.md)를 먼저 본다. 2026-10-01 현재 코드에 맞춰 경민·준영·영호의 담당, 입력·출력, Unreal 함수와 발판 유지 예제를 정리했다. 아래는 세부 기술 규칙이다.
+
+**2026-10-07 실제 경민 코드 대조:** 초기 JSON 생성기는 GitHub main `7d46381`에서 확인했다. 이 파일은 아래의 실시간 observation과 다르다. 경민 코드를 바꾸지 않고 우리 쪽 `InitialSceneFileProvider`로 읽어 선택 필드 `decision_input.initial_scene`에 넣는다. [호환 분석·설정](KYUNGMIN_COMPATIBILITY.md)을 먼저 확인한다. 아래의 실시간 관측·실행 함수는 후속 연결 경계이며, 초기 JSON Exporter가 이미 구현한 기능이라는 뜻이 아니다.
 
 ## 바뀌는 것별 수정 위치
 
@@ -64,7 +70,7 @@ $env:COORDINATOR_MODE = 'unreal'
 npm start
 ```
 
-모델 API가 이미 다른 형태면 **새 어댑터의 decide(input,{signal})만 구현**한다. 실제 API 프롬프트에 `input.user_request`, `input.dialogue`, `input.memory`, `input.observation`, `input.current_execution`, `input.recent_results`를 함께 넣고 반환을 공통 응답으로 변환한다. 모델에 관측 ID만 주고 본문을 빠뜨리지 않는다. 요청/응답 ID는 앱이 발급한 것을 wrapper에서 검증하고 복사하며, 다른 호출의 결과를 현재 요청 ID로 재포장하지 않는다.
+모델 API가 이미 다른 형태면 **새 어댑터의 decide(input,{signal})만 구현**한다. 실제 API 프롬프트에 `input.user_request`, `input.dialogue`, `input.memory`, `input.observation`, `input.current_execution`, `input.recent_results`를 함께 넣고 반환을 공통 응답으로 변환한다. `input.initial_scene`가 있으면 초기 사전 정보로 별도 포함하고 현재 상태·실행 허가로 사용하지 않는다. 모델에 관측 ID만 주고 본문을 빠뜨리지 않는다. 요청/응답 ID는 앱이 발급한 것을 wrapper에서 검증하고 복사하며, 다른 호출의 결과를 현재 요청 ID로 재포장하지 않는다.
 
 선택형 `ResponsesActionModel({client,model})`도 있다. SDK의 standalone `client.responses.create`를 사용한다. 이 어댑터는 행동 모델 자리 하나이며 Live의 managed Responses 백엔드는 켜지 않는다. client와 model은 호출자가 명시적으로 주입한다. 현재 코드가 사용자 키나 모델명을 자동 탐색하지 않는다. 실제 이 어댑터의 API 호출은 이번 작업에서 검증하지 않았다.
 

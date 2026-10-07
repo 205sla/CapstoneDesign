@@ -6,6 +6,8 @@
 
 **2026-09-30:** 요청·양쪽 발화·최신 관측을 행동 AI 입력으로 조립하는 조정기, 공통 계약, 모의 왕복 검증, 팀원 모듈용 어댑터를 추가했다. [실행·구조 안내](LiveDemo/docs/coordinator/README.md), [팀원 연결 위치](LiveDemo/docs/coordinator/INTEGRATION.md), [검증 결과](LiveDemo/docs/coordinator/TEST_RESULTS.md)를 참고한다. 실제 팀원 퍼즐·행동 모델은 아직 연결되지 않았다.
 
+**2026-10-08 후속:** 경민의 `LV_Kyungmin`에 초기 JSON·현재 관측·이동/발판 유지/취소·출구 완료를 연결했다. [경민 기존 코드 수정 내역과 실행 방법](LiveDemo/docs/coordinator/KYUNGMIN_CONNECTION.md)을 참고한다. 에디터/게임 빌드, Node 70개, 실제 엔진 시나리오 12개가 통과했다. 판단은 시험용 선택기로 검증했으며 실제 행동 모델/API·음성 전체 통합은 남아 있다.
+
 ## 개발 환경
 
 - 엔진 계열: **Unreal Engine 5.8**. 기존 검증은 5.8.2, 2026-09-30 설치 엔진과 이번 빌드는 **5.8.3** (EngineAssociation: `5.8`). 팀의 통일 버전은 별도 확인한다.

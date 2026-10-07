@@ -80,3 +80,33 @@
 - 이 확인에서 C++/실제 Unreal 실행을 다시 변경하거나 재시험하지 않았다. 해당 빌드·실행 근거는 위 9/30 결과를 따른다. 실제 팀원 통합 상태도 그대로다.
 
 새 Node 결과 원문은 `Saved/MainSync20261001/node-tests.tap`, 화면 결과는 기존 Saved 위치에 생성했다. 커밋·원격 반영 결과와 선별 보존본은 프로젝트 문서의 10/1 main 반영 기록에서 이어서 관리한다. 이 절은 과거 9/30 시험 당시의 미커밋 상태를 소급 변경하지 않는다.
+
+## 후속 확인 — 2026-10-07 경민 초기 JSON 호환
+
+사용자가 경민 코드를 기준으로 조정기를 점검하되 우리 코드만 수정하도록 요청했다. GitHub main·kyungmin `7d46381f7e525a069c7b733f7d4159a93b557daf`의 Exporter/ContextComponent/ContextVolume를 직접 읽어 확인했다. 로컬 HEAD는 `869708e`로 유지했다. 두 커밋 사이 LiveDemo 원본 차이는 없으며, 기존 미커밋 안내 문서 내용도 유지하고 후속 안내를 추가했다.
+
+초기 v2 그래프를 `decision_input.initial_scene`에 선택적으로 넣는 읽기 전용 연결부를 추가했다. 초기 파일을 v1 현재 관측으로 바꾸거나 행동 후보·실행 완료 증거로 사용하지 않는다. [분석·설정·남은 항목](KYUNGMIN_COMPATIBILITY.md)에 판단 근거가 있다.
+
+- Node **68개 통과, 실패 0개**: 기존 55개와 새 호환 시험 13개.
+- 새 시험: v2 형식·초기 전용 구분, 퍼즐 선택·범위 밖 관계 제외, 중복/충돌 ID, 한글 ID 보존, 잘못된 맵·형식·크기·파일·해시 거부, 읽기 취소, 모델 호출 전 실패, 실행 직전 guard 변경 거부.
+- 실제 로컬 HTTP 송수신: 초기 그래프·사용자/AI 대화·현재 관측이 같은 판단 입력에 도달하고 모의 실행 접수→유지→통과 완료로 이어짐. HTTP 서버의 응답 모델과 게임/실행 상태는 fixture다.
+- `node --check`, 계약 스키마 재생성·원본 일치 시험, 변경 공백·로컬 문서 링크 검사 통과.
+- 경민의 `Source`, `Content`, `Config`, 프로젝트 설정과 Unreal 플러그인은 수정하지 않았다. 커밋·push·실제 main 병합은 수행하지 않았다.
+
+`test/fixtures/kyungmin-initial-scene.v2.json`은 확인한 C++ 출력 구조를 옮긴 **합성 예제**다. 실제 `Saved/AI/InitialGameState.json` 실행 산출물·LFS 맵·Blueprint 내부·현재 게임 상태·Unreal 빌드·준영 모델/API·실제 음성 종단은 이번에 검증하지 않았다. 기존 Unreal 빌드 성공 기록을 이번 변경의 실제 팀원 통합 결과로 재사용하지 않는다.
+
+시험 원본은 `Saved/CoordinatorCompatibility20261007/node-tests-final.tap`이다. 구현 중간 66개 통과 로그도 `node-tests.tap`에 보존했다. [날짜별 분석·보존 근거](../../../../게임캡스톤디자인/진행기록/20261007_경민조정기호환/00_호환검토.md)에서 소스 기준·파일 해시·검증 한계를 연결한다.
+
+## 후속 확인 — 2026-10-08 실제 경민 맵 연결
+
+사용자의 후속 허용에 따라 연결에 필요한 부분만 경민 Exporter에 추가하고, 실제 처리는 우리 어댑터로 구현했다. 로컬 main을 `7d46381`로 fast-forward할 때 기존 변경 15개 파일의 해시가 유지됨을 확인했다. LFS Content 원본을 내려받아 검사했으며 맵/Blueprint 변경은 없다. [매핑·실행 방법](KYUNGMIN_CONNECTION.md).
+
+- Unreal **5.8.3 / CL 58210709**, MSVC **14.44.35225**, Windows SDK **10.0.22621.0**.
+- `CapstoneDesignEditor Win64 Development`, `CapstoneDesign Win64 Development` **최종 빌드 모두 성공**. 실제 패키징/배포는 하지 않았다.
+- Node **70개 통과 / 실패 0개**. hello 초기 정보의 변경 방지·퍼즐 범위·맵/세션 동일성·취소·잘못된 선언 거부 2개 시험을 추가했다.
+- 실제 `LV_Kyungmin`·Node·WebSocket·조정기 시험 **12개 확인 통과**: 공개 객체/실제 상태, 초기 정보+현재 관측+대기 완료, 오래된 guard 거부, 이동 중 취소 후 정지, AI 이동/실제 발판 유지, 유지 취소, 초기 파일 불변, 새 Node 세션, 접촉 이탈 실패, 기존 문 열림과 성급한 완료 방지, 실제 출구 겹침 완료, 통과 후 발판 이탈에도 완료 유지.
+- 초기 시도에서 `PlayerPassedDoor`가 새 발판 흐름에서 갱신되지 않아 완료가 오지 않는 문제를 재현했고, 기존 출구 액터의 플레이어 겹침 이벤트를 우리 쪽에서 구독해 해결했다. 레벨 변수나 퍼즐 규칙을 덮어쓰지 않았다.
+
+행동 모델은 정해진 후보를 고르는 **시험 코드**다. 출구/접촉 이탈 시험에서는 격리된 게임의 Python 시험 입력으로 플레이어·AI 위치를 이동시켰다. 물리 접촉·문 bool·ACK는 실제 엔진 산출이며 임의 결과 이벤트를 주입하지 않았다. 자연스러운 플레이어 보행으로 문을 통과할 시간, 준영 모델/API, 마이크·실제 음성 왕복은 미검증이다. 현재 `visible`은 작성자가 공개한 퍼즐 영역 기준이며 시야/영상 인식 성과가 아니다.
+
+근거 원본: `Saved/CoordinatorConnection20261008/node-tests.tap`, `build-editor.log`, `build-game.log`, `player-fixture/unreal-report.json`, `player-fixture/unreal.log`. 최종 시험 실행 명령은 `node LiveDemo/scripts/test-coordinator-unreal.mjs --with-player-fixture`다. 최초 검증은 미커밋·미푸시 상태에서 수행했다. 이후 사용자 요청에 따른 main 반영 결과는 [날짜별 기록과 선별 보존본](../../../../게임캡스톤디자인/진행기록/20261008_경민맵조정기연결/00_연결기록.md)에서 이어서 관리한다.

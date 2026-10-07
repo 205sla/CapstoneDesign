@@ -1,0 +1,49 @@
+{
+  "schema_version": 2,
+  "snapshot_type": "initial_only",
+  "representation": "task_relevant_scene_subgraphs",
+  "generated_at_utc": "2026-10-07T00:00:00.000Z",
+  "map": "LV_Kyungmin",
+  "coordinate_system": "Unreal world coordinates, centimeters",
+  "player": {
+    "id": "BP_FirstPersonCharacter_C_0", "role": "player",
+    "position": { "x": 0, "y": 0, "z": 90 },
+    "rotation": { "pitch": 0, "yaw": 0, "roll": 0 }, "affordances": []
+  },
+  "puzzles": [
+    {
+      "id": "DefaultPuzzle",
+      "entities": [
+        {
+          "id": "fixture_plate", "role": "pressure_plate",
+          "position": { "x": 300, "y": 0, "z": 0 },
+          "rotation": { "pitch": 0, "yaw": 0, "roll": 0 },
+          "affordances": ["hold_switch"],
+          "bounds": { "origin": { "x": 300, "y": 0, "z": 0 }, "extent": { "x": 50, "y": 50, "z": 5 } }
+        },
+        {
+          "id": "fixture_exit", "role": "door",
+          "position": { "x": 500, "y": 0, "z": 0 },
+          "rotation": { "pitch": 0, "yaw": 90, "roll": 0 }, "affordances": []
+        }
+      ],
+      "relations": [
+        { "subject": "fixture_plate", "predicate": "controls", "object": "fixture_exit" },
+        { "subject": "fixture_plate", "predicate": "controls", "object": "unselected_door" },
+        { "subject": "fixture_plate", "predicate": "near", "object": "ignored_actor" }
+      ]
+    },
+    {
+      "id": "UnselectedPuzzle",
+      "entities": [
+        {
+          "id": "unselected_door", "role": "door",
+          "position": { "x": 900, "y": 0, "z": 0 },
+          "rotation": { "pitch": 0, "yaw": 0, "roll": 0 }, "affordances": []
+        }
+      ],
+      "relations": []
+    }
+  ],
+  "available_actions": ["move_to", "follow_player", "hold_position", "hold_switch", "interact", "cancel_action", "wait"]
+}

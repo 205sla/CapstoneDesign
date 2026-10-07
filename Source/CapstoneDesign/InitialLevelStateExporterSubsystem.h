@@ -19,6 +19,10 @@ public:
     virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
     virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 
+    // Read-only bridge access to this world's original snapshot (never the mutable Saved file).
+    const FString& GetInitialStateJson() const { return InitialStateJson; }
+
 private:
-    void ExportInitialState(UWorld& World) const;
+    void ExportInitialState(UWorld& World);
+    FString InitialStateJson;
 };

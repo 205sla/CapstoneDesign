@@ -10,9 +10,9 @@ const summary = (op) => op ? ({ operation_id: op.operation_id, task_id: op.task_
 
 /** No HTTP, socket, SDK, Blueprint fields, map names or model parsing in this class. */
 export class Coordinator extends EventEmitter {
-  constructor({ context, observationProvider, actionModel, actionExecutor, config, memory = new DialogueMemory(config) }) {
+  constructor({ context, observationProvider, actionModel, actionExecutor, config, memory = new DialogueMemory(config), initialSceneProvider = null }) {
     super();
-    Object.assign(this, { context: { schema_version: 1, ...context }, observationProvider, actionModel, actionExecutor, config, memory });
+    Object.assign(this, { context: { schema_version: 1, ...context }, observationProvider, actionModel, actionExecutor, config, memory, initialSceneProvider });
     this.epoch = 0; this.task = null; this.operation = null; this.closed = false; this.shutdown = new AbortController();
     this.commands = new Map(); this.results = []; this.history = []; this.timers = new Set();
     this.pending = false; this.pumping = false; this.modelUnsettled = false;
@@ -154,6 +154,12 @@ export class Coordinator extends EventEmitter {
         observation, current_execution: summary(this.operation), recent_results: structuredClone(this.results) };
       // observer_id belongs to observation, not the decision envelope.
       delete input.observer_id;
+      if (this.initialSceneProvider) {
+        stage = 'initial_scene';
+        input.initial_scene = await this.bounded(stage, (s) => this.initialSceneProvider.getInitialScene(
+          this.context, structuredClone(observation), { signal: s }), this.config.observationTimeoutMs, signal);
+        if (!this.current(task)) return;
+      }
       validate('decision_input', input, this.config.maxInputBytes);
       this.emit('decision_input', structuredClone(input));
       stage = 'model'; this.notice('deciding');

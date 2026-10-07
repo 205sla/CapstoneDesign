@@ -1,6 +1,10 @@
 # 조정기와 대화 연결 — 임시 계약 v1
 
+**최신 연결 상태 — 2026-10-08:** 경민 `LV_Kyungmin`에 실제 초기 JSON·현재 관측·이동/유지/취소·출구 완료를 연결했다. 경민의 Exporter는 캐시/getter만 추가하고 맵·Blueprint는 유지했다. [실행 방법과 실제 검증 범위](KYUNGMIN_CONNECTION.md)를 먼저 확인한다. Node 70개와 실제 엔진 시나리오 12개를 통과했으며 실제 행동 모델·음성 통합은 남아 있다. 아래 날짜별 과거 설명은 당시 상태다.
+
 작성일: 2026-09-30. 팀원과 합의 완료한 명세가 아니라 **현재 코드에서 검증하는 연결 초안**이다. 경민의 퍼즐과 준영의 모델 주소/예제는 현재 체크아웃에 없으며, 사용자가 나중에 쉽게 교체하도록 구현해 달라고 확인했다.
+
+**2026-10-07 후속:** 경민의 GitHub main `7d46381`에 있는 초기 JSON Exporter를 직접 확인했다. `initial_only` v2 그래프를 현재 관측과 구분해 `decision_input.initial_scene`로 전달하는 선택형 연결부를 추가했다. [호환 분석·설정·남은 범위](KYUNGMIN_COMPATIBILITY.md)를 따른다. 위 첫 문장의 자료 부재는 9/30 당시 상태이며, 실제 생성 JSON·게임 실행·모델 통합은 여전히 미검증이다.
 
 사용자 지시 → 최신 관측 → 관련 대화·기억 → 행동 모델 하나 → 응답 검사 → 재관측/실행 전제 검사 → 실행 → 실제 상태 이벤트를 연결한다. 조정기·기억·상태 안내는 일반 코드다. 게임 모드의 GPT-Live는 **client delegation**이고 기존 Responses 출력 백엔드를 함께 켜지 않는다. 기존 출력 데모는 기본 `off` 모드로 보존한다.
 
@@ -26,7 +30,7 @@ $env:COORDINATOR_MODE = 'off'
 npm start
 ```
 
-실제 모듈 연결은 [팀원 연결 안내](INTEGRATION.md)를 따른다. 실제 주소를 추측해서 넣지 않는다. `unreal` 모드에서 게임 어댑터가 없으면 `game_not_connected`, 모델 설정이 없으면 `action_model_not_configured`로 멈춘다.
+처음 연결하는 팀원은 [연결부 5종 사용 안내](TEAM_USAGE.md)에서 담당별 입력·출력과 구현 함수를 확인한다. 세부 규칙은 [팀원 연결 안내](INTEGRATION.md)를 따른다. 실제 주소를 추측해서 넣지 않는다. `unreal` 모드에서 게임 어댑터가 없으면 `game_not_connected`, 모델 설정이 없으면 `action_model_not_configured`로 멈춘다.
 
 ## 파일과 책임
 
@@ -36,6 +40,7 @@ npm start
 | `src/coordinator/coordinator.mjs` | 요청 수명, 최신 관측, 판단 직렬화, 실행·취소·실제 결과 |
 | `src/coordinator/memory.mjs` | 화자/출처/작업별 발화와 제한된 관련 맥락 선택 |
 | `src/coordinator/adapters.mjs` | 계약 HTTP, 선택형 Responses 모델, 공유 Unreal 소켓, 기존 enum 매핑 |
+| `src/coordinator/initial-scene.mjs` | 경민 초기 JSON v2 읽기·명시적 퍼즐 선택·관계 범위 검사. 현재 관측을 대신하지 않음 |
 | `src/coordinator/dialogue-adapter.mjs` | 공식 GPT-Live 전사/위임, 요청 후보 확정, 결과 append/접수 추적 |
 | `src/coordinator/runtime.mjs` | 서버의 의존성 주입, 모드 선택, 세션 교체와 자원 정리 |
 | `src/coordinator/mock.mjs` | 별도 표시한 모의 관측·결정·실행기 |

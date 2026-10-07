@@ -8,8 +8,18 @@ export function coordinatorConfig(env = {}) {
   };
   const mode = env.COORDINATOR_MODE || 'off';
   if (!['off', 'mock', 'unreal'].includes(mode)) fail('invalid_coordinator_mode');
+  let initialScene = null;
+  if (env.COORD_INITIAL_SCENE_PATH || env.COORD_INITIAL_SCENE_SHA256 || env.COORD_INITIAL_SCENE_PUZZLE_IDS) {
+    let puzzleIds;
+    try { puzzleIds = JSON.parse(env.COORD_INITIAL_SCENE_PUZZLE_IDS); }
+    catch { fail('invalid_initial_scene_config'); }
+    if (mode !== 'unreal' || typeof env.COORD_INITIAL_SCENE_PATH !== 'string' || !env.COORD_INITIAL_SCENE_PATH.trim() ||
+        !/^[a-fA-F0-9]{64}$/.test(env.COORD_INITIAL_SCENE_SHA256 ?? '') || !Array.isArray(puzzleIds) || !puzzleIds.length ||
+        puzzleIds.some((id) => typeof id !== 'string' || !id.trim()) || new Set(puzzleIds).size !== puzzleIds.length) fail('invalid_initial_scene_config');
+    initialScene = { path: env.COORD_INITIAL_SCENE_PATH, sha256: env.COORD_INITIAL_SCENE_SHA256, puzzleIds };
+  }
   return {
-    mode, modelUrl: env.ACTION_MODEL_URL || null,
+    mode, modelUrl: env.ACTION_MODEL_URL || null, initialScene,
     observationTimeoutMs: number('COORD_OBSERVATION_TIMEOUT_MS', 5000, 10, 60000),
     modelTimeoutMs: number('COORD_MODEL_TIMEOUT_MS', 30000, 10, 300000),
     executionTimeoutMs: number('COORD_EXECUTION_TIMEOUT_MS', 120000, 10, 3600000),
