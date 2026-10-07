@@ -28,7 +28,7 @@ ABasicLLMNPC::ABasicLLMNPC()
 	VisualMesh->SetRelativeScale3D(FVector(0.68f, 0.68f, 0.88f));
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CapsuleMesh(
-		TEXT("/Engine/BasicShapes/Capsule.Capsule")
+		TEXT("/Engine/BasicShapes/Cylinder.Cylinder")
 	);
 
 	if (CapsuleMesh.Succeeded())
@@ -128,6 +128,7 @@ void ABasicLLMNPC::HandleLLMAction(FLLMAction ActionData)
 
 	if (ActionData.Action.Equals(TEXT("wait"), ESearchCase::IgnoreCase))
 	{
+		if (AAIController* AIController = Cast<AAIController>(GetController())) AIController->StopMovement();
 		SetStatus(TEXT("Waiting"));
 		return;
 	}

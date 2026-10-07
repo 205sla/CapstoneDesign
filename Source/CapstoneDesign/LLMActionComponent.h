@@ -18,6 +18,9 @@ struct FLLMAction
 
 	UPROPERTY(BlueprintReadOnly)
 	FString TargetId;
+
+	UPROPERTY(BlueprintReadOnly)
+	FString Question;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
@@ -59,6 +62,20 @@ public:
 		const TArray<FString>& AvailableTargetIds
 	);
 
+	UFUNCTION(BlueprintCallable, Category = "LLM")
+	void SendContextualCommand(const FString& PlayerCommand, const TArray<FString>& AvailableTargetIds, const FString& SceneContext);
+
+	UFUNCTION(BlueprintCallable, Category = "LLM")
+	void CancelRequest();
+
+	UFUNCTION(BlueprintPure, Category = "LLM")
+	bool IsRequestInFlight() const { return bRequestInFlight; }
+
+	static bool ParseAction(const FString& Content, const TArray<FString>& AllowedTargets, FLLMAction& OutAction, FString& OutError);
+
+protected:
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 private:
 
 	void HandleResponse(
@@ -67,4 +84,6 @@ private:
 		bool bConnectedSuccessfully);
 
 	bool bRequestInFlight = false;
+	FHttpRequestPtr ActiveRequest;
+	TArray<FString> RequestTargetIds;
 };
