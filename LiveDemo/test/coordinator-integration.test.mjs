@@ -102,8 +102,11 @@ test('native client delegation keeps synthetic audio flowing while action model 
   runtime.advance('holding'); session.appendAudio('AAA='); socket.receive({ type: 'session.output_audio.delta', delta: 'AQI=' });
   assert.equal(session.inputBytes, 4); assert.equal(session.outputBytes, 4);
   assert.equal(socket.sent.some((e) => e.type === 'response.create'), false);
-  assert.equal((await session.close()).finalized, true); assert.equal(runtime.coordinator.closed, true);
-  assert.equal(runtime.coordinator.memory.utterances.length, 0);
+  assert.equal((await session.close()).finalized, true); assert.equal(runtime.coordinator.closed, false);
+  await until(() => runtime.coordinator.task.state === 'cancelled');
+  assert.equal(runtime.coordinator.operation.result.confirmed, true);
+  assert.ok(runtime.coordinator.memory.utterances.length > 0);
+  assert.equal(runtime.dialogue, null);
 });
 
 test('WebRTC game mode selects same client delegation adapter; old print configuration remains default', async (t) => {
@@ -115,7 +118,9 @@ test('WebRTC game mode selects same client delegation adapter; old print configu
   await session.create('mock_offer', 'synthetic-key'); session.markStarted();
   assert.deepEqual(config.delegation, { type: 'client' }); assert.equal(sessionConfig({}).delegation.type, 'responses');
   assert.equal(sessionConfig({}).delegation.responses.tools.length, 1);
-  await session.close(); assert.equal(runtime.coordinator.closed, true);
+  await session.close(); assert.equal(runtime.coordinator.closed, false);
+  runtime.submit({ command_id: 'text_after_webrtc', text: '어느 발판이야?' });
+  await until(() => runtime.coordinator.task.state === 'asking');
 });
 
 test('exported schemas and every normal/failure example agree with runtime contracts', async () => {

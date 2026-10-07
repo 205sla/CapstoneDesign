@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
+import { createServer } from 'node:http';
 import WebSocket from 'ws';
 import { NativeLiveSession, decodePCM, nativeSessionConfig } from '../src/native-live-session.mjs';
 import { createDemoServer } from '../src/server.mjs';
@@ -116,6 +117,23 @@ test('cancel while connecting and startup timeout cannot orphan a session; error
   unauthorized.socket.emit('unexpected-response', {}, { statusCode: 401, resume() {} });
   await assert.rejects(created, /openai_http_401/);
   assert.equal(JSON.stringify(unauthorized.session.snapshot()).includes(key), false);
+});
+
+test('actual WebSocket handshake rejection preserves HTTP cause through terminate and close', async (t) => {
+  const server = createServer();
+  server.on('upgrade', (_request, socket) => socket.end('HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'));
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const session = new NativeLiveSession({ broker: {}, env: {},
+    socketFactory: (_url, options) => new WebSocket(`ws://127.0.0.1:${server.address().port}`, options) });
+  await assert.rejects(session.create(key), /openai_http_401/);
+  await next();
+  assert.equal(session.snapshot().error, 'openai_http_401');
+  const closed = await session.close();
+  assert.equal(closed.error, 'openai_http_401');
+  assert.equal(closed.finalized, false);
+  assert.equal(closed.id, null);
+  assert.equal(JSON.stringify(closed).includes(key), false);
 });
 
 async function connect(port, path, header) {

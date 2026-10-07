@@ -43,7 +43,11 @@ export class CoordinatorRuntime {
     const bridgeScene = ('initial_scene' in game || 'initial_scene_puzzle_ids' in game) ?
       { snapshot: game.initial_scene, puzzleIds: game.initial_scene_puzzle_ids, mapInstanceId: game.map_instance_id } : null;
     if (bridgeScene) new InitialSceneBridgeProvider(bridgeScene);
-    this.dialogue?.dispose(); this.transport?.close();
+    // A Live session owns its transcript/delegation IDs. End it explicitly when
+    // the game changes instead of leaving its executor bound to the old world.
+    this.dialogue?.invalidate('game_reconnected');
+    if (this.coordinator?.modelUnsettled) fail('previous_model_work_unresolved');
+    this.transport?.close();
     this.bridgeInitialScene = bridgeScene ? structuredClone(bridgeScene) : null;
     this.bridgeModel = !this.injectedModel && !this.config.modelUrl && this.config.modelProtocol !== 'contract' ?
       discoveredChatModel(game.action_model ? { ...game.action_model, model: this.config.modelId ?? game.action_model.model } : null) : null;
@@ -89,7 +93,7 @@ export class CoordinatorRuntime {
     if (!this.coordinator || this.coordinator.closed) fail('game_not_connected');
     return this.coordinator;
   }
-  createDialogue({ send, onChange }) {
+  createDialogue({ send, onChange, onInvalidated }) {
     if (this.config.mode === 'off') return null;
     this.dialogue?.dispose();
     if (!this.coordinator || this.coordinator.closed) {
@@ -97,9 +101,16 @@ export class CoordinatorRuntime {
       this.start(this.worldContext, this.observationProvider, this.actionExecutor);
     }
     const coordinator = this.requireCoordinator();
-    const adapter = new GameDialogueAdapter({ coordinator, send, config: this.config,
+    const adapter = new GameDialogueAdapter({ coordinator, send, onInvalidated, config: this.config,
       onChange: () => { onChange?.(); this.onChange(); },
-      onDispose: () => { coordinator.close(); if (this.dialogue === adapter) this.dialogue = null; this.onChange(); } });
+      onDispose: () => {
+        if (this.dialogue !== adapter) return;
+        this.dialogue = null;
+        // Stop current work but retain its ACK/model tracking and text input.
+        // Only a game/runtime shutdown owns coordinator.close().
+        if (!coordinator.closed && coordinator.task && !['completed', 'failed', 'cancelled'].includes(coordinator.task.state)) coordinator.cancel();
+        this.publishGameStatus(); this.onChange();
+      } });
     this.dialogue = adapter;
     return adapter;
   }

@@ -76,7 +76,14 @@ export class LiveSession {
   createExecutor() {
     if (this.env.COORDINATOR_MODE && this.env.COORDINATOR_MODE !== 'off') {
       if (!this.dialogueFactory) throw new Error('game_dialogue_not_configured');
-      return this.dialogueFactory({ send: (event) => this.send(event), onChange: this.onChange });
+      return this.dialogueFactory({ send: (event) => this.send(event), onChange: this.onChange,
+        onInvalidated: (code) => {
+          this.error = code;
+          this.onChange();
+          // Game replacement invalidates this voice session's pending context.
+          // Surface the reason and finalize it; a new voice session starts fresh.
+          void this.close().catch(() => { this.onChange(); });
+        } });
     }
     return new DelegationExecutor({ sessionId: this.id, broker: this.broker,
       send: (event) => this.send(event), onError: (code) => { this.error = code; this.onChange(); },

@@ -198,9 +198,14 @@ try {
     assert.equal(current.known_objects.find((o) => o.id === 'ai_plate').state.pressed, true);
     assert.equal(coordinator.operation.result?.player_passed === true, false);
     check('real AIController movement and Blueprint plate contact reach holding without false completion');
-    demo.game.cancel(); await until(() => coordinator.operation.status === 'cancelled');
+    // Exercise voice lifecycle with the actual executor, without calling Live.
+    const dialogue = demo.game.createDialogue({ send() {} });
+    dialogue.dispose(); await until(() => coordinator.operation.status === 'cancelled');
     assert.equal(coordinator.operation.result.confirmed, true);
-    check('actual engine confirms cancellation of owned hold');
+    assert.equal(coordinator.closed, false); assert.equal(demo.game.coordinator, coordinator);
+    check('voice adapter disposal preserves coordinator and receives actual engine cancellation ACK');
+    await submit('wait'); assert.equal(coordinator.task.state, 'completed');
+    check('text input still completes a real action after voice adapter disposal');
   } else {
     assert.fail(`hold did not reach contact: ${JSON.stringify(coordinator.task)}`);
   }
@@ -233,6 +238,8 @@ try {
     assert.equal(demo.game.coordinator.task.result.player_passed, true);
     assert.equal(demo.game.coordinator.task.result.held_until_passage, true);
     check('real door-exit overlap completes the held-plate operation');
+    assert.equal((await observe()).available_actions.some((candidate) => candidate.action === 'hold_plate'), false);
+    check('completed puzzle no longer advertises hold, so cancellation trials must precede passage');
     await playerStep('release_ai');
     await pause(100);
     assert.equal(demo.game.coordinator.task.state, 'completed');

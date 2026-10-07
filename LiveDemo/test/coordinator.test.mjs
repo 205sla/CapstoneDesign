@@ -21,6 +21,24 @@ function fixture(t, options = {}) {
 }
 const response = async (input) => new MockActionModel().decide(input);
 
+test('confirmed standalone Korean stop/cancel requests cancel the owned hold without another model call', async (t) => {
+  for (const text of ['작업 취소해 줘.', '행동을 취소해 주세요.', '멈춰.', '멈춰 줘.', '이동 정지해 줘.', 'stop']) {
+    const f = fixture(t); f.submit(); await until(() => f.c.task.state === 'accepted'); f.world.advance('holding');
+    const d = new GameDialogueAdapter({ coordinator: f.c, config: f.config, send() {} }); t.after(() => d.dispose());
+    d.handle({ type: 'session.input_transcript.delta', event_id: randomUUID(), start_ms: 0, end_ms: 100, delta: text });
+    d.handle({ type: 'session.delegation.created', offset_ms: 150, delegation: { id: randomUUID(), target: 'client' } });
+    assert.equal(d.draft.kind, 'cancel', text);
+    d.confirm({ draft_id: d.draft.draft_id }); await until(() => f.c.task.state === 'cancelled');
+    assert.equal(f.c.operation.result.confirmed, true); assert.equal(f.model.inputs.length, 1);
+  }
+  for (const text of ['멈추지 마.', '작업 취소하지 마.', '문 앞에 가서 멈춰.']) {
+    const f = fixture(t), d = new GameDialogueAdapter({ coordinator: f.c, config: f.config, send() {} }); t.after(() => d.dispose());
+    d.handle({ type: 'session.input_transcript.delta', event_id: randomUUID(), start_ms: 0, end_ms: 100, delta: text });
+    d.handle({ type: 'session.delegation.created', offset_ms: 150, delegation: { id: randomUUID(), target: 'client' } });
+    assert.equal(d.draft.kind, 'request', text);
+  }
+});
+
 test('one input contains request, both speakers, provenance, fresh observation; hold lifecycle requires actual passage', async (t) => {
   const f = fixture(t);
   f.c.memory.add({ speaker: 'user', text: '파란 발판을 기억해 줘' });

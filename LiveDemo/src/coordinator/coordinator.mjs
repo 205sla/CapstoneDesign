@@ -79,7 +79,13 @@ export class Coordinator extends EventEmitter {
   kick() {
     if (!this.pumping && !this.closed) {
       this.pumping = true;
-      this.pumpPromise = this.pump().finally(() => { this.pumping = false; });
+      this.pumpPromise = this.pump().finally(() => {
+        this.pumping = false;
+        // A synchronous cancellation ACK can arrive while pump() is returning
+        // blocked. Recheck readiness after releasing the flag, without spinning
+        // or bypassing an unresolved engine/model operation.
+        if (this.pending && !this.modelUnsettled && (!this.operation || terminal.has(this.operation.status))) this.kick();
+      });
     }
   }
   async pump() {

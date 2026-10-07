@@ -86,7 +86,9 @@ export class NativeLiveSession extends LiveSession {
           this.executor?.handle(event);
         });
         this.socket.on('error', (error) => {
-          this.error = ['EACCES', 'EPERM'].includes(error.code) ? 'openai_network_blocked' : 'openai_connection_failed';
+          // terminate() after a rejected HTTP upgrade emits another socket error.
+          // Preserve the original status (for example 401) so the user can fix it.
+          this.error ||= ['EACCES', 'EPERM'].includes(error.code) ? 'openai_network_blocked' : 'openai_connection_failed';
           reject(new Error(this.error));
           this.onChange();
         });
@@ -131,6 +133,9 @@ export class NativeLiveSession extends LiveSession {
   }
 
   async close() {
+    // No session.started was received after this failed connection. Cleanup must
+    // not replace the authentication/timeout cause with incomplete_finalization.
+    if (!this.id && ['error', 'disconnected'].includes(this.state)) return this.snapshot();
     if (this.state === 'connecting') {
       this.error = 'session_cancelled';
       this.rejectStartup?.(new Error(this.error));

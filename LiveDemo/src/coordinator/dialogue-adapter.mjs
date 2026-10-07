@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { fail } from './contracts.mjs';
 
 const greeting = /^(안녕(?:하세요)?|반가워(?:요)?|고마워(?:요)?|감사합니다|hi|hello|thanks)[.!?\s]*$/i;
-const cancelText = /^(취소(?:해\s*줘)?|작업\s*취소|행동\s*취소|cancel)[.!?\s]*$/i;
+// Only a standalone, affirmative cancellation bypasses action-model selection.
+// Negations and compound movement requests still go through the normal model.
+const cancelText = /^(?:(?:작업|행동|이동)(?:을)?\s*)?(?:취소(?:해\s*(?:줘|주세요)?)?|멈춰(?:\s*(?:줘|주세요))?|정지(?:해\s*(?:줘|주세요)?)?|cancel|stop)[.!?\s]*$/i;
 const brief = (value) => { let text = String(value); while (Buffer.byteLength(text) > 400) text = text.slice(0, -1); return text.toWellFormed(); };
 const labels = { received: '요청을 접수했습니다.', observing: '게임 상태를 확인 중입니다.', deciding: '행동을 판단 중입니다.',
   checking: '실행 조건을 다시 확인 중입니다.', dispatching: '실행 요청을 보냈으며 접수 확인 전입니다.',
@@ -13,10 +15,11 @@ const labels = { received: '요청을 접수했습니다.', observing: '게임 �
 
 /** Official GPT-Live events only. A transcript delta is NEVER a command. */
 export class GameDialogueAdapter {
-  constructor({ coordinator, send, onChange = () => {}, onDispose = () => {}, config }) {
-    Object.assign(this, { coordinator, send, onChange, onDispose, config });
+  constructor({ coordinator, send, onChange = () => {}, onDispose = () => {}, onInvalidated = () => {}, config }) {
+    Object.assign(this, { coordinator, send, onChange, onDispose, onInvalidated, config });
     this.seen = new Set(); this.delegations = new Set(); this.taskDelegations = new Map(); this.pending = new Map();
     this.fragments = []; this.open = new Map(); this.generation = 0; this.lastConfirmed = -1;
+    this.pendingDelegation = null; this.lastDelegationOffset = -1;
     this.draft = null; this.closed = false; this.stopping = false; this.error = null; this.delivery = null;
     this.listener = (event) => this.update(event); coordinator.on('update', this.listener);
   }
@@ -35,7 +38,7 @@ export class GameDialogueAdapter {
         if (pending) { clearTimeout(pending.timer); this.pending.delete(id); this.delivery = 'context_rejected'; this.onChange(); }
       }
     } catch (error) {
-      if (event.type === 'session.input_transcript.delta') { this.inputIncomplete = true; this.draft = null; }
+      if (event.type === 'session.input_transcript.delta') { this.inputIncomplete = true; this.draft = null; this.pendingDelegation = null; }
       this.error = error.code || 'dialogue_event_invalid'; this.onChange();
     }
   }
@@ -62,7 +65,16 @@ export class GameDialogueAdapter {
     this.fragments.push({ speaker, text: event.delta, utterance_id: entry.utterance_id, start_ms: event.start_ms, end_ms: event.end_ms, index: ++this.generation });
     const dropped = this.fragments.splice(0, Math.max(0, this.fragments.length - this.config.maxUtterances));
     if (dropped.some((f) => f.speaker === 'user' && f.index > this.lastConfirmed)) { this.inputIncomplete = true; this.draft = null; fail('unconfirmed_transcript_capacity'); }
-    if (speaker === 'user') this.draft = null; // Any correction invalidates an on-screen confirmation token.
+    if (speaker === 'user') {
+      this.draft = null; // Any new fragment invalidates an on-screen confirmation token.
+      // Late fragments covered by the current delegation may refresh the draft.
+      // A crossing fragment/new request needs a fresh delegation, not an old ID.
+      if (this.pendingDelegation && event.end_ms > this.pendingDelegation.offset_ms) {
+        this.lastConfirmed = Math.max(this.lastConfirmed, this.pendingDelegation.greetingThrough ?? -1);
+        this.pendingDelegation = null;
+      }
+      this.refreshDraft();
+    }
     this.onChange();
   }
   propose(event) {
@@ -72,16 +84,41 @@ export class GameDialogueAdapter {
     if (this.delegations.has(id)) return;
     if (this.delegations.size >= this.config.maxCommands) fail('delegation_capacity');
     this.delegations.add(id);
+    if (event.offset_ms < this.lastDelegationOffset) return;
+    this.lastDelegationOffset = event.offset_ms;
+    this.pendingDelegation = { id, offset_ms: event.offset_ms };
+    this.draft = null;
+    this.refreshDraft();
+    this.onChange();
+  }
+  refreshDraft() {
+    if (!this.pendingDelegation || this.inputIncomplete) return;
+    const { id, offset_ms } = this.pendingDelegation;
     const unconfirmed = this.fragments.filter((f) => f.speaker === 'user' && f.index > this.lastConfirmed);
-    // The delegate offset is not a transcript-done marker. Crossing/late data stays unconfirmed.
-    if (!unconfirmed.length || unconfirmed.some((f) => f.end_ms > event.offset_ms)) return;
-    const text = unconfirmed.map((f) => f.text).join('').trim();
-    if (!text || greeting.test(text)) { this.lastConfirmed = unconfirmed.at(-1)?.index ?? this.lastConfirmed; return; }
+    if (!unconfirmed.length) return; // Keep metadata pending until its transcript arrives.
+    // Offset is not a transcript-done marker. Never attach an old delegation to
+    // a later/crossing request, even when that later request is a cancellation.
+    if (unconfirmed.some((f) => f.end_ms > offset_ms)) { this.pendingDelegation = null; return; }
+    // Previous conversation remains in memory, but is not part of this command.
+    // Keep all fragments of the latest user utterance, including negations and
+    // corrections; testing only its last delta would misclassify compound speech.
+    const current = unconfirmed.filter((f) => f.utterance_id === unconfirmed.at(-1).utterance_id);
+    const text = current.map((f) => f.text).join('').trim();
+    delete this.pendingDelegation.greetingThrough;
+    if (!text || greeting.test(text)) {
+      // More covered deltas can extend a greeting ("안녕" + "하세요"). Keep
+      // that utterance intact until newer speech moves beyond this delegation.
+      this.pendingDelegation.greetingThrough = current.at(-1)?.index;
+      return;
+    }
     if (text.length > 4000) fail('utterance_capacity');
     this.draft = { draft_id: randomUUID(), delegation_id: id, generation: this.generation,
       text, kind: cancelText.test(text) ? 'cancel' : 'request',
-      utterance_ids: [...new Set(unconfirmed.map((f) => f.utterance_id))], through_index: unconfirmed.at(-1).index };
-    this.append('session.commentary.append', id, '인식한 요청이 화면에 있습니다. 내용을 확인하고 요청 확정을 누르면 처리하겠습니다.');
+      utterance_ids: [...new Set(current.map((f) => f.utterance_id))], through_index: current.at(-1).index };
+    if (!this.pendingDelegation.announced) {
+      this.pendingDelegation.announced = true;
+      this.append('session.commentary.append', id, '인식한 요청이 화면에 있습니다. 내용을 확인하고 요청 확정을 누르면 처리하겠습니다.');
+    }
     this.onChange();
   }
   confirm({ draft_id }) {
@@ -89,7 +126,7 @@ export class GameDialogueAdapter {
     const draft = this.draft;
     if (!draft || draft.draft_id !== draft_id) fail('stale_voice_draft');
     // The app issues draft_id; retransmission cannot produce another task.
-    this.draft = null; this.lastConfirmed = draft.through_index;
+    this.draft = null; this.pendingDelegation = null; this.lastConfirmed = draft.through_index;
     this.submittingDelegation = draft.delegation_id;
     try {
       if (draft.kind === 'cancel') return this.coordinator.cancel();
@@ -122,11 +159,17 @@ export class GameDialogueAdapter {
   get busy() { return false; } // Gameplay never blocks Live audio or voice shutdown.
   fail(code) { this.error = code; this.onChange(); }
   stopNewWork() { this.stopping = true; }
+  invalidate(code) {
+    if (this.closed) return;
+    this.error = code;
+    this.dispose();
+    this.onInvalidated(code);
+  }
   dispose() {
     if (this.closed) return;
     this.closed = true; this.coordinator.off('update', this.listener);
     for (const pending of this.pending.values()) clearTimeout(pending.timer);
     this.pending.clear(); this.seen.clear(); this.delegations.clear(); this.taskDelegations.clear();
-    this.fragments.length = 0; this.open.clear(); this.draft = null; this.onDispose();
+    this.fragments.length = 0; this.open.clear(); this.draft = null; this.pendingDelegation = null; this.onDispose();
   }
 }
