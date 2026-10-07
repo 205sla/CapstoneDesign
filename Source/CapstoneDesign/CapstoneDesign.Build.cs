@@ -16,6 +16,7 @@ public class CapstoneDesign : ModuleRules
             "AIModule",
             "NavigationSystem",
             "UMG"
+            "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "AIModule", "Json"
         });
         PrivateDependencyModuleNames.AddRange(new[] { "Slate", "SlateCore" });
     }

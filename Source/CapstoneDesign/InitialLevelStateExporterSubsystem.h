@@ -1,0 +1,24 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "InitialLevelStateExporterSubsystem.generated.h"
+
+/**
+ * Writes one immutable snapshot of the level when play begins.
+ *
+ * The snapshot is intended to be prior information for an external AI. It is
+ * deliberately not updated while the game is running.
+ */
+UCLASS()
+class CAPSTONEDESIGN_API UInitialLevelStateExporterSubsystem : public UWorldSubsystem
+{
+    GENERATED_BODY()
+
+public:
+    virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+    virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+
+private:
+    void ExportInitialState(UWorld& World) const;
+};
