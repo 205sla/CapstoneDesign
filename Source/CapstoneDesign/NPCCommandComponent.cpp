@@ -161,6 +161,7 @@ void UNPCCommandComponent::SubmitCommand(const FString& Command)
 {
     const FString Text = Command.TrimStartAndEnd();
     if (Text.IsEmpty()) { SetStatus(TEXT("명령을 입력하세요.")); return; }
+    if (CommandInterceptor.IsBound() && CommandInterceptor.Execute(Text, nullptr)) return;
     if (Text == TEXT("멈춰") || Text == TEXT("정지") || Text.Equals(TEXT("stop"), ESearchCase::IgnoreCase))
     { StopCommand(); return; }
     if (!Model) { SetStatus(TEXT("모델 컴포넌트가 없습니다.")); return; }
@@ -212,6 +213,7 @@ void UNPCCommandComponent::CancelMovement()
 
 void UNPCCommandComponent::StopCommand()
 {
+    if (CommandInterceptor.IsBound() && CommandInterceptor.Execute(TEXT("stop"), nullptr)) return;
     if (Model) Model->CancelRequest();
     ClarificationCommand.Reset();
     CancelMovement();
@@ -226,19 +228,39 @@ bool UNPCCommandComponent::IsOnAIPlate() const
     return false;
 }
 
-void UNPCCommandComponent::MoveToTarget(UCommandTargetComponent* Target)
+FPathFollowingRequestResult UNPCCommandComponent::StartCoordinatedMove(UCommandTargetComponent* Target)
+{
+    if (!IsValid(Target) || !Target->bEnabled || Target->GetWorld() != GetWorld()) return {};
+    if (Model) Model->CancelRequest();
+    ClarificationCommand.Reset();
+    RefreshTargets();
+    LastDecision = TEXT("coordinator → move_to → ") + Target->GetTargetId();
+    return MoveToTarget(Target);
+}
+
+void UNPCCommandComponent::CancelCoordinatedMove(FAIRequestID RequestId)
+{
+    if (!RequestId.IsValid() || RequestId != MoveId || !bMoving || !BoundController.IsValid()) return;
+    const auto* Following = BoundController->GetPathFollowingComponent();
+    if (!Following || Following->GetCurrentRequestId() != RequestId) return;
+    CancelMovement();
+    if (!IsOnAIPlate()) SetCoopState(1);
+    SetStatus(TEXT("조정기가 현재 이동을 중지했습니다. 물리적인 발판 점유는 유지됩니다."));
+}
+
+FPathFollowingRequestResult UNPCCommandComponent::MoveToTarget(UCommandTargetComponent* Target)
 {
     APawn* Pawn = Cast<APawn>(GetOwner());
-    if (!Pawn) { SetStatus(TEXT("명령 대상이 Pawn이 아닙니다.")); return; }
+    if (!Pawn) { SetStatus(TEXT("명령 대상이 Pawn이 아닙니다.")); return {}; }
     if (!Pawn->GetController()) Pawn->SpawnDefaultController();
     AAIController* AI = Cast<AAIController>(Pawn->GetController());
     UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
     FNavLocation Projected;
     if (!AI || !Nav || !Nav->ProjectPointToNavigation(Target->GetApproachLocation(), Projected, FVector(40, 40, 200)))
-    { SetStatus(TEXT("대상 근처에 이동 가능한 NavMesh가 없습니다. 기존 행동을 유지합니다.")); return; }
+    { SetStatus(TEXT("대상 근처에 이동 가능한 NavMesh가 없습니다. 기존 행동을 유지합니다.")); return {}; }
     UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(this, Pawn->GetNavAgentLocation(), Projected.Location, Pawn);
     if (!Path || !Path->IsValid() || Path->IsPartial())
-    { SetStatus(TEXT("대상까지 완전한 경로가 없습니다. 기존 행동을 유지합니다.")); return; }
+    { SetStatus(TEXT("대상까지 완전한 경로가 없습니다. 기존 행동을 유지합니다.")); return {}; }
     if (BoundController.Get() != AI)
     {
         if (BoundController.IsValid()) BoundController->GetPathFollowingComponent()->OnRequestFinished.Remove(MoveHandle);
@@ -260,6 +282,7 @@ void UNPCCommandComponent::MoveToTarget(UCommandTargetComponent* Target)
     SetStatus(Target->DisplayName + TEXT("(으)로 이동 중입니다."));
     if (Result.Code == EPathFollowingRequestResult::AlreadyAtGoal) FinishMove(true, TEXT("이미 목적지에 있습니다."));
     else if (Result.Code == EPathFollowingRequestResult::Failed) FinishMove(false, TEXT("이동 요청이 실패했습니다."));
+    return Result;
 }
 
 void UNPCCommandComponent::HandleMoveFinished(FAIRequestID RequestId, const FPathFollowingResult& Result)
@@ -297,6 +320,7 @@ void UNPCCommandComponent::MoveCooperativeNPC(AActor* NPC, AActor* Target)
     if (!NPC || !Target) return;
     if (UNPCCommandComponent* Commands = NPC->FindComponentByClass<UNPCCommandComponent>())
     {
+        if (Commands->CommandInterceptor.IsBound() && Commands->CommandInterceptor.Execute(TEXT(""), Target)) return;
         if (Commands->Model) Commands->Model->CancelRequest();
         Commands->ClarificationCommand.Reset();
         Commands->RefreshTargets();

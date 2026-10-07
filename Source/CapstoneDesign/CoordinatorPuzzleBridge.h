@@ -9,6 +9,7 @@
 #include "CoordinatorPuzzleBridge.generated.h"
 
 class AAIController;
+class UNPCCommandComponent;
 
 /** Our adapter for the authored two_plate_door graph in LV_Kyungmin.
  *  Blueprint assets remain the source of plate/door/passage facts. */
@@ -19,6 +20,7 @@ class CAPSTONEDESIGN_API UCoordinatorPuzzleComponent : public UGPTLiveGameCompon
 public:
     UCoordinatorPuzzleComponent();
     virtual TSharedPtr<FJsonObject> Hello() const override;
+    virtual void HandleMessage(const TSharedPtr<FJsonObject>& Message) override;
     virtual FString BuildGameObservation_Implementation(const FString& ContextJson) override;
     virtual bool CanExecuteGameAction_Implementation(const FString& CommandJson) override;
     virtual void ExecuteGameAction_Implementation(const FString& OperationId, const FString& CommandJson) override;
@@ -32,6 +34,9 @@ private:
     TSharedPtr<FJsonObject> Observe(const TSharedPtr<FJsonObject>& Context);
     AActor* ResolveEntity(const FString& Id) const;
     AAIController* Controller() const;
+    UNPCCommandComponent* Commands() const;
+    void BindCommands();
+    bool RouteCommand(const FString& Text, AActor* Target);
     bool PlateHeld() const;
     bool PlayerPassed(bool& bPassed) const;
     void Finish(const FString& Status, const FString& Detail, const FString& Error = TEXT(""));
@@ -44,6 +49,9 @@ private:
     TMap<FString, FString> CandidateFingerprints;
     TMap<FString, FString> CandidateTokens;
     TWeakObjectPtr<AAIController> ActiveController;
+    TWeakObjectPtr<UNPCCommandComponent> BoundCommands;
+    TSharedPtr<FJsonObject> InputContext;
+    FString PendingInput;
     TWeakObjectPtr<AActor> ActivePlate;
     TWeakObjectPtr<AActor> PassageTrigger;
     FString ActiveOperation, ActiveAction;

@@ -25,6 +25,7 @@ public:
 
     /** Add a Blueprint subclass of GPTLiveGameComponent to this actor to supply game functions. */
     void SendGameMessage(const FString& Message);
+    bool IsGameConnected() const;
 
     /** Local execution gates only. They never mute engine diagnostics or accept model commands. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GPT Live|Output Locks")

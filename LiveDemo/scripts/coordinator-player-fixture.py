@@ -26,7 +26,16 @@ def tick(_delta):
         world = unreal.find_object(None, "/Game/Maps/LV_Kyungmin.LV_Kyungmin")
         actors = unreal.GameplayStatics.get_all_actors_of_class(world, unreal.Actor)
         player = unreal.GameplayStatics.get_player_pawn(world, 0)
-        if command["step"] == "inspect":
+        npc = next(a for a in actors if a.get_class().get_name() == "BP_AICharacter_C")
+        commands = npc.get_component_by_class(unreal.NPCCommandComponent)
+        if command["step"] == "submit":
+            commands.submit_command(command["text"])
+        elif command["step"] == "stop":
+            commands.stop_command()
+        elif command["step"] == "shortcut":
+            target = next(a for a in actors if a.get_actor_label() == "BP_AIPlate")
+            unreal.NPCCommandComponent.move_cooperative_npc(npc, target)
+        elif command["step"] == "inspect":
             result["actors"] = [{"name": a.get_name(), "label": a.get_actor_label(),
                                  "class": a.get_class().get_name(), "position": str(a.get_actor_location())}
                                 for a in actors if "Trigger" in a.get_name() or "Plate" in a.get_name()]
@@ -46,6 +55,9 @@ def tick(_delta):
                 raise ValueError("Unsupported test step")
             moving.set_actor_location(destination, False, True)
             result["position"] = str(moving.get_actor_location())
+        result["npc_status"] = commands.get_editor_property("last_status")
+        result["npc_decision"] = commands.get_editor_property("last_decision")
+        result["direct_model_in_flight"] = commands.get_editor_property("model").is_request_in_flight()
         result["ok"] = True
     except Exception as error:
         result["ok"] = False

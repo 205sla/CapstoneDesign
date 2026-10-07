@@ -59,6 +59,7 @@ export class UnrealGameTransport extends EventEmitter {
         else request.resolve(message.observation);
       } else if (message.type === 'game.execution.event') this.emit('execution', message.event);
       else if (message.type === 'game.observation.changed') this.emit('world', message);
+      else if (message.type === 'game.input.request') this.emit('input', message);
     };
     this.disconnected = () => {
       for (const request of [...this.pending.values()]) request.reject(new ContractError('observation_disconnected'));

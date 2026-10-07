@@ -38,14 +38,14 @@ public:
         const FString& ResultJson, const FString& ErrorCode);
 
     virtual TSharedPtr<FJsonObject> Hello() const;
-    void HandleMessage(const TSharedPtr<FJsonObject>& Message);
+    virtual void HandleMessage(const TSharedPtr<FJsonObject>& Message);
 
 protected:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    void Send(const TSharedPtr<FJsonObject>& Message) const;
 
 private:
-    void Send(const TSharedPtr<FJsonObject>& Message) const;
     FString MapInstanceId, SessionId;
     struct FOperation
     {

@@ -1,29 +1,56 @@
-// Actual LV_Kyungmin + Node/WebSocket/coordinator. Deterministic action selection only;
-// no model API, voice, simulated game ACKs, asset saves, or other running editor processes.
+// Actual LV_Kyungmin + Node/WebSocket/coordinator. Default: deterministic selector.
+// --sjy-chat: chat HTTP fixture; --sjy-live: actual installed Qwen. All modes use
+// real game ACKs, save no assets and touch only their owned test process; no voice.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { createDemoServer } from '../src/server.mjs';
 import { validateObservation } from '../src/coordinator/contracts.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const playerFixture = process.argv.includes('--with-player-fixture');
-const directory = join(root, 'Saved', 'CoordinatorConnection20261008', playerFixture ? 'player-fixture' : 'bridge');
+const liveModel = process.argv.includes('--sjy-live');
+const sjyChat = liveModel || process.argv.includes('--sjy-chat');
+const run = process.argv.find((arg) => arg.startsWith('--run='))?.slice(6) ?? '';
+assert.match(run, /^[a-z0-9-]*$/);
+const directory = join(root, 'Saved', sjyChat ? 'SJYCoordinator20261008' : 'CoordinatorConnection20261008', (liveModel ? 'real-qwen' : playerFixture ? 'player-fixture' : 'bridge') + (run ? `-${run}` : ''));
 await mkdir(directory, { recursive: true });
 const report = { date: new Date().toISOString(), evidence: 'actual Unreal map and execution / deterministic test selector / no model or voice API', checks: [], observations: [], events: [] };
-let selection = 'wait', lastInput;
+let selection = 'wait', targetSelection = 'ai_plate', lastInput;
 const actionModel = { async decide(input) {
   lastInput = input;
-  const candidate = input.observation.available_actions.find((a) => a.action === selection);
+  const candidate = input.observation.available_actions.find((a) => a.action === selection && (selection !== 'move_to' || a.target_id === targetSelection));
   assert.ok(candidate, `real engine must advertise ${selection}`);
   return { ...Object.fromEntries(['schema_version', 'session_id', 'map_instance_id', 'request_id', 'task_id', 'task_epoch', 'observation_revision'].map((key) => [key, input[key]])),
     kind: 'action', candidate_id: candidate.candidate_id,
     action: { action: candidate.action, target_id: candidate.target_id, arguments: candidate.arguments } };
 } };
-const demo = createDemoServer({ port: 0, env: { COORDINATOR_MODE: 'unreal' }, actionModel });
+let modelServer;
+const modelEnv = {};
+if (liveModel) {
+  // Use the engine-advertised local endpoint, overriding only the installed model ID.
+  modelEnv.ACTION_MODEL_ID = process.env.COORD_TEST_MODEL_ID || 'qwen/qwen3-4b-2507';
+  report.evidence = 'actual local Qwen inference + Unreal LV_Kyungmin + SJY NPC executor; player passage uses explicit test-only teleports; no voice';
+  report.model_id = modelEnv.ACTION_MODEL_ID;
+} else if (sjyChat) {
+  report.evidence = 'actual Unreal map + SJY NPC executor + Tab/shortcut entry points / deterministic chat-completions HTTP fixture / no real inference or voice';
+  modelServer = createServer(async (req, res) => {
+    const chunks = []; for await (const chunk of req) chunks.push(chunk);
+    const body = JSON.parse(Buffer.concat(chunks)); lastInput = JSON.parse(body.messages.at(-1).content).decision_input;
+    assert.equal(body.model, 'sjy-http-fixture');
+    const candidate = lastInput.observation.available_actions.find((a) => a.action === selection && (selection !== 'move_to' || a.target_id === targetSelection));
+    const decision = selection === 'ask' ? { kind: 'ask', question: '어느 발판인가요?' } : { kind: 'action', candidate_id: candidate?.candidate_id };
+    res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(decision) } }] }));
+  });
+  modelServer.listen(0, '127.0.0.1'); await once(modelServer, 'listening');
+  Object.assign(modelEnv, { ACTION_MODEL_PROTOCOL: 'chat_completions', ACTION_MODEL_URL: `http://127.0.0.1:${modelServer.address().port}/v1/chat/completions`, ACTION_MODEL_ID: 'sjy-http-fixture' });
+}
+const demo = createDemoServer({ port: 0, env: { COORDINATOR_MODE: 'unreal', ...modelEnv }, actionModel: sjyChat ? null : actionModel });
 const port = await demo.listen();
 const log = join(directory, 'unreal.log');
 const engineEnv = { ...process.env }; delete engineEnv.OPENAI_API_KEY;
@@ -42,7 +69,7 @@ let exited = false, launchError;
 child.once('exit', () => { exited = true; });
 child.once('error', (error) => { launchError = error; exited = true; });
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-async function until(fn, timeout = 20000) {
+async function until(fn, timeout = liveModel ? 130000 : 20000) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     if (await fn()) return;
@@ -57,9 +84,9 @@ async function observe() {
   validateObservation(result, context); report.observations.push(result); return result;
 }
 function check(name) { report.checks.push(name); console.log(`PASS ${name}`); }
-async function playerStep(step) {
+async function playerStep(step, extra = {}) {
   const id = randomUUID();
-  await writeFile(join(directory, 'player-command.json'), JSON.stringify({ id, step }));
+  await writeFile(join(directory, 'player-command.json'), JSON.stringify({ id, step, ...extra }));
   let result;
   await until(async () => {
     try { result = JSON.parse(await readFile(join(directory, 'player-result.json'), 'utf8')); return result.id === id; }
@@ -70,15 +97,24 @@ async function playerStep(step) {
   return result;
 }
 async function submit(action) {
-  selection = action;
-  demo.game.submit({ command_id: randomUUID(), text: `Integration verification: ${action}` });
-  await until(() => ['completed', 'failed', 'cancelled', 'unknown'].includes(demo.game.coordinator.task?.state) ||
+  selection = action === 'move_player' ? 'move_to' : action;
+  targetSelection = action === 'move_player' ? 'player_plate' : 'ai_plate';
+  const text = { wait: '여기서 1초 기다려.', move_player: '플레이어 발판(player_plate)으로 이동해.', move_to: 'AI 발판(ai_plate)으로 이동해.', hold_plate: '내가 문을 통과할 때까지 AI 발판을 밟고 기다려.' }[action];
+  demo.game.submit({ command_id: randomUUID(), text });
+  await until(() => ['completed', 'failed', 'cancelled', 'unknown', 'asking'].includes(demo.game.coordinator.task?.state) ||
     ['waiting_for_player', 'holding', 'moving'].includes(demo.game.coordinator.task?.phase));
+  assert.notEqual(demo.game.coordinator.task?.state, 'asking', JSON.stringify(demo.game.coordinator.task));
 }
 try {
   console.log('Waiting for actual LV_Kyungmin and its coordinator bridge...');
   await until(() => demo.game.coordinator, 180000);
   const coordinator = demo.game.coordinator;
+  const recordModel = (current) => {
+    let began;
+    current.on('decision_input', (input) => { lastInput = input; began = Date.now(); });
+    current.on('decision_response', (response) => (report.decisions ??= []).push({ text: lastInput.user_request.text, elapsed_ms: Date.now() - began, response }));
+  };
+  recordModel(coordinator);
   demo.game.transport.on('execution', (event) => report.events.push(event));
   await until(async () => (await observe()).execution_idle);
   const initialFile = join(root, 'Saved', 'AI', 'InitialGameState.json');
@@ -87,8 +123,34 @@ try {
   report.initial_file_sha256 = createHash('sha256').update(original).digest('hex');
   assert.equal(initial.map_id, 'LV_Kyungmin');
   for (const id of ['ai_plate', 'player_plate', 'door_01']) assert.ok(initial.known_objects.some((object) => object.id === id));
-  assert.equal(initial.available_actions.some((a) => a.target_id === 'player_plate'), false);
+  assert.equal(initial.available_actions.some((a) => a.target_id === 'player_plate' && a.action === 'move_to'), true);
+  assert.equal(initial.available_actions.some((a) => a.target_id === 'player_plate' && a.action === 'hold_plate'), false);
   check('real authored scope, plate/door state and exact allowlisted candidates');
+
+  if (sjyChat && playerFixture) {
+    selection = 'ask';
+    await playerStep('submit', { text: '그 발판으로 가줘' });
+    await until(() => ['asking', 'running', 'completed', 'failed'].includes(coordinator.task?.state));
+    assert.equal(coordinator.task.state, 'asking', JSON.stringify(coordinator.task));
+    const asked = await playerStep('inspect');
+    assert.equal(asked.npc_status, coordinator.task.question); assert.equal(asked.direct_model_in_flight, false);
+    check('Tab SubmitCommand routes through chat HTTP adapter and returns clarification to original widget');
+    selection = 'wait';
+    await playerStep('submit', { text: '그냥 여기서 기다려' });
+    await until(() => coordinator.task?.state === 'completed');
+    assert.ok(lastInput.dialogue.some((u) => u.text === '그 발판으로 가줘'));
+    check('follow-up Tab input carries previous conversation and real engine observation');
+    selection = 'move_to';
+    await playerStep('shortcut');
+    await until(() => coordinator.task?.phase === 'moving');
+    const moving = await playerStep('inspect');
+    assert.match(moving.npc_decision, /coordinator → move_to/); assert.equal(moving.direct_model_in_flight, false);
+    assert.equal(coordinator.operation.action.target_id, 'ai_plate');
+    check('numeric-1 entry uses coordinator validation then the SJY NPC movement executor');
+    await playerStep('stop'); await until(() => coordinator.operation.status === 'cancelled');
+    await until(async () => (await observe()).execution_idle);
+    check('original stop button cancels coordinator-owned movement without calling the direct model');
+  }
 
   await submit('wait');
   assert.equal(coordinator.task.state, 'completed');
@@ -97,6 +159,13 @@ try {
   assert.equal(lastInput.observation.map_id, lastInput.initial_scene.snapshot.map);
   report.model_input = lastInput;
   check('same-world initial prior + fresh observation reach coordinator; actual wait completes');
+
+  await submit('move_player');
+  await until(() => ['completed', 'failed'].includes(coordinator.task.state));
+  assert.equal(coordinator.task.state, 'completed');
+  assert.equal(coordinator.operation.action.target_id, 'player_plate');
+  assert.equal((await observe()).known_objects.find((o) => o.id === 'player_plate').state.pressed, false);
+  check('SJY executor can visit player plate without falsely activating its player-only puzzle rule');
 
   // Tampered candidate guard must fail inside the game thread, without starting movement.
   const latest = await observe(), candidate = latest.available_actions.find((a) => a.action === 'move_to');
@@ -139,6 +208,7 @@ try {
   check('initial JSON file remains immutable throughout live queries and execution');
   const beforeSession = coordinator.context.session_id, beforeMap = coordinator.context.map_instance_id;
   demo.game.restart();
+  recordModel(demo.game.coordinator);
   assert.notEqual(demo.game.coordinator.context.session_id, beforeSession);
   assert.equal(demo.game.coordinator.context.map_instance_id, beforeMap);
   await submit('wait'); assert.equal(demo.game.coordinator.task.state, 'completed');
@@ -174,6 +244,7 @@ try {
 } finally {
   if (!exited) child.kill();
   await demo.close();
+  modelServer?.closeAllConnections(); modelServer?.close();
   await writeFile(join(directory, 'unreal-report.json'), JSON.stringify(report, null, 2));
   console.log(`Evidence: ${join(directory, 'unreal-report.json')}`);
 }

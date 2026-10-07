@@ -254,6 +254,9 @@ void AGPTLivePrintBridge::Tick(float DeltaSeconds)
     }
 }
 
+bool AGPTLivePrintBridge::IsGameConnected() const
+{ return Socket.IsValid() && Socket->IsConnected(); }
+
 void AGPTLivePrintBridge::SendGameMessage(const FString& Message)
 {
     check(IsInGameThread());

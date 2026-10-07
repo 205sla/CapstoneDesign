@@ -8,6 +8,8 @@ export function coordinatorConfig(env = {}) {
   };
   const mode = env.COORDINATOR_MODE || 'off';
   if (!['off', 'mock', 'unreal'].includes(mode)) fail('invalid_coordinator_mode');
+  const modelProtocol = env.ACTION_MODEL_PROTOCOL || 'auto';
+  if (!['auto', 'contract', 'chat_completions'].includes(modelProtocol)) fail('invalid_model_protocol');
   let initialScene = null;
   if (env.COORD_INITIAL_SCENE_PATH || env.COORD_INITIAL_SCENE_SHA256 || env.COORD_INITIAL_SCENE_PUZZLE_IDS) {
     let puzzleIds;
@@ -19,9 +21,9 @@ export function coordinatorConfig(env = {}) {
     initialScene = { path: env.COORD_INITIAL_SCENE_PATH, sha256: env.COORD_INITIAL_SCENE_SHA256, puzzleIds };
   }
   return {
-    mode, modelUrl: env.ACTION_MODEL_URL || null, initialScene,
+    mode, modelUrl: env.ACTION_MODEL_URL || null, modelProtocol, modelId: env.ACTION_MODEL_ID || null, initialScene,
     observationTimeoutMs: number('COORD_OBSERVATION_TIMEOUT_MS', 5000, 10, 60000),
-    modelTimeoutMs: number('COORD_MODEL_TIMEOUT_MS', 30000, 10, 300000),
+    modelTimeoutMs: number('COORD_MODEL_TIMEOUT_MS', 120000, 10, 300000),
     executionTimeoutMs: number('COORD_EXECUTION_TIMEOUT_MS', 120000, 10, 3600000),
     cancelTimeoutMs: number('COORD_CANCEL_TIMEOUT_MS', 5000, 10, 60000),
     observationMaxAgeMs: number('COORD_OBSERVATION_MAX_AGE_MS', 5000, 10, 60000),

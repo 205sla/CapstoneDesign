@@ -3,6 +3,7 @@
 #include "Components/ActorComponent.h"
 #include "AITypes.h"
 #include "LLMActionComponent.h"
+#include "Navigation/PathFollowingComponent.h"
 #include "NPCCommandComponent.generated.h"
 
 class UCommandTargetComponent;
@@ -10,6 +11,9 @@ class UNPCCommandWidget;
 class UInputComponent;
 class AAIController;
 struct FPathFollowingResult;
+
+// Optional coordinator boundary; unbound retains the original standalone path.
+DECLARE_DELEGATE_RetVal_TwoParams(bool, FNPCCommandInterceptor, const FString&, AActor*);
 
 UCLASS(ClassGroup=(AI), meta=(BlueprintSpawnableComponent))
 class CAPSTONEDESIGN_API UNPCCommandComponent : public UActorComponent
@@ -60,6 +64,9 @@ public:
     void RefreshTargets();
     FString BuildSceneContext() const;
     TArray<FString> GetTargetIds() const;
+    FNPCCommandInterceptor CommandInterceptor;
+    FPathFollowingRequestResult StartCoordinatedMove(UCommandTargetComponent* Target);
+    void CancelCoordinatedMove(FAIRequestID RequestId);
 
 protected:
     virtual void BeginPlay() override;
@@ -82,7 +89,7 @@ private:
 
     UFUNCTION() void HandleModelError(FString Error);
     void SetStatus(const FString& Status);
-    void MoveToTarget(UCommandTargetComponent* Target);
+    FPathFollowingRequestResult MoveToTarget(UCommandTargetComponent* Target);
     void FinishMove(bool bSucceeded, const FString& Reason);
     void CancelMovement();
     void HandleMoveFinished(FAIRequestID RequestId, const FPathFollowingResult& Result);

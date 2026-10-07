@@ -1,6 +1,8 @@
 #include "CoordinatorPuzzleBridge.h"
 
 #include "AIController.h"
+#include "CommandTargetComponent.h"
+#include "NPCCommandComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/TriggerBox.h"
 #include "EngineUtils.h"
@@ -89,6 +91,7 @@ UCoordinatorPuzzleComponent::UCoordinatorPuzzleComponent()
 void UCoordinatorPuzzleComponent::BeginPlay()
 {
     Super::BeginPlay();
+    BindCommands();
     // Verified LV_Kyungmin actor: TriggerBox_6, editor label Trigger_DoorExit.
     // Runtime actor names work in packaged builds, unlike editor-only labels.
     for (TActorIterator<ATriggerBox> It(GetWorld()); It; ++It) if (It->GetFName() == TEXT("TriggerBox_6"))
@@ -102,6 +105,7 @@ void UCoordinatorPuzzleComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
     if (PassageTrigger.IsValid()) PassageTrigger->OnActorBeginOverlap.RemoveDynamic(this, &UCoordinatorPuzzleComponent::PlayerEnteredExit);
     Super::EndPlay(Reason); // Cancels owned operations before clearing the base operation ledger.
+    if (BoundCommands.IsValid() && BoundCommands->CommandInterceptor.IsBoundToObject(this)) BoundCommands->CommandInterceptor.Unbind();
 }
 
 TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::InitialScene() const
@@ -118,7 +122,95 @@ TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::Hello() const
     if (!Result || !Graph(Scene)) return nullptr;
     Result->SetObjectField(TEXT("initial_scene"), Scene);
     Result->SetArrayField(TEXT("initial_scene_puzzle_ids"), { MakeShared<FJsonValueString>(PuzzleId) });
+    if (const auto* NPC = Commands())
+        if (const auto* Model = NPC->GetOwner()->FindComponentByClass<ULLMActionComponent>())
+        {
+            auto Settings = MakeShared<FJsonObject>();
+            Settings->SetStringField(TEXT("protocol"), TEXT("chat_completions"));
+            Settings->SetStringField(TEXT("url"), Model->ServerUrl);
+            Settings->SetStringField(TEXT("model"), Model->ModelId);
+            Result->SetObjectField(TEXT("action_model"), Settings);
+        }
     return Result;
+}
+
+UNPCCommandComponent* UCoordinatorPuzzleComponent::Commands() const
+{
+    const auto* AI = Controller();
+    return AI && AI->GetPawn() ? AI->GetPawn()->FindComponentByClass<UNPCCommandComponent>() : nullptr;
+}
+
+void UCoordinatorPuzzleComponent::BindCommands()
+{
+    auto* NPC = Commands();
+    if (!NPC || BoundCommands.Get() == NPC) return;
+    if (BoundCommands.IsValid() && BoundCommands->CommandInterceptor.IsBoundToObject(this)) BoundCommands->CommandInterceptor.Unbind();
+    if (NPC->CommandInterceptor.IsBound()) return;
+    BoundCommands = NPC;
+    if (NPC->Model) NPC->Model->CancelRequest();
+    NPC->CommandInterceptor.BindUObject(this, &ThisClass::RouteCommand);
+    NPC->LastStatus = TEXT("조정기 연결 대기 중 · Tab 명령도 조정기를 통해 처리합니다.");
+}
+
+bool UCoordinatorPuzzleComponent::RouteCommand(const FString& Text, AActor* Target)
+{
+    auto* NPC = BoundCommands.Get();
+    const auto* Bridge = Cast<AGPTLivePrintBridge>(GetOwner());
+    if (!NPC) return true;
+    if (!InputContext || !Bridge || !Bridge->IsGameConnected())
+    { NPC->LastStatus = TEXT("조정기 서버에 연결되지 않았습니다. 연결 후 다시 입력하세요."); return true; }
+    FString Command = Text.TrimStartAndEnd();
+    if (Target)
+    {
+        // The level's numeric-1 shortcut still goes through observation and preflight.
+        if (Target != ResolveEntity(TEXT("ai_plate")) || !InScope(GetWorld(), Target))
+        { NPC->LastStatus = TEXT("현재 조정기에 공개된 단축키 대상이 아닙니다."); return true; }
+        Command = TEXT("AI 발판(ai_plate)으로 이동해.");
+    }
+    if (Command.IsEmpty() || Command.Len() > 4000)
+    { NPC->LastStatus = TEXT("명령은 1~4000자로 입력하세요."); return true; }
+    auto Message = MakeShared<FJsonObject>();
+    for (const TCHAR* Key : { TEXT("schema_version"), TEXT("session_id"), TEXT("map_instance_id"), TEXT("observer_id") })
+        Message->SetField(Key, InputContext->Values[Key]);
+    PendingInput = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphens);
+    Message->SetStringField(TEXT("type"), TEXT("game.input.request"));
+    Message->SetStringField(TEXT("command_id"), PendingInput);
+    const bool bStop = Command == TEXT("멈춰") || Command == TEXT("정지") || Command.Equals(TEXT("stop"), ESearchCase::IgnoreCase);
+    Message->SetStringField(TEXT("kind"), bStop ? TEXT("cancel") : TEXT("submit"));
+    Message->SetStringField(TEXT("text"), Command);
+    NPC->LastStatus = bStop ? TEXT("조정기에 취소를 요청했습니다.") : TEXT("조정기에 명령을 전달했습니다.");
+    Send(Message);
+    return true;
+}
+
+void UCoordinatorPuzzleComponent::HandleMessage(const TSharedPtr<FJsonObject>& Message)
+{
+    if (Field(Message, TEXT("type")) != TEXT("game.coordinator.status")) { Super::HandleMessage(Message); return; }
+    const auto Own = Super::Hello();
+    double Version = 0;
+    if (!Own || !Message->TryGetNumberField(TEXT("schema_version"), Version) || Version != 1 ||
+        Field(Message, TEXT("map_instance_id")) != Field(Own, TEXT("map_instance_id")) ||
+        Field(Message, TEXT("observer_id")) != ObserverId || !ValidId(Field(Message, TEXT("session_id")))) return;
+    BindCommands();
+    const bool bNewSession = !InputContext || Field(InputContext, TEXT("session_id")) != Field(Message, TEXT("session_id"));
+    if (bNewSession) PendingInput.Reset();
+    InputContext = Message;
+    auto* NPC = BoundCommands.Get();
+    if (!NPC || (!PendingInput.IsEmpty() && Field(Message, TEXT("command_id")) != PendingInput)) return;
+    const FString State = Field(Message, TEXT("state")), Phase = Field(Message, TEXT("phase"));
+    FString Status = TEXT("조정기: ") + State;
+    if (State == TEXT("ready")) Status = TEXT("조정기 준비 완료 · Tab 명령 / 숫자 1 이동");
+    else if (State == TEXT("deciding")) Status = TEXT("행동 AI가 대화·기억·현재 게임 상태로 판단 중입니다.");
+    else if (State == TEXT("asking")) Status = Field(Message, TEXT("question")).Left(300);
+    else if (State == TEXT("cancelled")) Status = TEXT("조정기 작업이 취소되었습니다. 발판 위의 물리적 점유는 유지됩니다.");
+    else if (State == TEXT("completed")) Status = TEXT("게임 실행 결과를 확인했습니다. 작업 완료.");
+    else if (Phase == TEXT("moving")) Status = TEXT("준영님 실행기로 이동 중입니다.");
+    else if (Phase == TEXT("holding") || Phase == TEXT("waiting_for_player")) Status = TEXT("AI 발판 점유 확인 · 플레이어 문 통과를 기다립니다.");
+    const FString Error = Field(Message, TEXT("error"));
+    if (!Error.IsEmpty()) Status += TEXT(" · ") + Error.Left(100);
+    bool bClosed = false; Message->TryGetBoolField(TEXT("closed"), bClosed);
+    if (bClosed) { InputContext.Reset(); Status = TEXT("조정기 세션이 종료되었습니다. 조정기 세션을 다시 시작하세요."); }
+    NPC->LastStatus = Status;
 }
 
 AActor* UCoordinatorPuzzleComponent::ResolveEntity(const FString& Id) const
@@ -204,6 +296,26 @@ TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::Observe(const TSharedPtr<FJ
         Object->SetStringField(TEXT("visibility"), TEXT("visible")); Object->SetArrayField(TEXT("position"), Point(Actor->GetActorLocation()));
         // "visible" means presently disclosed by the authored PuzzleContextVolume, not a camera-ray claim.
         State->SetStringField(TEXT("observation_scope"), TEXT("authored_puzzle_volume"));
+        if (const auto* Target = Actor->FindComponentByClass<UCommandTargetComponent>())
+        {
+            if (!Target->DisplayName.IsEmpty()) Object->SetStringField(TEXT("label"), Target->DisplayName.Left(100));
+            State->SetBoolField(TEXT("command_target_enabled"), Target->bEnabled);
+            State->SetStringField(TEXT("command_role"), Target->Role.ToString().Left(100));
+            if (!Target->Description.IsEmpty()) State->SetStringField(TEXT("description"), Target->Description.Left(300));
+            State->SetStringField(TEXT("approach_position_cm"), Target->GetApproachLocation().ToString());
+            State->SetNumberField(TEXT("acceptance_radius_cm"), Target->AcceptanceRadius);
+            State->SetBoolField(TEXT("require_overlap"), Target->bRequireOverlap);
+            if (const auto* AI = Controller(); AI && AI->GetPawn())
+                State->SetNumberField(TEXT("npc_distance_m"), FVector::Dist(AI->GetPawn()->GetActorLocation(), Target->GetApproachLocation()) / 100.0);
+            if (const auto* Player = GetWorld()->GetFirstPlayerController(); Player && Player->GetPawn())
+            {
+                FVector Eye; FRotator Rotation; Player->GetPlayerViewPoint(Eye, Rotation);
+                const FVector ToTarget = Target->GetApproachLocation() - Eye;
+                State->SetNumberField(TEXT("player_distance_m"), FVector::Dist(Player->GetPawn()->GetActorLocation(), Target->GetApproachLocation()) / 100.0);
+                State->SetNumberField(TEXT("player_right_m"), FVector::DotProduct(FRotationMatrix(Rotation).GetUnitAxis(EAxis::Y), ToTarget) / 100.0);
+                State->SetNumberField(TEXT("player_forward_m"), FVector::DotProduct(Rotation.Vector(), ToTarget) / 100.0);
+            }
+        }
         bool Value;
         if (Role == TEXT("pressure_plate"))
         {
@@ -232,7 +344,7 @@ TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::Observe(const TSharedPtr<FJ
     }
     Observation->SetArrayField(TEXT("known_objects"), Known);
     AAIController* AI = Controller();
-    const bool bIdle = ActiveOperation.IsEmpty() && AI && AI->GetMoveStatus() == EPathFollowingStatus::Idle && AI->GetPawn() && AI->GetPawn()->GetVelocity().IsNearlyZero();
+    const bool bIdle = ActiveOperation.IsEmpty() && BoundCommands.IsValid() && AI && AI->GetMoveStatus() == EPathFollowingStatus::Idle && AI->GetPawn() && AI->GetPawn()->GetVelocity().IsNearlyZero();
     Observation->SetBoolField(TEXT("execution_idle"), bIdle);
     TArray<TSharedPtr<FJsonValue>> Candidates;
     TSet<FString> CurrentCandidates;
@@ -258,11 +370,13 @@ TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::Observe(const TSharedPtr<FJ
         AddCandidate(TEXT("wait_1s"), TEXT("wait"), TEXT(""), WaitArgs, {});
         for (const auto& Pair : Objects)
         {
-            // Only the AI plate is a supported destination. Never send the AI to a player-only plate.
+            const auto* Target = ResolveEntity(Pair.Key)->FindComponentByClass<UCommandTargetComponent>();
+            if (!Target || !Target->bEnabled) continue;
+            AddCandidate(TEXT("move:") + Pair.Key, TEXT("move_to"), Pair.Key, MakeShared<FJsonObject>(), { Pair.Key });
+            // A player plate is a valid movement destination, but only the AI plate can be held for the door.
             if (Field(Pair.Value, TEXT("kind")) != TEXT("pressure_plate") || EnumValue(ResolveEntity(Pair.Key), TEXT("PlateType")) != 1) continue;
             bool Pressed;
             if (!Bool(ResolveEntity(Pair.Key), TEXT("bIsPressed"), Pressed)) continue;
-            AddCandidate(TEXT("move:") + Pair.Key, TEXT("move_to"), Pair.Key, MakeShared<FJsonObject>(), { Pair.Key });
             bool Passed;
             if (Objects.Contains(TEXT("door_01")) && ActorProperty(ResolveEntity(Pair.Key), TEXT("TargetDoor")) == ResolveEntity(TEXT("door_01")) && PlayerPassed(Passed) && !Passed)
             {
@@ -317,10 +431,10 @@ void UCoordinatorPuzzleComponent::ExecuteGameAction_Implementation(const FString
     if (!ActiveController.IsValid() || !ActivePlate.IsValid()) { Finish(TEXT("failed"), TEXT("Target or controller disappeared"), TEXT("target_unavailable")); return; }
     ActivePlate->OnActorEndOverlap.AddUniqueDynamic(this, &UCoordinatorPuzzleComponent::PlateActorLeft);
     ActiveController->ReceiveMoveCompleted.AddUniqueDynamic(this, &UCoordinatorPuzzleComponent::MoveCompleted);
-    FAIMoveRequest Request(ActivePlate->GetActorLocation());
-    Request.SetAcceptanceRadius(5); Request.SetReachTestIncludesAgentRadius(false); Request.SetReachTestIncludesGoalRadius(false);
-    Request.SetAllowPartialPath(false); Request.SetUsePathfinding(true); Request.SetProjectGoalLocation(true);
-    const auto Result = ActiveController->MoveTo(Request);
+    auto* NPC = BoundCommands.Get();
+    auto* Target = ActivePlate->FindComponentByClass<UCommandTargetComponent>();
+    if (!NPC || NPC->GetOwner() != ActiveController->GetPawn()) { Finish(TEXT("failed"), TEXT("NPC executor unavailable"), TEXT("executor_unavailable")); return; }
+    const auto Result = NPC->StartCoordinatedMove(Target);
     MoveRequest = Result.MoveId;
     if (Result.Code == EPathFollowingRequestResult::Failed) { Finish(TEXT("failed"), TEXT("AIController could not start a complete navigation path"), TEXT("move_request_failed")); return; }
     ReportGameAction(OperationId, TEXT("running"), TEXT("moving"), TEXT(""), TEXT(""));
@@ -344,7 +458,10 @@ void UCoordinatorPuzzleComponent::MoveCompleted(FAIRequestID RequestId, EPathFol
 {
     if (ActiveOperation.IsEmpty() || RequestId != MoveRequest) return;
     if (Result != EPathFollowingResult::Success) { Finish(TEXT("failed"), TEXT("Owned movement ended without arrival"), TEXT("move_not_completed")); return; }
-    if (ActiveAction == TEXT("move_to")) { Finish(TEXT("completed"), TEXT("AIController confirmed arrival")); return; }
+    const auto* Target = ActivePlate.IsValid() ? ActivePlate->FindComponentByClass<UCommandTargetComponent>() : nullptr;
+    if (!Target || (Target->bRequireOverlap && (!ActiveController.IsValid() || !ActivePlate->IsOverlappingActor(ActiveController->GetPawn()))))
+    { Finish(TEXT("failed"), TEXT("NPC target requires overlap but contact was not confirmed"), TEXT("target_contact_missing")); return; }
+    if (ActiveAction == TEXT("move_to")) { Finish(TEXT("completed"), TEXT("Junyoung NPC executor confirmed arrival and required contact")); return; }
     // Check contact after physics/Blueprint overlap updates, never equate arrival with holding.
     MoveRequest = FAIRequestID::InvalidRequest;
 }
@@ -352,6 +469,14 @@ void UCoordinatorPuzzleComponent::MoveCompleted(FAIRequestID RequestId, EPathFol
 void UCoordinatorPuzzleComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Function)
 {
     Super::TickComponent(DeltaTime, TickType, Function);
+    BindCommands();
+    const auto* Bridge = Cast<AGPTLivePrintBridge>(GetOwner());
+    if (InputContext && (!Bridge || !Bridge->IsGameConnected()))
+    {
+        InputContext.Reset(); PendingInput.Reset();
+        Finish(TEXT("failed"), TEXT("Coordinator connection lost; owned execution stopped"), TEXT("coordinator_disconnected"));
+        if (BoundCommands.IsValid()) BoundCommands->LastStatus = TEXT("조정기 연결이 끊겼습니다. 재연결 후 다시 입력하세요.");
+    }
     if (ActiveOperation.IsEmpty()) return;
     const double Now = FPlatformTime::Seconds();
     if (ActiveAction == TEXT("wait"))
@@ -361,7 +486,8 @@ void UCoordinatorPuzzleComponent::TickComponent(float DeltaTime, ELevelTick Tick
         else if (Now >= Deadline) Finish(TEXT("completed"), TEXT("Requested wait elapsed in the live world"));
         return;
     }
-    if (!ActiveController.IsValid() || !ActivePlate.IsValid() || !InScope(GetWorld(), ActivePlate.Get()))
+    const auto* Target = ActivePlate.IsValid() ? ActivePlate->FindComponentByClass<UCommandTargetComponent>() : nullptr;
+    if (!ActiveController.IsValid() || !ActivePlate.IsValid() || !InScope(GetWorld(), ActivePlate.Get()) || !Target || !Target->bEnabled)
     { Finish(TEXT("failed"), TEXT("Execution target left the disclosed puzzle scope"), TEXT("target_unavailable")); return; }
     if (Now >= Deadline) { Finish(TEXT("failed"), TEXT("Engine execution deadline elapsed"), TEXT("engine_execution_timeout")); return; }
     if (ActiveAction != TEXT("hold_plate")) return;
@@ -402,14 +528,8 @@ void UCoordinatorPuzzleComponent::Finish(const FString& Status, const FString& D
     if (ActiveController.IsValid())
     {
         ActiveController->ReceiveMoveCompleted.RemoveDynamic(this, &UCoordinatorPuzzleComponent::MoveCompleted);
-        // Never leave an owned move running after a terminal result, or abort a Blueprint's replacement request.
-        auto* Following = ActiveController->GetPathFollowingComponent();
-        if (Following && MoveRequest.IsValid() && Following->GetCurrentRequestId() == MoveRequest &&
-            ActiveController->GetMoveStatus() != EPathFollowingStatus::Idle)
-        {
-            Following->AbortMove(*this, FPathFollowingResultFlags::ForcedScript, MoveRequest);
-            if (auto* Character = Cast<ACharacter>(ActiveController->GetPawn())) Character->GetCharacterMovement()->StopMovementImmediately();
-        }
+        // Reuse the teammate's executor cleanup, scoped to this exact request.
+        if (BoundCommands.IsValid()) BoundCommands->CancelCoordinatedMove(MoveRequest);
     }
     ReportGameAction(ActiveOperation, Status, TEXT(""), Json(Result), Error);
     ActiveOperation.Empty(); ActiveAction.Empty(); ActivePlate.Reset(); ActiveController.Reset(); bHolding = false; MoveRequest = FAIRequestID::InvalidRequest;

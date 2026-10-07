@@ -1,5 +1,7 @@
 # 2026-09-30 조정기 검증 기록
 
+최신 결과는 문서 끝의 **2026-10-08 SJY 모델·실행기 통합** 절을 따른다. 아래 과거 날짜의 미검증 상태는 당시 기준이다.
+
 시작 기준: `youngho/test-gpt-live-unreal`, HEAD `f03a175c455efab6c05c499e6fb08d2e6eb6cf21`, origin 추적 정보보다 1커밋 앞섬. 시작 시 변경 파일 없음. 기존 저장소에서 작업했으며 복제 프로젝트/새 레벨/새 브랜치/커밋/push를 만들지 않았다.
 
 문서 폴더의 AGENTS/README, 9/19 두 AI 구성·역할 확정과 의사결정 기록, 9/24 설계, 9/28 진행안, 최신 9/28 노션 사본의 9/23 회의록을 소스와 대조했다. 맵은 여전히 L_Main/L_GPTLiveDemo 두 개이며 팀원의 퍼즐/모델 주소는 없다. 사용자가 연결 정보가 없으니 쉽게 교체하도록 구현해 달라고 답했다.
@@ -110,3 +112,24 @@
 행동 모델은 정해진 후보를 고르는 **시험 코드**다. 출구/접촉 이탈 시험에서는 격리된 게임의 Python 시험 입력으로 플레이어·AI 위치를 이동시켰다. 물리 접촉·문 bool·ACK는 실제 엔진 산출이며 임의 결과 이벤트를 주입하지 않았다. 자연스러운 플레이어 보행으로 문을 통과할 시간, 준영 모델/API, 마이크·실제 음성 왕복은 미검증이다. 현재 `visible`은 작성자가 공개한 퍼즐 영역 기준이며 시야/영상 인식 성과가 아니다.
 
 근거 원본: `Saved/CoordinatorConnection20261008/node-tests.tap`, `build-editor.log`, `build-game.log`, `player-fixture/unreal-report.json`, `player-fixture/unreal.log`. 최종 시험 실행 명령은 `node LiveDemo/scripts/test-coordinator-unreal.mjs --with-player-fixture`다. 최초 검증은 미커밋·미푸시 상태에서 수행했다. 이후 사용자 요청에 따른 main 반영 결과는 [날짜별 기록과 선별 보존본](../../../../게임캡스톤디자인/진행기록/20261008_경민맵조정기연결/00_연결기록.md)에서 이어서 관리한다.
+
+## 2026-10-08 SJY 모델·실행기 통합
+
+검증 당시 기준 HEAD `26aeae8`, 브랜치 `codex/kyungmin-coordinator-connection` 위의 미커밋 수정이었다. 검증 후 사용자가 main 반영을 요청했다. [연결·실행·함수별 수정 내역](SJY_INTEGRATION.md).
+
+| 검증 | 결과와 범위 | 원본 (`Saved/SJYCoordinator20261008/` 아래) |
+|---|---|---|
+| Editor / Game Development 빌드 | UE 5.8.3, 모두 성공 | `build-editor-final.log`, `build-game.log` |
+| Node 전체 | **77개 통과, 실패 0**. 실제 loopback HTTP·소켓, 모델 응답/취소/직렬화/ID/중복 검증. 모델/게임은 fixture | `node-tests-final.log` |
+| 실제 엔진 + chat HTTP fixture | 중간 구현에서 **16개 통과**. Tab·숫자 1·정지 경로와 준영 실행기 연결 확인 | `player-fixture/unreal-report.json`, `unreal.log` |
+| 실제 Qwen + 실제 엔진 | 최종 **17개 통과**. 모델 판단 **10회**, 플레이어 전용 발판 방문 추가 검증 | `real-qwen-05/unreal-report.json`, `unreal.log` |
+| 준영 단독 경로 자동화 | `Validation`, `CooperativePIE` **2개 Success**, 오류 0. PIE NavMesh 경고 2개 | `legacy-automation/index.json`, `legacy-natural-language.log` |
+| Git 공백·에셋 변경 검사 | `git diff --check` 통과. Content 변경 없음. `.env`는 Git 제외 | 최종 메타데이터·수정 파일 목록 |
+
+실제 API는 `http://127.0.0.1:1234/v1/chat/completions`, ID `qwen/qwen3-4b-2507`, GGUF Q4_K_M, 로드 context 8192였다. 이미 로드된 사용자 모델을 사용했다. 최종 한 회차의 판단 왕복은 468–742ms이며 로드 완료 후의 짧은 통합 시험 수치다. 음성 지연·게임 완료 시간·반복 성능 비교 결과로 확대하지 않는다.
+
+실행: `node LiveDemo/scripts/test-coordinator-unreal.mjs --with-player-fixture --sjy-live --run=05`. 현재 요청·역할별 대화·기억·실제 관측을 모델에 보내 질문/이동/유지/대기를 선택하고, 이동 중 취소, 실제 AI 접촉, 유지 중 이탈 실패, 문 열림만으로는 완료하지 않음, 출구 접촉으로 완료, 세션 교체까지 검증했다. 플레이어는 시험용 위치 이동을 사용하며 실제 사람의 자연스러운 보행 시험은 아니다.
+
+초기 `real-qwen`과 `real-qwen-03`에서는 모호한 “그 발판”을 AI 발판으로 선택했다. `real-qwen-02`에서는 이전의 모호한 대화에 끌려 명확한 AI 발판 유지 요청도 되물었다. 프롬프트를 보완한 `real-qwen-04`는 16개, 플레이어 발판 방문을 추가한 최종 `real-qwen-05`는 17개 통과했다. 초기 실패 보고서도 보존한다.
+
+준영 코드 수정은 `NPCCommandComponent.h/.cpp` 두 파일의 +36/-5줄이다. 모델 소스·위젯·CommandTargetComponent·맵/Blueprint 변경 없음. 마이크·실제 대화 AI·음성 전체 왕복, 화면 클릭/렌더링, Shipping 패키징, 다양한 표현의 반복 정확도·성능 비교는 이번 시험에 포함하지 않았다. [학기 기록·선별 근거](../../../../게임캡스톤디자인/진행기록/20261008_준영조정기연결/00_연결기록.md).
