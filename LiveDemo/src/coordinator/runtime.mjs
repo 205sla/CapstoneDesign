@@ -7,11 +7,14 @@ import { HttpActionModel, UnrealGameTransport } from './adapters.mjs';
 import { fail } from './contracts.mjs';
 import { InitialSceneBridgeProvider, InitialSceneFileProvider } from './initial-scene.mjs';
 import { ChatActionModel, discoveredChatModel } from './chat-action-model.mjs';
+import { diagnosticEmitter, diagnosticCode } from '../diagnostics.mjs';
 
 /** Composition root; session/model/world changes never change coordinator logic. */
 export class CoordinatorRuntime {
-  constructor({ env = {}, onChange = () => {}, actionModel = null } = {}) {
+  constructor({ env = {}, onChange = () => {}, actionModel = null, diagnostics = null } = {}) {
     this.config = coordinatorConfig(env); this.onChange = onChange; this.injectedModel = actionModel;
+    this.diagnostics = diagnostics;
+    this.diagnose = diagnosticEmitter(diagnostics, () => ({ ...this.coordinator?.context }));
     if (this.config.mode === 'mock') this.startMock();
   }
   startMock() {
@@ -28,10 +31,16 @@ export class CoordinatorRuntime {
       (this.config.mode === 'mock' ? new MockActionModel() : { decide: async () => fail('action_model_not_configured') }));
     this.modelKind = actionModel instanceof ChatActionModel ? 'chat_completions' : this.injectedModel ? 'injected' : this.config.modelUrl ? 'contract_http' : this.config.mode === 'mock' ? 'mock' : 'unconfigured';
     this.coordinator = new Coordinator({ context: { session_id: randomUUID(), ...worldContext }, observationProvider,
-      actionModel, actionExecutor, config: this.config,
+      actionModel, actionExecutor, config: this.config, onDiagnostic: diagnosticEmitter(this.diagnostics),
       initialSceneProvider: this.config.initialScene ? new InitialSceneFileProvider(this.config.initialScene) :
         this.bridgeInitialScene ? new InitialSceneBridgeProvider(this.bridgeInitialScene) : null });
     this.inputCommands = new Map(); this.lastGameCommand = null;
+    const coordinator = this.coordinator;
+    const diagnose = diagnosticEmitter(this.diagnostics, () => ({ ...coordinator.context }));
+    for (const event of ['update', 'decision_input', 'decision_response', 'execution_command', 'execution_result', 'rejected_event'])
+      coordinator.on(event, (data) => diagnose(`coordinator.${event}`, { detail: data }));
+    this.diagnose('game.started', { mode: this.config.mode, model: this.modelKind,
+      model_id: actionModel.model ?? null, model_url: actionModel.url ?? null, model_timeout_ms: this.config.modelTimeoutMs });
     this.coordinator.on('update', () => { this.publishGameStatus(); this.onChange(); });
     this.publishGameStatus();
     this.onChange();
@@ -55,6 +64,10 @@ export class CoordinatorRuntime {
     this.transport = new UnrealGameTransport(socket, { timeoutMs: this.config.observationTimeoutMs });
     this.start({ map_instance_id: game.map_instance_id, observer_id: game.observer_id }, this.transport.observationProvider, this.transport.actionExecutor);
     this.transport.on('input', (message) => this.gameInput(message));
+    const transportContext = { ...this.coordinator.context };
+    const transportTrace = diagnosticEmitter(this.diagnostics, () => transportContext);
+    this.transport.on('execution', (message) => transportTrace('engine.event', { detail: message }));
+    this.transport.on('world', (message) => transportTrace('engine.world', { detail: message }));
   }
   publishGameStatus(error = null) {
     if (!this.transport || this.transport.socket.readyState !== 1 || !this.coordinator) return;
@@ -66,6 +79,8 @@ export class CoordinatorRuntime {
   }
   gameInput(message) {
     const c = this.coordinator;
+    this.diagnose('game.input', { command_id: message.command_id, kind: message.kind, text: message.text,
+      received_session_id: message.session_id, received_map_instance_id: message.map_instance_id });
     if (!c || message.session_id !== c.context.session_id || message.map_instance_id !== c.context.map_instance_id ||
         message.observer_id !== c.context.observer_id || message.schema_version !== 1) return;
     try {
@@ -81,7 +96,7 @@ export class CoordinatorRuntime {
       if (message.kind === 'cancel') this.cancel();
       else this.submit({ command_id: message.command_id, text: message.text });
       this.publishGameStatus();
-    } catch (error) { this.publishGameStatus(error.code ?? 'game_input_failed'); }
+    } catch (error) { this.diagnose('game.input_rejected', { code: diagnosticCode(error) }); this.publishGameStatus(error.code ?? 'game_input_failed'); }
   }
   snapshot() {
     return { mode: this.config.mode, evidence: this.config.mode === 'mock' ? 'mock_world' : 'unreal_adapter',
@@ -93,7 +108,7 @@ export class CoordinatorRuntime {
     if (!this.coordinator || this.coordinator.closed) fail('game_not_connected');
     return this.coordinator;
   }
-  createDialogue({ send, onChange, onInvalidated }) {
+  createDialogue({ send, onChange, onInvalidated, liveSessionId = null }) {
     if (this.config.mode === 'off') return null;
     this.dialogue?.dispose();
     if (!this.coordinator || this.coordinator.closed) {
@@ -101,7 +116,10 @@ export class CoordinatorRuntime {
       this.start(this.worldContext, this.observationProvider, this.actionExecutor);
     }
     const coordinator = this.requireCoordinator();
-    const adapter = new GameDialogueAdapter({ coordinator, send, onInvalidated, config: this.config,
+    const dialogueId = randomUUID();
+    const diagnose = diagnosticEmitter(this.diagnostics, () => ({ ...coordinator.context,
+      dialogue_id: dialogueId, live_session_id: liveSessionId }));
+    const adapter = new GameDialogueAdapter({ coordinator, send, onInvalidated, config: this.config, diagnose,
       onChange: () => { onChange?.(); this.onChange(); },
       onDispose: () => {
         if (this.dialogue !== adapter) return;
@@ -112,11 +130,24 @@ export class CoordinatorRuntime {
         this.publishGameStatus(); this.onChange();
       } });
     this.dialogue = adapter;
+    diagnose('dialogue.started');
     return adapter;
   }
-  confirm(body) { if (!this.dialogue) fail('voice_not_connected'); return this.dialogue.confirm(body); }
-  submit(body) { return this.requireCoordinator().submit(body); }
-  cancel() { return this.requireCoordinator().cancel(); }
+  confirm(body) {
+    this.diagnose('request.confirm_received', { draft_id: body?.draft_id });
+    try { if (!this.dialogue) fail('voice_not_connected'); return this.dialogue.confirm(body); }
+    catch (error) { this.diagnose('request.confirm_rejected', { draft_id: body?.draft_id, code: diagnosticCode(error) }); throw error; }
+  }
+  submit(body) {
+    this.diagnose('request.submit_received', { command_id: body?.command_id, text: body?.text, source: body?.source ?? 'text' });
+    try { return this.requireCoordinator().submit(body); }
+    catch (error) { this.diagnose('request.submit_rejected', { command_id: body?.command_id, code: diagnosticCode(error) }); throw error; }
+  }
+  cancel() {
+    this.diagnose('request.cancel_received', { task_id: this.coordinator?.task?.task_id ?? null });
+    try { return this.requireCoordinator().cancel(); }
+    catch (error) { this.diagnose('request.cancel_rejected', { code: diagnosticCode(error) }); throw error; }
+  }
   advance(phase) { if (this.config.mode !== 'mock') fail('mock_only'); return this.world.advance(phase); }
   restart() {
     if (this.dialogue && !this.dialogue.closed) fail('close_voice_before_restart');
@@ -127,5 +158,9 @@ export class CoordinatorRuntime {
     else fail('game_not_connected');
     return this.snapshot();
   }
-  close() { this.dialogue?.dispose(); this.coordinator?.close(); this.transport?.close(); this.world?.close(); }
+  close() {
+    this.diagnose('game.closed', { task_id: this.coordinator?.task?.task_id ?? null, state: this.coordinator?.task?.state ?? null,
+      model_unsettled: this.coordinator?.modelUnsettled ?? false });
+    this.dialogue?.dispose(); this.coordinator?.close(); this.transport?.close(); this.world?.close();
+  }
 }

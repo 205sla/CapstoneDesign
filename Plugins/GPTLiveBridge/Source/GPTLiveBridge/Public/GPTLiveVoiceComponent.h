@@ -37,6 +37,12 @@ public:
     UPROPERTY(EditAnywhere, Category = "GPT Live")
     int32 MicrophoneDeviceIndex = -1;
 
+    /** Visibility only: hiding never stops the microphone, session or game task. */
+    void SetPanelVisible(bool bVisible);
+    bool IsPanelVisible() const;
+    /** Set by the game only when it supplies an I-key binding to reopen the panel. */
+    bool bAllowPanelToggle = false;
+
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTick) override;
 
 protected:
@@ -45,6 +51,7 @@ protected:
 
 private:
     friend class FGPTLiveVoiceStatusTest;
+    friend class FCoordinatorPanelScenario;
     void BuildPanel();
     void ConnectControl();
     void ResetControl();
@@ -84,6 +91,7 @@ private:
     bool bAwaitingStartStatus = false;
     bool bWasMouseVisible = false, bSmokePrinted = false;
     bool bEnabled = false;
+    bool bPanelVisible = true;
     float MicLevel = 0, OutputVolume = 1.25f;
     int64 CapturedBytes = 0, PlayedBytes = 0;
 };

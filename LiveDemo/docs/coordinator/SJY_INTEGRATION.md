@@ -6,7 +6,7 @@
 
 Tab 입력창 / 숫자 1 / 조정기 웹 화면 → 조정기의 대화·기억·현재 관측 결합 → 준영 코드와 같은 LM Studio chat-completions API의 행동 모델 하나 → 후보 검사·재관측 → **준영의 NPCCommandComponent 이동 실행기** → 실제 이동·접촉·문 통과 결과.
 
-`-GPTLiveCoordinator`로 켠 `LV_Kyungmin/two_plate_door`에서만 사용한다. 옵션 없이 실행하면 준영의 기존 Tab → LLMActionComponent → NPCCommandComponent 경로가 유지된다. 조정기 모드에서 서버가 끊기면 직접 모델 호출로 우회하지 않고 소유한 이동을 중단하며 연결 오류를 표시한다.
+`LV_Kyungmin/two_plate_door`에서 **Play → I** 또는 `-GPTLiveCoordinator`로 활성화한다(10/8 패널 단축키 추가). 일반 실행에서 첫 I 전에는 준영의 기존 Tab → LLMActionComponent → NPCCommandComponent 경로가 유지된다. 활성화 후 서버가 끊기면 직접 모델 호출로 우회하지 않고 소유한 이동을 중단하며 연결 오류를 표시한다. [PC별 설정과 준영 기본값 비교](../../NATIVE.md#팀원-pc에서-처음-실행할-때).
 
 준영의 `ULLMActionComponent.OnActionReceived`를 그대로 구독하면 모델 응답이 조정기 검사 전에 NPC에서 실행될 수 있다. 그래서 우리 Node 어댑터가 같은 모델 API를 사용하면서 입력과 후보 선택 결과를 변환한다. 별도의 행동 AI를 추가하지 않는다.
 

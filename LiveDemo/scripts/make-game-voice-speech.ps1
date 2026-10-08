@@ -14,5 +14,5 @@ try {
         $speaker.Speak($entry.Value)
         $speaker.SetOutputToNull()
     }
-    Write-Output 'Created six synthetic Korean gameplay fixtures (PCM16 mono 24 kHz).'
+    Write-Output 'Created synthetic Korean gameplay fixtures (PCM16 mono 24 kHz).'
 } finally { $speaker.Dispose() }

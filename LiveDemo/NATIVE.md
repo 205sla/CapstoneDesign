@@ -4,6 +4,41 @@
 
 ## 바로 실행
 
+**경민 맵에서 조정기·음성 AI 패널을 사용할 때 (2026-10-08 갱신):** `.uproject`를 평소처럼 열고 `LV_Kyungmin`에서 **Play → 게임 화면 클릭 → I**를 누른다. 첫 I 입력으로 조정기와 패널이 켜진다. 이후 **I 또는 숨기기 버튼**으로 패널을 숨기고 I로 다시 연다. 숨겨도 음성·마이크·게임 행동은 유지되며, 음성을 멈추려면 **종료**를 누른다. 입력칸에서는 I를 문자로 취급하므로 입력을 마치고 게임 화면을 클릭한 뒤 사용한다. Tab 명령창은 Tab/Esc로 먼저 닫는다. 맵 편집 화면이나 Simulate가 아닌 Play에서 사용하는 단축키다.
+
+새 C++ 코드를 **Editor/Game 대상에 재빌드**해야 한다. 자동 시작되는 서버는 `.env`의 모드가 off여도 조정기 모드로 실행된다. 기존에 수동으로 켜 둔 off 모드 서버는 임의 변경하지 않으며 패널에 재시작 안내를 표시한다. [변경·시험·최신 사람 로그](docs/coordinator/PANEL_SHORTCUT_20261008.md).
+
+[Start-CoordinatorEditor.cmd](../Start-CoordinatorEditor.cmd)는 여전히 사용할 수 있다. `LV_Kyungmin`을 `-GPTLiveCoordinator` 옵션으로 열어 Play 때 패널을 바로 표시한다. 실행 중인 에디터는 임의 종료하지 않는다. 엔진 경로가 다르면 `LiveDemo/scripts/run-coordinator-editor.ps1 -EngineRoot '<설치 경로>'`를 사용한다.
+
+### 팀원 PC에서 처음 실행할 때
+
+GitHub main을 받고 Git LFS 에셋도 내려받은 뒤, 팀과 같은 UE 5.8 환경에서 Editor 대상을 재빌드한다. Node.js 22.17 이상을 설치하고 `LiveDemo` 폴더에서 `npm ci`를 실행한다. 자동 서버는 기본 Windows 설치 경로 `%ProgramFiles%/nodejs/node.exe`를 사용한다.
+
+LM Studio에서 `qwen/qwen3-4b-2507`을 로드하고 API 서버를 `127.0.0.1:1234`로 켠다. 이 PC에서 검증한 구성은 Q4_K_M·컨텍스트 8192다. 현재 연결 코드는 LM Studio 인증 토큰을 보내지 않으므로 localhost 서버에 인증을 요구하도록 설정하면 연결되지 않는다. 외부 PC의 모델 서버를 공유하는 구성이 아니라 각 PC에서 자기 로컬 모델을 사용한다.
+
+`LiveDemo/.env.example`을 참고해 각 PC의 `LiveDemo/.env`에 아래 항목을 설정한다. 기존 파일이 있으면 필요한 항목만 갱신한다. `.env`와 `node_modules`는 Git에서 제외되므로 pull로 전달되지 않는다.
+
+```dotenv
+COORDINATOR_MODE=unreal
+ACTION_MODEL_PROTOCOL=auto
+ACTION_MODEL_ID=qwen/qwen3-4b-2507
+```
+
+`COORDINATOR_MODE`는 수동 `npm start`에도 적용된다. I 키로 게임이 자동 시작하는 서버는 별도로 unreal 모드를 지정한다. `auto`는 준영 NPC 컴포넌트의 URL/프로토콜을 읽고 `ACTION_MODEL_ID`만 실제 LM Studio 식별자로 덮어쓴다. 음성 대화는 패널에서 유효한 GPT Live 키를 입력하고 연결한다. 키는 `.env`나 Git에 넣지 않는다.
+
+| 항목 | 준영 코드 기본값 | 조정기에서 사용하는 설정 |
+|---|---|---|
+| 모델 서버 | `http://127.0.0.1:1234/v1/chat/completions` | 같은 주소를 NPC 컴포넌트에서 읽음 |
+| 모델 식별자 | `qwen3-4b-instruct-2507` | 이 PC의 실제 ID `qwen/qwen3-4b-2507`을 `.env`에서 지정 |
+| 판단 입력 | 준영 직접 호출의 프롬프트/장면 정보 | 같은 서버에 조정기의 대화·관측·허용 후보와 JSON 출력 규격을 보냄 |
+| 게임 실행 | 준영 NPC 이동 실행기 | 같은 실행기를 조정기 검사 뒤 호출 |
+
+모델 식별자와 조정기 실행 설정을 맞춘 것이며 준영 모델 소스의 기본값은 변경하지 않았다. 다른 PC에서의 실제 성능/동작 검증은 별도로 필요하다.
+
+### 기존 문자 출력 데모
+
+아래는 별도의 기존 문자 출력 데모 실행 방법이다.
+
 최초 한 번 의존성과 플러그인을 준비한다. 키를 `.env`에 넣지 않는다.
 
 ```powershell
@@ -65,7 +100,7 @@ powershell -ExecutionPolicy Bypass -File .\LiveDemo\scripts\run-native.ps1
 - 명령행 `-GPTLivePort=3002`로 시험 포트를, `-GPTLiveNoVoice`로 기존 출력 전용 모드를 선택할 수 있다.
 - 엔진이 시작한 서버는 마지막 네이티브 연결이 사라진 뒤 약 5초 후 정상 종료를 시작한다. 실행 중인 도구/Live 정리에는 추가 시간이 걸릴 수 있다. 수동으로 실행한 서버는 게임이 종료시키지 않는다.
 
-게임의 Output Log는 `LogGPTLiveBridge` / `LogGPTLiveVoice`로 필터한다. 자막·최근 작업은 메모리에만 보관한다. 출력 문구는 원래 요구사항대로 Output Log에 남는다.
+게임의 Output Log는 `LogGPTLiveBridge` / `LogGPTLiveVoice`로 필터한다. 출력 문구는 원래 요구사항대로 Output Log에 남는다. **2026-10-08부터 조정기 모드의 자막·위임·요청·모델/실행 이벤트는 서버의 진단 파일에도 기본 저장**한다. 위치는 `Saved/GameplayDiagnostics/<서버 실행별 폴더>/events-*.jsonl`이며 API 키·녹음은 저장하지 않는다. 적용은 서버 다음 실행부터이며 이번 JavaScript 변경만으로는 엔진 재빌드가 필요 없다. [기록 범위·해제 방법·분석 절차](docs/coordinator/DIAGNOSTICS.md).
 
 ## 내부 경로
 

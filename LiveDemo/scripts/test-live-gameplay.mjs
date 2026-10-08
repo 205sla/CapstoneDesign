@@ -11,6 +11,7 @@ import { once } from 'node:events';
 import WebSocket from 'ws';
 import { createDemoServer } from '../src/server.mjs';
 import { NativeLiveSession } from '../src/native-live-session.mjs';
+import { GameplayDiagnostics, diagnosticSourceHashes } from '../src/diagnostics.mjs';
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -18,11 +19,12 @@ const keyFile = arg('key-file');
 const run = arg('run') ?? new Date().toISOString().replaceAll(/[^0-9]/g, '');
 assert.match(run, /^[a-z0-9-]+$/);
 const nativeUI = process.argv.includes('--native-ui');
+const conversationFirst = process.argv.includes('--conversation-first');
 if (!nativeUI && !keyFile) throw new Error('Explicit --key-file is required');
 const directory = join(root, 'Saved', 'LiveGameplay20261008', run);
 await mkdir(directory, { recursive: true });
 const report = { date: new Date().toISOString(), evidence: 'real GPT Live/client delegation + real local Qwen + actual Unreal LV_Kyungmin; synthetic speech; automated confirmation and player teleports',
-  native_ui: nativeUI, checks: [], live_events: [], appends: [], decisions: [], tasks: [], execution: [], errors: [] };
+  native_ui: nativeUI, conversation_first: conversationFirst, checks: [], live_events: [], appends: [], decisions: [], tasks: [], execution: [], errors: [] };
 let live, control, child, timer, exited = false, lastOutput = 0, audioBytes = 0, peak = 0, input = Buffer.alloc(0), inputOffset = 0;
 let audioError, inputInHold = 0;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -59,7 +61,9 @@ function capture(event) {
   } else if (/transcript|delegation|appended/.test(event.type)) report.live_events.push({ at: Date.now(), ...event });
   else if (event.type === 'error') report.errors.push({ type: event.type, code: event.error?.code, client_event_id: event.error?.client_event_id });
 }
-const demo = createDemoServer({ port: 0, env: { COORDINATOR_MODE: 'unreal', ACTION_MODEL_ID: 'qwen/qwen3-4b-2507', COORD_MODEL_TIMEOUT_MS: '120000' },
+const diagnostics = new GameplayDiagnostics({ directory: join(directory, 'diagnostics'),
+  metadata: { source_sha256: diagnosticSourceHashes(), fixture: 'automated synthetic speech; real Live/Qwen/Unreal' } });
+const demo = createDemoServer({ port: 0, diagnostics, env: { COORDINATOR_MODE: 'unreal', ACTION_MODEL_ID: 'qwen/qwen3-4b-2507', COORD_MODEL_TIMEOUT_MS: '120000' },
   nativeSessionFactory: (options) => {
     live = new NativeLiveSession(options);
     const create = live.create.bind(live);
@@ -177,6 +181,16 @@ try {
   assert.equal(coordinator.task, null); assert.equal(demo.game.dialogue.draft, null);
   assert.ok(audioBytes > 0 && peak > 200);
   check('greeting produces spoken output without executing a game action');
+  if (conversationFirst) {
+    const deltaCount = () => report.live_events.filter((event) => /_transcript\.delta$/.test(event.type)).length;
+    for (let round = 0; round < 2 && deltaCount() <= 60; round++) {
+      await speak('conversation'); await pause(5000); await quiet();
+    }
+    report.pre_request_transcript_deltas = deltaCount();
+    assert.ok(report.pre_request_transcript_deltas > 60, 'conversation must cross the previous sixty-delta limit');
+    assert.equal(demo.game.dialogue.error, null); assert.equal(coordinator.task, null);
+    check('over sixty real Live transcript deltas before first action do not disable voice requests');
+  }
   const draft = await confirmed('hold'); assert.equal(draft.kind, 'request');
   await untilTask((task) => ['holding', 'waiting_for_player'].includes(task?.phase), 130000, 'real_hold');
   assert.equal(coordinator.operation.action.action, 'hold_plate');

@@ -1,5 +1,6 @@
 #include "GPTLiveVoiceComponent.h"
 #include "GPTLivePrintBridge.h"
+#include "GPTLiveGameComponent.h"
 #include "GPTLivePCM.h"
 #include "GPTLiveRuntimeKey.h"
 #include "Async/Async.h"
@@ -110,6 +111,13 @@ void UGPTLiveVoiceComponent::BuildPanel()
     TSharedRef<SVerticalBox> Content = SNew(SVerticalBox)
         + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
         [ SNew(STextBlock).Text(Text(TEXT("GPT-Live | Unreal 음성 동반자"))).Font(TitleFont) ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
+        [ SNew(SHorizontalBox).Visibility_Lambda([this] { return bAllowPanelToggle ? EVisibility::Visible : EVisibility::Collapsed; })
+            + SHorizontalBox::Slot().FillWidth(1)
+            [ SNew(STextBlock).Font(BodyFont).AutoWrapText(true).Text(Text(TEXT("I: 패널 열기/숨기기 · 숨겨도 음성/행동 유지"))) ]
+            + SHorizontalBox::Slot().AutoWidth()
+            [ SNew(SButton).TextStyle(&ButtonText).Text(Text(TEXT("숨기기")))
+                .OnClicked_Lambda([this] { SetPanelVisible(false); return FReply::Handled(); }) ] ]
         + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
         [ SNew(STextBlock).Font(BodyFont).Text_Lambda([this] { return FText::FromString(StatusText()); }).AutoWrapText(true) ]
         + SVerticalBox::Slot().AutoHeight().Padding(0, 5)
@@ -210,17 +218,43 @@ void UGPTLiveVoiceComponent::BuildPanel()
             [ SNew(SBorder).Padding(14).BorderBackgroundColor(FLinearColor(0.035f, 0.06f, 0.085f, 0.98f))
                 [ SNew(SScrollBox) + SScrollBox::Slot()[Content] ] ] ];
     GEngine->GameViewport->AddViewportWidgetContent(Panel.ToSharedRef(), 50);
-    if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+    SetPanelVisible(bPanelVisible);
+    UE_LOG(LogGPTLiveVoice, Display, TEXT("Native voice panel ready (microphone is OFF)."));
+}
+
+bool UGPTLiveVoiceComponent::IsPanelVisible() const
+{
+    return bEnabled && Panel && bPanelVisible;
+}
+
+void UGPTLiveVoiceComponent::SetPanelVisible(bool bVisible)
+{
+    if (!bEnabled || bEnding) return;
+    bPanelVisible = bVisible;
+    if (!Panel) return; // BuildPanel retries once the game viewport is ready.
+    Panel->SetVisibility(bVisible ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed);
+    APlayerController* PC = GetWorld()->GetFirstPlayerController();
+    if (!PC || !PC->IsLocalController()) return;
+    if (bVisible)
     {
-        LocalController = PC;
-        bWasMouseVisible = PC->bShowMouseCursor;
+        if (!LocalController.IsValid())
+        {
+            LocalController = PC;
+            bWasMouseVisible = PC->bShowMouseCursor;
+        }
         PC->bShowMouseCursor = true;
         FInputModeGameAndUI Mode;
         Mode.SetHideCursorDuringCapture(false);
         Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
         PC->SetInputMode(Mode);
     }
-    UE_LOG(LogGPTLiveVoice, Display, TEXT("Native voice panel ready (microphone is OFF)."));
+    else if (LocalController.IsValid())
+    {
+        LocalController->bShowMouseCursor = bWasMouseVisible;
+        LocalController->SetInputMode(FInputModeGameOnly());
+        LocalController.Reset();
+    }
+    UE_LOG(LogGPTLiveVoice, Display, TEXT("Native voice panel %s (voice and game task unchanged)."), bVisible ? TEXT("shown") : TEXT("hidden"));
 }
 
 bool UGPTLiveVoiceComponent::IsVoiceBusy() const
@@ -310,8 +344,9 @@ void UGPTLiveVoiceComponent::TryStartServer()
         Notice = TEXT("서버 자동 시작 불가: Node.js / LiveDemo / npm ci 확인. 수동 npm start도 가능합니다.");
         return;
     }
-    const FString Args = FString::Printf(TEXT("--env-file-if-exists=\"%s\" \"%s\" --native-owned --port=%d"),
-        *(Folder / TEXT(".env")), *Script, Port);
+    const bool bGameCoordinator = GetOwner()->FindComponentByClass<UGPTLiveGameComponent>() != nullptr;
+    const FString Args = FString::Printf(TEXT("--env-file-if-exists=\"%s\" \"%s\" --native-owned --port=%d%s"),
+        *(Folder / TEXT(".env")), *Script, Port, bGameCoordinator ? TEXT(" --coordinator-unreal") : TEXT(""));
     uint32 PID = 0;
     FProcHandle Handle = FPlatformProcess::CreateProc(*Node, *Args, true, true, true, &PID, 0, *Folder, nullptr);
     if (Handle.IsValid())
@@ -466,6 +501,8 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
             if ((*Game)->TryGetObjectField(TEXT("dialogue"), Dialogue) && (*Dialogue)->TryGetObjectField(TEXT("draft"), Draft))
             { GameDraft = TEXT("확인할 요청: ") + StringField(*Draft, TEXT("text")); GameDraftId = StringField(*Draft, TEXT("draft_id")); }
         }
+        else if (GetOwner() && GetOwner()->FindComponentByClass<UGPTLiveGameComponent>())
+            GameStatus = TEXT("게임 조정기가 꺼진 서버입니다. 기존 LiveDemo 서버를 종료한 뒤 Play를 다시 시작하세요.");
         const TSharedPtr<FJsonObject>* Live = nullptr;
         if (Object->TryGetObjectField(TEXT("live"), Live) &&
             (!bAwaitingStartStatus || StringField(*Live, TEXT("state")) == TEXT("connecting")))

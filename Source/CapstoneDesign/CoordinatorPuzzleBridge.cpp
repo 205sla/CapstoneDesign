@@ -3,9 +3,12 @@
 #include "AIController.h"
 #include "CommandTargetComponent.h"
 #include "NPCCommandComponent.h"
+#include "GPTLiveVoiceComponent.h"
+#include "Components/InputComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/TriggerBox.h"
 #include "EngineUtils.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -550,20 +553,97 @@ void UCoordinatorPuzzleComponent::CancelGameAction_Implementation(const FString&
 }
 
 ACoordinatorPuzzleBridge::ACoordinatorPuzzleBridge()
-{ Puzzle = CreateDefaultSubobject<UCoordinatorPuzzleComponent>(TEXT("CoordinatorPuzzle")); }
+{
+    Puzzle = CreateDefaultSubobject<UCoordinatorPuzzleComponent>(TEXT("CoordinatorPuzzle"));
+    Voice->bAllowPanelToggle = true;
+}
 
 bool UCoordinatorPuzzleBridgeSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
     const auto* World = Cast<UWorld>(Outer);
     return World && (World->WorldType == EWorldType::Game || World->WorldType == EWorldType::PIE) &&
-        FParse::Param(FCommandLine::Get(), TEXT("GPTLiveCoordinator")) && Super::ShouldCreateSubsystem(Outer);
+        !IsRunningDedicatedServer() && !IsRunningCommandlet() && Super::ShouldCreateSubsystem(Outer);
 }
 
 void UCoordinatorPuzzleBridgeSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
     Super::OnWorldBeginPlay(InWorld);
-    if (!InWorld.GetMapName().EndsWith(TEXT("LV_Kyungmin"))) return;
-    // A second bridge would contend for the same local socket; do not create one over an authored bridge.
-    for (TActorIterator<AGPTLivePrintBridge> It(&InWorld); It; ++It) return;
-    InWorld.SpawnActor<ACoordinatorPuzzleBridge>();
+    bSupportedWorld = InWorld.GetMapName().EndsWith(TEXT("LV_Kyungmin")) && InWorld.GetNetMode() != NM_DedicatedServer;
+    if (bSupportedWorld && FParse::Param(FCommandLine::Get(), TEXT("GPTLiveCoordinator"))) FindOrCreateBridge();
+}
+
+AGPTLivePrintBridge* UCoordinatorPuzzleBridgeSubsystem::FindOrCreateBridge()
+{
+    // Reuse an authored/existing bridge. A second one would contend for the socket.
+    for (TActorIterator<AGPTLivePrintBridge> It(GetWorld()); It; ++It) return *It;
+    return GetWorld()->SpawnActor<ACoordinatorPuzzleBridge>();
+}
+
+void UCoordinatorPuzzleBridgeSubsystem::Tick(float DeltaTime)
+{
+    Super::Tick(DeltaTime);
+    if (!bSupportedWorld || FParse::Param(FCommandLine::Get(), TEXT("GPTLiveNoVoice"))) return;
+    APlayerController* PC = GetWorld()->GetFirstPlayerController();
+    if (PC == InputController.Get() && PanelInput) return;
+    ReleaseInput();
+    if (!PC || !PC->IsLocalController()) return;
+    InputController = PC;
+    PanelInput = NewObject<UInputComponent>(PC, TEXT("CoordinatorPanelInput"));
+    PanelInput->RegisterComponent();
+    PanelInput->Priority = 20;
+    PanelInput->BindKey(EKeys::I, IE_Pressed, this, &ThisClass::TogglePanel).bExecuteWhenPaused = true;
+    PC->PushInputComponent(PanelInput);
+    UE_LOG(LogTemp, Display, TEXT("Coordinator panel shortcut ready: I (LV_Kyungmin)."));
+}
+
+void UCoordinatorPuzzleBridgeSubsystem::TogglePanel()
+{
+    if (!bSupportedWorld) return;
+    // GameAndUI normally lets text widgets consume I. Keep that protection even
+    // if a controller forwards the key while an editable widget owns focus.
+    if (FSlateApplication::IsInitialized())
+    {
+        const auto Focused = FSlateApplication::Get().GetKeyboardFocusedWidget();
+        if (Focused && Focused->GetTypeAsString().Contains(TEXT("EditableText"))) return;
+    }
+    for (TActorIterator<AGPTLivePrintBridge> It(GetWorld()); It; ++It)
+    {
+        if (It->Voice)
+        {
+            It->Voice->bAllowPanelToggle = true;
+            It->Voice->SetPanelVisible(!It->Voice->IsPanelVisible());
+        }
+        return;
+    }
+    // First I is the opt-in. Before this, the teammate's normal command route remains intact.
+    if (auto* Bridge = FindOrCreateBridge(); Bridge && Bridge->Voice) Bridge->Voice->SetPanelVisible(true);
+}
+
+void UCoordinatorPuzzleBridgeSubsystem::ReleaseInput()
+{
+    if (PanelInput)
+    {
+        if (InputController.IsValid()) InputController->PopInputComponent(PanelInput);
+        PanelInput->DestroyComponent();
+        PanelInput = nullptr;
+    }
+    InputController.Reset();
+}
+
+void UCoordinatorPuzzleBridgeSubsystem::OnWorldEndPlay(UWorld& InWorld)
+{
+    bSupportedWorld = false;
+    ReleaseInput();
+    Super::OnWorldEndPlay(InWorld);
+}
+
+void UCoordinatorPuzzleBridgeSubsystem::Deinitialize()
+{
+    ReleaseInput();
+    Super::Deinitialize();
+}
+
+TStatId UCoordinatorPuzzleBridgeSubsystem::GetStatId() const
+{
+    RETURN_QUICK_DECLARE_CYCLE_STAT(UCoordinatorPuzzleBridgeSubsystem, STATGROUP_Tickables);
 }

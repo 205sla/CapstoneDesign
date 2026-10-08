@@ -1,4 +1,4 @@
-// Read-only local snapshot for a user-driven microphone test. No key/audio/transcript recording.
+// Read-only local snapshot. No keys/audio; game status can include draft/request/dialogue text.
 import { mkdir, writeFile } from 'node:fs/promises';
 const response = await fetch('http://127.0.0.1:3000/api/status');
 if (!response.ok) throw new Error('local_status_unavailable');

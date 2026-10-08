@@ -8,9 +8,10 @@ import { LiveSession, validateApiKey } from './live-session.mjs';
 import { NativeLiveSession } from './native-live-session.mjs';
 import { attachNativeController } from './native-controller.mjs';
 import { CoordinatorRuntime } from './coordinator/runtime.mjs';
+import { GameplayDiagnostics, diagnosticEmitter, diagnosticCode, diagnosticSourceHashes } from './diagnostics.mjs';
 
 export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.env,
-  actionModel = null,
+  actionModel = null, diagnostics = null,
   sessionFactory = (options) => new LiveSession(options),
   nativeSessionFactory = (options) => new NativeLiveSession(options) } = {}) {
   const configuration = { LIVE_MODEL: env.LIVE_MODEL, RESPONSES_MODEL: env.RESPONSES_MODEL, COORDINATOR_MODE: env.COORDINATOR_MODE };
@@ -23,19 +24,29 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
   let live = null;
   let game;
   let actualPort = port;
+  const diagnose = diagnosticEmitter(diagnostics);
+  let lastConnectionState;
   const allowedHosts = () => new Set([`localhost:${actualPort}`, `127.0.0.1:${actualPort}`]);
   const allowedOrigins = () => new Set([`http://localhost:${actualPort}`, `http://127.0.0.1:${actualPort}`]);
   const snapshot = () => ({ unreal: broker.connected ? 'connected' : 'disconnected',
     key_mode: 'per_session_input', native_protocol: 1, native_clients: nativeClients.size,
-    live: live?.snapshot() ?? { state: 'idle' }, recent: broker.recent, game: game?.snapshot() ?? null });
+    live: live?.snapshot() ?? { state: 'idle' }, recent: broker.recent, game: game?.snapshot() ?? null,
+    diagnostics: diagnostics?.snapshot() ?? { enabled: false } });
   const publish = () => {
     const state = snapshot();
+    const connection = { unreal: state.unreal, native_clients: state.native_clients, live_state: state.live.state,
+      live_session_id: state.live.id ?? null, live_error: state.live.error ?? null, finalized: state.live.finalized ?? false };
+    const signature = JSON.stringify(connection);
+    if (signature !== lastConnectionState) {
+      lastConnectionState = signature;
+      diagnose('connection.state', { ...connection, input_bytes: state.live.input_bytes, output_bytes: state.live.output_bytes });
+    }
     const data = `data: ${JSON.stringify(state)}\n\n`;
     for (const response of observers) response.write(data);
     for (const send of nativeClients.values()) send({ type: 'status', protocol: 1, ...state });
   };
   broker.on('change', publish);
-  game = new CoordinatorRuntime({ env, actionModel, onChange: publish });
+  game = new CoordinatorRuntime({ env, actionModel, onChange: publish, diagnostics });
 
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -58,8 +69,13 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
     ['confirm', (body) => game.confirm(body)], ['restart', () => game.restart()],
     ['mock-event', (body) => game.advance(body.phase)],
   ]) app.post(`/api/game/${path}`, (req, res) => {
+    diagnose('client.request', { transport: 'http', request_type: `game.${path}`, draft_id: req.body?.draft_id,
+      command_id: req.body?.command_id });
     try { res.status(202).json(handler(req.body)); }
-    catch (error) { res.status(400).json({ error: error.code || 'invalid_game_request' }); }
+    catch (error) {
+      diagnose('client.error', { transport: 'http', request_type: `game.${path}`, code: diagnosticCode(error) });
+      res.status(400).json({ error: error.code || 'invalid_game_request' });
+    }
   });
   app.get('/api/events', (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
@@ -76,6 +92,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
     res.json(result);
   });
   app.post('/api/session', async (req, res) => {
+    diagnose('client.request', { transport: 'webrtc', request_type: 'voice.start' });
     let apiKey;
     try { apiKey = validateApiKey(req.body?.api_key); }
     catch (error) { return res.status(error.status).json({ error: error.message }); }
@@ -98,6 +115,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
     finally { apiKey = ''; }
   });
   app.post('/api/session/close', async (_req, res) => {
+    diagnose('client.request', { transport: 'webrtc', request_type: 'voice.stop' });
     const target = live;
     await target?.creation?.catch(() => {});
     res.json(target ? await target.close() : { state: 'idle', finalized: true });
@@ -124,7 +142,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
       ws.alive = true;
       ws.on('pong', () => { ws.alive = true; });
       if (native) {
-        const send = attachNativeController(ws, { broker, snapshot, publish, env: configuration, game,
+        const send = attachNativeController(ws, { broker, snapshot, publish, env: configuration, game, diagnostics,
           getLive: () => live, setLive: (session) => { live = session; }, sessionFactory: nativeSessionFactory });
         nativeClients.set(ws, send);
         ws.once('close', () => { nativeClients.delete(ws); publish(); });
@@ -140,12 +158,17 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
         if (hello.type !== 'hello' || hello.protocol !== 1 || !broker.attach(ws)) ws.close(1008, 'invalid hello');
         else {
           try { game.attachUnreal(ws, hello); }
-          catch { ws.close(1013, 'game session cannot start'); }
+          catch (error) { diagnose('game.attach_rejected', { code: diagnosticCode(error) }); ws.close(1013, 'game session cannot start'); }
         }
       });
     });
   });
   const heartbeat = setInterval(() => {
+    const current = snapshot();
+    diagnose('session.heartbeat', { unreal: current.unreal, live_state: current.live.state,
+      live_session_id: current.live.id ?? null, input_bytes: current.live.input_bytes,
+      output_bytes: current.live.output_bytes, task_id: current.game?.state?.task?.task_id ?? null,
+      task_state: current.game?.state?.task?.state ?? null, draft_id: current.game?.dialogue?.draft?.draft_id ?? null });
     for (const ws of wss.clients) {
       if (!ws.alive) { ws.terminate(); continue; }
       ws.alive = false;
@@ -159,9 +182,11 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
     async listen() {
       await new Promise((done, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', done); });
       actualPort = server.address().port;
+      diagnose('server.listening', { port: actualPort, coordinator_mode: game.config.mode });
       return actualPort;
     },
     async close() {
+      diagnose('server.stopping');
       clearInterval(heartbeat);
       if (live instanceof NativeLiveSession) await live.close();
       await live?.creation?.catch(() => {});
@@ -173,6 +198,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
       wss.close();
       server.closeAllConnections();
       await new Promise((done) => server.close(done));
+      diagnostics?.close();
     },
   };
 }
@@ -182,10 +208,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const timeoutMs = Number(process.env.UNREAL_TIMEOUT_MS || 5000);
   if (!Number.isInteger(port) || port < 1024 || port > 65535 || !Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000)
     throw new Error('Invalid PORT or UNREAL_TIMEOUT_MS');
-  const demo = createDemoServer({ port, timeoutMs });
+  const diagnostics = new GameplayDiagnostics({ enabled: process.env.COORD_DIAGNOSTICS !== '0',
+    metadata: { source_sha256: diagnosticSourceHashes() } });
+  // A game adapter explicitly opts its owned relay into real-engine mode, even
+  // when the project was opened normally and the template .env still says off.
+  const env = process.argv.includes('--coordinator-unreal')
+    ? { ...process.env, COORDINATOR_MODE: 'unreal' } : process.env;
+  const demo = createDemoServer({ port, timeoutMs, diagnostics, env });
   await demo.listen();
   console.log(`GPT-Live demo: http://localhost:${port} (loopback only)`);
   console.log(`Enter an API key in Unreal or the local page for each voice connection (not saved).`);
+  console.log(diagnostics.enabled ? `Gameplay diagnostics: ${diagnostics.directory}` : 'Gameplay diagnostics disabled.');
   let stopping = false;
   let ownedWatchdog;
   const stop = async () => { if (stopping) return; stopping = true; clearInterval(ownedWatchdog); await demo.close(); process.exitCode = 0; };

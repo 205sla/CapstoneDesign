@@ -10,6 +10,7 @@
 
 class AAIController;
 class UNPCCommandComponent;
+class UInputComponent;
 
 /** Our adapter for the authored two_plate_door graph in LV_Kyungmin.
  *  Blueprint assets remain the source of plate/door/passage facts. */
@@ -69,12 +70,24 @@ public:
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCoordinatorPuzzleComponent> Puzzle;
 };
 
-/** Explicit opt-in: -GPTLiveCoordinator. No map or Blueprint asset edits required. */
+/** I activates the coordinator in LV_Kyungmin; -GPTLiveCoordinator starts it immediately. */
 UCLASS()
-class CAPSTONEDESIGN_API UCoordinatorPuzzleBridgeSubsystem : public UWorldSubsystem
+class CAPSTONEDESIGN_API UCoordinatorPuzzleBridgeSubsystem : public UTickableWorldSubsystem
 {
     GENERATED_BODY()
 public:
     virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
     virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+    virtual void OnWorldEndPlay(UWorld& InWorld) override;
+    virtual void Deinitialize() override;
+    virtual void Tick(float DeltaTime) override;
+    virtual TStatId GetStatId() const override;
+
+private:
+    void TogglePanel();
+    void ReleaseInput();
+    AGPTLivePrintBridge* FindOrCreateBridge();
+    UPROPERTY(Transient) TObjectPtr<UInputComponent> PanelInput;
+    TWeakObjectPtr<APlayerController> InputController;
+    bool bSupportedWorld = false;
 };

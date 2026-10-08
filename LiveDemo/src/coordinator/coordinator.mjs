@@ -11,9 +11,11 @@ const summary = (op) => op ? ({ operation_id: op.operation_id, task_id: op.task_
 
 /** No HTTP, socket, SDK, Blueprint fields, map names or model parsing in this class. */
 export class Coordinator extends EventEmitter {
-  constructor({ context, observationProvider, actionModel, actionExecutor, config, memory = new DialogueMemory(config), initialSceneProvider = null }) {
+  constructor({ context, observationProvider, actionModel, actionExecutor, config, memory = new DialogueMemory(config), initialSceneProvider = null,
+    onDiagnostic = () => {} }) {
     super();
     Object.assign(this, { context: { schema_version: 1, ...context }, observationProvider, actionModel, actionExecutor, config, memory, initialSceneProvider });
+    this.diagnose = (event, data) => { try { onDiagnostic(event, { ...this.context, ...data }); } catch { /* diagnostic only */ } };
     this.epoch = 0; this.task = null; this.operation = null; this.closed = false; this.shutdown = new AbortController();
     this.commands = new Map(); this.results = []; this.history = []; this.timers = new Set();
     this.pending = false; this.pumping = false; this.modelUnsettled = false;
@@ -177,7 +179,21 @@ export class Coordinator extends EventEmitter {
       validate('decision_input', input, this.config.maxInputBytes);
       this.emit('decision_input', structuredClone(input));
       stage = 'model'; this.notice('deciding');
-      const decision = await this.bounded('model', (s) => this.actionModel.decide(input, { signal: s }), this.config.modelTimeoutMs, signal);
+      const decision = await this.bounded('model', async (s) => {
+        const started = performance.now();
+        const identity = { task_id: task.task_id, task_epoch: task.task_epoch, request_id: input.request_id };
+        this.diagnose('model.call_started', identity);
+        try {
+          const response = await this.actionModel.decide(input, { signal: s });
+          this.diagnose('model.call_returned', { ...identity, duration_ms: Math.round(performance.now() - started),
+            stale: !this.current(task), aborted: s.aborted, response });
+          return response;
+        } catch (error) {
+          this.diagnose('model.call_failed', { ...identity, duration_ms: Math.round(performance.now() - started),
+            code: codeOf(error, 'model'), aborted: s.aborted, remote_work_unconfirmed: error?.remoteWorkUnconfirmed });
+          throw error;
+        }
+      }, this.config.modelTimeoutMs, signal);
       if (!this.current(task)) return;
       validate('decision_response', decision, this.config.maxInputBytes);
       sameIdentity(decision, input, ['session_id', 'map_instance_id', 'request_id', 'task_id', 'task_epoch', 'observation_revision']);

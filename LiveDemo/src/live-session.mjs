@@ -76,7 +76,7 @@ export class LiveSession {
   createExecutor() {
     if (this.env.COORDINATOR_MODE && this.env.COORDINATOR_MODE !== 'off') {
       if (!this.dialogueFactory) throw new Error('game_dialogue_not_configured');
-      return this.dialogueFactory({ send: (event) => this.send(event), onChange: this.onChange,
+      return this.dialogueFactory({ send: (event) => this.send(event), onChange: this.onChange, liveSessionId: this.id,
         onInvalidated: (code) => {
           this.error = code;
           this.onChange();

@@ -7,7 +7,8 @@ public class CapstoneDesignTools : ModuleRules
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PrivateDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "UnrealEd", "BlueprintGraph",
-            "Kismet", "KismetCompiler", "CapstoneDesign", "AIModule", "NavigationSystem"
+            "Kismet", "KismetCompiler", "CapstoneDesign", "AIModule", "NavigationSystem",
+            "GPTLiveBridge", "InputCore", "Slate", "SlateCore"
         });
     }
 }
