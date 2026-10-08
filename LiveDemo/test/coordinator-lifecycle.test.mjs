@@ -101,9 +101,9 @@ test('early delegation waits for late transcript fragments and never executes or
   assert.equal(r.coordinator.actionModel.inputs.length, 1);
 });
 
-test('crossing or newer speech discards old delegation until a fresh one covers the request', (t) => {
+test('speech starting after a delegation discards it until a fresh one covers the request', (t) => {
   const r = runtime(t), d = r.createDialogue({ send() {} });
-  delegate(d, 500, 'too_early'); transcript(d, '파란 발판으로 이동해', 400, 700);
+  delegate(d, 500, 'too_early'); transcript(d, '파란 발판으로 이동해', 600, 700);
   assert.equal(d.draft, null); assert.equal(d.pendingDelegation, null);
   delegate(d, 800, 'current'); const old = d.draft.draft_id;
   transcript(d, ' 아니, 밟고 있어', 900, 1000);
@@ -112,6 +112,43 @@ test('crossing or newer speech discards old delegation until a fresh one covers 
   delegate(d, 1100, 'correction'); assert.match(d.draft.text, /아니, 밟고 있어/);
   d.dispose(); transcript(d, '멈춰', 1200, 1300); delegate(d, 1400);
   assert.equal(d.draft, null); assert.equal(d.pendingDelegation, null);
+});
+
+test('Live delegation at the start of its final delta preserves the whole request in either arrival order', async (t) => {
+  // Actual Live run 02: final "기다려" was 14400..14600, delegation offset 14400.
+  for (const delegationFirst of [false, true]) {
+    const r = runtime(t), sent = [], d = r.createDialogue({ send(event) { sent.push(event); } });
+    transcript(d, '내가 문을 통과할 때까지 파란 발판을 밟고', 9400, 14000);
+    if (delegationFirst) delegate(d, 14400);
+    const incompleteToken = d.draft?.draft_id;
+    transcript(d, ' 기다려', 14400, 14600);
+    if (!delegationFirst) delegate(d, 14400);
+    assert.equal(d.draft.text, '내가 문을 통과할 때까지 파란 발판을 밟고 기다려');
+    assert.equal(d.draft.kind, 'request');
+    assert.equal(r.coordinator.actionModel.inputs.length, 0);
+    assert.equal(r.world.executions.length, 0);
+    if (incompleteToken) assert.throws(() => d.confirm({ draft_id: incompleteToken }), /stale_voice_draft/);
+    assert.equal(sent.filter((event) => event.type === 'session.commentary.append').length, 1);
+    d.confirm({ draft_id: d.draft.draft_id });
+    await until(() => r.world.executions.length === 1);
+    assert.equal(r.world.command.action.action, 'hold_plate');
+    assert.equal(r.coordinator.actionModel.inputs.length, 1);
+  }
+});
+
+test('a delta spanning delegation retains negation and subsequent speech still invalidates confirmation', (t) => {
+  const r = runtime(t), d = r.createDialogue({ send() {} });
+  transcript(d, '작업 취소', 0, 300); delegate(d, 500);
+  const affirmative = d.draft.draft_id;
+  transcript(d, '하지 마.', 400, 600);
+  assert.equal(d.draft.text, '작업 취소하지 마.'); assert.equal(d.draft.kind, 'request');
+  assert.throws(() => d.confirm({ draft_id: affirmative }), /stale_voice_draft/);
+  const negative = d.draft.draft_id;
+  transcript(d, ' 계속 기다려.', 700, 900);
+  assert.equal(d.draft, null); assert.equal(d.pendingDelegation, null);
+  assert.throws(() => d.confirm({ draft_id: negative }), /stale_voice_draft/);
+  assert.equal(r.world.cancellations.length, 0); assert.equal(r.coordinator.actionModel.inputs.length, 0);
+  delegate(d, 900); assert.equal(d.draft.text, '작업 취소하지 마. 계속 기다려.');
 });
 
 test('synchronous cancellation ACK wakes the newest queued text request exactly once', async (t) => {

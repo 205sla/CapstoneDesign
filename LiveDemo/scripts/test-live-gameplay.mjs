@@ -34,10 +34,20 @@ async function until(fn, timeout = 30000, label = 'condition') {
     if (exited) throw new Error('owned_game_exited');
     if (audioError) throw new Error(audioError);
     if (live?.error) throw new Error(`live_${live.error}`);
+    if (live?.finalized) throw new Error('live_closed_before_test_completed');
     if (demo.game.dialogue?.error) throw new Error(`dialogue_${demo.game.dialogue.error}`);
     await pause(100);
   }
   throw new Error(`timeout_${label}`);
+}
+async function untilTask(fn, timeout, label) {
+  await until(() => {
+    const task = demo.game.coordinator?.task;
+    if (fn(task)) return true;
+    if (['failed', 'unknown', 'asking'].includes(task?.state))
+      throw new Error(`${label}_${task.state}_${task.error ?? task.stage ?? 'unexpected_result'}`);
+    return false;
+  }, timeout, label);
 }
 function capture(event) {
   if (event.type === 'session.output_audio.delta') {
@@ -122,6 +132,16 @@ try {
   console.log(`Waiting for real game; report folder ${directory}`);
   await until(() => demo.game.coordinator, 180000, 'game');
   const coordinator = demo.game.coordinator;
+  const isolated = await playerStep('isolate_input');
+  assert.equal(isolated.look_input_ignored, true); assert.equal(isolated.move_input_ignored, true);
+  report.hardware_game_input = 'look and movement ignored in this owned automated test process; player overlap uses fixture commands';
+  const provider = demo.game.transport.observationProvider;
+  const getObservation = provider.getObservation.bind(provider);
+  provider.getObservation = async (...args) => {
+    const observation = await getObservation(...args);
+    (report.observations ??= []).push(structuredClone(observation));
+    return observation;
+  };
   coordinator.on('decision_input', (i) => { report.decisions.push({ input: structuredClone(i), began: Date.now() }); });
   coordinator.on('decision_response', (r) => Object.assign(report.decisions.at(-1), { response: r, ended: Date.now() }));
   coordinator.on('update', (e) => { report.tasks.push({ at: Date.now(), ...e }); });
@@ -155,9 +175,10 @@ try {
   await pause(1000);
   await speak('greeting'); await pause(5000); await quiet();
   assert.equal(coordinator.task, null); assert.equal(demo.game.dialogue.draft, null);
+  assert.ok(audioBytes > 0 && peak > 200);
   check('greeting produces spoken output without executing a game action');
   const draft = await confirmed('hold'); assert.equal(draft.kind, 'request');
-  await until(() => ['holding', 'waiting_for_player'].includes(coordinator.task?.phase), 130000, 'real_hold');
+  await untilTask((task) => ['holding', 'waiting_for_player'].includes(task?.phase), 130000, 'real_hold');
   assert.equal(coordinator.operation.action.action, 'hold_plate');
   assert.equal(coordinator.operation.action.target_id, 'ai_plate');
   const held = await observe(); assert.equal(held.known_objects.find((o) => o.id === 'ai_plate').state.pressed, true);
@@ -172,22 +193,23 @@ try {
   // permanently removes hold_plate candidates in this authored puzzle instance.
   const callsBeforeCancel = report.decisions.length;
   const cancellation = await confirmed('cancel'); assert.equal(cancellation.kind, 'cancel');
-  await until(() => coordinator.task.state === 'cancelled', 15000, 'cancel');
+  await untilTask((task) => task?.state === 'cancelled', 15000, 'cancel');
   assert.equal(coordinator.operation.result.confirmed, true);
   assert.equal(report.decisions.length, callsBeforeCancel);
   check('spoken cancellation after conversation stops the owned action without another model call');
   await playerStep('release_ai'); await quiet();
-  await confirmed('hold'); await until(() => ['holding', 'waiting_for_player'].includes(coordinator.task?.phase), 130000, 'second_hold');
+  await confirmed('hold'); await untilTask((task) => ['holding', 'waiting_for_player'].includes(task?.phase), 130000, 'second_hold');
   await playerStep('player_plate');
   await until(async () => (await observe()).known_objects.find((o) => o.id === 'door_01').state.open, 15000, 'door_open');
   assert.equal(coordinator.task.state, 'running');
-  await playerStep('door_exit'); await until(() => coordinator.task.state === 'completed', 15000, 'passage');
+  await playerStep('door_exit'); await untilTask((task) => task?.state === 'completed', 15000, 'passage');
   assert.equal(coordinator.task.result.held_until_passage, true);
   assert.equal(coordinator.task.result.player_passed, true);
   await pause(4000); await quiet();
   check('real Blueprint door and exit overlap complete the task and feedback reaches Live');
   assert.ok(audioBytes > 0 && peak > 200); assert.equal(live.backendUsage.size, 0);
   assert.ok(report.live_events.some((e) => e.type === 'session.commentary.appended'));
+  await until(() => demo.game.dialogue.pending.size === 0, 15000, 'final_feedback_accepted');
   assert.equal(report.errors.length, 0);
   report.ok = true;
 } catch (error) {
@@ -197,7 +219,11 @@ try {
   clearInterval(timer);
   report.final_game = demo.game.snapshot(); report.audio = { bytes_received: audioBytes, peak, input_bytes_while_holding: inputInHold };
   if (live) { await live.close(); report.live = live.snapshot(); }
-  if (report.ok && !report.live?.finalized) { report.ok = false; report.error = 'live_finalization_missing'; process.exitCode = 1; }
+  if (report.ok) {
+    if (!report.live?.finalized || report.live.error || report.errors.length) {
+      report.ok = false; report.error = report.live?.error || report.errors[0]?.code || 'live_finalization_missing'; process.exitCode = 1;
+    } else check('Live session closes normally with final usage and no service errors');
+  }
   control?.close();
   if (child && !exited) child.kill();
   await demo.close();

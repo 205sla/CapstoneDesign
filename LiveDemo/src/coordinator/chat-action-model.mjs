@@ -12,7 +12,17 @@ export class ChatActionModel {
   }
   async decide(input, { signal } = {}) {
     if (signal?.aborted) return null;
-    const body = { model: this.model, temperature: 0, max_tokens: 256, stream: false, messages: [
+    const candidateIds = input.observation.available_actions.map((candidate) => candidate.candidate_id);
+    const ask = { type: 'object', properties: { kind: { const: 'ask' }, question: { type: 'string', minLength: 1, maxLength: 400 } },
+      required: ['kind', 'question'], additionalProperties: false };
+    const action = { type: 'object', properties: { kind: { const: 'action' }, candidate_id: { type: 'string', enum: candidateIds } },
+      required: ['kind', 'candidate_id'], additionalProperties: false };
+    // LM Studio constrains decoding to this request's candidates. Example IDs
+    // and retired actions cannot leak into a long conversation's next decision.
+    // Keep the validation below: other compatible servers may ignore the schema.
+    const response_format = { type: 'json_schema', json_schema: { name: 'coordinator_decision', strict: true,
+      schema: candidateIds.length ? { anyOf: [action, ask] } : ask } };
+    const body = { model: this.model, temperature: 0, max_tokens: 256, stream: false, response_format, messages: [
       { role: 'system', content: [
         '당신은 협동 퍼즐의 행동 AI 하나입니다. 현재 요청 latest_user_request에 대해 available_candidates에서 정확한 candidate_id 하나를 고르세요.',
         '출력은 JSON 하나만: {"kind":"action","candidate_id":"후보의 정확한 ID"} 또는 {"kind":"ask","question":"짧은 한국어 확인 질문"}. 추가 필드, 코드, 설명은 금지합니다.',

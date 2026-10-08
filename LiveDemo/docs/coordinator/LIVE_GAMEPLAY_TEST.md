@@ -1,10 +1,37 @@
 # GPT Live 실제 게임 시험 — 2026-10-08
 
-**후속:** Claude 검토 이후 음성/게임 세션 수명과 취소·전사 순서, 시험 순서를 [우리 조정기에서 수정](REVIEW_FIXES_20261008.md)했다. Node 89개·실제 Qwen+엔진 19개·브라우저 5개 통과. 아래 401과 79개 시험은 최초 음성 시험 당시 결과이며, 실제 Live 전체 왕복은 아직 재시험하지 않았다.
+**최신 — 키 갱신 후 재시험:** 실제 GPT Live + `qwen/qwen3-4b-2507` + `LV_Kyungmin` 자동 음성 왕복 **8개 항목 통과**. 발판 유지 → 진행 대화 → 취소/정지 → 재지시 → 문 열림/출구 통과 → 완료 안내 → 정상 종료를 확인했다. 발견한 문제는 우리 연결부에서 수정했고 Node **92개 통과**. 사람 마이크·스피커 청취·수동 UI 조작 시험은 아니다.
+
+## 갱신한 키로 확인한 결과
+
+기준 HEAD `eb191a1a8a8eaeea21fca47f30314b1e3c35344f` 위에서 수정·시험했다. `Saved/LiveGameplay20261008/`의 회차별 결과를 보존했다.
+
+| 회차 | 직접 확인한 결과 | 조치 |
+|---|---|---|
+| `02` | 새 키 인증·음성 응답 성공. 마지막 전사 `14400..14600ms`에 위임 offset `14400ms`가 도착했으나 요청 후보가 사라짐 | 우리 대화 연결부의 시각 경계 수정 |
+| `03` | 음성 확정·Qwen 판단 후 `execution_precondition_changed`로 차단 | 초기~판단 사이 시점 방향 변화 확인. 당시 실행 직전 관측은 미보존이므로 정확한 변경 필드는 단정하지 않음. 시험 입력 분리·관측 수집·실패 즉시 종료 추가 |
+| `04` | 유지·대화·음성 취소와 실제 정지 성공. 재지시에서 없는 `example:hold_ai`를 반환해 차단 | 동일 입력 재현 후 현재 후보만 허용하는 JSON Schema 추가. 실패 종료 중 `context_injection_incomplete`도 기록 |
+| `05` | **8개 모두 통과**, 실제 Qwen 판단 2회, 취소의 추가 모델 호출 0회. 출구 통과·완료 안내 확인 | 서비스 오류 0, 최종 `session.closed`·사용량 수신 |
+
+최종 행동 모델 응답은 **867ms, 1050ms**인 두 표본이며 음성 전체 지연·반복 성능 목표 달성으로 해석하지 않는다. Live 최종 사용량 **69초**, 반환 오디오 3,288,000바이트, `finalized=true`, `error=null`, 별도 Responses 호출 0회. 엔진 Error/Fatal 없음, 기존 에디터 위젯 경고 21줄. Node 92개와 별도 실제 Qwen 재현 3개(실패 입력·후보 ID 교체·모호한 지시)가 통과했다.
+
+## 이번 수정과 검증 범위
+
+- `dialogue-adapter.mjs`: 위임 시각은 전사 종료 표시가 아니다. 그 시각과 겹치는 마지막 조각을 포함하되 이후 시작한 발화는 새 위임을 요구한다. 부정 표현도 보존하며 새 조각마다 이전 확정 토큰을 무효화한다. 사용자 확인 뒤에만 실행한다. [공식 Live 위임 계약](https://developers.openai.com/api/docs/guides/live-delegation#keep-the-conversation-context-in-your-application)과 실제 이벤트를 대조했다.
+- `chat-action-model.mjs`: `response_format: json_schema`로 현재 후보 ID 또는 확인 질문만 생성하게 제한한다. 후보가 없으면 질문만 허용한다. 응답 후 기존 후보·인수·재관측 검사는 유지하므로 서버가 스키마를 무시해도 임의 ID는 실행되지 않는다. [LM Studio Structured Output](https://lmstudio.ai/docs/developer/openai-compat/structured-output)을 실제 설치 Qwen에서 확인했다.
+- 자동 시험: 우리가 실행한 시험 게임에서만 플레이어 키보드 이동·마우스 시점 입력을 무시한다. 관측을 보존하고 실패 상태면 즉시 종료하며, 완료 피드백 접수·정상 종료·서비스 오류도 검사한다. 제품의 실행 전 검사는 완화하지 않았다.
+
+제품 변경은 **우리 Node 연결부 2개 파일**이며 나머지는 시험과 문서다. 경민·준영 C++·맵·Blueprint·엔진 실행기는 추가 수정하지 않았다. 키는 메모리에서만 사용하고 커밋·근거에 넣지 않았다.
+
+실제 Live 네트워크·한국어 SAPI 합성 음성·실제 Qwen·실제 Unreal 퍼즐/준영 이동기를 사용했다. 요청 확정과 플레이어 발판/출구 이동은 자동 입력이며 게임 오디오는 `-nosound`다. 반환 오디오 수신·완료 전사는 확인했지만 **물리 마이크, Unreal 스피커 재생/사람 청취, 사람이 누르는 확정 UI는 후속**이다. 모든 상황의 성공이나 일반 발화 정확도를 보장하는 시험은 아니다.
+
+[학기 재시험 기록·선별 근거](../../../../게임캡스톤디자인/진행기록/20261008_Live키갱신재시험/00_재시험기록.md)에 보고서·로그·당시 코드 해시를 보존한다. 아래는 최초 인증 실패 당시 기록이다.
+
+**앞선 검토 후 수정:** 음성/게임 수명과 취소·전사·시험 순서를 [보완](REVIEW_FIXES_20261008.md)했고 당시 Node 89개·실제 Qwen+엔진 19개·브라우저 5개가 통과했다. 아래 401과 79개는 최초 음성 시험 당시 결과이며 그때는 Live 왕복이 미검증이었다.
 
 시험 당시 기준 HEAD `0b0746dc7450e6855d8559773ee999ac13312062`, 작업 브랜치 `codex/kyungmin-coordinator-connection`. 최초 시험 당시에는 로컬 미커밋 상태였으며, 후속 사용자 요청에 따라 위 검토 후 수정과 함께 main에 반영하는 변경이다.
 
-## 현재 결과
+## 최초 시험 결과 (`01`, 키 갱신 전)
 
 사용자가 지정한 기존 시험 키 파일을 메모리에서 읽어 실제 `LV_Kyungmin`과 GPT Live 연결을 시도했다. Unreal의 게임 연결과 Qwen 어댑터 선택은 확인했지만, **Live WebSocket 인증에서 HTTP 401로 거절되어 음성 세션을 시작하지 못했다.** 별도의 동일 주소 WebSocket upgrade 진단에서도 401을 확인했다. 키의 만료·폐기·계정 문제 중 무엇인지는 이 응답만으로 단정하지 않는다.
 
@@ -30,7 +57,7 @@
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File LiveDemo/scripts/make-game-voice-speech.ps1 -OutputDirectory "$PWD/Saved/LiveGameplay20261008/speech"
-node LiveDemo/scripts/test-live-gameplay.mjs --key-file=C:\tmp\gpt-live-api-key.txt --run=02
+node LiveDemo/scripts/test-live-gameplay.mjs --key-file=C:\tmp\gpt-live-api-key.txt --run=06
 ```
 
 시험은 실제 GPT Live의 client delegation, 설치된 Qwen, 실제 `LV_Kyungmin`의 NPC·발판·문·출구 이벤트를 연결한다. 한국어 SAPI 합성 PCM을 24 kHz 속도로 보내며, 화면 요청 확정과 플레이어 위치 이동은 시험 코드가 수행한다. **인사 → 유지 지시 → 진행 질문 → 취소·정지 확인 → 새 유지 지시 → 문 통과** 순서다. 완료한 퍼즐은 유지 후보를 다시 제공하지 않으므로 취소 시험을 통과 전에 수행한다. 새 결과를 기존 회차에 덮어쓰지 않도록 `--run`을 바꾼다.

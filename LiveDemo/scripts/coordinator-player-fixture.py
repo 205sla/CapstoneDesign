@@ -28,7 +28,16 @@ def tick(_delta):
         player = unreal.GameplayStatics.get_player_pawn(world, 0)
         npc = next(a for a in actors if a.get_class().get_name() == "BP_AICharacter_C")
         commands = npc.get_component_by_class(unreal.NPCCommandComponent)
-        if command["step"] == "submit":
+        if command["step"] == "isolate_input":
+            # Only this explicitly launched automated test process is affected.
+            # Desktop mouse/keyboard activity must not turn its camera or move
+            # its player while comparing decision and preflight observations.
+            controller = unreal.GameplayStatics.get_player_controller(world, 0)
+            controller.set_ignore_look_input(True)
+            controller.set_ignore_move_input(True)
+            result["look_input_ignored"] = controller.is_look_input_ignored()
+            result["move_input_ignored"] = controller.is_move_input_ignored()
+        elif command["step"] == "submit":
             commands.submit_command(command["text"])
         elif command["step"] == "stop":
             commands.stop_command()

@@ -48,6 +48,8 @@ NavMesh 투영 범위, 완전 경로 검사, 수용 거리, 부분 경로 금지
 
 ## 모델 설정과 실행
 
+**10/8 실제 음성 시험 후 보완:** 우리 `ChatActionModel`은 현재 후보 ID만 허용하는 `response_format: json_schema`를 전달한다. 같은 실패 입력에서 Qwen이 예시 ID를 복사하던 문제를 해결했고 후보 ID 교체·모호한 지시도 실제 검증했다. 사용하는 chat-completions 서버는 이 구조화 출력 기능을 지원해야 한다. 응답 후 후보 검사와 실행 전 재관측도 유지한다. 준영 모델 C++는 수정하지 않았다. [실제 결과·수정·한계](LIVE_GAMEPLAY_TEST.md).
+
 사용자가 설치한 실제 API ID는 **`qwen/qwen3-4b-2507`**이다. 준영 소스 기본값 `qwen3-4b-instruct-2507`과 달라 **우리 `ACTION_MODEL_ID` 설정으로 덮어쓴다**. 준영 소스/Blueprint 모델 설정은 바꾸지 않았다. 이 PC의 Git 제외 `LiveDemo/.env`에 아래 비밀 값 없는 설정을 반영했다.
 
 ```dotenv

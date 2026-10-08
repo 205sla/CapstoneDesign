@@ -67,9 +67,10 @@ export class GameDialogueAdapter {
     if (dropped.some((f) => f.speaker === 'user' && f.index > this.lastConfirmed)) { this.inputIncomplete = true; this.draft = null; fail('unconfirmed_transcript_capacity'); }
     if (speaker === 'user') {
       this.draft = null; // Any new fragment invalidates an on-screen confirmation token.
-      // Late fragments covered by the current delegation may refresh the draft.
-      // A crossing fragment/new request needs a fresh delegation, not an old ID.
-      if (this.pendingDelegation && event.end_ms > this.pendingDelegation.offset_ms) {
+      // offset_ms marks when delegation occurred, not when its transcript ends.
+      // A fragment spanning that point still belongs to the confirmation draft;
+      // speech starting after it needs a fresh delegation, not an old ID.
+      if (this.pendingDelegation && event.start_ms > this.pendingDelegation.offset_ms) {
         this.lastConfirmed = Math.max(this.lastConfirmed, this.pendingDelegation.greetingThrough ?? -1);
         this.pendingDelegation = null;
       }
@@ -96,9 +97,9 @@ export class GameDialogueAdapter {
     const { id, offset_ms } = this.pendingDelegation;
     const unconfirmed = this.fragments.filter((f) => f.speaker === 'user' && f.index > this.lastConfirmed);
     if (!unconfirmed.length) return; // Keep metadata pending until its transcript arrives.
-    // Offset is not a transcript-done marker. Never attach an old delegation to
-    // a later/crossing request, even when that later request is a cancellation.
-    if (unconfirmed.some((f) => f.end_ms > offset_ms)) { this.pendingDelegation = null; return; }
+    // Live can delegate at the start of its final transcript delta. Keep that
+    // whole delta (including negations), but never reuse the ID for newer speech.
+    if (unconfirmed.some((f) => f.start_ms > offset_ms)) { this.pendingDelegation = null; return; }
     // Previous conversation remains in memory, but is not part of this command.
     // Keep all fragments of the latest user utterance, including negations and
     // corrections; testing only its last delta would misclassify compound speech.

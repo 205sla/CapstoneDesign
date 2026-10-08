@@ -32,6 +32,36 @@ test('SJY chat HTTP adapter supplies full context and copies only the exact adve
   assert.deepEqual(result.action, { action: candidate.action, target_id: candidate.target_id, arguments: candidate.arguments });
 });
 
+test('chat decoding allows only the current request candidates and leaves no action branch when none are available', async (t) => {
+  const requests = [];
+  const url = await backend(t, (body, res) => {
+    requests.push(body);
+    assert.equal(body.response_format.type, 'json_schema');
+    assert.equal(body.response_format.json_schema.strict, true);
+    const schema = body.response_format.json_schema.schema;
+    const action = schema.anyOf?.find((entry) => entry.properties.kind.const === 'action');
+    const ids = JSON.parse(body.messages.at(-1).content).available_candidates.map((candidate) => candidate.candidate_id);
+    if (ids.length) {
+      assert.deepEqual(action.properties.candidate_id.enum, ids);
+      assert.equal(action.additionalProperties, false);
+      res.end(content({ kind: 'action', candidate_id: ids[0] }));
+    } else {
+      assert.equal(action, undefined); assert.equal(schema.properties.kind.const, 'ask');
+      res.end(content({ kind: 'ask', question: '지금 가능한 행동이 없어요. 잠시 기다릴까요?' }));
+    }
+  });
+  const model = new ChatActionModel({ url, model: 'fixture' });
+  const first = await model.decide(input);
+  const changed = structuredClone(input);
+  changed.observation.available_actions.forEach((candidate) => { candidate.candidate_id = `fresh:${candidate.candidate_id}`; });
+  const second = await model.decide(changed);
+  assert.notEqual(first.candidate_id, second.candidate_id);
+  changed.observation.available_actions = [];
+  const empty = await model.decide(changed);
+  assert.equal(empty.kind, 'ask'); assert.equal('action' in empty, false);
+  assert.equal(requests.length, 3);
+});
+
 test('SJY chat adapter refuses invented candidates, extra actions, truncation, invalid JSON and HTTP failures', async (t) => {
   let mode;
   const url = await backend(t, (_body, res) => {
@@ -39,11 +69,11 @@ test('SJY chat adapter refuses invented candidates, extra actions, truncation, i
     else if (mode === 'json') res.end('bad JSON');
     else if (mode === 'size') res.end('x'.repeat(70000));
     else res.end(content(mode === 'extra' ? { kind: 'action', candidate_id: 'x', code: 'run' } :
-      { kind: 'action', candidate_id: 'invented' }, mode === 'truncated' ? 'length' : 'stop'));
+      { kind: 'action', candidate_id: mode === 'example' ? 'example:hold_ai' : 'invented' }, mode === 'truncated' ? 'length' : 'stop'));
   });
   const model = new ChatActionModel({ url, model: 'fixture' });
   for (const [key, error] of [['http', 'model_http_error'], ['json', 'model_invalid_json'], ['size', 'model_response_too_large'],
-    ['extra', 'model_invalid_decision'], ['truncated', 'model_incomplete'], ['invented', 'action_not_available']]) {
+    ['extra', 'model_invalid_decision'], ['truncated', 'model_incomplete'], ['invented', 'action_not_available'], ['example', 'action_not_available']]) {
     mode = key; await assert.rejects(model.decide(input), new RegExp(error));
   }
 });
