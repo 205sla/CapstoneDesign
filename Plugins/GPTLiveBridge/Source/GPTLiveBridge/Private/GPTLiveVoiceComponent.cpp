@@ -277,7 +277,7 @@ void UGPTLiveVoiceComponent::ConnectControl()
         AsyncTask(ENamedThreads::GameThread, [Self, Source]
         {
             if (!Self.IsValid() || Self->bEnding || Self->Control != Source.Pin()) return;
-            Self->StopMicrophone(); Self->StopPlayback(); Self->bStartRequested = false;
+            Self->StopMicrophone(); Self->StopPlayback(); Self->bStartRequested = false; Self->bAwaitingStartStatus = false;
             Self->LiveState = TEXT("disconnected"); Self->UnrealState = TEXT("disconnected");
             Self->Notice = TEXT("로컬 서버 연결 끊김. 자동 재연결 중 (음성은 자동 시작하지 않음).");
             Self->NextConnectAt = FPlatformTime::Seconds() + 2;
@@ -395,7 +395,7 @@ void UGPTLiveVoiceComponent::StartVoice()
     for (TCHAR C : Key) if (C < 33 || C > 126) { Notice = TEXT("API 키 형식이 올바르지 않습니다."); return; }
     GetGPTLiveRuntimeKey().Set(Key);
     if (!StartMicrophone()) return;
-    bStartRequested = true; bMuted = false;
+    bStartRequested = true; bAwaitingStartStatus = true; bMuted = false;
     CapturedBytes = PlayedBytes = 0; Transcript.Empty(); LastSpeaker.Empty();
     Notice = TEXT("Live 연결 중… 마이크 장치: ") + DeviceName;
     auto Request = Command(TEXT("voice.start"));
@@ -409,7 +409,7 @@ void UGPTLiveVoiceComponent::StartVoice()
 void UGPTLiveVoiceComponent::StopVoice()
 {
     StopMicrophone(); StopPlayback();
-    bStartRequested = false; bMuted = false;
+    bStartRequested = false; bAwaitingStartStatus = false; bMuted = false;
     SendCommand(TEXT("voice.stop"));
     Notice = TEXT("마이크와 재생 종료. Live 최종 종료 결과를 기다리는 중…");
 }
@@ -467,8 +467,14 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
             { GameDraft = TEXT("확인할 요청: ") + StringField(*Draft, TEXT("text")); GameDraftId = StringField(*Draft, TEXT("draft_id")); }
         }
         const TSharedPtr<FJsonObject>* Live = nullptr;
-        if (Object->TryGetObjectField(TEXT("live"), Live))
+        if (Object->TryGetObjectField(TEXT("live"), Live) &&
+            (!bAwaitingStartStatus || StringField(*Live, TEXT("state")) == TEXT("connecting")))
         {
+            // The relay publishes connecting synchronously before any result of
+            // voice.start. Earlier broadcasts on this ordered control socket
+            // still belong to the previous session. Validation errors arrive
+            // as explicit error messages and must still stop a failed start.
+            bAwaitingStartStatus = false;
             const FString PreviousState = LiveState;
             LiveState = StringField(*Live, TEXT("state"));
             if (LiveState == TEXT("connected") && PreviousState != LiveState)
@@ -545,7 +551,7 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
     {
         Notice = TEXT("요청 실패: ") + StringField(Object, TEXT("code"));
         if (LiveState != TEXT("connected") || StringField(Object, TEXT("code")) == TEXT("session_already_active"))
-        { StopMicrophone(); StopPlayback(); bStartRequested = false; }
+        { StopMicrophone(); StopPlayback(); bStartRequested = false; bAwaitingStartStatus = false; }
     }
     else if (Type == TEXT("print.result"))
     {

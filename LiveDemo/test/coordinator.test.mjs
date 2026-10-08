@@ -114,6 +114,75 @@ test('a locally aborted HTTP-style model is not considered remotely cancelled', 
   await until(() => f.c.task.state === 'blocked'); assert.equal(calls, 1); assert.equal(f.c.modelUnsettled, true);
 });
 
+test('proof that no model work was sent releases the slot even after local cancellation', async (t) => {
+  for (const replacement of [false, true]) {
+    const pending = defer(); let calls = 0;
+    const f = fixture(t, { actionModel: { cancellation: 'local_only', decide: (i) => {
+      calls++; return calls === 1 ? pending.promise : response(i);
+    } } });
+    f.submit(); await until(() => calls === 1);
+    if (replacement) f.submit('파란 발판으로 이동해'); else f.c.cancel();
+    pending.reject(Object.assign(new Error('connection refused before dispatch'), { remoteWorkUnconfirmed: false }));
+    await f.c.pumpPromise;
+    assert.equal(f.c.modelUnsettled, false);
+    if (!replacement) f.submit('파란 발판으로 이동해');
+    await until(() => f.world.executions.length === 1);
+    assert.equal(calls, 2); assert.equal(f.world.command.action.action, 'move_to');
+  }
+});
+
+test('identical progress heartbeats preserve history and dialogue while maintaining execution liveness', async (t) => {
+  const f = fixture(t, { config: { executionTimeoutMs: 100 } }), sent = [];
+  const d = new GameDialogueAdapter({ coordinator: f.c, config: f.config, send: e => sent.push(e) });
+  t.after(() => d.dispose());
+  f.submit(); await until(() => f.c.task.state === 'accepted'); f.world.advance('waiting_for_player');
+  const history = structuredClone(f.c.history), appendCount = sent.length;
+  for (let i = 0; i < 25; i++) f.world.advance('waiting_for_player');
+  assert.deepEqual(f.c.history, history); assert.equal(sent.length, appendCount);
+  // Keep receiving heartbeats beyond the original deadline, then let them stop.
+  for (let i = 0; i < 4; i++) {
+    await new Promise(resolve => setTimeout(resolve, 40));
+    f.world.advance('waiting_for_player'); assert.equal(f.c.task.state, 'running');
+  }
+  const changed = { ...f.c.operation.result, detail: '유지 상태 추가 확인' };
+  f.world.report('running', 'waiting_for_player', changed);
+  assert.equal(f.c.task.result.detail, changed.detail); assert.equal(sent.length, appendCount + 1);
+  await until(() => f.c.task.state === 'unknown'); assert.equal(f.c.task.error, 'execution_timeout');
+});
+
+test('late stop acknowledgment resolves cancel timeout and repeated cancel does not erase uncertainty', async (t) => {
+  for (const repeat of [false, true]) {
+    const f = fixture(t, { config: { cancelTimeoutMs: 15 } });
+    f.world.cancel = async command => { f.world.cancellations.push(command); };
+    f.submit(); await until(() => f.c.task.state === 'accepted'); f.c.cancel();
+    await until(() => f.c.task.state === 'unknown');
+    assert.equal(f.c.task.error, 'cancel_timeout');
+    if (repeat) {
+      // A delayed progress report proves the action was alive, not that stop
+      // succeeded; it must not turn a retry into an imaginary new cancel.
+      f.world.advance('waiting_for_player');
+      f.c.cancel(); assert.equal(f.c.task.state, 'unknown'); assert.equal(f.c.task.error, 'cancel_timeout');
+      assert.equal(f.world.cancellations.length, 1);
+    }
+    f.world.report('cancelled', null, { confirmed: true, detail: '지연된 실제 정지 확인' });
+    assert.equal(f.c.task.state, 'cancelled'); assert.equal(f.c.task.result.confirmed, true);
+    assert.equal(f.c.task.error, null);
+  }
+});
+
+test('a newly submitted identical request during cancellation waits for stop then executes anew', async (t) => {
+  const f = fixture(t);
+  f.world.cancel = async command => { f.world.cancellations.push(command); };
+  const first = f.submit(); await until(() => f.c.task.state === 'accepted');
+  f.c.cancel(); assert.equal(f.c.task.state, 'cancelling');
+  const next = f.submit(); assert.notEqual(next.task_id, first.task_id);
+  await turn(); assert.equal(f.model.inputs.length, 1); assert.equal(f.world.cancellations.length, 1);
+  f.world.report('cancelled', null, { confirmed: true, detail: '정지 확인' });
+  await until(() => f.world.executions.length === 2);
+  assert.equal(f.world.command.task_id, next.task_id);
+  assert.equal(f.c.task.state, 'accepted'); assert.equal(f.model.inputs.length, 2);
+});
+
 test('a new request waits for actual cancellation; missing cancellation acknowledgment stays unknown', async (t) => {
   let f; const executor = { subscribe: (cb) => { executor.cb = cb; return () => {}; }, execute: async (command) => { executor.command = command; }, cancel: async () => {} };
   f = fixture(t, { actionExecutor: executor, config: { cancelTimeoutMs: 15 } });

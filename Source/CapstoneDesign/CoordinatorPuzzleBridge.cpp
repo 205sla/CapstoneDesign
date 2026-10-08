@@ -28,6 +28,12 @@ namespace CoordinatorPuzzle
     { TSharedPtr<FJsonObject> Object; FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Object); return Object; }
     FString Json(const TSharedPtr<FJsonObject>& Object)
     { FString Text; if (Object) FJsonSerializer::Serialize(Object.ToSharedRef(), TJsonWriterFactory<>::Create(&Text)); return Text; }
+    TSharedPtr<FJsonObject> ExecutionObject(const TSharedPtr<FJsonObject>& Object)
+    {
+        auto Result = MakeShared<FJsonObject>(); Result->Values = Object->Values;
+        Result->RemoveField(TEXT("view_context")); // Input-time target reference, not an execution precondition.
+        return Result;
+    }
     bool Bool(const UObject* Object, const FName Name, bool& Value)
     {
         const FBoolProperty* Property = Object ? FindFProperty<FBoolProperty>(Object->GetClass(), Name) : nullptr;
@@ -311,9 +317,11 @@ TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::Observe(const TSharedPtr<FJ
             {
                 FVector Eye; FRotator Rotation; Player->GetPlayerViewPoint(Eye, Rotation);
                 const FVector ToTarget = Target->GetApproachLocation() - Eye;
-                State->SetNumberField(TEXT("player_distance_m"), FVector::Dist(Player->GetPawn()->GetActorLocation(), Target->GetApproachLocation()) / 100.0);
-                State->SetNumberField(TEXT("player_right_m"), FVector::DotProduct(FRotationMatrix(Rotation).GetUnitAxis(EAxis::Y), ToTarget) / 100.0);
-                State->SetNumberField(TEXT("player_forward_m"), FVector::DotProduct(Rotation.Vector(), ToTarget) / 100.0);
+                auto View = MakeShared<FJsonObject>();
+                View->SetNumberField(TEXT("player_distance_m"), FVector::Dist(Player->GetPawn()->GetActorLocation(), Target->GetApproachLocation()) / 100.0);
+                View->SetNumberField(TEXT("player_right_m"), FVector::DotProduct(FRotationMatrix(Rotation).GetUnitAxis(EAxis::Y), ToTarget) / 100.0);
+                View->SetNumberField(TEXT("player_forward_m"), FVector::DotProduct(Rotation.Vector(), ToTarget) / 100.0);
+                Object->SetObjectField(TEXT("view_context"), View);
             }
         }
         bool Value;
@@ -356,7 +364,7 @@ TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::Observe(const TSharedPtr<FJ
         Candidate->SetObjectField(TEXT("arguments"), Args);
         TArray<TSharedPtr<FJsonValue>> Depends; FString Fingerprint = Json(Candidate);
         for (const FString& Dependency : Dependencies)
-        { Depends.Add(MakeShared<FJsonValueString>(Dependency)); Fingerprint += Json(Objects.FindChecked(Dependency)); }
+        { Depends.Add(MakeShared<FJsonValueString>(Dependency)); Fingerprint += Json(ExecutionObject(Objects.FindChecked(Dependency))); }
         Candidate->SetArrayField(TEXT("depends_on"), Depends);
         // Preserve a token while conditions are equal; invalidate after a candidate disappears.
         if (CandidateFingerprints.FindRef(Id) != Fingerprint || !CandidateTokens.Contains(Id))

@@ -5,6 +5,7 @@ export class ContractError extends Error {
 }
 export const fail = (code, path) => { throw new ContractError(code, path); };
 const str = (maxLength = 200) => ({ type: 'string', minLength: 1, maxLength });
+export const questionSchema = str(300);
 const id = { ...str(100), pattern: '^[A-Za-z0-9_.:-]+$' };
 const integer = (minimum = 0, maximum = Number.MAX_SAFE_INTEGER) => ({ type: 'integer', minimum, maximum });
 const nullable = (schema) => ({ anyOf: [schema, { type: 'null' }] });
@@ -65,7 +66,11 @@ export const schemas = {
       axes: object({ x: str(80), y: str(80), z: str(80) }), handedness: enumeration('left', 'right'),
       cell_size: point }, ['cell_size']),
     known_objects: array(object({ id, kind: str(60), label: str(100), position: point,
-      visibility: enumeration('visible', 'remembered'), state }), 200),
+      visibility: enumeration('visible', 'remembered'), state,
+      // Input-time reference for resolving a target, not its execution conditions.
+      view_context: object({ player_distance_m: { type: 'number', minimum: 0 },
+        player_right_m: { type: 'number' }, player_forward_m: { type: 'number' } }),
+    }, ['view_context']), 200),
     available_actions: array(candidateSchema, 100),
     // Engine-owned gate: true only after it has verified there is no untracked operation.
     execution_idle: { type: 'boolean' },
@@ -73,7 +78,7 @@ export const schemas = {
   decision_response: { anyOf: [
     object({ ...taskIdentity, observation_revision: integer(), kind: { const: 'action' },
       candidate_id: id, action: actionSchema }),
-    object({ ...taskIdentity, observation_revision: integer(), kind: { const: 'ask' }, question: str(300) }),
+    object({ ...taskIdentity, observation_revision: integer(), kind: { const: 'ask' }, question: questionSchema }),
   ] },
   execution_event: object({ ...identity, operation_id: id, task_id: id, task_epoch: integer(1),
     sequence: integer(1), status: enumeration('accepted', 'running', 'completed', 'failed', 'cancelled'),
@@ -104,9 +109,12 @@ function matches(value, schema, path) {
     if (schema.type === 'integer' ? !Number.isSafeInteger(value) : type !== schema.type) fail('invalid_schema', path);
   }
   if (typeof value === 'number' && (!Number.isFinite(value) || value < (schema.minimum ?? -Infinity) || value > (schema.maximum ?? Infinity))) fail('invalid_schema', path);
-  if (typeof value === 'string' && (!value.isWellFormed() || value.includes('\0') ||
-      value.length < (schema.minLength ?? 0) || value.length > (schema.maxLength ?? Infinity) ||
-      (schema.pattern && !new RegExp(schema.pattern).test(value)))) fail('invalid_schema', path);
+  if (typeof value === 'string') {
+    // JSON Schema lengths count Unicode code points, not UTF-16 code units.
+    const length = [...value].length;
+    if (!value.isWellFormed() || value.includes('\0') || length < (schema.minLength ?? 0) ||
+        length > (schema.maxLength ?? Infinity) || (schema.pattern && !new RegExp(schema.pattern).test(value))) fail('invalid_schema', path);
+  }
   if (Array.isArray(value)) {
     if (value.length < (schema.minItems ?? 0) || value.length > (schema.maxItems ?? Infinity)) fail('invalid_schema', path);
     value.forEach((item, i) => matches(item, schema.items, `${path}[${i}]`));
@@ -163,8 +171,14 @@ export function allowedCandidate(decision, observation) {
 export function revalidateDecision(decision, before, after) {
   const old = allowedCandidate(decision, before), current = allowedCandidate(decision, after);
   if (after.observation_revision < before.observation_revision) fail('observation_regressed');
+  // The chosen ID is bound to the model's input snapshot. Turning the camera
+  // must neither retarget it nor invalidate an otherwise unchanged action.
+  // All object identity/position/state and engine guard checks remain strict.
   const projection = (obs, candidate) => ({ candidate, frame: obs.coordinate_frame,
-    objects: candidate.depends_on.map((id) => obs.known_objects.find((obj) => obj.id === id)) });
+    objects: candidate.depends_on.map((id) => {
+      const { view_context: _view, ...conditions } = obs.known_objects.find((obj) => obj.id === id);
+      return conditions;
+    }) });
   if (stableJSON(projection(before, old)) !== stableJSON(projection(after, current))) fail('execution_precondition_changed');
   return current;
 }

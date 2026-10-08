@@ -44,6 +44,7 @@ protected:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+    friend class FGPTLiveVoiceStatusTest;
     void BuildPanel();
     void ConnectControl();
     void ResetControl();
@@ -80,6 +81,7 @@ private:
     int32 Port = 3000;
     double NextConnectAt = 0, LastAudioAt = 0;
     bool bEnding = false, bServerLaunchAttempted = false, bStartRequested = false, bMuted = false;
+    bool bAwaitingStartStatus = false;
     bool bWasMouseVisible = false, bSmokePrinted = false;
     bool bEnabled = false;
     float MicLevel = 0, OutputVolume = 1.25f;

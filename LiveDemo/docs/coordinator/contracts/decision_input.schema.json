@@ -356,6 +356,27 @@
                   ]
                 },
                 "maxProperties": 30
+              },
+              "view_context": {
+                "type": "object",
+                "properties": {
+                  "player_distance_m": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "player_right_m": {
+                    "type": "number"
+                  },
+                  "player_forward_m": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "player_distance_m",
+                  "player_right_m",
+                  "player_forward_m"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [

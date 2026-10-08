@@ -32,6 +32,7 @@ try {
       if (window.__deny) throw new DOMException('denied', 'NotAllowedError');
       const stream = await original(constraints);
       window.__tracks.push(...stream.getTracks());
+      if (window.__pausePermission) await new Promise(resolve => { window.__releasePermission = resolve; });
       if (window.__delay) await new Promise((resolve) => setTimeout(resolve, 400));
       return stream;
     };
@@ -50,6 +51,10 @@ try {
       async setLocalDescription(value) { this.localDescription = value; }
       async setRemoteDescription() { setTimeout(() => this.channel.emit({ type: 'session.started', session: { id: 'mock_live' } }), 30); }
       close() { this.connectionState = 'closed'; window.__peerClosed = true; }
+    };
+    const RealEventSource = window.EventSource;
+    window.EventSource = class extends RealEventSource {
+      constructor(...args) { super(...args); window.__statusEvents = this; }
     };
   });
   let creations = 0;
@@ -165,6 +170,26 @@ try {
     assert.equal(await page.evaluate(() => window.__tracks.every((track) => track.readyState === 'ended')), true);
     report.tests.push(label);
   }
+  await page.unroute('**/api/session');
+  await page.route('**/api/session', route => route.fulfill({ status: 201, contentType: 'application/json',
+    body: JSON.stringify({ session: { id: 'mock_live' }, transport: { type: 'webrtc', sdp: 'mock-answer' } }) }));
+  await page.evaluate(() => { window.__pausePermission = true; });
+  await page.fill('#api-key', syntheticKey); await page.click('#start');
+  await page.waitForFunction(() => window.__releasePermission);
+  const status = (state, id) => page.evaluate(({ state, id }) => window.__statusEvents.dispatchEvent(new MessageEvent('message', {
+    data: JSON.stringify({ unreal: 'connected', recent: [], live: { state, id, error: 'old_connection_failed' } }),
+  })), { state, id });
+  await status('error', 'old_live'); await status('disconnected', 'old_live');
+  assert.equal(await page.locator('#start').isDisabled(), true);
+  assert.equal(await page.evaluate(() => window.__tracks.at(-1).readyState), 'live');
+  await page.evaluate(() => { window.__pausePermission = false; window.__releasePermission(); });
+  await page.locator('#live-status').filter({ hasText: '연결됨' }).waitFor();
+  await status('error', 'old_live');
+  assert.equal(await page.locator('#live-status').innerText(), '연결됨');
+  await status('disconnected', 'mock_live');
+  assert.equal(await page.locator('#start').isEnabled(), true);
+  assert.equal(await page.evaluate(() => window.__tracks.every(track => track.readyState === 'ended')), true);
+  report.tests.push('Previous session status cannot abort a new connection; current session disconnect still cleans media');
   assert.deepEqual(errors, []);
   report.ok = true;
   console.log(`PASS browser: ${report.tests.length} scenarios; Chrome ${report.browser}`);

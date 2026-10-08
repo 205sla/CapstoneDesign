@@ -59,7 +59,7 @@ test('HTTP model and shared Unreal socket exchange actual bytes; fixture endpoin
 });
 
 test('HTTP adapter rejects invalid JSON, oversized responses, non-success and redirects', async (t) => {
-  for (const [kind, expected] of [['json', 'model_invalid_json'], ['size', 'model_response_too_large'], ['error', 'model_http_error'], ['redirect', 'fetch failed']]) {
+  for (const [kind, expected] of [['json', 'model_invalid_json'], ['size', 'model_response_too_large'], ['error', 'model_http_error'], ['redirect', 'model_transport_unconfirmed']]) {
     const backend = await localServer((_req, res) => {
       if (kind === 'error') { res.statusCode = 500; res.end('private stack'); }
       else if (kind === 'redirect') { res.writeHead(302, { Location: 'http://127.0.0.1:1' }); res.end(); }

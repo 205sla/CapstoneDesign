@@ -14,6 +14,8 @@ import { validateObservation } from '../src/coordinator/contracts.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const playerFixture = process.argv.includes('--with-player-fixture');
+const verifyViewContext = process.argv.includes('--verify-view-context');
+assert.ok(!verifyViewContext || playerFixture, '--verify-view-context requires --with-player-fixture');
 const liveModel = process.argv.includes('--sjy-live');
 const sjyChat = liveModel || process.argv.includes('--sjy-chat');
 const run = process.argv.find((arg) => arg.startsWith('--run='))?.slice(6) ?? '';
@@ -127,6 +129,7 @@ try {
   assert.equal(initial.available_actions.some((a) => a.target_id === 'player_plate' && a.action === 'hold_plate'), false);
   check('real authored scope, plate/door state and exact allowlisted candidates');
 
+  // Ambiguity must be tested before any named-target request establishes context.
   if (sjyChat && playerFixture) {
     selection = 'ask';
     await playerStep('submit', { text: '그 발판으로 가줘' });
@@ -150,6 +153,71 @@ try {
     await playerStep('stop'); await until(() => coordinator.operation.status === 'cancelled');
     await until(async () => (await observe()).execution_idle);
     check('original stop button cancels coordinator-owned movement without calling the direct model');
+  }
+
+  if (verifyViewContext) {
+    await playerStep('isolate_input');
+    const plate = obs => obs.known_objects.find(object => object.id === 'ai_plate');
+    const move = obs => obs.available_actions.find(action => action.action === 'move_to' && action.target_id === 'ai_plate');
+    const before = await observe();
+    assert.ok(plate(before).view_context);
+    assert.equal('player_right_m' in plate(before).state, false);
+    await playerStep('change_view');
+    const after = await observe();
+    assert.notDeepEqual(plate(before).view_context, plate(after).view_context);
+    assert.equal(move(before).guard_token, move(after).guard_token);
+    check('actual player camera rotation and translation update view context without changing execution guard');
+    await playerStep('restore_view');
+
+    // Change the real player's view after the model reads its observation but
+    // before Node preflight and the engine's own CanExecuteGameAction check.
+    const decide = coordinator.actionModel.decide.bind(coordinator.actionModel);
+    coordinator.actionModel.decide = async (...args) => {
+      const result = await decide(...args);
+      report.view_decision_input = structuredClone(args[0]);
+      await playerStep('change_view');
+      report.view_before_preflight = await observe();
+      return result;
+    };
+    try {
+      await submit('move_to');
+      await until(() => ['completed', 'failed', 'unknown'].includes(coordinator.task.state));
+      assert.equal(coordinator.task.state, 'completed', JSON.stringify(coordinator.task));
+      assert.equal(coordinator.operation.action.target_id, 'ai_plate');
+      assert.notDeepEqual(plate(report.view_decision_input.observation).view_context, plate(report.view_before_preflight).view_context);
+      check('real NPC reaches the chosen plate despite camera/player movement between model input and both execution checks');
+    } finally { coordinator.actionModel.decide = decide; }
+    await playerStep('restore_view'); await playerStep('release_ai');
+    await until(async () => (await observe()).execution_idle);
+
+    async function rejectOldCommand(snapshot, name) {
+      const candidate = move(snapshot), operation_id = randomUUID();
+      const command = { schema_version: 1, session_id: coordinator.context.session_id, map_instance_id: coordinator.context.map_instance_id,
+        task_id: `view_guard_${name}`, task_epoch: 1, request_id: randomUUID(), observation_revision: snapshot.observation_revision,
+        operation_id, candidate_id: candidate.candidate_id,
+        action: { action: candidate.action, target_id: candidate.target_id, arguments: candidate.arguments },
+        guard_token: candidate.guard_token, deadline_unix_ms: Date.now() + 5000 };
+      await demo.game.transport.actionExecutor.execute(command);
+      await until(() => report.events.some(event => event.operation_id === operation_id));
+      assert.equal(report.events.find(event => event.operation_id === operation_id).error, 'engine_precondition_failed');
+    }
+    const enabled = await observe();
+    await playerStep('disable_ai_target');
+    try {
+      assert.equal(move(await observe()), undefined);
+      await rejectOldCommand(enabled, 'disabled');
+      check('actual engine still rejects an old command when the target is disabled');
+    } finally { await playerStep('enable_ai_target'); }
+    assert.notEqual(move(await observe()).guard_token, move(enabled).guard_token);
+    await rejectOldCommand(enabled, 'reappeared');
+    check('disappearing and reappearing candidates still invalidate old engine guards');
+    const stationary = await observe();
+    await playerStep('shift_ai_target');
+    try {
+      assert.notDeepEqual(plate(stationary).position, plate(await observe()).position);
+      await rejectOldCommand(stationary, 'target_moved');
+      check('actual target movement still invalidates execution even when view context is advisory');
+    } finally { await playerStep('restore_ai_target'); }
   }
 
   await submit('wait');

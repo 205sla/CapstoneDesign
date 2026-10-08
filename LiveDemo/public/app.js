@@ -75,6 +75,9 @@ async function waitIce(connection) {
 function receive(context, event) {
   if (active !== context) return;
   if (event.type === 'session.started') {
+    context.sessionId = event.session.id;
+    applyLiveStatus(lastLiveStatus);
+    if (active !== context) return;
     context.ready = true;
     void post('/api/session/ready', { id: event.session.id }).catch(() => message('서버에 Live 연결 상태를 전달하지 못했습니다.'));
     clearTimeout(context.startTimeout);
@@ -146,6 +149,9 @@ start.addEventListener('click', async () => {
     keyInput.value = '';
     const result = await context.creating;
     if (active !== context || context.ending) { await post('/api/session/close'); return; }
+    context.sessionId = result.session.id;
+    applyLiveStatus(lastLiveStatus);
+    if (active !== context) return;
     await context.peer.setRemoteDescription({ type: 'answer', sdp: result.transport.sdp });
     message('Live 시작 이벤트를 기다리는 중입니다.');
     context.startTimeout = setTimeout(() => {
@@ -220,16 +226,24 @@ $('manual-form').addEventListener('submit', async (event) => {
 });
 
 const states = { pending: '실행 결과 대기', succeeded: '성공', failed: '실패' };
+let lastLiveStatus = null;
+function applyLiveStatus(live) {
+  // Broadcasts can still describe the previous session during microphone/SDP
+  // setup. The creation response or data channel identifies our own session.
+  if (!active?.sessionId || active.ending || live?.id !== active.sessionId) return;
+  if (live.error) message(`서버: ${explain(live.error)}`);
+  if (['disconnected', 'error'].includes(live.state)) {
+    liveStatus('연결 끊김', 'bad');
+    cleanup();
+  }
+}
 function renderStatus(status) {
   $('server-status').textContent = '연결됨 · 키 저장 안 함';
   $('server-status').className = 'good';
   $('unreal-status').textContent = status.unreal === 'connected' ? '연결됨 · Play 중' : '연결 안 됨';
   $('unreal-status').className = status.unreal === 'connected' ? 'good' : 'bad';
-  if (status.live?.error && active && !active.ending) message(`서버: ${explain(status.live.error)}`);
-  if (['disconnected', 'error'].includes(status.live?.state) && active && !active.ending) {
-    liveStatus('연결 끊김', 'bad');
-    cleanup();
-  }
+  lastLiveStatus = status.live;
+  applyLiveStatus(lastLiveStatus);
   $('jobs').replaceChildren();
   if (!status.recent.length) $('jobs').textContent = '아직 출력 요청이 없습니다.';
   for (const job of status.recent) {

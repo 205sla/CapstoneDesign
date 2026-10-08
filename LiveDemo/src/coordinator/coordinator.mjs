@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { ContractError, fail, validate, validateObservation, sameIdentity, allowedCandidate, revalidateDecision } from './contracts.mjs';
 import { DialogueMemory } from './memory.mjs';
 
@@ -50,7 +51,7 @@ export class Coordinator extends EventEmitter {
     if (this.commands.size >= this.config.maxCommands) fail('session_command_capacity');
     // Repeated transport submissions cannot turn an uncertain outcome into a second execution.
     if (this.operation?.status === 'unknown') fail('execution_outcome_unknown');
-    if (this.task?.text === text && !['completed', 'failed', 'cancelled', 'asking'].includes(this.task.state)) {
+    if (this.task?.text === text && !['completed', 'failed', 'cancelled', 'cancelling', 'asking'].includes(this.task.state)) {
       this.commands.set(command_id, this.task); return structuredClone(this.task);
     }
     this.invalidate();
@@ -71,7 +72,9 @@ export class Coordinator extends EventEmitter {
     this.invalidate(); this.pending = false;
     if (this.task) this.task = { ...this.task, task_epoch: this.epoch };
     if (this.operation && !terminal.has(this.operation.status)) {
-      this.notice('cancelling'); void this.cancelOperation();
+      if (this.operation.cancelRequested && this.operation.unconfirmedError) {
+        this.notice('unknown', { stage: 'execution', error: this.operation.unconfirmedError, execution_confirmed: false });
+      } else { this.notice('cancelling'); void this.cancelOperation(); }
     } else this.notice('cancelled', { execution_confirmed: false });
     return this.snapshot();
   }
@@ -110,9 +113,14 @@ export class Coordinator extends EventEmitter {
     const actual = Promise.resolve().then(() => fn(local.signal));
     if (stage === 'model') {
       this.modelUnsettled = true;
-      actual.then(() => this.modelSettled(), () => {
-        // Aborting an HTTP client is not an acknowledgment that server computation stopped.
-        if (local.signal.aborted && this.actionModel.cancellation !== 'acknowledged') {
+      actual.then(() => this.modelSettled(), (error) => {
+        // Neither a locally aborted request nor an interrupted HTTP response
+        // acknowledges that server computation stopped.
+        // Explicit adapter evidence (including a connection that was never
+        // established) takes precedence over a concurrent local cancellation.
+        const unconfirmed = typeof error?.remoteWorkUnconfirmed === 'boolean' ? error.remoteWorkUnconfirmed :
+          local.signal.aborted && this.actionModel.cancellation !== 'acknowledged';
+        if (unconfirmed) {
           this.modelUnsettled = true;
           this.modelRemoteUnconfirmed = true;
         } else this.modelSettled();
@@ -206,13 +214,14 @@ export class Coordinator extends EventEmitter {
   }
   unknown(op, error) {
     if (this.closed || op !== this.operation || terminal.has(op.status)) return;
-    clearTimeout(op.timer); this.timers.delete(op.timer); op.status = 'unknown';
+    clearTimeout(op.timer); this.timers.delete(op.timer); op.status = 'unknown'; op.unconfirmedError = error;
     this.notice(this.pending ? 'blocked' : 'unknown', { stage: 'execution', error, execution_confirmed: false });
   }
   async cancelOperation() {
     const op = this.operation;
     if (!op || op.cancelRequested || terminal.has(op.status)) return;
     op.cancelRequested = true;
+    delete op.unconfirmedError;
     this.armOperation(op, this.config.cancelTimeoutMs, 'cancel_timeout');
     try {
       await this.bounded('cancel', (signal) => this.actionExecutor.cancel({ schema_version: 1,
@@ -233,19 +242,27 @@ export class Coordinator extends EventEmitter {
       if (event.status === 'completed' && op.action.action === 'hold_plate' &&
           (event.result.player_passed !== true || event.result.held_until_passage !== true)) fail('hold_not_completed');
       if (event.status === 'running' && ['holding', 'waiting_for_player'].includes(event.phase) && event.result?.plate_held !== true) fail('hold_not_confirmed');
-      Object.assign(op, { sequence: event.sequence, status: event.status, phase: event.phase, result: event.result });
+      const changed = op.status !== event.status || op.phase !== event.phase || op.error !== event.error ||
+        !isDeepStrictEqual(op.result, event.result);
+      Object.assign(op, { sequence: event.sequence, status: event.status, phase: event.phase, result: event.result, error: event.error });
       const sameTask = this.task?.task_id === op.task_id && this.task?.task_epoch === op.task_epoch;
       if (terminal.has(op.status)) {
         clearTimeout(op.timer); this.timers.delete(op.timer);
         this.results.push(summary(op)); this.results.splice(0, Math.max(0, this.results.length - this.config.maxHistory));
         if (sameTask) this.notice(op.status, { phase: event.phase, result: event.result, error: event.error });
-        else if (this.task?.state === 'cancelling') this.notice(op.status === 'cancelled' ? 'cancelled' : 'unknown', { result: event.result, error: 'cancel_race_resolved' });
+        else if (this.task?.state === 'cancelling' ||
+          (this.task?.state === 'unknown' && this.task.task_id === op.task_id && op.cancelRequested)) {
+          this.notice(op.status === 'cancelled' ? 'cancelled' : 'unknown',
+            { result: event.result, error: op.status === 'cancelled' ? null : 'cancel_race_resolved' });
+        }
         this.emit('execution_result', structuredClone(event));
         this.kick();
       } else {
         // A progress heartbeat cannot indefinitely postpone cancellation confirmation.
         if (!op.cancelRequested) this.armOperation(op, this.config.executionTimeoutMs, 'execution_timeout');
-        if (sameTask) this.notice(op.status, { phase: event.phase, result: event.result });
+        // Heartbeats prove liveness without repeatedly replacing useful history
+        // or sending identical context to the dialogue model.
+        if (sameTask && changed) this.notice(op.status, { phase: event.phase, result: event.result, error: event.error });
       }
     } catch (error) { this.emit('rejected_event', { error: codeOf(error, 'execution') }); }
   }

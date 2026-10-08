@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { EventEmitter, once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { ChatActionModel, discoveredChatModel } from '../src/coordinator/chat-action-model.mjs';
+import { HttpActionModel } from '../src/coordinator/adapters.mjs';
 import { CoordinatorRuntime } from '../src/coordinator/runtime.mjs';
 import { MockWorld, mockObservation } from '../src/coordinator/mock.mjs';
 
@@ -84,6 +85,93 @@ test('clarification stays a question and never emits movement', async (t) => {
   assert.equal(response.kind, 'ask'); assert.equal('action' in response, false);
 });
 
+test('a question at the advertised decoding limit satisfies the coordinator contract', async (t) => {
+  let character, extra = 0;
+  const url = await backend(t, (body, res) => {
+    const schema = body.response_format.json_schema.schema;
+    const question = schema.anyOf.find(branch => branch.properties.kind.const === 'ask').properties.question;
+    res.end(content({ kind: 'ask', question: character.repeat(question.maxLength + extra) }));
+  });
+  for (character of ['a', '😀']) {
+    const result = await new ChatActionModel({ url, model: 'fixture' }).decide(input);
+    assert.equal(result.kind, 'ask'); assert.equal('action' in result, false);
+    assert.equal([...result.question].length, 300);
+  }
+  extra = 1;
+  for (character of ['a', '😀']) {
+    await assert.rejects(new ChatActionModel({ url, model: 'fixture' }).decide(input), /invalid_schema/);
+  }
+});
+
+test('HTTP disconnect before cancellation does not release unconfirmed remote model work', async (t) => {
+  for (const Model of [ChatActionModel, HttpActionModel]) {
+  let requests = 0, active = 0, maximum = 0, completeFirst;
+  const url = await backend(t, async (_body, res) => {
+    requests++; active++; maximum = Math.max(maximum, active);
+    if (requests === 1) {
+      const work = new Promise(resolve => { completeFirst = resolve; });
+      res.destroy(); await work; active--; return;
+    }
+    res.end(content({ kind: 'ask', question: '어느 발판인가요?' })); active--;
+  });
+  const runtime = new CoordinatorRuntime({ env: { COORDINATOR_MODE: 'mock' }, actionModel: new Model({ url, model: 'fixture' }) });
+  t.after(() => { completeFirst?.(); runtime.close(); });
+  runtime.submit({ command_id: 'first', text: '첫 이동' });
+  await until(() => runtime.coordinator.task?.state === 'failed');
+  assert.equal(active, 1);
+  runtime.submit({ command_id: 'second', text: '다음 이동' }); await pause(30);
+  assert.equal(requests, 1); assert.equal(maximum, 1);
+  assert.equal(runtime.coordinator.task.state, 'blocked'); assert.equal(runtime.coordinator.modelUnsettled, true);
+  assert.throws(() => runtime.restart(), /previous_model_work_unresolved/);
+  }
+});
+
+test('an adapter-owned timeout and an interrupted body retain the remote-work lock', async (t) => {
+  for (const mode of ['timeout', 'body', 'size']) {
+    let requests = 0;
+    const url = await backend(t, (_body, res) => {
+      requests++;
+      if (mode === 'body') { res.writeHead(200); res.write('{"choices":['); setTimeout(() => res.destroy(), 10); }
+      if (mode === 'size') res.end('x'.repeat(70000));
+    });
+    const runtime = new CoordinatorRuntime({ env: { COORDINATOR_MODE: 'mock', COORD_MODEL_TIMEOUT_MS: '1000' },
+      actionModel: new ChatActionModel({ url, model: 'fixture', timeoutMs: 200 }) });
+    t.after(() => runtime.close());
+    runtime.submit({ command_id: 'first', text: '첫 요청' }); await until(() => runtime.coordinator.task.state === 'failed');
+    assert.equal(runtime.coordinator.task.error, mode === 'size' ? 'model_response_too_large' : 'model_transport_unconfirmed');
+    assert.equal(runtime.coordinator.modelUnsettled, true, mode);
+    runtime.submit({ command_id: 'second', text: '다음 요청' }); await pause(20);
+    assert.equal(requests, 1, mode); assert.equal(runtime.coordinator.task.state, 'blocked', mode);
+  }
+});
+
+test('complete HTTP/JSON errors release model work while failed connection establishment can be retried', async (t) => {
+  let mode = 'http';
+  const server = createServer(async (req, res) => {
+    for await (const _ of req) { /* Drain request before sending a completed response. */ }
+    if (mode === 'http') { res.statusCode = 500; res.end('unavailable'); }
+    else if (mode === 'json') res.end('invalid json');
+    else res.end(content({ kind: 'ask', question: '어느 발판인가요?' }));
+  });
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const port = server.address().port;
+  await new Promise(resolve => server.close(resolve));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const runtime = new CoordinatorRuntime({ env: { COORDINATOR_MODE: 'mock' },
+    actionModel: new ChatActionModel({ url: `http://127.0.0.1:${port}/v1/chat/completions`, model: 'fixture' }) });
+  t.after(() => runtime.close());
+  runtime.submit({ command_id: 'offline', text: '서버 시작 전 요청' }); await until(() => runtime.coordinator.task.state === 'failed');
+  assert.equal(runtime.coordinator.task.error, 'model_connection_failed'); assert.equal(runtime.coordinator.modelUnsettled, false);
+  server.listen(port, '127.0.0.1'); await once(server, 'listening');
+  for (mode of ['http', 'json', 'ok']) {
+    runtime.submit({ command_id: mode, text: `다음 요청 ${mode}` });
+    await until(() => ['failed', 'asking'].includes(runtime.coordinator.task.state));
+    assert.equal(runtime.coordinator.modelUnsettled, false, mode);
+    assert.equal(runtime.coordinator.task.state, mode === 'ok' ? 'asking' : 'failed', mode);
+  }
+  assert.equal(runtime.world.executions.length, 0);
+});
+
 test('new command waits for cancelled HTTP inference to settle; stale decision never executes', async (t) => {
   const responses = []; let inFlight = 0, maximum = 0;
   const url = await backend(t, (body, res) => {
@@ -110,6 +198,51 @@ test('failed transport after cancellation retains the unresolved-model lock', as
   runtime.cancel(); reject(new Error('network disconnected')); await pause(20);
   assert.equal(runtime.coordinator.modelUnsettled, true);
   assert.throws(() => runtime.restart(), /previous_model_work_unresolved/);
+});
+
+test('late connection refusal after cancel is distinguishable from uncertain remote transport failure', async (t) => {
+  let reject;
+  const model = new ChatActionModel({ url: 'http://127.0.0.1:1234/v1/chat/completions', model: 'fixture',
+    fetchImpl: () => new Promise((_resolve, fail) => { reject = fail; }) });
+  const runtime = new CoordinatorRuntime({ env: { COORDINATOR_MODE: 'mock' }, actionModel: model }); t.after(() => runtime.close());
+  runtime.submit({ command_id: 'one', text: '이동' }); await until(() => reject);
+  runtime.cancel(); reject(new TypeError('fetch failed', { cause: Object.assign(new Error('connect failed'), { code: 'ECONNREFUSED' }) }));
+  await runtime.coordinator.pumpPromise;
+  assert.equal(runtime.coordinator.modelUnsettled, false);
+  assert.doesNotThrow(() => runtime.restart());
+});
+
+test('multi-address connection failures permit retry only when every attempt failed before sending', async () => {
+  const connect = code => Object.assign(new Error('address attempt failed'), { code, syscall: 'connect' });
+  const read = Object.assign(new Error('body interrupted'), { code: 'ETIMEDOUT', syscall: 'read' });
+  for (const [errors, unconfirmed] of [
+    [[connect('ETIMEDOUT'), connect('ECONNREFUSED')], false],
+    [[connect('ECONNREFUSED'), read], true],
+    [[], true],
+  ]) {
+    const cause = Object.assign(new AggregateError(errors, 'connect attempts failed'), { code: errors[0]?.code });
+    const model = new ChatActionModel({ url: 'http://localhost:1234/v1/chat/completions', model: 'fixture',
+      fetchImpl: async () => { throw new TypeError('fetch failed', { cause }); } });
+    await assert.rejects(model.decide(input), error => {
+      assert.equal(error.remoteWorkUnconfirmed, unconfirmed);
+      assert.equal(error.code, unconfirmed ? 'model_transport_unconfirmed' : 'model_connection_failed');
+      return true;
+    });
+  }
+});
+
+test('a fully drained contract HTTP error releases remote work even when cancellation races with parsing', async (t) => {
+  let runtime;
+  const model = new HttpActionModel({ url: 'http://localhost:1234/decision', fetchImpl: async () => ({
+    ok: false, body: { getReader: () => ({
+      read: async () => { runtime.cancel(); return { done: true }; }, releaseLock() {},
+    }) },
+  }) });
+  runtime = new CoordinatorRuntime({ env: { COORDINATOR_MODE: 'mock' }, actionModel: model }); t.after(() => runtime.close());
+  runtime.submit({ command_id: 'one', text: '이동' }); await runtime.coordinator.pumpPromise;
+  assert.equal(runtime.coordinator.task.state, 'cancelled');
+  assert.equal(runtime.coordinator.modelUnsettled, false);
+  assert.doesNotThrow(() => runtime.restart());
 });
 
 class Socket extends EventEmitter {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { ContractError, fail, validate, sameIdentity } from './contracts.mjs';
+import { readModelResponse } from './model-http.mjs';
 
 /** Explicit contract HTTP endpoint. No assumption that a teammate uses OpenAI's wire format. */
 export class HttpActionModel {
@@ -11,22 +12,19 @@ export class HttpActionModel {
     this.url = parsed.href; this.maxBytes = maxBytes; this.fetch = fetchImpl;
   }
   async decide(input, { signal }) {
-    const response = await this.fetch(this.url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input), signal, redirect: 'error' });
-    if (!response.ok) { await response.body?.cancel(); fail('model_http_error'); }
-    const reader = response.body.getReader();
-    let size = 0; const chunks = [];
+    const response = await readModelResponse(this.fetch, this.url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input), signal, redirect: 'error' }, this.maxBytes);
     try {
-      while (true) {
-        const { value, done } = await reader.read(); if (done) break;
-        size += value.length;
-        if (size > this.maxBytes) { await reader.cancel(); fail('model_response_too_large'); }
-        chunks.push(value);
-      }
+      if (!response.ok) fail('model_http_error');
       let parsed;
-      try { parsed = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { fail('model_invalid_json'); }
+      try { parsed = JSON.parse(response.text); } catch { fail('model_invalid_json'); }
       return validate('decision_response', parsed, this.maxBytes);
-    } finally { reader.releaseLock(); }
+    } catch (error) {
+      // The complete response already arrived. A simultaneous local cancel
+      // must not turn a parsing/contract error into uncertain remote work.
+      error.remoteWorkUnconfirmed = false;
+      throw error;
+    }
   }
 }
 

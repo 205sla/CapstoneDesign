@@ -5,7 +5,15 @@ const greeting = /^(안녕(?:하세요)?|반가워(?:요)?|고마워(?:요)?|감
 // Only a standalone, affirmative cancellation bypasses action-model selection.
 // Negations and compound movement requests still go through the normal model.
 const cancelText = /^(?:(?:작업|행동|이동)(?:을)?\s*)?(?:취소(?:해\s*(?:줘|주세요)?)?|멈춰(?:\s*(?:줘|주세요))?|정지(?:해\s*(?:줘|주세요)?)?|cancel|stop)[.!?\s]*$/i;
-const brief = (value) => { let text = String(value); while (Buffer.byteLength(text) > 400) text = text.slice(0, -1); return text.toWellFormed(); };
+const brief = (value) => {
+  let text = '', bytes = 0;
+  for (const character of String(value).toWellFormed()) {
+    const size = Buffer.byteLength(character);
+    if (bytes + size > 400) break;
+    text += character; bytes += size;
+  }
+  return text;
+};
 const labels = { received: '요청을 접수했습니다.', observing: '게임 상태를 확인 중입니다.', deciding: '행동을 판단 중입니다.',
   checking: '실행 조건을 다시 확인 중입니다.', dispatching: '실행 요청을 보냈으며 접수 확인 전입니다.',
   accepted: '엔진이 실행 요청을 접수했습니다.', running: '엔진이 행동 진행을 보고했습니다.',

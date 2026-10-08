@@ -10,10 +10,12 @@ import unreal
 
 directory = Path(os.environ["CAPSTONE_COORDINATOR_TEST_DIR"])
 last_id = None
+saved_player_pose = None
+saved_target_position = None
 
 
 def tick(_delta):
-    global last_id
+    global last_id, saved_player_pose, saved_target_position
     try:
         command = json.loads((directory / "player-command.json").read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError):
@@ -37,6 +39,35 @@ def tick(_delta):
             controller.set_ignore_move_input(True)
             result["look_input_ignored"] = controller.is_look_input_ignored()
             result["move_input_ignored"] = controller.is_move_input_ignored()
+        elif command["step"] == "change_view":
+            controller = unreal.GameplayStatics.get_player_controller(world, 0)
+            location, rotation = player.get_actor_location(), controller.get_control_rotation()
+            if saved_player_pose is None:
+                saved_player_pose = (location, rotation)
+            controller.set_control_rotation(unreal.Rotator(rotation.pitch, rotation.yaw + 90, rotation.roll))
+            player.set_actor_location(location + unreal.Vector(0, 40, 0), False, True)
+            result["player_position"] = str(player.get_actor_location())
+            result["player_rotation"] = str(controller.get_control_rotation())
+        elif command["step"] == "restore_view":
+            if saved_player_pose is None:
+                raise ValueError("No saved player pose")
+            player.set_actor_location(saved_player_pose[0], False, True)
+            unreal.GameplayStatics.get_player_controller(world, 0).set_control_rotation(saved_player_pose[1])
+            saved_player_pose = None
+        elif command["step"] in ("disable_ai_target", "enable_ai_target", "shift_ai_target", "restore_ai_target"):
+            target = next(a for a in actors if a.get_actor_label() == "BP_AIPlate")
+            if command["step"] in ("disable_ai_target", "enable_ai_target"):
+                target.get_component_by_class(unreal.CommandTargetComponent).set_editor_property(
+                    "enabled", command["step"] == "enable_ai_target")
+            elif command["step"] == "shift_ai_target":
+                if saved_target_position is None:
+                    saved_target_position = target.get_actor_location()
+                target.set_actor_location(saved_target_position + unreal.Vector(40, 0, 0), False, True)
+            elif saved_target_position is not None:
+                target.set_actor_location(saved_target_position, False, True)
+                saved_target_position = None
+            else:
+                raise ValueError("No saved target position")
         elif command["step"] == "submit":
             commands.submit_command(command["text"])
         elif command["step"] == "stop":
