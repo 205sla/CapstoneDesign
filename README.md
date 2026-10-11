@@ -2,6 +2,10 @@
 
 사람과 AI 동료가 음성으로 협력하는 퍼즐 게임의 Unreal 구현 저장소. 초기 재질 변화 주제의 기본 프로젝트에서 이어서 개발한다.
 
+**2026-10-09 JSON 관찰 v2:** 카메라·Controller 잡음을 제외하고 변화 임계값, 행동 전 전체 관찰 상태, 조건별 재현율과 실험 ID, 무행동 대조 기록을 추가했다. 기존 BP BeginIntervention 핀은 유지한다. 새 JSON의 재현율은 인과 확률이 아니며 모든 관계는 candidate다. [v2 사용법·검증 범위](Docs/CausalJsonDiscovery.md)를 참고한다.
+
+**2026-10-08 개입 기반 JSON 추출 MVP:** 기존 초기 장면 JSON은 유지하고, 퍼즐 상호작용 전후의 Actor·Component·Blueprint 상태 차이를 `Saved/AI/InterventionLog.json`과 `Saved/AI/CausalGraph.json`으로 분리 저장하는 C++ Subsystem을 추가했다. Blueprint는 소스 Actor와 행동 시작만 전달하며 대상 Actor나 관계는 지정하지 않는다. 연결 노드, JSON 계약, 검증 범위는 [개입 기반 퍼즐 관계 JSON 추출](Docs/CausalJsonDiscovery.md)을 따른다.
+
 **최신 — 2026-10-08 음성 요청 수정·I 키 패널·진단 로그:** 긴 대화 뒤 요청이 거절되던 전사 보관 오류를 고쳤다. `LV_Kyungmin`에서 일반 실행 후 **Play → I**로 조정기 패널을 열고 숨길 수 있으며 음성/게임 행동은 유지한다. 진단 로그는 `Saved/GameplayDiagnostics`에 저장한다. **받은 뒤 C++ 재빌드와 PC별 `.env` 설정이 필요하다.** [팀원 PC 설정·실행 방법](LiveDemo/NATIVE.md), [패널 검증과 남은 문제](LiveDemo/docs/coordinator/PANEL_SHORTCUT_20261008.md), [전사 수정](LiveDemo/docs/coordinator/VOICE_TRANSCRIPT_RETENTION_FIX_20261008.md). 검증: Node 117개, 네이티브 4개, 실제 엔진/시험용 판단 회귀 10개, Editor/Game 빌드 통과. 별도 앞선 실제 Live·Qwen·Unreal 자동 시험 9개 및 20:58 사용자 로그에서 실행 완료를 확인했다.
 
 **최신 — 2026-10-08 Opus 5.5 최대 추론 검토 후 수정:** 통신 종료 판정·질문 길이·진행 알림·취소 확인/재요청·음성 재연결을 우리 코드에서 보완했다. Node 107개, 실제 Qwen+Unreal 24개, 브라우저 12개, 네이티브 자동화 3개, Editor/Game 빌드 통과. 팀원 원본 코드·맵은 추가 변경하지 않았다. 앞선 시점 정보·문자 경계 수정도 포함하며 [비판적 판정·변경·검증](LiveDemo/docs/coordinator/OPUS55_REVIEW_20261008.md)을 참고한다. Node/브라우저와 우리 Unreal 플러그인을 함께 갱신하고 재빌드한다. 아래는 앞선 단계의 결과다.
