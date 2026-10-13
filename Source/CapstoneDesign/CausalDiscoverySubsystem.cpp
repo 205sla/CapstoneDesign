@@ -158,6 +158,11 @@ void UCausalDiscoverySubsystem::Deinitialize()
 
 bool UCausalDiscoverySubsystem::StartObservation(AActor* SourceActor, FName ActionName, float Seconds, bool bControl)
 {
+    if (ControlledExperimentOwner.IsValid())
+    {
+        bUnexpectedExperimentAction = true;
+        return false;
+    }
     UWorld* World = GetWorld();
     if (!World || !IsValid(SourceActor) || SourceActor->GetWorld() != World
         || ActionName.IsNone() || !FMath::IsFinite(Seconds) || Seconds <= 0.0f)
@@ -373,6 +378,7 @@ UCausalDiscoverySubsystem::FActorSnapshot UCausalDiscoverySubsystem::CaptureActo
     Result.State.Add(TEXT("actor.location"), VectorText(Actor.GetActorLocation()));
     Result.State.Add(TEXT("actor.rotation"), RotatorText(Actor.GetActorRotation()));
     Result.State.Add(TEXT("actor.hidden"), BoolText(Actor.IsHidden()));
+    Result.BooleanProperties.Add(TEXT("actor.hidden"));
 
     TInlineComponentArray<UPrimitiveComponent*> Components;
     Actor.GetComponents(Components);
@@ -390,6 +396,7 @@ UCausalDiscoverySubsystem::FActorSnapshot UCausalDiscoverySubsystem::CaptureActo
         Result.State.Add(Prefix + TEXT(".location"), VectorText(Component->GetComponentLocation()));
         Result.State.Add(Prefix + TEXT(".rotation"), RotatorText(Component->GetComponentRotation()));
         Result.State.Add(Prefix + TEXT(".visible"), BoolText(Component->IsVisible()));
+        Result.BooleanProperties.Add(Prefix + TEXT(".visible"));
         Result.State.Add(Prefix + TEXT(".collision"),
             StaticEnum<ECollisionEnabled::Type>()->GetNameStringByValue(static_cast<int64>(Component->GetCollisionEnabled())));
     }
@@ -400,6 +407,7 @@ UCausalDiscoverySubsystem::FActorSnapshot UCausalDiscoverySubsystem::CaptureActo
         if (Property && ShouldObserveProperty(*Property))
         {
             Result.State.Add(TEXT("property.") + Property->GetName(), PropertyText(*Property, &Actor));
+            if (Property->IsA<FBoolProperty>()) Result.BooleanProperties.Add(TEXT("property.") + Property->GetName());
             if (const FNumericProperty* Numeric = CastField<FNumericProperty>(Property))
                 if (Numeric->IsFloatingPoint()) Result.FloatingProperties.Add(TEXT("property.") + Property->GetName());
         }

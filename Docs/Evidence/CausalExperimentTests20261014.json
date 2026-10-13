@@ -1,0 +1,50 @@
+{
+  "date_local": "2026-10-14",
+  "timezone": "Asia/Seoul",
+  "verification_kind": "synthetic_cpp_test_world_not_user_blueprint_integration",
+  "engine_version": "5.8.2",
+  "engine_changelist": 56702186,
+  "platform": "Win64",
+  "configuration": "Development",
+  "builds": {
+    "CapstoneDesignEditor": "Succeeded",
+    "CapstoneDesign": "Succeeded"
+  },
+  "test_report": "Saved/CausalExperimentTests20261014_Retry/index.json",
+  "test_report_sha256": "2F00290D1CED14F6A41B3FE2670F9A99BE4C05FC584320B6F2BB166E23F175B8",
+  "tests": [
+    {
+      "name": "Capstone.CausalDiscovery.ControlledExperiments",
+      "state": "Success",
+      "errors": 0,
+      "warnings": 0,
+      "coverage": [
+        "single_input_A", "single_input_B", "AND", "OR",
+        "unsupported_XOR_model_mismatch", "always_effect_not_action_specific",
+        "bad_input_readback_excluded", "reset_baseline_mismatch_stops_session",
+        "unexpected_intervention_excluded", "concurrent_runner_rejected",
+        "missing_bool_rejected", "unimplemented_reset_rejected",
+        "partial_coverage_not_promoted", "cancellation_and_timer_cleanup",
+        "new_session_id_and_record_isolation", "JSON_serialization_and_evidence_ids"
+      ]
+    },
+    {
+      "name": "Capstone.CausalDiscovery.JsonEvidence",
+      "state": "Success",
+      "errors": 0,
+      "warnings": 1,
+      "warning_reason": "intentional_overlapping_observation_rejection"
+    }
+  ],
+  "preserved_user_json_sha256": {
+    "InitialGameState.json": "60900A645F207650AD98368B6DCAEEE9D5C08FD071BB1887E164C2EA54898CD1",
+    "InterventionLog.json": "28BEB1A698DFF10D59FAE6908B12C0927CD6366E3BF01964633E726A89735D55",
+    "CausalGraph.json": "3D7EF9F62909A658CBBA6DD2B85F9CFE049A55C8C793C01088D681DDB985C54A"
+  },
+  "not_verified": [
+    "actual_user_blueprint_reset_and_action_adapters",
+    "actual_level_experiments",
+    "voice_to_NPC_to_experiment_end_to_end",
+    "statistical_causal_validity_or_generalization"
+  ]
+}

@@ -49,6 +49,10 @@ public:
     UFUNCTION(BlueprintPure, Category = "Puzzle|Causal Discovery")
     bool HasActiveIntervention() const { return bInterventionActive; }
 
+    /** Controlled experiments own observation; their BP adapters must skip BeginIntervention. */
+    UFUNCTION(BlueprintPure, Category = "Puzzle|Causal Discovery")
+    bool IsControlledExperimentRunning() const { return ControlledExperimentOwner.IsValid(); }
+
     UFUNCTION(BlueprintPure, Category = "Puzzle|Causal Discovery")
     FString GetInterventionLogJson() const { return InterventionLogJson; }
 
@@ -57,6 +61,10 @@ public:
 
 private:
     friend class FCausalDiscoveryJsonTest;
+    friend class ACausalExperimentRunner;
+
+    TWeakObjectPtr<AActor> ControlledExperimentOwner;
+    bool bUnexpectedExperimentAction = false;
 
     struct FActorSnapshot
     {
@@ -65,6 +73,7 @@ private:
         FString ClassPath;
         TMap<FString, FString> State;
         TSet<FString> FloatingProperties;
+        TSet<FString> BooleanProperties;
     };
 
     struct FObservedChange

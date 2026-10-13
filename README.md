@@ -2,6 +2,8 @@
 
 사람과 AI 동료가 음성으로 협력하는 퍼즐 게임의 Unreal 구현 저장소. 초기 재질 변화 주제의 기본 프로젝트에서 이어서 개발한다.
 
+**2026-10-14 통제 실험 실행기:** 1~2개 입력의 무행동/개별/조합 조건을 초기화 후 반복하고, 단일 원인·AND·OR 등 제한된 Boolean 규칙 후보와 근거를 실행별 JSON으로 기록하는 `CausalExperimentRunner`를 추가했다. 대상 관계를 입력받지 않는다. 실제 BP의 초기화·행동 어댑터와 구역 구성은 사용자 연결이 필요하다. [BP 연결·JSON 계약·검증 범위](Docs/CausalJsonDiscovery.md)를 참고한다.
+
 **2026-10-09 JSON 관찰 v2:** 카메라·Controller 잡음을 제외하고 변화 임계값, 행동 전 전체 관찰 상태, 조건별 재현율과 실험 ID, 무행동 대조 기록을 추가했다. 기존 BP BeginIntervention 핀은 유지한다. 새 JSON의 재현율은 인과 확률이 아니며 모든 관계는 candidate다. [v2 사용법·검증 범위](Docs/CausalJsonDiscovery.md)를 참고한다.
 
 **2026-10-08 개입 기반 JSON 추출 MVP:** 기존 초기 장면 JSON은 유지하고, 퍼즐 상호작용 전후의 Actor·Component·Blueprint 상태 차이를 `Saved/AI/InterventionLog.json`과 `Saved/AI/CausalGraph.json`으로 분리 저장하는 C++ Subsystem을 추가했다. Blueprint는 소스 Actor와 행동 시작만 전달하며 대상 Actor나 관계는 지정하지 않는다. 연결 노드, JSON 계약, 검증 범위는 [개입 기반 퍼즐 관계 JSON 추출](Docs/CausalJsonDiscovery.md)을 따른다.
