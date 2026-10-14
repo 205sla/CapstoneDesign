@@ -34,6 +34,7 @@ bool FCausalExperimentTest::RunTest(const FString& Parameters)
         if (!TestNotNull(TEXT("Test world"), World)) return;
         GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
         APuzzleContextVolume* Volume = World->SpawnActor<APuzzleContextVolume>();
+        Volume->AutoIncludeClasses.Add(AStaticMeshActor::StaticClass());
         AStaticMeshActor* A = World->SpawnActor<AStaticMeshActor>();
         AStaticMeshActor* B = World->SpawnActor<AStaticMeshActor>();
         AStaticMeshActor* Target = World->SpawnActor<AStaticMeshActor>();
@@ -141,6 +142,7 @@ bool FCausalExperimentTest::RunTest(const FString& Parameters)
     if (!TestNotNull(TEXT("Validation world"), World)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
     auto* Volume = World->SpawnActor<APuzzleContextVolume>();
+    Volume->AutoIncludeClasses.Add(AStaticMeshActor::StaticClass());
     auto* A = World->SpawnActor<AStaticMeshActor>();
     auto* Target = World->SpawnActor<AStaticMeshActor>();
     auto* Runner = World->SpawnActor<ACausalExperimentRunner>();

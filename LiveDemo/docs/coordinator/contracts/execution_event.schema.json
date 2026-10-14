@@ -88,6 +88,9 @@
             },
             "held_until_passage": {
               "type": "boolean"
+            },
+            "interaction_applied": {
+              "type": "boolean"
             }
           },
           "required": [

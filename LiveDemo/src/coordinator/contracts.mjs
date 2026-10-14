@@ -20,6 +20,9 @@ const identity = { schema_version: { const: 1 }, session_id: id, map_instance_id
 const taskIdentity = { ...identity, request_id: id, task_id: id, task_epoch: integer(1) };
 const args = {
   move_to: object({}),
+  // Puzzle Lab: one physical interaction, or verified entry (not passage-long hold).
+  interact: object({}),
+  occupy_plate: object({}),
   hold_plate: object({ until: { const: 'player_passed' }, exit_id: id }),
   wait: object({ duration_ms: integer(1, 60000) }),
 };
@@ -33,7 +36,8 @@ const utteranceSchema = object({ utterance_id: id, speaker: enumeration('user', 
   status: enumeration('fragment', 'confirmed'), start_ms: nullable({ type: 'number', minimum: 0 }), end_ms: nullable({ type: 'number', minimum: 0 }) });
 const resultSchema = object({ confirmed: { const: true }, detail: str(400),
   arrived: { type: 'boolean' }, plate_held: { type: 'boolean' }, player_passed: { type: 'boolean' },
-  held_until_passage: { type: 'boolean' } }, ['arrived', 'plate_held', 'player_passed', 'held_until_passage']);
+  held_until_passage: { type: 'boolean' }, interaction_applied: { type: 'boolean' } },
+  ['arrived', 'plate_held', 'player_passed', 'held_until_passage', 'interaction_applied']);
 const operationSummary = object({ operation_id: id, task_id: id, task_epoch: integer(1),
   status: str(40), action: actionSchema, result: nullable(resultSchema) });
 

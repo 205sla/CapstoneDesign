@@ -1,0 +1,112 @@
+﻿{
+	"devices": [
+		{
+			"deviceName": "KEVIN-DESK",
+			"instance": "9076FDD543A1467C49F94B93594CF52D",
+			"instanceName": "KEVIN-DESK-7728",
+			"platform": "WindowsEditor",
+			"oSVersion": "Windows 11 (24H2) [10.0.26200.5603] ",
+			"model": "Default",
+			"gPU": "NVIDIA GeForce RTX 3060 Ti",
+			"cPUModel": "AMD Ryzen 5 5600X 6-Core Processor             ",
+			"rAMInGB": 32,
+			"renderMode": "SM6",
+			"rHI": "",
+			"appInstanceLog": ""
+		}
+	],
+	"reportCreatedOn": "2026.10.14-13.41.39",
+	"succeeded": 1,
+	"succeededWithWarnings": 2,
+	"failed": 0,
+	"notRun": 0,
+	"inProcess": 0,
+	"totalDuration": 0.27197030186653137,
+	"comparisonExported": false,
+	"comparisonExportDirectory": "",
+	"tests": [
+		{
+			"testDisplayName": "ControlledExperiments",
+			"fullTestPath": "Capstone.CausalDiscovery.ControlledExperiments",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"9076FDD543A1467C49F94B93594CF52D"
+			],
+			"duration": 0.13612189888954163,
+			"dateTime": "2026.10.14-13.41.39",
+			"entries": [],
+			"warnings": 0,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "JsonEvidence",
+			"fullTestPath": "Capstone.CausalDiscovery.JsonEvidence",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"9076FDD543A1467C49F94B93594CF52D"
+			],
+			"duration": 0.011284798383712769,
+			"dateTime": "2026.10.14-13.41.39",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogTemp: Overlapping observation rejected; active trial excluded from aggregation.",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.10.14-13.41.39"
+				}
+			],
+			"warnings": 1,
+			"errors": 0,
+			"artifacts": []
+		},
+		{
+			"testDisplayName": "TemporalDevices",
+			"fullTestPath": "Capstone.CausalDiscovery.TemporalDevices",
+			"tags": [],
+			"state": "Success",
+			"deviceInstance": [
+				"9076FDD543A1467C49F94B93594CF52D"
+			],
+			"duration": 0.12456360459327698,
+			"dateTime": "2026.10.14-13.41.39",
+			"entries": [
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogTemp: Puzzle observation: duplicate_entity_id:6:zone_a:lever",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.10.14-13.41.39"
+				},
+				{
+					"event":
+					{
+						"type": "Warning",
+						"message": "LogTemp: Puzzle observation: ambiguous_scope:StaticMeshActor_4",
+						"context": "log",
+						"artifact": "00000000000000000000000000000000"
+					},
+					"filename": "",
+					"lineNumber": -1,
+					"timestamp": "2026.10.14-13.41.39"
+				}
+			],
+			"warnings": 2,
+			"errors": 0,
+			"artifacts": []
+		}
+	]
+}

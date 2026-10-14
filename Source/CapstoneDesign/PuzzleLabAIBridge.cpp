@@ -1,0 +1,498 @@
+#include "PuzzleLabAIBridge.h"
+
+#include "AIController.h"
+#include "CommandTargetComponent.h"
+#include "NPCCommandComponent.h"
+#include "GPTLiveVoiceComponent.h"
+#include "PuzzleDeviceComponent.h"
+#include "PuzzleConditionComponent.h"
+#include "PuzzleObservationSubsystem.h"
+#include "PuzzleObservationPolicy.h"
+#include "Dom/JsonObject.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Misc/DateTime.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+
+namespace PuzzleLabAI
+{
+    constexpr float ApproachDistance = 120.f;
+    constexpr float InteractionDistance = 220.f;
+    FString Field(const TSharedPtr<FJsonObject>& O, const TCHAR* Key)
+    { FString S; if (O) O->TryGetStringField(Key, S); return S; }
+    TSharedPtr<FJsonObject> Parse(const FString& S)
+    { TSharedPtr<FJsonObject> O; FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(S), O); return O; }
+    FString Json(const TSharedPtr<FJsonObject>& O)
+    {
+        FString S;
+        if (O) FJsonSerializer::Serialize(O.ToSharedRef(), TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&S));
+        return S;
+    }
+    FString ShortText(const FString& S, int32 Limit)
+    {
+        int32 Count = FMath::Min(S.Len(), Limit);
+        if (Count > 0 && S[Count - 1] >= 0xd800 && S[Count - 1] <= 0xdbff) --Count;
+        return S.Left(Count);
+    }
+    bool ValidId(const FString& S)
+    {
+        if (S.IsEmpty() || S.Len() > 100) return false;
+        for (TCHAR C : S) if (C > 127 || !(FChar::IsAlnum(C) || C == '_' || C == '-' || C == '.' || C == ':')) return false;
+        return true;
+    }
+    TArray<TSharedPtr<FJsonValue>> Point(const FVector& V)
+    { return { MakeShared<FJsonValueNumber>(V.X), MakeShared<FJsonValueNumber>(V.Y), MakeShared<FJsonValueNumber>(V.Z) }; }
+    TSharedPtr<FJsonObject> Action(const TSharedPtr<FJsonObject>& C)
+    {
+        auto O = MakeShared<FJsonObject>();
+        for (const TCHAR* Key : { TEXT("action"), TEXT("target_id"), TEXT("arguments") }) O->SetField(Key, C->Values[Key]);
+        return O;
+    }
+    UPuzzleDeviceComponent* Device(AActor* Actor)
+    {
+        TArray<UPuzzleDeviceComponent*> Devices;
+        if (IsValid(Actor)) Actor->GetComponents(Devices);
+        return Devices.Num() == 1 ? Devices[0] : nullptr;
+    }
+}
+using namespace PuzzleLabAI;
+
+UPuzzleLabAIComponent::UPuzzleLabAIComponent()
+{
+    bEnabled = true;
+    PrimaryComponentTick.bCanEverTick = true;
+    PrimaryComponentTick.TickGroup = TG_PostPhysics;
+}
+
+APuzzleLabAIBridge::APuzzleLabAIBridge()
+{
+    PuzzleAI = CreateDefaultSubobject<UPuzzleLabAIComponent>(TEXT("PuzzleLabAI"));
+    // Placed bridge shows the existing panel on Play. Unlike the old map it needs no I-key subsystem.
+    Voice->bAllowPanelToggle = false;
+}
+
+APawn* UPuzzleLabAIComponent::Companion() const
+{
+    const auto* Bridge = Cast<APuzzleLabAIBridge>(GetOwner());
+    return Bridge && IsValid(Bridge->Companion) && Bridge->Companion->GetWorld() == GetWorld()
+        ? Bridge->Companion.Get() : nullptr;
+}
+AAIController* UPuzzleLabAIComponent::Controller() const
+{ return Companion() ? Cast<AAIController>(Companion()->GetController()) : nullptr; }
+UNPCCommandComponent* UPuzzleLabAIComponent::Commands() const
+{ return Companion() ? Companion()->FindComponentByClass<UNPCCommandComponent>() : nullptr; }
+
+void UPuzzleLabAIComponent::BeginPlay()
+{
+    Super::BeginPlay();
+    BindCommands();
+}
+void UPuzzleLabAIComponent::EndPlay(const EEndPlayReason::Type Reason)
+{
+    Super::EndPlay(Reason); // Base cancels active operations while their ledger still exists.
+    if (BoundCommands.IsValid() && BoundCommands->CommandInterceptor.IsBoundToObject(this))
+        BoundCommands->CommandInterceptor.Unbind();
+}
+void UPuzzleLabAIComponent::BindCommands()
+{
+    auto* NPC = Commands();
+    if (BoundCommands.Get() == NPC && NPC && NPC->CommandInterceptor.IsBoundToObject(this)) return;
+    if (BoundCommands.IsValid() && BoundCommands->CommandInterceptor.IsBoundToObject(this))
+        BoundCommands->CommandInterceptor.Unbind();
+    BoundCommands.Reset();
+    if (!NPC || NPC->CommandInterceptor.IsBound()) return;
+    BoundCommands = NPC;
+    if (NPC->Model) NPC->Model->CancelRequest();
+    NPC->CommandInterceptor.BindUObject(this, &ThisClass::RouteCommand);
+    NPC->LastStatus = TEXT("Puzzle Lab AI 연결 대기 · Tab 텍스트 명령 / 음성 패널");
+}
+TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Hello() const
+{
+    auto O = Super::Hello();
+    if (!O) return nullptr;
+    if (const auto* NPC = Commands())
+        if (const auto* Model = NPC->GetOwner()->FindComponentByClass<ULLMActionComponent>())
+        {
+            auto Settings = MakeShared<FJsonObject>();
+            Settings->SetStringField(TEXT("protocol"), TEXT("chat_completions"));
+            Settings->SetStringField(TEXT("url"), Model->ServerUrl);
+            Settings->SetStringField(TEXT("model"), Model->ModelId);
+            O->SetObjectField(TEXT("action_model"), Settings);
+        }
+    // Deliberately no InitialGameState authored relationship graph.
+    return O;
+}
+
+bool UPuzzleLabAIComponent::RouteCommand(const FString& Text, AActor* Target)
+{
+    auto* NPC = BoundCommands.Get();
+    const auto* Bridge = Cast<AGPTLivePrintBridge>(GetOwner());
+    if (!NPC) return true;
+    if (!InputContext || !Bridge || !Bridge->IsGameConnected())
+    { NPC->LastStatus = TEXT("조정기 연결 후 다시 입력하세요."); return true; }
+    // Old numeric-1 shortcuts have a map-specific target. Do not silently redirect them.
+    if (Target) { NPC->LastStatus = TEXT("Puzzle Lab에서는 Tab 또는 음성으로 장치 이름을 지정하세요."); return true; }
+    const FString Command = Text.TrimStartAndEnd();
+    if (Command.IsEmpty() || Command.Len() > 4000) return true;
+    auto Message = MakeShared<FJsonObject>();
+    for (const TCHAR* Key : { TEXT("schema_version"), TEXT("session_id"), TEXT("map_instance_id"), TEXT("observer_id") })
+        Message->SetField(Key, InputContext->Values[Key]);
+    PendingInput = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphens);
+    Message->SetStringField(TEXT("type"), TEXT("game.input.request"));
+    Message->SetStringField(TEXT("command_id"), PendingInput);
+    const bool bStop = Command == TEXT("멈춰") || Command == TEXT("정지") || Command.Equals(TEXT("stop"), ESearchCase::IgnoreCase);
+    Message->SetStringField(TEXT("kind"), bStop ? TEXT("cancel") : TEXT("submit"));
+    Message->SetStringField(TEXT("text"), Command);
+    NPC->LastStatus = TEXT("조정기에 요청 전달 중");
+    Send(Message);
+    return true;
+}
+
+void UPuzzleLabAIComponent::HandleMessage(const TSharedPtr<FJsonObject>& Message)
+{
+    if (Field(Message, TEXT("type")) != TEXT("game.coordinator.status")) { Super::HandleMessage(Message); return; }
+    const auto Own = Super::Hello(); double Version = 0;
+    if (!Own || !Message->TryGetNumberField(TEXT("schema_version"), Version) || Version != 1 ||
+        Field(Message, TEXT("map_instance_id")) != Field(Own, TEXT("map_instance_id")) ||
+        Field(Message, TEXT("observer_id")) != ObserverId || !ValidId(Field(Message, TEXT("session_id")))) return;
+    if (!InputContext || Field(InputContext, TEXT("session_id")) != Field(Message, TEXT("session_id"))) PendingInput.Reset();
+    InputContext = Message;
+    bool bClosed = false; Message->TryGetBoolField(TEXT("closed"), bClosed);
+    if (bClosed) { InputContext.Reset(); PendingInput.Reset(); }
+    BindCommands();
+    if (auto* NPC = BoundCommands.Get(); NPC && (PendingInput.IsEmpty() || PendingInput == Field(Message, TEXT("command_id"))))
+    {
+        const FString Question = Field(Message, TEXT("question")), Error = Field(Message, TEXT("error"));
+        NPC->LastStatus = !Question.IsEmpty() ? ShortText(Question, 300) : TEXT("Puzzle Lab: ") + Field(Message, TEXT("state"));
+        if (!Error.IsEmpty()) NPC->LastStatus += TEXT(" · ") + ShortText(Error, 100);
+    }
+}
+
+AActor* UPuzzleLabAIComponent::Resolve(const FString& Id) const
+{
+    const auto* Observer = GetWorld()->GetSubsystem<UPuzzleObservationSubsystem>();
+    return Observer ? Observer->ResolveObservedActor(Id) : nullptr;
+}
+
+TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObject>& Context)
+{
+    auto Reject = [this](const TCHAR* Error) -> TSharedPtr<FJsonObject>
+    {
+        if (LastBridgeError != Error) UE_LOG(LogTemp, Warning, TEXT("PuzzleLabAI: %s"), Error);
+        LastBridgeError = Error; Fingerprints.Reset(); Tokens.Reset(); return nullptr;
+    };
+    BindCommands();
+    if (!Context || !Controller() || !BoundCommands.IsValid() || !BoundCommands->CommandInterceptor.IsBoundToObject(this))
+        return Reject(TEXT("companion_controller_or_command_component_missing"));
+    int32 Bridges = 0;
+    for (TActorIterator<AGPTLivePrintBridge> It(GetWorld()); It; ++It) ++Bridges;
+    if (Bridges != 1) return Reject(TEXT("place_exactly_one_live_bridge"));
+    auto* Observer = GetWorld()->GetSubsystem<UPuzzleObservationSubsystem>();
+    if (!Observer || !Observer->IsRecording()) return Reject(TEXT("automatic_volume_not_recording"));
+    Observer->SampleNow();
+    const auto Snapshot = Parse(Observer->GetCurrentStateJson());
+    bool bValid = false;
+    const TSharedPtr<FJsonObject>* Entities = nullptr;
+    if (!Snapshot || !Snapshot->TryGetBoolField(TEXT("sample_valid"), bValid) || !bValid ||
+        !Snapshot->TryGetObjectField(TEXT("entities"), Entities)) return Reject(TEXT("invalid_observation_sample"));
+    auto O = MakeShared<FJsonObject>();
+    for (const TCHAR* Key : { TEXT("schema_version"), TEXT("session_id"), TEXT("map_instance_id"), TEXT("observer_id") })
+    { if (!Context->HasField(Key)) return Reject(TEXT("invalid_context")); O->SetField(Key, Context->Values[Key]); }
+    O->SetNumberField(TEXT("observation_revision"), ++Revision);
+    O->SetStringField(TEXT("observed_at"), FDateTime::UtcNow().ToIso8601());
+    // ASCII ID independent of translated map labels / PIE prefix.
+    O->SetStringField(TEXT("map_id"), TEXT("puzzle_lab"));
+    auto Frame = MakeShared<FJsonObject>(), Axes = MakeShared<FJsonObject>();
+    Frame->SetStringField(TEXT("kind"), TEXT("world")); Frame->SetStringField(TEXT("unit"), TEXT("cm"));
+    Frame->SetArrayField(TEXT("origin"), Point(FVector::ZeroVector)); Frame->SetStringField(TEXT("handedness"), TEXT("left"));
+    Axes->SetStringField(TEXT("x"), TEXT("forward")); Axes->SetStringField(TEXT("y"), TEXT("right")); Axes->SetStringField(TEXT("z"), TEXT("up"));
+    Frame->SetObjectField(TEXT("axes"), Axes); O->SetObjectField(TEXT("coordinate_frame"), Frame);
+    TMap<FString, TSharedPtr<FJsonObject>> Objects;
+    TArray<TSharedPtr<FJsonValue>> Known, Candidates;
+    // UE 5.8 JSON keys use TSharedString, not FString. Copy explicitly before sorting.
+    TArray<FString> Keys;
+    Keys.Reserve((*Entities)->Values.Num());
+    for (const auto& Pair : (*Entities)->Values) Keys.Emplace(*Pair.Key);
+    Keys.Sort();
+    for (const FString& Id : Keys)
+    {
+        const auto Entity = (*Entities)->GetObjectField(Id);
+        AActor* Actor = Resolve(Id);
+        if (!IsValid(Actor) || Actor == GetOwner() || Actor->IsHidden() ||
+            Field(Entity, TEXT("collection_mode")) != TEXT("automatic")) continue;
+        // Full evidence remains in CurrentState/Observations. The action input excludes decorative world geometry.
+        auto* D = Device(Actor);
+        if (!D && !Actor->FindComponentByClass<UPuzzleConditionComponent>() && !Actor->IsA<APawn>() &&
+            !PuzzleObservationPolicy::IsProjectType(Actor->GetClass())) continue;
+        if (!ValidId(Id)) return Reject(TEXT("invalid_automatic_entity_id"));
+        auto Object = MakeShared<FJsonObject>(), State = MakeShared<FJsonObject>();
+        Object->SetStringField(TEXT("id"), Id);
+        Object->SetStringField(TEXT("kind"), Actor == Companion() ? TEXT("agent") : Actor->IsA<APawn>() ? TEXT("character") :
+            D ? (D->Mode == EPuzzleDeviceMode::Hold ? TEXT("pressure_plate") : TEXT("interactable")) : TEXT("observed_object"));
+        Object->SetStringField(TEXT("label"), ShortText(Actor->GetActorNameOrLabel(), 100));
+        Object->SetStringField(TEXT("visibility"), TEXT("visible"));
+        Object->SetArrayField(TEXT("position"), Point(Actor->GetActorLocation()));
+        State->SetStringField(TEXT("observation_scope"), TEXT("volume_disclosed_not_camera_visibility"));
+        State->SetStringField(TEXT("observation_session"), Field(Snapshot, TEXT("session_id")));
+        // Select at most 24 supported observed scalar properties, NOT Inputs / Mode / PulseSeconds / TargetDoor.
+        const auto Raw = Entity->GetObjectField(TEXT("state"));
+        TArray<FString> Properties;
+        Properties.Reserve(Raw->Values.Num());
+        for (const auto& Pair : Raw->Values) Properties.Emplace(*Pair.Key);
+        Properties.Sort();
+        int32 Retained = 0, Omitted = 0;
+        for (const FString& Key : Properties)
+        {
+            if (!Key.StartsWith(TEXT("property.")) && !Key.Contains(TEXT(".property."))) continue;
+            const FString Value = Field(Raw, *Key);
+            if (Retained >= 24 || Key.Len() > 160 || Value.Len() > 300 || Value.IsEmpty()) { ++Omitted; continue; }
+            State->SetStringField(Key, Value); ++Retained;
+        }
+        State->SetNumberField(TEXT("omitted_state_fields"), Omitted);
+        if (D) State->SetBoolField(TEXT("device_active"), D->bDeviceActive);
+        Object->SetObjectField(TEXT("state"), State);
+        if (auto* Player = GetWorld()->GetFirstPlayerController(); Player && Player->GetPawn())
+        {
+            FVector Eye; FRotator Rotation; Player->GetPlayerViewPoint(Eye, Rotation);
+            const FVector Offset = Actor->GetActorLocation() - Eye;
+            auto View = MakeShared<FJsonObject>();
+            View->SetNumberField(TEXT("player_distance_m"), FVector::Dist(Player->GetPawn()->GetActorLocation(), Actor->GetActorLocation()) / 100.);
+            View->SetNumberField(TEXT("player_right_m"), FVector::DotProduct(FRotationMatrix(Rotation).GetUnitAxis(EAxis::Y), Offset) / 100.);
+            View->SetNumberField(TEXT("player_forward_m"), FVector::DotProduct(Rotation.Vector(), Offset) / 100.);
+            Object->SetObjectField(TEXT("view_context"), View);
+        }
+        Objects.Add(Id, Object); Known.Add(MakeShared<FJsonValueObject>(Object));
+    }
+    if (Known.Num() > 60) return Reject(TEXT("too_many_action_observation_objects"));
+    bool bCompanionObserved = false;
+    for (const auto& Pair : Objects) if (Resolve(Pair.Key) == Companion()) bCompanionObserved = true;
+    if (!bCompanionObserved) return Reject(TEXT("companion_outside_automatic_volume"));
+    O->SetArrayField(TEXT("known_objects"), Known);
+    const bool bIdle = ActiveOperation.IsEmpty() && Controller()->GetMoveStatus() == EPathFollowingStatus::Idle && Companion()->GetVelocity().IsNearlyZero();
+    O->SetBoolField(TEXT("execution_idle"), bIdle);
+    TSet<FString> Current;
+    auto Add = [&](const FString& Name, const FString& Id)
+    {
+        auto C = MakeShared<FJsonObject>(), Args = MakeShared<FJsonObject>();
+        const FString CandidateId = Name + TEXT(":") + (Id.IsEmpty() ? TEXT("1s") : Id);
+        C->SetStringField(TEXT("candidate_id"), CandidateId); C->SetStringField(TEXT("action"), Name);
+        if (Id.IsEmpty()) { C->SetField(TEXT("target_id"), MakeShared<FJsonValueNull>()); Args->SetNumberField(TEXT("duration_ms"), 1000); }
+        else C->SetStringField(TEXT("target_id"), Id);
+        C->SetObjectField(TEXT("arguments"), Args);
+        TArray<TSharedPtr<FJsonValue>> Depends;
+        FString Fingerprint = Json(C) + Field(Snapshot, TEXT("session_id"));
+        if (!Id.IsEmpty())
+        {
+            Depends.Add(MakeShared<FJsonValueString>(Id));
+            auto ExecutionObject = MakeShared<FJsonObject>(); ExecutionObject->Values = Objects[Id]->Values;
+            ExecutionObject->RemoveField(TEXT("view_context")); Fingerprint += Json(ExecutionObject);
+        }
+        C->SetArrayField(TEXT("depends_on"), Depends);
+        if (Fingerprints.FindRef(CandidateId) != Fingerprint || !Tokens.Contains(CandidateId))
+        { Fingerprints.Add(CandidateId, Fingerprint); Tokens.Add(CandidateId, FGuid::NewGuid().ToString(EGuidFormats::Digits)); }
+        C->SetStringField(TEXT("guard_token"), Tokens[CandidateId]); Current.Add(CandidateId);
+        Candidates.Add(MakeShared<FJsonValueObject>(C));
+    };
+    if (bIdle)
+    {
+        Add(TEXT("wait"), TEXT(""));
+        for (const FString& Id : Keys) if (Objects.Contains(Id))
+        {
+            auto* Actor = Resolve(Id); auto* D = Device(Actor);
+            const auto* Pawn = Cast<APawn>(Actor);
+            if (Actor == Companion() || (!D && !(Pawn && Pawn->IsPlayerControlled()))) continue;
+            Add(TEXT("move_to"), Id);
+            if (D) Add(D->Mode == EPuzzleDeviceMode::Hold ? TEXT("occupy_plate") : TEXT("interact"), Id);
+        }
+    }
+    for (auto It = Tokens.CreateIterator(); It; ++It) if (!Current.Contains(It.Key()))
+    { Fingerprints.Remove(It.Key()); It.RemoveCurrent(); }
+    if (Candidates.Num() > 100) return Reject(TEXT("too_many_action_candidates"));
+    O->SetArrayField(TEXT("available_actions"), Candidates);
+    // The base Unreal transport also limits characters; keep room under Node's 64 KiB limit.
+    const FString Encoded = Json(O); FTCHARToUTF8 Bytes(*Encoded);
+    if (Encoded.Len() > 30000 || Bytes.Length() > 60000) return Reject(TEXT("action_observation_too_large"));
+    LastBridgeError.Reset();
+    return O;
+}
+
+FString UPuzzleLabAIComponent::BuildGameObservation_Implementation(const FString& ContextJson)
+{ LastContext = Parse(ContextJson); return Json(Observe(LastContext)); }
+
+bool UPuzzleLabAIComponent::CanExecuteGameAction_Implementation(const FString& CommandJson)
+{
+    const auto Command = Parse(CommandJson), O = Observe(LastContext);
+    if (!Command || !O || !O->GetBoolField(TEXT("execution_idle"))) return false;
+    const TSharedPtr<FJsonObject>* Requested = nullptr;
+    if (!Command->TryGetObjectField(TEXT("action"), Requested)) return false;
+    for (const auto& V : O->GetArrayField(TEXT("available_actions")))
+    {
+        const auto C = V->AsObject();
+        if (Field(C, TEXT("candidate_id")) == Field(Command, TEXT("candidate_id")) && Field(C, TEXT("guard_token")) == Field(Command, TEXT("guard_token")))
+            return FJsonValue::CompareEqual(FJsonValueObject(Action(C)), FJsonValueObject(*Requested));
+    }
+    return false;
+}
+
+void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& OperationId, const FString& CommandJson)
+{
+    const auto C = Parse(CommandJson), A = C ? C->GetObjectField(TEXT("action")) : nullptr;
+    ActiveOperation = OperationId;
+    if (!A) { Finish(TEXT("failed"), TEXT("Invalid action"), TEXT("invalid_action")); return; }
+    ActiveAction = Field(A, TEXT("action")); ActiveEntityId = Field(A, TEXT("target_id"));
+    ActivePawn = Companion(); ActiveController = Controller(); ActiveTarget = Resolve(ActiveEntityId);
+    MoveRequest = FAIRequestID::InvalidRequest; bAwaitingContact = false;
+    Deadline = FPlatformTime::Seconds() + 60; NextHeartbeat = FPlatformTime::Seconds() + 1;
+    if (ActiveAction == TEXT("wait"))
+    {
+        Deadline = FPlatformTime::Seconds() + A->GetObjectField(TEXT("arguments"))->GetNumberField(TEXT("duration_ms")) / 1000.;
+        ReportGameAction(OperationId, TEXT("running"), TEXT("waiting"), TEXT(""), TEXT("")); return;
+    }
+    if (!ActiveController.IsValid() || !ActiveTarget.IsValid() || !BoundCommands.IsValid())
+    { Finish(TEXT("failed"), TEXT("Executor or target unavailable"), TEXT("target_unavailable")); return; }
+    TargetAtDispatch = ActiveTarget->GetActorLocation();
+    FVector Destination = TargetAtDispatch;
+    auto* D = Device(ActiveTarget.Get());
+    bDeviceActiveAtDispatch = D && D->bDeviceActive;
+    DeviceModeAtDispatch = D ? static_cast<int32>(D->Mode) : -1;
+    if (!D || D->Mode != EPuzzleDeviceMode::Hold)
+    {
+        FVector Direction = (ActivePawn->GetActorLocation() - Destination).GetSafeNormal2D();
+        if (Direction.IsNearlyZero()) Direction = FVector::ForwardVector;
+        Destination += Direction * ApproachDistance;
+    }
+    MoveTarget = NewObject<UCommandTargetComponent>(ActiveTarget.Get(), NAME_None, RF_Transient);
+    // Component construction can add it to OwnedComponents. Keep it out of observation/RefreshTargets.
+    ActiveTarget->RemoveOwnedComponent(MoveTarget);
+    MoveTarget->DisplayName = ActiveTarget->GetActorNameOrLabel();
+    MoveTarget->LocalApproachOffset = ActiveTarget->GetActorTransform().InverseTransformPosition(Destination);
+    MoveTarget->AcceptanceRadius = 5.f; MoveTarget->bRequireOverlap = false;
+    ActiveController->ReceiveMoveCompleted.AddUniqueDynamic(this, &ThisClass::MoveCompleted);
+    const auto Result = BoundCommands->StartCoordinatedMove(MoveTarget);
+    MoveRequest = Result.MoveId;
+    if (Result.Code == EPathFollowingRequestResult::Failed)
+    { Finish(TEXT("failed"), TEXT("No complete navigation path to approach point"), TEXT("move_request_failed")); return; }
+    if (Result.Code == EPathFollowingRequestResult::AlreadyAtGoal) { Arrived(); return; }
+    ReportGameAction(OperationId, TEXT("running"), TEXT("moving"), TEXT(""), TEXT(""));
+}
+
+void UPuzzleLabAIComponent::MoveCompleted(FAIRequestID RequestId, EPathFollowingResult::Type Result)
+{
+    if (ActiveOperation.IsEmpty() || !MoveRequest.IsValid() || RequestId != MoveRequest) return;
+    if (Result != EPathFollowingResult::Success)
+    { Finish(TEXT("failed"), TEXT("Movement interrupted or blocked"), TEXT("movement_failed")); return; }
+    Arrived();
+}
+
+bool UPuzzleLabAIComponent::CanReachInteraction(AActor* Target) const
+{
+    if (!IsValid(Target) || !ActivePawn.IsValid()) return false;
+    const FVector Delta = Target->GetActorLocation() - ActivePawn->GetActorLocation();
+    if (Delta.Size2D() > InteractionDistance || FMath::Abs(Delta.Z) > 180.f) return false;
+    FVector Eye; FRotator Rotation; ActivePawn->GetActorEyesViewPoint(Eye, Rotation);
+    FVector Center, Extent; Target->GetActorBounds(true, Center, Extent);
+    FHitResult Hit; FCollisionQueryParams Params(SCENE_QUERY_STAT(PuzzleLabInteraction), false, ActivePawn.Get());
+    const bool bBlocked = GetWorld()->LineTraceSingleByChannel(Hit, Eye, Center, ECC_Visibility, Params);
+    return !bBlocked || Hit.GetActor() == Target;
+}
+
+void UPuzzleLabAIComponent::Arrived()
+{
+    if (ActiveOperation.IsEmpty()) return;
+    auto* Observer = GetWorld()->GetSubsystem<UPuzzleObservationSubsystem>();
+    if (Observer) Observer->SampleNow();
+    if (!ActiveTarget.IsValid() || ActiveTarget.Get() != Resolve(ActiveEntityId) || ActiveTarget->IsHidden() ||
+        FVector::DistSquared(TargetAtDispatch, ActiveTarget->GetActorLocation()) > FMath::Square(10.f))
+    { Finish(TEXT("failed"), TEXT("Target moved or left the observation scope"), TEXT("target_changed")); return; }
+    if (ActiveAction == TEXT("move_to")) { Finish(TEXT("completed"), TEXT("Arrived at approach point; no interaction was invoked")); return; }
+    auto* D = Device(ActiveTarget.Get());
+    if (!D) { Finish(TEXT("failed"), TEXT("Unique device component missing"), TEXT("device_unavailable")); return; }
+    if (static_cast<int32>(D->Mode) != DeviceModeAtDispatch ||
+        (ActiveAction == TEXT("interact") && D->bDeviceActive != bDeviceActiveAtDispatch))
+    { Finish(TEXT("failed"), TEXT("Device changed during approach; request a fresh decision"), TEXT("device_changed")); return; }
+    if (ActiveAction == TEXT("occupy_plate"))
+    {
+        if (D->Mode != EPuzzleDeviceMode::Hold) { Finish(TEXT("failed"), TEXT("Device no longer supports occupancy"), TEXT("device_changed")); return; }
+        // Give genuine capsule overlap a few frames. Never fake occupancy with SetOccupant.
+        bAwaitingContact = true; ContactDeadline = FPlatformTime::Seconds() + 1.; return;
+    }
+    if (ActiveAction != TEXT("interact") || D->Mode == EPuzzleDeviceMode::Hold || !CanReachInteraction(ActiveTarget.Get()))
+    { Finish(TEXT("failed"), TEXT("Interaction distance, visibility, or capability check failed"), TEXT("interaction_precondition_failed")); return; }
+    // Exactly one API call. No retries and no inferred target-door writes.
+    const bool bApplied = D->Interact(ActivePawn.Get());
+    Finish(bApplied ? TEXT("completed") : TEXT("failed"),
+        bApplied ? TEXT("Device accepted one interaction; this is not proof of a door effect") : TEXT("Device rejected interaction"),
+        bApplied ? TEXT("") : TEXT("interaction_rejected"));
+}
+
+void UPuzzleLabAIComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Function)
+{
+    Super::TickComponent(DeltaTime, TickType, Function);
+    BindCommands();
+    const auto* Bridge = Cast<AGPTLivePrintBridge>(GetOwner());
+    if (!Bridge || !Bridge->IsGameConnected())
+    {
+        InputContext.Reset(); PendingInput.Reset();
+        if (!ActiveOperation.IsEmpty()) Finish(TEXT("failed"), TEXT("Game connection lost; owned movement stopped"), TEXT("game_disconnected"));
+        return;
+    }
+    if (ActiveOperation.IsEmpty()) return;
+    if (!ActiveController.IsValid() || !ActivePawn.IsValid() || ActiveController->GetPawn() != ActivePawn.Get() ||
+        Companion() != ActivePawn.Get() || !BoundCommands.IsValid() || BoundCommands->GetOwner() != ActivePawn.Get() ||
+        !BoundCommands->CommandInterceptor.IsBoundToObject(this))
+    { Finish(TEXT("failed"), TEXT("Companion executor changed"), TEXT("executor_changed")); return; }
+    const double Now = FPlatformTime::Seconds();
+    if (ActiveAction == TEXT("wait"))
+    {
+        if (ActiveController->GetMoveStatus() != EPathFollowingStatus::Idle || !ActivePawn->GetVelocity().IsNearlyZero())
+        { Finish(TEXT("failed"), TEXT("Another movement interrupted waiting"), TEXT("external_movement")); return; }
+        if (Now >= Deadline) Finish(TEXT("completed"), TEXT("Wait duration elapsed at rest"));
+        return;
+    }
+    if (!ActiveTarget.IsValid() || Resolve(ActiveEntityId) != ActiveTarget.Get() || ActiveTarget->IsHidden() ||
+        FVector::DistSquared(TargetAtDispatch, ActiveTarget->GetActorLocation()) > FMath::Square(10.f))
+    { Finish(TEXT("failed"), TEXT("Target unavailable or moved during approach"), TEXT("target_changed")); return; }
+    if (bAwaitingContact)
+    {
+        auto* D = Device(ActiveTarget.Get());
+        if (ActiveController->GetMoveStatus() != EPathFollowingStatus::Idle)
+        { Finish(TEXT("failed"), TEXT("External movement replaced plate entry"), TEXT("external_movement")); return; }
+        if (D && D->IsOccupiedBy(ActivePawn.Get()) && ActiveTarget->IsOverlappingActor(ActivePawn.Get()))
+        { Finish(TEXT("completed"), TEXT("AI occupancy confirmed now; remains here until another movement. Passage not verified")); return; }
+        if (Now >= ContactDeadline)
+        { Finish(TEXT("failed"), TEXT("Arrived but actual AI capsule occupancy was not confirmed"), TEXT("plate_contact_missing")); return; }
+    }
+    if (Now >= Deadline) { Finish(TEXT("failed"), TEXT("Movement deadline exceeded"), TEXT("movement_timeout")); return; }
+    if (Now >= NextHeartbeat)
+    {
+        ReportGameAction(ActiveOperation, TEXT("running"), TEXT("moving"), TEXT(""), TEXT("")); NextHeartbeat = Now + 1.;
+    }
+}
+
+void UPuzzleLabAIComponent::Finish(const FString& Status, const FString& Detail, const FString& Error)
+{
+    if (ActiveOperation.IsEmpty()) return;
+    const FString Operation = ActiveOperation;
+    const bool bOccupied = Status == TEXT("completed") && ActiveAction == TEXT("occupy_plate");
+    const bool bInteracted = Status == TEXT("completed") && ActiveAction == TEXT("interact");
+    const bool bArrived = Status == TEXT("completed") && ActiveAction != TEXT("wait");
+    ActiveOperation.Reset(); // Guard synchronous movement cancellation callbacks.
+    if (ActiveController.IsValid()) ActiveController->ReceiveMoveCompleted.RemoveDynamic(this, &ThisClass::MoveCompleted);
+    if (ActivePawn.IsValid())
+        if (auto* NPC = ActivePawn->FindComponentByClass<UNPCCommandComponent>()) NPC->CancelCoordinatedMove(MoveRequest);
+    auto Result = MakeShared<FJsonObject>(); Result->SetBoolField(TEXT("confirmed"), true); Result->SetStringField(TEXT("detail"), Detail);
+    if (bArrived) Result->SetBoolField(TEXT("arrived"), true);
+    if (bOccupied) Result->SetBoolField(TEXT("plate_held"), true);
+    if (bInteracted) Result->SetBoolField(TEXT("interaction_applied"), true);
+    ReportGameAction(Operation, Status, TEXT(""), Json(Result), Error);
+    ActiveAction.Reset(); ActiveEntityId.Reset(); ActiveTarget.Reset(); ActiveController.Reset(); ActivePawn.Reset();
+    if (IsValid(MoveTarget)) MoveTarget->DestroyComponent();
+    MoveTarget = nullptr; MoveRequest = FAIRequestID::InvalidRequest; bAwaitingContact = false;
+    if (auto* Observer = GetWorld()->GetSubsystem<UPuzzleObservationSubsystem>()) Observer->SampleNow();
+}
+void UPuzzleLabAIComponent::CancelGameAction_Implementation(const FString& OperationId)
+{
+    if (OperationId == ActiveOperation) Finish(TEXT("cancelled"), TEXT("Owned movement cancelled; physical occupancy and applied device state are not undone"));
+}

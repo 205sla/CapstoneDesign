@@ -1,0 +1,90 @@
+#include "PuzzleLabAIBridge.h"
+#include "PuzzleObservationSubsystem.h"
+#include "PuzzleObservationPolicy.h"
+#include "PuzzleDeviceComponent.h"
+#include "PuzzleContextVolume.h"
+#include "NPCCommandComponent.h"
+#include "AIController.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "Engine/StaticMeshActor.h"
+#include "GameFramework/Character.h"
+#include "Dom/JsonObject.h"
+#include "Misc/AutomationTest.h"
+#include "Serialization/JsonSerializer.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleLabAIBridgeTest, "Capstone.CausalDiscovery.PuzzleLabAIContract",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
+{
+    // Do NOT begin play: no socket, voice panel, model, navigation, or user evidence files.
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestNotNull(TEXT("world"), World)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    auto* Observer = World->GetSubsystem<UPuzzleObservationSubsystem>();
+    Observer->bWriteOutputFiles = false;
+    auto* Volume = World->SpawnActor<APuzzleContextVolume>();
+    auto* Bridge = World->SpawnActor<APuzzleLabAIBridge>();
+    auto* Pawn = World->SpawnActor<ACharacter>();
+    auto* AI = World->SpawnActor<AAIController>(); AI->Possess(Pawn);
+    auto* Commands = NewObject<UNPCCommandComponent>(Pawn);
+    Pawn->AddInstanceComponent(Commands); Commands->RegisterComponent();
+    Bridge->Companion = Pawn;
+    auto* Lever = World->SpawnActor<AStaticMeshActor>();
+    auto* Plate = World->SpawnActor<AStaticMeshActor>();
+    auto* LeverDevice = NewObject<UPuzzleDeviceComponent>(Lever);
+    Lever->AddInstanceComponent(LeverDevice); LeverDevice->RegisterComponent();
+    auto* PlateDevice = NewObject<UPuzzleDeviceComponent>(Plate);
+    Plate->AddInstanceComponent(PlateDevice); PlateDevice->RegisterComponent(); PlateDevice->Mode = EPuzzleDeviceMode::Hold;
+    Volume->AdditionalActors.Add(Pawn); Volume->AdditionalActors.Add(Lever); Volume->AdditionalActors.Add(Plate);
+    Observer->StartRecording();
+    const FString LeverId = PuzzleObservationPolicy::AutomaticId(*Lever, TEXT("entity-"));
+    const FString PlateId = PuzzleObservationPolicy::AutomaticId(*Plate, TEXT("entity-"));
+    const FString Context = TEXT("{\"schema_version\":1,\"session_id\":\"fixture\",\"map_instance_id\":\"fixture_map\",\"observer_id\":\"companion\"}");
+    const auto ParseJson = [](const FString& S)
+    { TSharedPtr<FJsonObject> O; FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(S), O); return O; };
+    const auto Encode = [](const TSharedPtr<FJsonObject>& O)
+    { FString S; FJsonSerializer::Serialize(O.ToSharedRef(), TJsonWriterFactory<>::Create(&S)); return S; };
+    const FString Text = Bridge->PuzzleAI->BuildGameObservation_Implementation(Context);
+    const auto Observation = ParseJson(Text);
+    TestTrue(TEXT("Observation generated without old scene graph"), Observation.IsValid());
+    TestFalse(TEXT("No authored wiring"), Text.Contains(TEXT("TargetDoor")) || Text.Contains(TEXT("PulseSeconds")) || Text.Contains(TEXT("initial_scene")));
+    if (Observation)
+    {
+        TSharedPtr<FJsonObject> Interact;
+        bool bPlate = false, bInvalidHold = false;
+        for (const auto& Value : Observation->GetArrayField(TEXT("available_actions")))
+        {
+            auto C = Value->AsObject();
+            if (C->GetStringField(TEXT("action")) == TEXT("interact") && C->GetStringField(TEXT("target_id")) == LeverId) Interact = C;
+            if (C->GetStringField(TEXT("action")) == TEXT("occupy_plate") && C->GetStringField(TEXT("target_id")) == PlateId) bPlate = true;
+            bInvalidHold |= C->GetStringField(TEXT("action")) == TEXT("hold_plate");
+        }
+        TestTrue(TEXT("Toggle supports interact"), Interact.IsValid());
+        TestTrue(TEXT("Hold supports occupy_plate"), bPlate);
+        TestFalse(TEXT("No invented exit-long hold"), bInvalidHold);
+        if (Interact)
+        {
+            auto Command = MakeShared<FJsonObject>(), Action = MakeShared<FJsonObject>();
+            Command->SetStringField(TEXT("candidate_id"), Interact->GetStringField(TEXT("candidate_id")));
+            Command->SetStringField(TEXT("guard_token"), Interact->GetStringField(TEXT("guard_token")));
+            for (const TCHAR* K : { TEXT("action"), TEXT("target_id"), TEXT("arguments") }) Action->SetField(K, Interact->Values[K]);
+            Command->SetObjectField(TEXT("action"), Action);
+            TestTrue(TEXT("Fresh exact candidate accepted"), Bridge->PuzzleAI->CanExecuteGameAction_Implementation(Encode(Command)));
+            Action->GetObjectField(TEXT("arguments"))->SetBoolField(TEXT("force"), true);
+            TestFalse(TEXT("Extra argument rejected"), Bridge->PuzzleAI->CanExecuteGameAction_Implementation(Encode(Command)));
+            Action->GetObjectField(TEXT("arguments"))->RemoveField(TEXT("force"));
+            LeverDevice->Interact(Pawn);
+            TestFalse(TEXT("Changed device invalidates old guard"), Bridge->PuzzleAI->CanExecuteGameAction_Implementation(Encode(Command)));
+        }
+    }
+    TestFalse(TEXT("No fabricated occupancy"), PlateDevice->IsOccupiedBy(Pawn));
+    TestTrue(TEXT("Sample resolves observed actor"), Observer->ResolveObservedActor(LeverId) == Lever);
+    Observer->StopRecording();
+    TestNull(TEXT("Stopped session cannot resolve stale actors"), Observer->ResolveObservedActor(LeverId));
+    Bridge->Destroy();
+    GEngine->DestroyWorldContext(World); World->DestroyWorld(false);
+    return true;
+}
+#endif

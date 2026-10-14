@@ -1,5 +1,7 @@
 # 팀원 연결 안내 — 2026-09-30 초안
 
+**2026-10-15 Puzzle Lab 코드 추가:** [별도 연결부·배치·검증 범위](../../../Docs/CausalJsonDiscovery.md). 새 행동 두 개를 추가했으며 기존 맵 경로는 유지한다. Unreal 빌드·실플레이는 아직 하지 않았다.
+
 **2026-10-08 패널 실행 경로 갱신:** `LV_Kyungmin` Play 중 I를 누르면 우리 World Subsystem이 브리지를 처음 생성한다. 첫 I 전에는 기존 NPC 명령 경로를 유지하며, 이후 Tab·숫자 1도 기존 interceptor를 통해 조정기로 전달한다. I 재입력은 UI 표시만 바꾸고 세션/작업을 종료하지 않는다. `-GPTLiveCoordinator` 즉시 생성과 `-GPTLiveNoVoice` 시험 옵션은 유지한다. 게임 어댑터가 있는 브리지의 자동 서버에는 `--coordinator-unreal`을 전달한다. Node와 C++을 함께 갱신·재빌드하며 [패널 사용·시험 기록](PANEL_SHORTCUT_20261008.md)을 따른다.
 
 **최신 — 2026-10-08 Opus 5.5 검토 후 보완:** 모델 통신 종료 판정, 질문 길이, 진행 알림 중복, 취소 확인/재요청, 음성 재연결을 우리 코드에서 보완했다. 아래 수명 규칙과 [검토·수정 기록](OPUS55_REVIEW_20261008.md)을 따른다. Node와 브라우저를 갱신하고 `GPTLiveBridge` 플러그인을 재빌드한다. 팀원 원본·맵은 이번에 추가 변경하지 않았다.
@@ -147,3 +149,13 @@ accepted는 공통 실행 수신 단계다. 기존 enum에 추가하도록 강�
 5. 실제 Live 세션·마이크로 같은 흐름을 시험한다. Unreal 패널의 음성 후보 확인, 이동/판단 중 질문과 답변, actual output PCM과 사람의 청취, 취소/끼어들기를 별도 확인한다. API 문맥 접수, 음성 데이터 수신, 실제 스피커 재생을 서로 대체하지 않는다.
 
 2026-10-08부터 서버 CLI는 [진단 기록기](DIAGNOSTICS.md)를 기본 연결한다. `decision_input`, `decision_response`, `execution_command`, `execution_result`와 음성 전사·위임·후보 변경을 `Saved/GameplayDiagnostics`에 자동 기록한다. 크기 한도에 걸린 레코드는 명시적인 생략 이벤트를 남긴다. 실험 문장/게임 상태는 저장되며 키·인증 헤더·원본 마이크는 제외한다. `COORD_DIAGNOSTICS=0`이면 기록을 끈다. `scripts/demo-coordinator.mjs`의 기존 모의 보고서도 별도로 유지한다.
+
+## 2026-10-15 추가: Puzzle Lab 선택형 연결
+
+`PuzzleLabAIBridge`는 기존 LV_Kyungmin 어댑터와 별개다. [구현·에디터 배치·검증 한계](../../../Docs/CausalJsonDiscovery.md)의 2026-10-15 항목을 따른다. 기존 문서의 `hold_plate` 의미는 바뀌지 않는다.
+
+- 새 후보 `interact(target_id, {})`: 장치 API가 한 번 수락했을 때만 완료, `result.interaction_applied=true` 필수. 문 변화의 인과 증거/레벨 완료는 아니다.
+- 새 후보 `occupy_plate(target_id, {})`: 실제 해당 AI 점유를 확인한 시점에 완료, `result.plate_held=true` 필수. 문 통과까지 유지 완료를 뜻하지 않는다. 이후 새 이동 전까지 그 위치에 남는다.
+- 둘 다 현재 observation의 정확한 candidate/guard/dependency 검사와 기존 작업 중복/취소 규칙을 따른다. Node와 Unreal 공유 허용 목록·결과 검사를 함께 갱신했다. 기존 생산자는 새 후보를 생성하지 않으므로 기존 경로에는 새 실행 권한이 생기지 않는다. 새 생산자는 구버전 소비자와 혼용하지 않는다.
+- Lab은 initial_scene 정답 관계를 보내지 않는다. 자동 Volume 현재 샘플을 행동 입력으로 축약하며 기록 원본의 대체가 아니다. 대화/최근 실행 결과 외에 과거 관찰 파일을 학습 기억으로 적재하는 기능은 아직 없다.
+- 40개 선택 Node 시험 통과. 전체 소켓 통합은 ws 의존성 부재로 미검증, Unreal 빌드·실플레이 미실행. 과거 성공 기록과 구분한다.

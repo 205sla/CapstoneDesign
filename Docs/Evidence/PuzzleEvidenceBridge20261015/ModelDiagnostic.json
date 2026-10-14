@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-15",
+  "kind": "real_local_model_diagnostic_not_unreal_execution",
+  "model": "qwen3-4b-instruct-2507",
+  "endpoint": "http://127.0.0.1:1234/v1/chat/completions",
+  "tests": [
+    { "input": "78-token synthetic selection request", "structured_output": false, "milliseconds": 1522, "http_status": 200, "result": "valid lever interact selection" },
+    { "input": "same synthetic request with coordinator anyOf action/ask schema", "structured_output": true, "milliseconds": 868, "http_status": 200, "result": "valid lever interact selection" },
+    { "input": "existing EvidenceActionModel with reconstructed saved state, 6 BP objects and saved evidence, no dialogue", "request_bytes": 10791, "structured_output": true, "milliseconds": 5268, "result": "action=interact, target_id=entity-47534f3021fb3e28ecde11f29037ee7b", "exact_failed_request_replay": false }
+  ],
+  "coordinator_status_read": { "model_unsettled": true, "current_execution": null, "recent_results": [], "latest_error": "observation_disconnected", "earlier_block_reason": "model_still_running" },
+  "conclusion": "Local model and structured output succeeded during these diagnostics. Existing coordinator retained an unresolved-model lock. Earlier 130-second delay cause is not yet established. No evidence of an Unreal execution attempt for the blocked request.",
+  "unchanged": ["existing source", "Blueprints", "model settings", "running coordinator process"],
+  "unreal_commands_sent": 0,
+  "paid_api_calls": 0,
+  "limitations": ["Saved-state reconstruction is not the exact failed input", "No live movement, pathfinding or interaction verified", "Success now does not prove GPU memory or cold-start conditions during the earlier failure"]
+}

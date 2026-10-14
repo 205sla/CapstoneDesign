@@ -1,6 +1,9 @@
 #include "PuzzleContextVolume.h"
 
 #include "Components/BoxComponent.h"
+#include "PuzzleObservationSubsystem.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
 
 APuzzleContextVolume::APuzzleContextVolume()
 {
@@ -11,6 +14,19 @@ APuzzleContextVolume::APuzzleContextVolume()
     Bounds->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Bounds->SetGenerateOverlapEvents(false);
     Bounds->ShapeColor = FColor(40, 180, 255);
+}
+
+void APuzzleContextVolume::BeginPlay()
+{
+    Super::BeginPlay();
+    if (!bAutomaticObservation) return;
+    // All placed actors finish BeginPlay before the first baseline. Multiple volumes share one recorder.
+    GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]()
+    {
+        if (!bAutomaticObservation) return;
+        auto* Observer = GetWorld()->GetSubsystem<UPuzzleObservationSubsystem>();
+        if (Observer && !Observer->IsRecording()) Observer->StartRecording();
+    }));
 }
 
 bool APuzzleContextVolume::ContainsActor(const AActor& Actor) const

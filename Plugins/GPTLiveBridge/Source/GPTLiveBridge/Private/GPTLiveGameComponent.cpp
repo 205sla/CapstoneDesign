@@ -92,13 +92,14 @@ void UGPTLiveGameComponent::HandleMessage(const TSharedPtr<FJsonObject>& Message
         return;
     }
     if (Type != TEXT("game.action.execute") || Operations.Contains(OperationId) || Operations.Num() >= 2000) return;
-    if (SessionId.IsEmpty() || Field(*Command, TEXT("session_id")) != SessionId || !ValidId(Field(*Command, TEXT("task_id"))) ) return;
+    if (SessionId.IsEmpty() || Field(*Command, TEXT("session_id")) != SessionId || !ValidId(Field(*Command, TEXT("task_id")))) return;
     const TSharedPtr<FJsonObject>* Action = nullptr;
     const TSharedPtr<FJsonObject>* Args = nullptr;
     if (!(*Command)->TryGetObjectField(TEXT("action"), Action) || !(*Action)->TryGetObjectField(TEXT("arguments"), Args)) return;
     const FString Name = Field(*Action, TEXT("action"));
     bool bValid = false;
-    if (Name == TEXT("move_to")) bValid = ValidId(Field(*Action, TEXT("target_id"))) && (*Args)->Values.IsEmpty();
+    if (Name == TEXT("move_to") || Name == TEXT("interact") || Name == TEXT("occupy_plate"))
+        bValid = ValidId(Field(*Action, TEXT("target_id"))) && (*Args)->Values.IsEmpty();
     else if (Name == TEXT("hold_plate")) bValid = ValidId(Field(*Action, TEXT("target_id"))) && (*Args)->Values.Num() == 2 &&
         Field(*Args, TEXT("until")) == TEXT("player_passed") && ValidId(Field(*Args, TEXT("exit_id")));
     else if (Name == TEXT("wait"))
@@ -140,6 +141,8 @@ bool UGPTLiveGameComponent::ReportGameAction(const FString& OperationId, const F
     Op->Command->TryGetObjectField(TEXT("action"), Action);
     if (Status == TEXT("completed") && Action && Field(*Action, TEXT("action")) == TEXT("hold_plate") &&
         (!Flag(Result, TEXT("player_passed")) || !Flag(Result, TEXT("held_until_passage")))) return false;
+    if (Status == TEXT("completed") && Action && Field(*Action, TEXT("action")) == TEXT("occupy_plate") && !Flag(Result, TEXT("plate_held"))) return false;
+    if (Status == TEXT("completed") && Action && Field(*Action, TEXT("action")) == TEXT("interact") && !Flag(Result, TEXT("interaction_applied"))) return false;
     auto Event = MakeShared<FJsonObject>();
     for (const TCHAR* Key : { TEXT("schema_version"), TEXT("session_id"), TEXT("map_instance_id"), TEXT("task_id"), TEXT("task_epoch"), TEXT("operation_id") })
         Event->SetField(Key, Op->Command->Values[Key]);

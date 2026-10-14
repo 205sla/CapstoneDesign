@@ -37,8 +37,18 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Puzzle")
     TObjectPtr<UBoxComponent> Bounds;
 
+    /** Default: placing this volume starts temporal recording and discovers actors without BP wiring.
+     * Disable only for the legacy opt-in/controlled-experiment observation path.
+     */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Observation")
+    bool bAutomaticObservation = true;
+
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Puzzle")
     FName PuzzleId = TEXT("DefaultPuzzle");
+
+    /** Authored level layout only, NOT an inferred causal relationship or a guaranteed open route. */
+    UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Puzzle|Layout")
+    TArray<FName> DeclaredNextPuzzleIds;
 
     /** Optional classes included even when they do not have PuzzleContextComponent. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Collection")
@@ -61,4 +71,7 @@ public:
 
     bool ContainsActor(const AActor& Actor) const;
     bool MatchesAutoIncludeClass(const AActor& Actor) const;
+
+protected:
+    virtual void BeginPlay() override;
 };

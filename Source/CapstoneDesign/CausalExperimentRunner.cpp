@@ -18,9 +18,7 @@ namespace CausalExperiment
 {
     bool Eligible(const AActor& Actor, const APuzzleContextVolume& Volume)
     {
-        return !Actor.IsA<APawn>() && !Actor.IsA<AController>() && !Actor.IsA<APlayerCameraManager>()
-            && !Actor.IsA<APuzzleContextVolume>() && !Actor.ActorHasTag(TEXT("IgnoreCausalDiscovery"))
-            && !Volume.IgnoredActors.Contains(&Actor) && Volume.ContainsActor(Actor);
+        return UCausalDiscoverySubsystem::IsActorObservable(Actor, Volume);
     }
 
     bool ParseBool(const FString& Value, bool& Result)

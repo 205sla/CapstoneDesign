@@ -20,7 +20,7 @@ bool FCausalDiscoveryJsonTest::RunTest(const FString& Parameters)
     UCausalDiscoverySubsystem* Recorder = World->GetSubsystem<UCausalDiscoverySubsystem>();
     if (!TestNotNull(TEXT("World recorder"), Recorder)) { World->DestroyWorld(false); return false; }
     Recorder->bWriteOutputFiles = false; // Never overwrite the user's Saved/AI evidence.
-    World->SpawnActor<APuzzleContextVolume>();
+    World->SpawnActor<APuzzleContextVolume>()->AutoIncludeClasses.Add(AStaticMeshActor::StaticClass());
     AStaticMeshActor* Source = World->SpawnActor<AStaticMeshActor>();
     AStaticMeshActor* Target = World->SpawnActor<AStaticMeshActor>();
     Target->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);

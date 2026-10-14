@@ -17,6 +17,6 @@ public class CapstoneDesign : ModuleRules
             "UMG",
             "GPTLiveBridge"
         });
-        PrivateDependencyModuleNames.AddRange(new[] { "Slate", "SlateCore" });
+        PrivateDependencyModuleNames.AddRange(new[] { "Slate", "SlateCore", "Projects" });
     }
 }

@@ -13,6 +13,8 @@
 #include "Misc/SecureHash.h"
 #include "PuzzleContextComponent.h"
 #include "PuzzleContextVolume.h"
+#include "PuzzleObservationSubsystem.h"
+#include "PuzzleObservationPolicy.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "TimerManager.h"
@@ -103,8 +105,13 @@ namespace CausalDiscovery
     bool ShouldObserveProperty(const FProperty& Property)
     {
         const EPropertyFlags Rejected = CPF_Transient | CPF_Deprecated | CPF_EditorOnly;
+        const UStruct* Owner = Property.GetOwnerStruct();
+        // Keep project/BP gameplay fields, not inherited Engine networking/rendering settings.
+        const bool bGameplayField = Owner && (Owner->GetOutermost()->GetName().StartsWith(TEXT("/Game/"))
+            || Owner->GetOutermost()->GetName() == TEXT("/Script/CapstoneDesign"));
         return !Property.HasAnyPropertyFlags(Rejected)
             && Property.HasAnyPropertyFlags(CPF_BlueprintVisible)
+            && (bGameplayField || Property.GetFName() == TEXT("bHidden"))
             && IsSupportedScalarProperty(Property);
     }
 
@@ -118,6 +125,7 @@ namespace CausalDiscovery
 
     bool IsObservableActor(const AActor& Actor, const APuzzleContextVolume& Volume)
     {
+        const auto* Context = Actor.FindComponentByClass<UPuzzleContextComponent>();
         return &Actor != &Volume
             && !Actor.IsA<APawn>()
             && !Actor.IsA<AController>()
@@ -125,8 +133,17 @@ namespace CausalDiscovery
             && !Actor.IsA<APuzzleContextVolume>()
             && !Actor.ActorHasTag(IgnoreTag)
             && !Volume.IgnoredActors.Contains(&Actor)
+            && (!Context || Context->PuzzleId.IsNone() || Context->PuzzleId == TEXT("DefaultPuzzle")
+                || Context->PuzzleId == Volume.PuzzleId)
+            && (Actor.FindComponentByClass<UPuzzleContextComponent>()
+                || Volume.MatchesAutoIncludeClass(Actor) || Volume.AdditionalActors.Contains(&Actor))
             && Volume.ContainsActor(Actor);
     }
+}
+
+bool UCausalDiscoverySubsystem::IsActorObservable(const AActor& Actor, const APuzzleContextVolume& Volume)
+{
+    return CausalDiscovery::IsObservableActor(Actor, Volume);
 }
 
 bool UCausalDiscoverySubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -142,6 +159,9 @@ bool UCausalDiscoverySubsystem::BeginIntervention(
     const FName ActionName,
     const float ObservationWindowSeconds)
 {
+    if (GetWorld())
+        if (auto* Timeline = GetWorld()->GetSubsystem<UPuzzleObservationSubsystem>())
+            Timeline->RecordAction(SourceActor, ActionName, nullptr, TEXT("legacy_bp_notification"));
     return StartObservation(SourceActor, ActionName, ObservationWindowSeconds, false);
 }
 
@@ -367,7 +387,7 @@ FString UCausalDiscoverySubsystem::BuildContextKey() const
     return TEXT("context-") + FMD5::HashAnsiString(*CausalDiscovery::Key(Parts));
 }
 
-UCausalDiscoverySubsystem::FActorSnapshot UCausalDiscoverySubsystem::CaptureActor(const AActor& Actor) const
+UCausalDiscoverySubsystem::FActorSnapshot UCausalDiscoverySubsystem::CaptureActor(const AActor& Actor, bool bAutomatic) const
 {
     using namespace CausalDiscovery;
 
@@ -388,7 +408,7 @@ UCausalDiscoverySubsystem::FActorSnapshot UCausalDiscoverySubsystem::CaptureActo
     });
     for (const UPrimitiveComponent* Component : Components)
     {
-        if (!IsValid(Component))
+        if (!IsValid(Component) || (bAutomatic && Component->IsEditorOnly()))
         {
             continue;
         }
@@ -404,12 +424,30 @@ UCausalDiscoverySubsystem::FActorSnapshot UCausalDiscoverySubsystem::CaptureActo
     for (TFieldIterator<FProperty> It(Actor.GetClass(), EFieldIterationFlags::IncludeSuper); It; ++It)
     {
         const FProperty* Property = *It;
-        if (Property && ShouldObserveProperty(*Property))
+        if (Property && (bAutomatic ? PuzzleObservationPolicy::IsAutomaticProperty(*Property)
+            : ShouldObserveProperty(*Property)) && !(bAutomatic && Actor.IsA<APawn>()))
         {
             Result.State.Add(TEXT("property.") + Property->GetName(), PropertyText(*Property, &Actor));
             if (Property->IsA<FBoolProperty>()) Result.BooleanProperties.Add(TEXT("property.") + Property->GetName());
             if (const FNumericProperty* Numeric = CastField<FNumericProperty>(Property))
                 if (Numeric->IsFloatingPoint()) Result.FloatingProperties.Add(TEXT("property.") + Property->GetName());
+        }
+    }
+    TInlineComponentArray<UActorComponent*> GameplayComponents;
+    Actor.GetComponents(GameplayComponents);
+    for (const UActorComponent* Component : GameplayComponents)
+    {
+        if (!IsValid(Component) || Component->IsA<UPuzzleContextComponent>()
+            || (bAutomatic && (Actor.IsA<APawn>() || Component->IsEditorOnly()))) continue;
+        for (TFieldIterator<FProperty> It(Component->GetClass(), EFieldIterationFlags::IncludeSuper); It; ++It)
+        {
+            if (!(bAutomatic ? PuzzleObservationPolicy::IsAutomaticProperty(**It) : ShouldObserveProperty(**It))
+                || It->GetFName() == TEXT("bHidden")) continue;
+            const FString Key = TEXT("component.") + Component->GetName() + TEXT(".property.") + It->GetName();
+            Result.State.Add(Key, PropertyText(**It, Component));
+            if (It->IsA<FBoolProperty>()) Result.BooleanProperties.Add(Key);
+            if (const auto* Number = CastField<FNumericProperty>(*It); Number && Number->IsFloatingPoint())
+                Result.FloatingProperties.Add(Key);
         }
     }
     return Result;
@@ -478,10 +516,14 @@ void UCausalDiscoverySubsystem::UpdateEvidence(const FTrial& Trial)
 void UCausalDiscoverySubsystem::RebuildAndWriteJson()
 {
     using namespace CausalDiscovery;
+    if (ArchiveSessionId.IsEmpty()) ArchiveSessionId = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphens);
 
     TSharedRef<FJsonObject> LogRoot = MakeShared<FJsonObject>();
     LogRoot->SetNumberField(TEXT("schema_version"), 2);
+    LogRoot->SetStringField(TEXT("session_id"), ArchiveSessionId);
+    LogRoot->SetStringField(TEXT("map"), GetWorld()->GetMapName());
     LogRoot->SetStringField(TEXT("record_type"), TEXT("intervention_observations"));
+    LogRoot->SetStringField(TEXT("capture_policy"), TEXT("scoped_gameplay_entities_project_scalar_fields_v1"));
     LogRoot->SetArrayField(TEXT("interventions"), InterventionRecords);
     InterventionLogJson = JsonString(LogRoot);
 
@@ -541,7 +583,10 @@ void UCausalDiscoverySubsystem::RebuildAndWriteJson()
 
     TSharedRef<FJsonObject> GraphRoot = MakeShared<FJsonObject>();
     GraphRoot->SetNumberField(TEXT("schema_version"), 2);
+    GraphRoot->SetStringField(TEXT("session_id"), ArchiveSessionId);
+    GraphRoot->SetStringField(TEXT("map"), GetWorld()->GetMapName());
     GraphRoot->SetStringField(TEXT("representation"), TEXT("bounded_puzzle_causal_candidates"));
+    GraphRoot->SetStringField(TEXT("capture_policy"), TEXT("scoped_gameplay_entities_project_scalar_fields_v1"));
     GraphRoot->SetStringField(TEXT("generated_at_utc"), FDateTime::UtcNow().ToIso8601());
     TSharedRef<FJsonObject> ContextJson = MakeShared<FJsonObject>();
     TArray<FString> ContextIds; Contexts.GetKeys(ContextIds); ContextIds.Sort();
@@ -559,6 +604,15 @@ void UCausalDiscoverySubsystem::RebuildAndWriteJson()
     CausalGraphJson = JsonString(GraphRoot);
 
     if (!bWriteOutputFiles) return;
+
+    if (ArchiveSessionId.IsEmpty()) ArchiveSessionId = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphens);
+    const FString Archive = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("AI/LegacySessions"), ArchiveSessionId);
+    IFileManager::Get().MakeDirectory(*Archive, true);
+    const bool bArchivedLog = FFileHelper::SaveStringToFile(InterventionLogJson,
+        *FPaths::Combine(Archive, TEXT("InterventionLog.json")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+    const bool bArchivedGraph = FFileHelper::SaveStringToFile(CausalGraphJson,
+        *FPaths::Combine(Archive, TEXT("CausalGraph.json")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+    if (!bArchivedLog || !bArchivedGraph) UE_LOG(LogTemp, Error, TEXT("Causal archive write failed: %s"), *Archive);
 
     const FString Directory = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("AI"));
     IFileManager::Get().MakeDirectory(*Directory, true);

@@ -21,6 +21,30 @@ function fixture(t, options = {}) {
 }
 const response = async (input) => new MockActionModel().decide(input);
 
+test('Puzzle Lab completion requires actual occupancy or interaction, never arrival alone', async (t) => {
+  for (const name of ['interact', 'occupy_plate']) {
+    const f = fixture(t, {
+      observationProvider: { getObservation: (context) => {
+        const obs = mockObservation(context);
+        obs.available_actions = [{ candidate_id: 'lab_action', action: name, target_id: 'fixture_plate',
+          arguments: {}, guard_token: 'lab_guard', depends_on: ['fixture_plate'] }];
+        return obs;
+      } },
+      actionModel: { decide: (input) => ({
+        ...Object.fromEntries(['schema_version', 'session_id', 'map_instance_id', 'request_id', 'task_id', 'task_epoch', 'observation_revision'].map((key) => [key, input[key]])),
+        kind: 'action', candidate_id: 'lab_action', action: { action: name, target_id: 'fixture_plate', arguments: {} },
+      }) },
+    });
+    f.submit('장치를 시험해'); await until(() => f.c.task.state === 'accepted');
+    f.world.report('completed', null, { confirmed: true, detail: 'Arrival only', arrived: true });
+    assert.equal(f.c.task.state, 'accepted');
+    const proof = name === 'interact' ? { interaction_applied: true } : { plate_held: true };
+    f.world.report('completed', null, { confirmed: true, detail: 'Engine proof', arrived: true, ...proof });
+    assert.equal(f.c.task.state, 'completed');
+    assert.equal(f.c.task.result.player_passed, undefined);
+  }
+});
+
 test('confirmed standalone Korean stop/cancel requests cancel the owned hold without another model call', async (t) => {
   for (const text of ['작업 취소해 줘.', '행동을 취소해 주세요.', '멈춰.', '멈춰 줘.', '이동 정지해 줘.', 'stop']) {
     const f = fixture(t); f.submit(); await until(() => f.c.task.state === 'accepted'); f.world.advance('holding');

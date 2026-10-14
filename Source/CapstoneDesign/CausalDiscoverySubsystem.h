@@ -59,9 +59,12 @@ public:
     UFUNCTION(BlueprintPure, Category = "Puzzle|Causal Discovery")
     FString GetCausalGraphJson() const { return CausalGraphJson; }
 
+    static bool IsActorObservable(const AActor& Actor, const class APuzzleContextVolume& Volume);
+
 private:
     friend class FCausalDiscoveryJsonTest;
     friend class ACausalExperimentRunner;
+    friend class UPuzzleObservationSubsystem;
 
     TWeakObjectPtr<AActor> ControlledExperimentOwner;
     bool bUnexpectedExperimentAction = false;
@@ -107,7 +110,7 @@ private:
         TArray<FObservedChange> Changes;
     };
 
-    FActorSnapshot CaptureActor(const AActor& Actor) const;
+    FActorSnapshot CaptureActor(const AActor& Actor, bool bAutomatic = false) const;
     TArray<FObservedChange> DiffSnapshots(
         const TMap<FString, FActorSnapshot>& Before,
         const TMap<FString, FActorSnapshot>& After) const;
@@ -142,4 +145,5 @@ private:
     TMap<FString, FCausalEdgeEvidence> EvidenceByKey;
     FString InterventionLogJson;
     FString CausalGraphJson;
+    FString ArchiveSessionId;
 };

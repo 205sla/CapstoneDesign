@@ -208,8 +208,8 @@ void UInitialLevelStateExporterSubsystem::ExportInitialState(UWorld& World)
     {
         for (const APuzzleContextVolume* Volume : Volumes)
         {
-            const FName PuzzleId = Volume->PuzzleId.IsNone() ? DefaultPuzzleId : Volume->PuzzleId;
-            FPuzzleGraph& Graph = Graphs.FindOrAdd(PuzzleId);
+            const FName RegionId = Volume->PuzzleId.IsNone() ? DefaultPuzzleId : Volume->PuzzleId;
+            FPuzzleGraph& Graph = Graphs.FindOrAdd(RegionId);
 
             for (TActorIterator<AActor> It(&World); It; ++It)
             {
@@ -253,10 +253,10 @@ void UInitialLevelStateExporterSubsystem::ExportInitialState(UWorld& World)
             {
                 continue;
             }
-            const FName PuzzleId = Context && !Context->PuzzleId.IsNone()
+            const FName RegionId = Context && !Context->PuzzleId.IsNone()
                 ? Context->PuzzleId
                 : DefaultPuzzleId;
-            AddEntity(Graphs.FindOrAdd(PuzzleId), *Actor);
+            AddEntity(Graphs.FindOrAdd(RegionId), *Actor);
         }
     }
 
@@ -265,11 +265,11 @@ void UInitialLevelStateExporterSubsystem::ExportInitialState(UWorld& World)
     SortedPuzzleIds.Sort(FNameLexicalLess());
 
     TArray<TSharedPtr<FJsonValue>> Puzzles;
-    for (const FName PuzzleId : SortedPuzzleIds)
+    for (const FName RegionId : SortedPuzzleIds)
     {
-        FPuzzleGraph& Graph = Graphs.FindChecked(PuzzleId);
+        FPuzzleGraph& Graph = Graphs.FindChecked(RegionId);
         TSharedRef<FJsonObject> Puzzle = MakeShared<FJsonObject>();
-        Puzzle->SetStringField(TEXT("id"), PuzzleId.ToString());
+        Puzzle->SetStringField(TEXT("id"), RegionId.ToString());
         Puzzle->SetArrayField(TEXT("entities"), MoveTemp(Graph.Entities));
         Puzzle->SetArrayField(TEXT("relations"), MoveTemp(Graph.Relations));
         Puzzles.Add(MakeShared<FJsonValueObject>(Puzzle));
