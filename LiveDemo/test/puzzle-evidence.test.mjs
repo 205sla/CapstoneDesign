@@ -7,10 +7,18 @@ import { SessionEvidenceReader } from '../src/puzzle-evidence/session-evidence.m
 import { EvidenceActionModel } from '../src/puzzle-evidence/action-model.mjs';
 import { startEvidenceServer } from '../scripts/start-puzzle-evidence.mjs';
 import { mockObservation } from '../src/coordinator/mock.mjs';
+import { validateObservation } from '../src/coordinator/contracts.mjs';
 
 const session = '11111111-2222-3333-4444-555555555555';
 const device = 'entity-' + 'a'.repeat(32), door = 'entity-' + 'b'.repeat(32), hidden = 'entity-' + 'c'.repeat(32);
 const level = '/Game/Maps/LV_PuzzleLab';
+function agentContext() {
+  return { agent_id: 'entity-' + 'd'.repeat(32), observation_session: session,
+    active_scope_ids: ['room_b'], experience_sequence: 20, entity_samples_omitted: 0,
+    omitted_remembered_objects: 0, omitted_experiences: 19,
+    recent_experiences: [{ event_id: 'experience:4', type: 'action_result', game_time_seconds: 3,
+      detail: JSON.stringify({ entity_id: device, outcome: 'accepted' }) }] };
+}
 function inputFixture() {
   const context = { schema_version: 1, session_id: 'coordinator:session', map_instance_id: 'instance', observer_id: 'companion' };
   const observation = mockObservation(context);
@@ -52,6 +60,62 @@ async function fixture(t, events = eventsFixture(), suffix = '') {
 const response = (decision) => new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(decision) } }] }),
   { headers: { 'content-type': 'application/json' } });
 const modelOptions = { url: 'http://127.0.0.1:1234/v1/chat/completions', model: 'offline-fixture' };
+
+test('agent history retains witnessed past-room experience and never reads the omniscient journal', async (t) => {
+  const f = await fixture(t);
+  f.input.observation.agent_context = agentContext();
+  f.input.observation.known_objects[0].visibility = 'remembered';
+  f.input.observation.available_actions = [];
+  validateObservation(f.input.observation, f.input.observation);
+  // Global log has additional valid actions for the very same object. None may enter this result.
+  const result = await f.reader.read(f.input);
+  assert.equal(result.status, 'available');
+  assert.deepEqual(result.events.map((e) => e.event_id), ['experience:4']);
+  assert.equal(result.events[0].detail.entity_id, device);
+  assert.equal(result.provenance.source, 'engine_agent_view');
+  assert.equal(result.coverage.witnessed_by_agent_only, true);
+  assert.equal(result.coverage.full_history, false);
+  assert.equal(result.coverage.omitted_experiences, 19);
+  // An unusable global file must not break the agent's in-memory knowledge either.
+  await writeFile(join(f.folder, 'CurrentState.json'), 'not json');
+  assert.deepEqual(await f.reader.read(f.input), result);
+});
+
+test('outside every volume keeps valid agent history without any current objects', async (t) => {
+  const f = await fixture(t); f.input.observation.agent_context = agentContext();
+  f.input.observation.agent_context.active_scope_ids = [];
+  f.input.observation.known_objects = []; f.input.observation.available_actions = [];
+  validateObservation(f.input.observation, f.input.observation);
+  assert.equal((await f.reader.read(f.input)).status, 'available');
+});
+
+test('invalid scoped context fails closed without global-history fallback', async (t) => {
+  const f = await fixture(t);
+  for (const context of [null, {}, { ...agentContext(), observation_session: 'bad' },
+    { ...agentContext(), recent_experiences: [{ event_id: 'experience:21', type: 'action', game_time_seconds: 5, detail: '{}' }] },
+    { ...agentContext(), recent_experiences: [{ event_id: 'experience:3', type: 'action', game_time_seconds: 5, detail: 'bad json' }] }]) {
+    f.input.observation.agent_context = context;
+    const result = await f.reader.read(f.input);
+    assert.equal(result.status, 'unavailable'); assert.deepEqual(result.events, []);
+  }
+});
+
+test('remembered targets are not executable and model receives last-seen semantics', async (t) => {
+  const f = await fixture(t); f.input.observation.agent_context = agentContext();
+  f.input.observation.known_objects[0].visibility = 'remembered';
+  assert.throws(() => validateObservation(f.input.observation, f.input.observation), /undisclosed_action_target/);
+  f.input.observation.available_actions = [];
+  let body;
+  const model = new EvidenceActionModel({ ...modelOptions, reader: f.reader, fetchImpl: async (_url, request) => {
+    body = JSON.parse(request.body); return response({ kind: 'ask', question: '그 방으로 먼저 돌아갈까요?' });
+  } });
+  const result = await model.decide(f.input);
+  assert.equal(result.kind, 'ask');
+  const payload = JSON.parse(body.messages.at(-1).content);
+  assert.equal(payload.decision_input.observation.known_objects[0].visibility, 'remembered');
+  assert.equal(payload.puzzle_evidence.events[0].event_id, 'experience:4');
+  assert.match(body.messages[0].content, /마지막으로 본/);
+});
 
 test('history is exact-session, visible-entity-only, typed and explicitly not causal proof', async (t) => {
   const { reader, input } = await fixture(t);

@@ -11,6 +11,7 @@ class AAIController;
 class APawn;
 class UNPCCommandComponent;
 class UCommandTargetComponent;
+class UPuzzleAgentMemoryComponent;
 
 /** New volume-only adapter. Does not read authored door inputs, rules, or the old initial scene. */
 UCLASS()
@@ -35,6 +36,7 @@ private:
     APawn* Companion() const;
     AAIController* Controller() const;
     UNPCCommandComponent* Commands() const;
+    UPuzzleAgentMemoryComponent* AgentMemory() const;
     void BindCommands();
     bool RouteCommand(const FString& Text, AActor* Target);
     TSharedPtr<FJsonObject> Observe(const TSharedPtr<FJsonObject>& Context);

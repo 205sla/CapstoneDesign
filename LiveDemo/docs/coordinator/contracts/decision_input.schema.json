@@ -674,6 +674,105 @@
         },
         "execution_idle": {
           "type": "boolean"
+        },
+        "agent_context": {
+          "type": "object",
+          "properties": {
+            "agent_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            },
+            "observation_session": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            },
+            "active_scope_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "maxItems": 100
+            },
+            "experience_sequence": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "entity_samples_omitted": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "omitted_remembered_objects": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "omitted_experiences": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "recent_experiences": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "event_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_.:-]+$"
+                  },
+                  "type": {
+                    "enum": [
+                      "scope_changed",
+                      "observation_gap",
+                      "entity_observed",
+                      "entity_changed",
+                      "entity_unobserved",
+                      "action",
+                      "action_result"
+                    ]
+                  },
+                  "game_time_seconds": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "detail": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "event_id",
+                  "type",
+                  "game_time_seconds",
+                  "detail"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "agent_id",
+            "observation_session",
+            "active_scope_ids",
+            "experience_sequence",
+            "entity_samples_omitted",
+            "omitted_remembered_objects",
+            "omitted_experiences",
+            "recent_experiences"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [

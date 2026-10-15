@@ -70,6 +70,8 @@ public:
     TArray<FPuzzleVolumeRelation> Relations;
 
     bool ContainsActor(const AActor& Actor) const;
+    // Spatial membership only; AdditionalActors must not grant an observer remote knowledge.
+    bool ContainsPoint(const FVector& WorldPoint) const;
     bool MatchesAutoIncludeClass(const AActor& Actor) const;
 
 protected:

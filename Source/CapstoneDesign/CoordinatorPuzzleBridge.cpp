@@ -88,7 +88,7 @@ namespace CoordinatorPuzzle
         return Result;
     }
 }
-using namespace CoordinatorPuzzle;
+// Keep helpers qualified: Unreal unity builds can combine this file with other bridges.
 
 UCoordinatorPuzzleComponent::UCoordinatorPuzzleComponent()
 {
@@ -121,16 +121,16 @@ TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::InitialScene() const
 {
     if (!GetWorld() || !GetWorld()->GetMapName().EndsWith(TEXT("LV_Kyungmin"))) return nullptr;
     const auto* Exporter = GetWorld() ? GetWorld()->GetSubsystem<UInitialLevelStateExporterSubsystem>() : nullptr;
-    return Exporter ? Parse(Exporter->GetInitialStateJson()) : nullptr;
+    return Exporter ? CoordinatorPuzzle::Parse(Exporter->GetInitialStateJson()) : nullptr;
 }
 
 TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::Hello() const
 {
     auto Result = Super::Hello();
     const auto Scene = InitialScene();
-    if (!Result || !Graph(Scene)) return nullptr;
+    if (!Result || !CoordinatorPuzzle::Graph(Scene)) return nullptr;
     Result->SetObjectField(TEXT("initial_scene"), Scene);
-    Result->SetArrayField(TEXT("initial_scene_puzzle_ids"), { MakeShared<FJsonValueString>(PuzzleId) });
+    Result->SetArrayField(TEXT("initial_scene_puzzle_ids"), { MakeShared<FJsonValueString>(CoordinatorPuzzle::PuzzleId) });
     if (const auto* NPC = Commands())
         if (const auto* Model = NPC->GetOwner()->FindComponentByClass<ULLMActionComponent>())
         {
@@ -172,7 +172,7 @@ bool UCoordinatorPuzzleComponent::RouteCommand(const FString& Text, AActor* Targ
     if (Target)
     {
         // The level's numeric-1 shortcut still goes through observation and preflight.
-        if (Target != ResolveEntity(TEXT("ai_plate")) || !InScope(GetWorld(), Target))
+        if (Target != ResolveEntity(TEXT("ai_plate")) || !CoordinatorPuzzle::InScope(GetWorld(), Target))
         { NPC->LastStatus = TEXT("현재 조정기에 공개된 단축키 대상이 아닙니다."); return true; }
         Command = TEXT("AI 발판(ai_plate)으로 이동해.");
     }
@@ -194,28 +194,28 @@ bool UCoordinatorPuzzleComponent::RouteCommand(const FString& Text, AActor* Targ
 
 void UCoordinatorPuzzleComponent::HandleMessage(const TSharedPtr<FJsonObject>& Message)
 {
-    if (Field(Message, TEXT("type")) != TEXT("game.coordinator.status")) { Super::HandleMessage(Message); return; }
+    if (CoordinatorPuzzle::Field(Message, TEXT("type")) != TEXT("game.coordinator.status")) { Super::HandleMessage(Message); return; }
     const auto Own = Super::Hello();
     double Version = 0;
     if (!Own || !Message->TryGetNumberField(TEXT("schema_version"), Version) || Version != 1 ||
-        Field(Message, TEXT("map_instance_id")) != Field(Own, TEXT("map_instance_id")) ||
-        Field(Message, TEXT("observer_id")) != ObserverId || !ValidId(Field(Message, TEXT("session_id")))) return;
+        CoordinatorPuzzle::Field(Message, TEXT("map_instance_id")) != CoordinatorPuzzle::Field(Own, TEXT("map_instance_id")) ||
+        CoordinatorPuzzle::Field(Message, TEXT("observer_id")) != ObserverId || !CoordinatorPuzzle::ValidId(CoordinatorPuzzle::Field(Message, TEXT("session_id")))) return;
     BindCommands();
-    const bool bNewSession = !InputContext || Field(InputContext, TEXT("session_id")) != Field(Message, TEXT("session_id"));
+    const bool bNewSession = !InputContext || CoordinatorPuzzle::Field(InputContext, TEXT("session_id")) != CoordinatorPuzzle::Field(Message, TEXT("session_id"));
     if (bNewSession) PendingInput.Reset();
     InputContext = Message;
     auto* NPC = BoundCommands.Get();
-    if (!NPC || (!PendingInput.IsEmpty() && Field(Message, TEXT("command_id")) != PendingInput)) return;
-    const FString State = Field(Message, TEXT("state")), Phase = Field(Message, TEXT("phase"));
+    if (!NPC || (!PendingInput.IsEmpty() && CoordinatorPuzzle::Field(Message, TEXT("command_id")) != PendingInput)) return;
+    const FString State = CoordinatorPuzzle::Field(Message, TEXT("state")), Phase = CoordinatorPuzzle::Field(Message, TEXT("phase"));
     FString Status = TEXT("조정기: ") + State;
     if (State == TEXT("ready")) Status = TEXT("조정기 준비 완료 · Tab 명령 / 숫자 1 이동");
     else if (State == TEXT("deciding")) Status = TEXT("행동 AI가 대화·기억·현재 게임 상태로 판단 중입니다.");
-    else if (State == TEXT("asking")) Status = Field(Message, TEXT("question")).Left(300);
+    else if (State == TEXT("asking")) Status = CoordinatorPuzzle::Field(Message, TEXT("question")).Left(300);
     else if (State == TEXT("cancelled")) Status = TEXT("조정기 작업이 취소되었습니다. 발판 위의 물리적 점유는 유지됩니다.");
     else if (State == TEXT("completed")) Status = TEXT("게임 실행 결과를 확인했습니다. 작업 완료.");
     else if (Phase == TEXT("moving")) Status = TEXT("준영님 실행기로 이동 중입니다.");
     else if (Phase == TEXT("holding") || Phase == TEXT("waiting_for_player")) Status = TEXT("AI 발판 점유 확인 · 플레이어 문 통과를 기다립니다.");
-    const FString Error = Field(Message, TEXT("error"));
+    const FString Error = CoordinatorPuzzle::Field(Message, TEXT("error"));
     if (!Error.IsEmpty()) Status += TEXT(" · ") + Error.Left(100);
     bool bClosed = false; Message->TryGetBoolField(TEXT("closed"), bClosed);
     if (bClosed) { InputContext.Reset(); Status = TEXT("조정기 세션이 종료되었습니다. 조정기 세션을 다시 시작하세요."); }
@@ -236,13 +236,13 @@ AActor* UCoordinatorPuzzleComponent::ResolveEntity(const FString& Id) const
 
 AAIController* UCoordinatorPuzzleComponent::Controller() const
 {
-    const auto Puzzle = Graph(InitialScene());
+    const auto Puzzle = CoordinatorPuzzle::Graph(InitialScene());
     if (!Puzzle) return nullptr;
     AAIController* Found = nullptr;
-    for (const auto& Item : Puzzle->GetArrayField(TEXT("entities"))) if (Field(Item->AsObject(), TEXT("role")) == TEXT("agent"))
+    for (const auto& Item : Puzzle->GetArrayField(TEXT("entities"))) if (CoordinatorPuzzle::Field(Item->AsObject(), TEXT("role")) == TEXT("agent"))
     {
-        const auto* Pawn = Cast<APawn>(ResolveEntity(Field(Item->AsObject(), TEXT("id"))));
-        if (!Pawn || !InScope(GetWorld(), Pawn) || Found) return nullptr;
+        const auto* Pawn = Cast<APawn>(ResolveEntity(CoordinatorPuzzle::Field(Item->AsObject(), TEXT("id"))));
+        if (!Pawn || !CoordinatorPuzzle::InScope(GetWorld(), Pawn) || Found) return nullptr;
         Found = Cast<AAIController>(Pawn->GetController());
         if (!Found) return nullptr;
     }
@@ -251,7 +251,7 @@ AAIController* UCoordinatorPuzzleComponent::Controller() const
 
 bool UCoordinatorPuzzleComponent::PlayerPassed(bool& bPassed) const
 {
-    if (!PassageTrigger.IsValid() || !InScope(GetWorld(), PassageTrigger.Get())) return false;
+    if (!PassageTrigger.IsValid() || !CoordinatorPuzzle::InScope(GetWorld(), PassageTrigger.Get())) return false;
     bPassed = bPlayerPassed;
     return true;
 }
@@ -260,9 +260,9 @@ void UCoordinatorPuzzleComponent::PlayerEnteredExit(AActor* Trigger, AActor* Oth
 {
     const auto* Player = GetWorld()->GetFirstPlayerController();
     if (!Player || OtherActor != Player->GetPawn() || Trigger != PassageTrigger.Get()) return;
-    bool Open = false; Bool(ResolveEntity(TEXT("door_01")), TEXT("bDoorOpen"), Open);
+    bool Open = false; CoordinatorPuzzle::Bool(ResolveEntity(TEXT("door_01")), TEXT("bDoorOpen"), Open);
     bPlayerPassed = true;
-    bHeldThroughPassage = bHolding && PlateHeld() && InScope(GetWorld(), Trigger) && InScope(GetWorld(), ActivePlate.Get()) &&
+    bHeldThroughPassage = bHolding && PlateHeld() && CoordinatorPuzzle::InScope(GetWorld(), Trigger) && CoordinatorPuzzle::InScope(GetWorld(), ActivePlate.Get()) &&
         ActiveController->GetMoveStatus() == EPathFollowingStatus::Idle && (bDoorOpenedDuringHold || Open);
     // Finish at the actual passage event: releasing the plate afterwards must not undo success.
     if (bHeldThroughPassage) Finish(TEXT("completed"), TEXT("Door-exit overlap confirmed passage while AI held the plate after door opening"));
@@ -277,7 +277,7 @@ void UCoordinatorPuzzleComponent::PlateActorLeft(AActor* Plate, AActor* OtherAct
 
 TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::Observe(const TSharedPtr<FJsonObject>& Context)
 {
-    const auto Puzzle = Graph(InitialScene());
+    const auto Puzzle = CoordinatorPuzzle::Graph(InitialScene());
     if (!Context || !Puzzle) return nullptr;
     auto Observation = MakeShared<FJsonObject>();
     for (const TCHAR* Key : { TEXT("schema_version"), TEXT("session_id"), TEXT("map_instance_id"), TEXT("observer_id") })
@@ -287,7 +287,7 @@ TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::Observe(const TSharedPtr<FJ
     Observation->SetStringField(TEXT("map_id"), GetWorld()->GetMapName());
     auto Frame = MakeShared<FJsonObject>();
     Frame->SetStringField(TEXT("kind"), TEXT("world")); Frame->SetStringField(TEXT("unit"), TEXT("cm"));
-    Frame->SetArrayField(TEXT("origin"), Point(FVector::ZeroVector)); Frame->SetStringField(TEXT("handedness"), TEXT("left"));
+    Frame->SetArrayField(TEXT("origin"), CoordinatorPuzzle::Point(FVector::ZeroVector)); Frame->SetStringField(TEXT("handedness"), TEXT("left"));
     auto Axes = MakeShared<FJsonObject>();
     Axes->SetStringField(TEXT("x"), TEXT("forward")); Axes->SetStringField(TEXT("y"), TEXT("right")); Axes->SetStringField(TEXT("z"), TEXT("up"));
     Frame->SetObjectField(TEXT("axes"), Axes); Observation->SetObjectField(TEXT("coordinate_frame"), Frame);
@@ -296,13 +296,13 @@ TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::Observe(const TSharedPtr<FJ
     TArray<TSharedPtr<FJsonValue>> Known;
     for (const auto& Item : Puzzle->GetArrayField(TEXT("entities")))
     {
-        const auto Entity = Item->AsObject(); const FString Id = Field(Entity, TEXT("id")), Role = Field(Entity, TEXT("role"));
+        const auto Entity = Item->AsObject(); const FString Id = CoordinatorPuzzle::Field(Entity, TEXT("id")), Role = CoordinatorPuzzle::Field(Entity, TEXT("role"));
         AActor* Actor = ResolveEntity(Id);
-        if (!ValidId(Id) || !InScope(GetWorld(), Actor)) continue;
+        if (!CoordinatorPuzzle::ValidId(Id) || !CoordinatorPuzzle::InScope(GetWorld(), Actor)) continue;
         if (Objects.Contains(Id)) continue;
         auto Object = MakeShared<FJsonObject>(), State = MakeShared<FJsonObject>();
         Object->SetStringField(TEXT("id"), Id); Object->SetStringField(TEXT("kind"), Role); Object->SetStringField(TEXT("label"), Id);
-        Object->SetStringField(TEXT("visibility"), TEXT("visible")); Object->SetArrayField(TEXT("position"), Point(Actor->GetActorLocation()));
+        Object->SetStringField(TEXT("visibility"), TEXT("visible")); Object->SetArrayField(TEXT("position"), CoordinatorPuzzle::Point(Actor->GetActorLocation()));
         // "visible" means presently disclosed by the authored PuzzleContextVolume, not a camera-ray claim.
         State->SetStringField(TEXT("observation_scope"), TEXT("authored_puzzle_volume"));
         if (const auto* Target = Actor->FindComponentByClass<UCommandTargetComponent>())
@@ -330,15 +330,15 @@ TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::Observe(const TSharedPtr<FJ
         bool Value;
         if (Role == TEXT("pressure_plate"))
         {
-            if (Bool(Actor, TEXT("bIsPressed"), Value)) State->SetBoolField(TEXT("pressed"), Value);
-            const int64 Type = EnumValue(Actor, TEXT("PlateType"));
+            if (CoordinatorPuzzle::Bool(Actor, TEXT("bIsPressed"), Value)) State->SetBoolField(TEXT("pressed"), Value);
+            const int64 Type = CoordinatorPuzzle::EnumValue(Actor, TEXT("PlateType"));
             if (Type == 0 || Type == 1) State->SetStringField(TEXT("required_actor"), Type == 1 ? TEXT("ai") : TEXT("player"));
         }
         if (Role == TEXT("door"))
         {
-            if (Bool(Actor, TEXT("bDoorOpen"), Value)) State->SetBoolField(TEXT("open"), Value);
-            if (Bool(Actor, TEXT("bAIOnPlate"), Value)) State->SetBoolField(TEXT("ai_on_plate"), Value);
-            if (Bool(Actor, TEXT("bPlayerOnPlate"), Value)) State->SetBoolField(TEXT("player_on_plate"), Value);
+            if (CoordinatorPuzzle::Bool(Actor, TEXT("bDoorOpen"), Value)) State->SetBoolField(TEXT("open"), Value);
+            if (CoordinatorPuzzle::Bool(Actor, TEXT("bAIOnPlate"), Value)) State->SetBoolField(TEXT("ai_on_plate"), Value);
+            if (CoordinatorPuzzle::Bool(Actor, TEXT("bPlayerOnPlate"), Value)) State->SetBoolField(TEXT("player_on_plate"), Value);
             if (Id == TEXT("door_01") && PlayerPassed(Value))
             {
                 State->SetBoolField(TEXT("player_passed"), Value);
@@ -348,7 +348,7 @@ TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::Observe(const TSharedPtr<FJ
         if (Role == TEXT("agent"))
         {
             State->SetBoolField(TEXT("moving"), !Actor->GetVelocity().IsNearlyZero());
-            const int64 AIState = EnumValue(Actor, TEXT("AIState"));
+            const int64 AIState = CoordinatorPuzzle::EnumValue(Actor, TEXT("AIState"));
             if (AIState >= 0) State->SetNumberField(TEXT("blueprint_ai_state"), AIState);
         }
         Object->SetObjectField(TEXT("state"), State); Objects.Add(Id, Object); Known.Add(MakeShared<FJsonValueObject>(Object));
@@ -365,9 +365,9 @@ TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::Observe(const TSharedPtr<FJ
         Candidate->SetStringField(TEXT("candidate_id"), Id); Candidate->SetStringField(TEXT("action"), Name);
         if (Target.IsEmpty()) Candidate->SetField(TEXT("target_id"), MakeShared<FJsonValueNull>()); else Candidate->SetStringField(TEXT("target_id"), Target);
         Candidate->SetObjectField(TEXT("arguments"), Args);
-        TArray<TSharedPtr<FJsonValue>> Depends; FString Fingerprint = Json(Candidate);
+        TArray<TSharedPtr<FJsonValue>> Depends; FString Fingerprint = CoordinatorPuzzle::Json(Candidate);
         for (const FString& Dependency : Dependencies)
-        { Depends.Add(MakeShared<FJsonValueString>(Dependency)); Fingerprint += Json(ExecutionObject(Objects.FindChecked(Dependency))); }
+        { Depends.Add(MakeShared<FJsonValueString>(Dependency)); Fingerprint += CoordinatorPuzzle::Json(CoordinatorPuzzle::ExecutionObject(Objects.FindChecked(Dependency))); }
         Candidate->SetArrayField(TEXT("depends_on"), Depends);
         // Preserve a token while conditions are equal; invalidate after a candidate disappears.
         if (CandidateFingerprints.FindRef(Id) != Fingerprint || !CandidateTokens.Contains(Id))
@@ -385,11 +385,11 @@ TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::Observe(const TSharedPtr<FJ
             if (!Target || !Target->bEnabled) continue;
             AddCandidate(TEXT("move:") + Pair.Key, TEXT("move_to"), Pair.Key, MakeShared<FJsonObject>(), { Pair.Key });
             // A player plate is a valid movement destination, but only the AI plate can be held for the door.
-            if (Field(Pair.Value, TEXT("kind")) != TEXT("pressure_plate") || EnumValue(ResolveEntity(Pair.Key), TEXT("PlateType")) != 1) continue;
+            if (CoordinatorPuzzle::Field(Pair.Value, TEXT("kind")) != TEXT("pressure_plate") || CoordinatorPuzzle::EnumValue(ResolveEntity(Pair.Key), TEXT("PlateType")) != 1) continue;
             bool Pressed;
-            if (!Bool(ResolveEntity(Pair.Key), TEXT("bIsPressed"), Pressed)) continue;
+            if (!CoordinatorPuzzle::Bool(ResolveEntity(Pair.Key), TEXT("bIsPressed"), Pressed)) continue;
             bool Passed;
-            if (Objects.Contains(TEXT("door_01")) && ActorProperty(ResolveEntity(Pair.Key), TEXT("TargetDoor")) == ResolveEntity(TEXT("door_01")) && PlayerPassed(Passed) && !Passed)
+            if (Objects.Contains(TEXT("door_01")) && CoordinatorPuzzle::ActorProperty(ResolveEntity(Pair.Key), TEXT("TargetDoor")) == ResolveEntity(TEXT("door_01")) && PlayerPassed(Passed) && !Passed)
             {
                 auto Args = MakeShared<FJsonObject>(); Args->SetStringField(TEXT("until"), TEXT("player_passed")); Args->SetStringField(TEXT("exit_id"), TEXT("door_01"));
                 AddCandidate(TEXT("hold:") + Pair.Key, TEXT("hold_plate"), Pair.Key, Args, { Pair.Key, TEXT("door_01") });
@@ -404,22 +404,22 @@ TSharedPtr<FJsonObject> UCoordinatorPuzzleComponent::Observe(const TSharedPtr<FJ
 
 FString UCoordinatorPuzzleComponent::BuildGameObservation_Implementation(const FString& ContextJson)
 {
-    LastContext = Parse(ContextJson);
-    return Json(Observe(LastContext));
+    LastContext = CoordinatorPuzzle::Parse(ContextJson);
+    return CoordinatorPuzzle::Json(Observe(LastContext));
 }
 
 bool UCoordinatorPuzzleComponent::CanExecuteGameAction_Implementation(const FString& CommandJson)
 {
-    const auto Command = Parse(CommandJson), Current = Observe(LastContext);
+    const auto Command = CoordinatorPuzzle::Parse(CommandJson), Current = Observe(LastContext);
     if (!Command || !Current || !Current->GetBoolField(TEXT("execution_idle"))) return false;
     const TSharedPtr<FJsonObject>* Requested;
     if (!Command->TryGetObjectField(TEXT("action"), Requested)) return false;
     for (const auto& Item : Current->GetArrayField(TEXT("available_actions")))
     {
         const auto Candidate = Item->AsObject();
-        if (Field(Candidate, TEXT("candidate_id")) != Field(Command, TEXT("candidate_id")) ||
-            Field(Candidate, TEXT("guard_token")) != Field(Command, TEXT("guard_token"))) continue;
-        const auto Expected = Action(Candidate);
+        if (CoordinatorPuzzle::Field(Candidate, TEXT("candidate_id")) != CoordinatorPuzzle::Field(Command, TEXT("candidate_id")) ||
+            CoordinatorPuzzle::Field(Candidate, TEXT("guard_token")) != CoordinatorPuzzle::Field(Command, TEXT("guard_token"))) continue;
+        const auto Expected = CoordinatorPuzzle::Action(Candidate);
         // JSON object property order is irrelevant to the exact allowlisted action match.
         return FJsonValue::CompareEqual(FJsonValueObject(Expected), FJsonValueObject(*Requested));
     }
@@ -428,12 +428,12 @@ bool UCoordinatorPuzzleComponent::CanExecuteGameAction_Implementation(const FStr
 
 void UCoordinatorPuzzleComponent::ExecuteGameAction_Implementation(const FString& OperationId, const FString& CommandJson)
 {
-    const auto Command = Parse(CommandJson);
+    const auto Command = CoordinatorPuzzle::Parse(CommandJson);
     const auto Requested = Command->GetObjectField(TEXT("action"));
-    ActiveOperation = OperationId; ActiveAction = Field(Requested, TEXT("action"));
+    ActiveOperation = OperationId; ActiveAction = CoordinatorPuzzle::Field(Requested, TEXT("action"));
     StartedAt = FPlatformTime::Seconds(); Deadline = StartedAt + 115; NextHeartbeat = StartedAt + 1;
     bHolding = false; bHeldThroughPassage = false; bDoorOpenedDuringHold = false; MoveRequest = FAIRequestID::InvalidRequest;
-    ActiveController = Controller(); ActivePlate = ResolveEntity(Field(Requested, TEXT("target_id")));
+    ActiveController = Controller(); ActivePlate = ResolveEntity(CoordinatorPuzzle::Field(Requested, TEXT("target_id")));
     if (ActiveAction == TEXT("wait"))
     {
         Deadline = StartedAt + Requested->GetObjectField(TEXT("arguments"))->GetNumberField(TEXT("duration_ms")) / 1000;
@@ -455,7 +455,7 @@ void UCoordinatorPuzzleComponent::ExecuteGameAction_Implementation(const FString
 bool UCoordinatorPuzzleComponent::PlateHeld() const
 {
     bool Pressed = false;
-    if (!ActivePlate.IsValid() || !ActiveController.IsValid() || !Bool(ActivePlate.Get(), TEXT("bIsPressed"), Pressed) || !Pressed) return false;
+    if (!ActivePlate.IsValid() || !ActiveController.IsValid() || !CoordinatorPuzzle::Bool(ActivePlate.Get(), TEXT("bIsPressed"), Pressed) || !Pressed) return false;
     const auto* Property = FindFProperty<FArrayProperty>(ActivePlate->GetClass(), TEXT("ActorsOnPlate"));
     const auto* Element = Property ? CastField<FObjectPropertyBase>(Property->Inner) : nullptr;
     if (!Element) return false;
@@ -498,7 +498,7 @@ void UCoordinatorPuzzleComponent::TickComponent(float DeltaTime, ELevelTick Tick
         return;
     }
     const auto* Target = ActivePlate.IsValid() ? ActivePlate->FindComponentByClass<UCommandTargetComponent>() : nullptr;
-    if (!ActiveController.IsValid() || !ActivePlate.IsValid() || !InScope(GetWorld(), ActivePlate.Get()) || !Target || !Target->bEnabled)
+    if (!ActiveController.IsValid() || !ActivePlate.IsValid() || !CoordinatorPuzzle::InScope(GetWorld(), ActivePlate.Get()) || !Target || !Target->bEnabled)
     { Finish(TEXT("failed"), TEXT("Execution target left the disclosed puzzle scope"), TEXT("target_unavailable")); return; }
     if (Now >= Deadline) { Finish(TEXT("failed"), TEXT("Engine execution deadline elapsed"), TEXT("engine_execution_timeout")); return; }
     if (ActiveAction != TEXT("hold_plate")) return;
@@ -514,7 +514,7 @@ void UCoordinatorPuzzleComponent::TickComponent(float DeltaTime, ELevelTick Tick
         ReportGameAction(ActiveOperation, TEXT("running"), TEXT("holding"), TEXT("{\"confirmed\":true,\"detail\":\"Blueprint confirms AI contact on its plate\",\"plate_held\":true}"), TEXT(""));
     }
     bool Open = false;
-    if (bHolding && Bool(ResolveEntity(TEXT("door_01")), TEXT("bDoorOpen"), Open) && Open) bDoorOpenedDuringHold = true;
+    if (bHolding && CoordinatorPuzzle::Bool(ResolveEntity(TEXT("door_01")), TEXT("bDoorOpen"), Open) && Open) bDoorOpenedDuringHold = true;
     if (bHolding && Passed)
     {
         if (bHeldThroughPassage) Finish(TEXT("completed"), TEXT("Door-exit overlap confirmed passage while AI held the plate after door opening"));
@@ -542,7 +542,7 @@ void UCoordinatorPuzzleComponent::Finish(const FString& Status, const FString& D
         // Reuse the teammate's executor cleanup, scoped to this exact request.
         if (BoundCommands.IsValid()) BoundCommands->CancelCoordinatedMove(MoveRequest);
     }
-    ReportGameAction(ActiveOperation, Status, TEXT(""), Json(Result), Error);
+    ReportGameAction(ActiveOperation, Status, TEXT(""), CoordinatorPuzzle::Json(Result), Error);
     ActiveOperation.Empty(); ActiveAction.Empty(); ActivePlate.Reset(); ActiveController.Reset(); bHolding = false; MoveRequest = FAIRequestID::InvalidRequest;
 }
 

@@ -35,12 +35,17 @@ bool APuzzleContextVolume::ContainsActor(const AActor& Actor) const
     {
         return true;
     }
+    return ContainsPoint(Actor.GetActorLocation());
+}
+
+bool APuzzleContextVolume::ContainsPoint(const FVector& WorldPoint) const
+{
     if (!Bounds)
     {
         return false;
     }
 
-    const FVector LocalPoint = Bounds->GetComponentTransform().InverseTransformPosition(Actor.GetActorLocation());
+    const FVector LocalPoint = Bounds->GetComponentTransform().InverseTransformPosition(WorldPoint);
     const FVector Extent = Bounds->GetUnscaledBoxExtent();
     return FMath::Abs(LocalPoint.X) <= Extent.X
         && FMath::Abs(LocalPoint.Y) <= Extent.Y

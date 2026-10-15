@@ -1,0 +1,627 @@
+{
+  "date": "2026-10-16",
+  "timezone": "Asia/Seoul",
+  "baseline_head": "cdc1b15",
+  "scope": "Python validator and pre-existing logs only; new C++ not built or executed",
+  "python": "3.14.7",
+  "tests": {
+    "run": 13,
+    "failures": 0,
+    "errors": 0,
+    "output": "test_active_session_flagged (test_validate_observation.ObservationAuditTests.test_active_session_flagged) ... ok\ntest_before_value_corruption_detected (test_validate_observation.ObservationAuditTests.test_before_value_corruption_detected) ... ok\ntest_complete_replay_and_action_pair (test_validate_observation.ObservationAuditTests.test_complete_replay_and_action_pair) ... ok\ntest_component_removal_full_upsert (test_validate_observation.ObservationAuditTests.test_component_removal_full_upsert) ... ok\ntest_duplicate_result_detected (test_validate_observation.ObservationAuditTests.test_duplicate_result_detected) ... ok\ntest_missing_event_detected (test_validate_observation.ObservationAuditTests.test_missing_event_detected) ... ok\ntest_observation_gap_is_not_clean_coverage (test_validate_observation.ObservationAuditTests.test_observation_gap_is_not_clean_coverage) ... ok\ntest_result_cannot_reference_other_source (test_validate_observation.ObservationAuditTests.test_result_cannot_reference_other_source) ... ok\ntest_same_key_replacement (test_validate_observation.ObservationAuditTests.test_same_key_replacement) ... ok\ntest_snapshot_mismatch_detected (test_validate_observation.ObservationAuditTests.test_snapshot_mismatch_detected) ... ok\ntest_truncated_json_is_rejected (test_validate_observation.ObservationAuditTests.test_truncated_json_is_rejected) ... ok\ntest_unknown_navigation_target_detected (test_validate_observation.ObservationAuditTests.test_unknown_navigation_target_detected) ... ok\ntest_unresolved_attempt_reported (test_validate_observation.ObservationAuditTests.test_unresolved_attempt_reported) ... ok\n\n----------------------------------------------------------------------\nRan 13 tests in 0.049s\n\nOK\n"
+  },
+  "old_sessions": {
+    "count": 26,
+    "clean": 20,
+    "warning_only": 1,
+    "failed": 5
+  },
+  "source_sha256": {
+    "Tools/validate_observation.py": "0222fd3539d2f7adc89beedba6ff65639382304920d303b71ff2d9c856824b3f",
+    "Tools/test_validate_observation.py": "582e8897b64f17ec1a8dd482d5793cf1cedfd65d65f8453a2f165568875d774a",
+    "Source/CapstoneDesign/PuzzleObservationContractTests.cpp": "af2176b875373ce27bb9185c8fde901de84ab4bf7cb8fe6cfc6f70bfab1574f3",
+    "Source/CapstoneDesign/PuzzleObservationMetadata.cpp": "bc1697cbd120e17480bc2b8843768eba8ae49755dc14e2d4b02dc5b695126e24",
+    "Source/CapstoneDesign/PuzzleObservationMetadata.h": "4078a70941ec2030a121a98a13b6d8d00526837dff4436fe1ece77e97d3a46fa",
+    "Source/CapstoneDesign/PuzzleObservationPolicy.cpp": "0c190316a23cdd86978c4846ae257a30dab7293c8bf14f3a5390b31eacf35429",
+    "Source/CapstoneDesign/PuzzleObservationPolicy.h": "8169582d9dca629626a235fb0bacb7b0498f8b56313335a7687048bb08797e6c",
+    "Source/CapstoneDesign/PuzzleObservationRecorder.cpp": "c407350c76290fc420935ebee5e0e037bb962996deeecc059a0a379450299a3c",
+    "Source/CapstoneDesign/PuzzleObservationRecorder.h": "283be61bedb11c9a45059e60bda3e5e6482dc30c085df4f901d249d411ed32aa",
+    "Source/CapstoneDesign/PuzzleObservationSubsystem.cpp": "62a3cbf5142466dbfe71ca03100f72e661fa512b5d88284f9cc6f118b3db96fa",
+    "Source/CapstoneDesign/PuzzleObservationSubsystem.h": "4fbae597adf7792825b261e0a45f7d8e45be6ba8a48224e188280b5e1d8ed6d9",
+    "Source/CapstoneDesign/CausalDiscoverySubsystem.cpp": "5fdc640134e47e65c634cd09c5fbd2d111e6403d9ebea7525e5166349573dc1e",
+    "Source/CapstoneDesign/PuzzleDeviceComponent.cpp": "6632ef33937b103a862b190e2f2df256c5a082496804478a72bcee98822f84c7"
+  },
+  "reports": [
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 66,
+        "checkpoint": 6,
+        "action": 1,
+        "session_ended": 1
+      },
+      "event_count": 75,
+      "entity_count": 7,
+      "state_revision": 66,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/1135FB18-4BB7-8F76-F40D-75B60389837A",
+      "source_sha256": {
+        "CurrentState.json": "ced2f9a7be9623dd013be709eba2d68dc8b18c5e28f3ab68f18486ee6c0feb47",
+        "Observations.jsonl": "dc471cc38a1f84b51bad9c9379bde0f098fb691bd7e1eb2864471ac3062aa132"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": false,
+      "errors": [
+        "snapshot reports recorder error"
+      ],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 3,
+        "checkpoint": 11,
+        "session_ended": 1
+      },
+      "event_count": 16,
+      "entity_count": 5,
+      "state_revision": 3,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/14C67F16-4CA3-498E-0123-42BF781F44DD",
+      "source_sha256": {
+        "CurrentState.json": "8dcbd39823488dcb32f3f166a61b5d51b4c8e8b0a4c53a2a4c7f7e5b433f12cd",
+        "Observations.jsonl": "042d13603fb3027d3516b94409fbd94e0db40c995bf168ed6c1ac4cf7b4c83c6"
+      },
+      "recorded_error_category": "action_source_not_observed"
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 916,
+        "checkpoint": 158,
+        "session_ended": 1
+      },
+      "event_count": 1076,
+      "entity_count": 14,
+      "state_revision": 916,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/19FCC9AD-480A-91D5-EF07-AC991CFAFD2C",
+      "source_sha256": {
+        "CurrentState.json": "48e69eae820a5274e0ad7cc315b56f5a7bf5d616f303eab2f08c702289de2ec4",
+        "Observations.jsonl": "75ba5d6a3e34dbc817eafdac786aadaee779bcaa7f1f3e2142a111a686de598c"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 115,
+        "checkpoint": 12,
+        "action": 5,
+        "session_ended": 1
+      },
+      "event_count": 134,
+      "entity_count": 6,
+      "state_revision": 115,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/222E8559-49CA-2103-728B-DD8E52CE8589",
+      "source_sha256": {
+        "CurrentState.json": "411dcbdc4d883a91c3fcf68572053d48147eae207123ad80b9f202520b6309fc",
+        "Observations.jsonl": "9320b8afd9c5f6cd3dcf28c3c59cc925dc0e900c7f3877047e96b2d31b6ad433"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 34,
+        "checkpoint": 86,
+        "session_ended": 1
+      },
+      "event_count": 122,
+      "entity_count": 13,
+      "state_revision": 34,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/22F22C90-42EE-2B90-E00A-5CBC44684B28",
+      "source_sha256": {
+        "CurrentState.json": "06a4130c79ca3c9bfaee49c284f3c6ef11dedeb468610e1c0d716f63a6dd44eb",
+        "Observations.jsonl": "ed13687ce4f31c29b7166b78318598459a4afc9dc8c86c11a4565548b16593bc"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": false,
+      "errors": [
+        "snapshot reports recorder error"
+      ],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 3,
+        "checkpoint": 22,
+        "session_ended": 1
+      },
+      "event_count": 27,
+      "entity_count": 10,
+      "state_revision": 3,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/35E6B3CC-4056-4A91-920F-EEB71436A6B1",
+      "source_sha256": {
+        "CurrentState.json": "a11a2a74f3047d6a15c0578dc82d037ae9c9bd7241f36414b5f0b5177f0c7417",
+        "Observations.jsonl": "0ce45f44b13025cd405b7f404d1899f41e2f0ac263a485fdc76a0e524acfac89"
+      },
+      "recorded_error_category": "action_source_not_observed"
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 35,
+        "checkpoint": 123,
+        "session_ended": 1
+      },
+      "event_count": 160,
+      "entity_count": 14,
+      "state_revision": 35,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/395ECAEF-49FD-256D-1C3E-5281F7608C5A",
+      "source_sha256": {
+        "CurrentState.json": "3e9dbbc2e03c6346ed3d2d86efff4e72fb614c25e9238b6b40b9b3644ba5379a",
+        "Observations.jsonl": "3b0f5fb1b9ea5380b504f79ead16a30e1d01c45e1f0873545814972a373bc309"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 30,
+        "checkpoint": 3,
+        "action": 1,
+        "session_ended": 1
+      },
+      "event_count": 36,
+      "entity_count": 7,
+      "state_revision": 30,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/3F16A21E-499A-F90B-9611-D2B3F7073E52",
+      "source_sha256": {
+        "CurrentState.json": "9771b9883d129f415ccd2b5c7d513a76d8f03b7ca8b2406739bebe6f44e96260",
+        "Observations.jsonl": "8a888c6aea7eaea0340916c04d619f00c8fe52b6c8ca2a656ab4105197671567"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 41,
+        "checkpoint": 93,
+        "action": 1,
+        "session_ended": 1
+      },
+      "event_count": 137,
+      "entity_count": 7,
+      "state_revision": 41,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/47CAD2FF-4310-EFFF-6D2C-4E9CE982EBCB",
+      "source_sha256": {
+        "CurrentState.json": "39de65fde5f77573a2c7fb979bfc66afc74c579f3bccf63ad5b9e08ffbf7c74e",
+        "Observations.jsonl": "96ba5dbb91e0ce944f45065ca85685d659e9864102647c309ebe32f691c8641a"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 33,
+        "checkpoint": 3,
+        "action": 1,
+        "session_ended": 1
+      },
+      "event_count": 39,
+      "entity_count": 7,
+      "state_revision": 33,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/4EB831FC-47FB-8884-147E-8BA9F63B3947",
+      "source_sha256": {
+        "CurrentState.json": "b643cdd512a5dfc40f18fc73a2c9341335df83b11c8f5b92657447335ddb9706",
+        "Observations.jsonl": "c61f459f78c35131f3840ce7b57e0dacd25ea27166029e5fd95d16f45a1c44bf"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 102,
+        "checkpoint": 12,
+        "action": 5,
+        "session_ended": 1
+      },
+      "event_count": 121,
+      "entity_count": 7,
+      "state_revision": 102,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/504DDCF2-4A19-58F6-F6F4-0FB6724132A9",
+      "source_sha256": {
+        "CurrentState.json": "dbc05e1cb4a4af22f6607e5eaf278088b3a2166639671caeee16777412d7cc68",
+        "Observations.jsonl": "c20b1c3cfa8a9aba4e4b5adb323fae0037bae851a276f69c03874b0609a16738"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 15,
+        "checkpoint": 2,
+        "session_ended": 1
+      },
+      "event_count": 19,
+      "entity_count": 7,
+      "state_revision": 15,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/5AE157E3-4FAC-DC30-5EF8-31907EFF2E0D",
+      "source_sha256": {
+        "CurrentState.json": "41b3a0a28266ea201a7d116c33a9d17e60627cfa7fdb42980f69be40a10769a6",
+        "Observations.jsonl": "8b9e31e39f664ed659e277ae45bec86c835b8b95435184a7cd6be8a17ed61dd4"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 42,
+        "checkpoint": 4,
+        "session_ended": 1
+      },
+      "event_count": 48,
+      "entity_count": 7,
+      "state_revision": 42,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/5F12C277-4A4B-5250-DB2A-98A9C3B5AD72",
+      "source_sha256": {
+        "CurrentState.json": "bd34424b80d9482f7b12e5d1832e1de743cf8724e0443fe6f17537cbda3f8824",
+        "Observations.jsonl": "e836713a9ccf8b22cad449f923226b51509b776e9066e376f7deda56d18d0572"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 50,
+        "checkpoint": 5,
+        "action": 1,
+        "session_ended": 1
+      },
+      "event_count": 58,
+      "entity_count": 7,
+      "state_revision": 50,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/6E7767E0-418E-EE26-DD86-B886091DCC7B",
+      "source_sha256": {
+        "CurrentState.json": "25af31806fe4b4c6943c5972e4e1a2e27d064e1e0afd16c811fd125fa2705c19",
+        "Observations.jsonl": "6128d742f6aad9b1d299109141d61706c55305f855969e5ec4644521428a91c7"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [
+        "session is active or has no clean end; stop recording before final audit"
+      ],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 10,
+        "checkpoint": 2
+      },
+      "event_count": 13,
+      "entity_count": 7,
+      "state_revision": 10,
+      "clean_end": false,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/7C836C72-48A5-8C32-73DE-ACBFC1A35FB6",
+      "source_sha256": {
+        "CurrentState.json": "37fe15b1df06c4984ec7c90b4c3cab96508823446c52db1e2050661e0abb9577",
+        "Observations.jsonl": "f6dc21045a05ed46f5971ce7ba9620a6be83af43a5ea2790d9a036a7b833375b"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 316,
+        "checkpoint": 861,
+        "session_ended": 1
+      },
+      "event_count": 1179,
+      "entity_count": 14,
+      "state_revision": 316,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/7E45707C-47DD-2D64-47B4-11AF04E8BF44",
+      "source_sha256": {
+        "CurrentState.json": "dbf3247421f0b00af663f7d5da9f87f87bd94856cbb92546ce8769e081981a34",
+        "Observations.jsonl": "c4ba99d87595787ece574ce2b96d59c25863b28f5af02d3743e7ac95a4c7f8fe"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": false,
+      "errors": [
+        "snapshot reports recorder error"
+      ],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 3,
+        "checkpoint": 4,
+        "session_ended": 1
+      },
+      "event_count": 9,
+      "entity_count": 5,
+      "state_revision": 3,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/89A9034D-42A7-9B39-00A7-ED85920634C6",
+      "source_sha256": {
+        "CurrentState.json": "cc206852fceb40e91706c3f5d7dd439c82727260b4e77dd10c57c1eb969be823",
+        "Observations.jsonl": "c04be7488984d0927489ad3c9b64d09541e191fb4ad5618fc6ae5e099fc5a1ff"
+      },
+      "recorded_error_category": "action_source_not_observed"
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 220,
+        "action": 24,
+        "checkpoint": 22,
+        "session_ended": 1
+      },
+      "event_count": 268,
+      "entity_count": 7,
+      "state_revision": 220,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/92A46F54-4D20-1FC7-98EF-A195564BF0D4",
+      "source_sha256": {
+        "CurrentState.json": "1f3fe9861cab1b09210f852f94ae019c8cc6e8880c7e48cc99558234e9a6ed3a",
+        "Observations.jsonl": "e4cca5e6cf1d471be70ceb192ee8056287d34b5f719704d9563d55097048e29c"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 4,
+        "checkpoint": 145,
+        "session_ended": 1
+      },
+      "event_count": 151,
+      "entity_count": 14,
+      "state_revision": 4,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/93EF31D2-48D8-9615-A776-128E071409F5",
+      "source_sha256": {
+        "CurrentState.json": "abca0aa4999d2e67c4eadc4c953bb11d845ca9ba08cf0cb11ff53cafa8b44fc1",
+        "Observations.jsonl": "e7736b2723997b989fa39797aa02c25d0f343f1bc02ae9c4ed429acd5744ee29"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 136,
+        "checkpoint": 19,
+        "session_ended": 1
+      },
+      "event_count": 157,
+      "entity_count": 7,
+      "state_revision": 136,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/9634359A-4334-94D6-3DA7-13A8A6872741",
+      "source_sha256": {
+        "CurrentState.json": "ffe59d9095203e678d2844c93173c5bea553dc036e7fc4f621253a0e84c03360",
+        "Observations.jsonl": "54b78ea1dba7d265924206cbbf5ca008206b0c97453101a91a24905ad4651ca9"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 3,
+        "checkpoint": 1,
+        "session_ended": 1
+      },
+      "event_count": 6,
+      "entity_count": 12,
+      "state_revision": 3,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/A8F210AF-4637-2363-B564-57B4188300AD",
+      "source_sha256": {
+        "CurrentState.json": "21cfb8ab9b75382e975b8d276e4f6a53d569002264a15da6db6d750bd973cfe9",
+        "Observations.jsonl": "9bbf8873b1bc7d827446e0107929a5da83b45ef1fbf230e92f73c9edd8a3fa4b"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 29,
+        "checkpoint": 3,
+        "session_ended": 1
+      },
+      "event_count": 34,
+      "entity_count": 7,
+      "state_revision": 29,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/A8FC3904-449B-2BAD-4870-26AAC0AD6660",
+      "source_sha256": {
+        "CurrentState.json": "eb340589eb7e8ba128b54d6b03913ce3dfedb3c016070652e7752aa3db39e7cb",
+        "Observations.jsonl": "773b0e626a576bb91de93b88cc41ddc7325cd012fda4d73a83352e72e11758b2"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 16,
+        "checkpoint": 177,
+        "session_ended": 1
+      },
+      "event_count": 195,
+      "entity_count": 14,
+      "state_revision": 16,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/BE701DA2-4BFC-47D1-6673-BC9334C8F7B6",
+      "source_sha256": {
+        "CurrentState.json": "597d4bed6b2162df155936410aa89bdf3c10eb63237c83065328294caffba66a",
+        "Observations.jsonl": "f4e27a68d51657f1964c12e9d03067120607e015d151069e696ded4e6e2ed0c1"
+      },
+      "recorded_error_category": ""
+    },
+    {
+      "ok": false,
+      "errors": [
+        "snapshot reports recorder error"
+      ],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 3,
+        "checkpoint": 10,
+        "session_ended": 1
+      },
+      "event_count": 15,
+      "entity_count": 5,
+      "state_revision": 3,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/DB232DFE-4E18-5A5E-9970-D9A8B391BBB1",
+      "source_sha256": {
+        "CurrentState.json": "3035668186e6487960be286135c697227ceb3021d95661a673d82b20bd34334f",
+        "Observations.jsonl": "1361517521b7102bb3cfd1ca058b2d8071be409120cf8c1e0e15d09d54e57d03"
+      },
+      "recorded_error_category": "action_source_not_observed"
+    },
+    {
+      "ok": false,
+      "errors": [
+        "snapshot reports recorder error"
+      ],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 3,
+        "checkpoint": 23,
+        "session_ended": 1
+      },
+      "event_count": 28,
+      "entity_count": 5,
+      "state_revision": 3,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/E37EC267-492E-F5C2-C3B4-C4B3F6A7F536",
+      "source_sha256": {
+        "CurrentState.json": "3b365a1f4088740a0765a7268a03e11a7e151ee0055224eed27f662cdb67d0cd",
+        "Observations.jsonl": "ac769746f1afcf97500b88534273afd173bbd3ac1b92875166902ce51df9866e"
+      },
+      "recorded_error_category": "action_source_not_observed"
+    },
+    {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "event_counts": {
+        "session_started": 1,
+        "state_delta": 78,
+        "checkpoint": 8,
+        "session_ended": 1
+      },
+      "event_count": 88,
+      "entity_count": 7,
+      "state_revision": 78,
+      "clean_end": true,
+      "scope": "journal integrity and replay only; not causal, navigation, or gameplay validation",
+      "source_directory": "Saved/AI/Sessions/FF5419EC-4FB7-C4F2-75CA-3282F1709A6B",
+      "source_sha256": {
+        "CurrentState.json": "6733ca4f587748119894a000c62a68e71ec201a139e3aeae6a16bb1098f1071b",
+        "Observations.jsonl": "1f498335e25089a9cbd41a54fe21c515a1ee406df5abb6eb1da2a7aaebba152b"
+      },
+      "recorded_error_category": ""
+    }
+  ]
+}

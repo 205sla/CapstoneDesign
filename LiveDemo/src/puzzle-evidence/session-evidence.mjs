@@ -58,6 +58,43 @@ export class SessionEvidenceReader {
       coverage: { bounded_tail: true, full_history: false, current_visible_entities_only: true,
         supported_boolean_numeric_properties_only: true, causal_attribution: 'unassigned' } };
     const known = input?.observation?.known_objects ?? [];
+    // The per-agent engine projection is the authority. Never read the global journal
+    // in this mode: matching IDs alone do not prove this Pawn witnessed an event.
+    if (own(input?.observation, 'agent_context')) {
+      const context = input.observation.agent_context;
+      if (input.observation.map_id !== 'puzzle_lab' || !context || !uuid.test(context.observation_session ?? '') ||
+          !entityId.test(context.agent_id ?? '') || !Array.isArray(context.recent_experiences) ||
+          context.recent_experiences.length > 16 || !Number.isSafeInteger(context.experience_sequence) ||
+          known.some((o) => o.state?.observation_session !== context.observation_session)) {
+        result.reason = 'invalid_agent_context'; return result;
+      }
+      const events = [];
+      let last = 0;
+      const types = new Set(['scope_changed', 'observation_gap', 'entity_observed', 'entity_changed', 'entity_unobserved', 'action', 'action_result']);
+      for (const event of context.recent_experiences) {
+        const sequence = /^experience:(\d+)$/.exec(event.event_id ?? '')?.[1];
+        if (!sequence || Number(sequence) <= last || Number(sequence) > context.experience_sequence ||
+            !types.has(event.type) || !Number.isFinite(event.game_time_seconds) || event.game_time_seconds < 0 ||
+            typeof event.detail !== 'string' || event.detail.length > 2000) {
+          result.reason = 'invalid_agent_experience'; return result;
+        }
+        let detail;
+        try { detail = JSON.parse(event.detail); } catch { result.reason = 'invalid_agent_experience'; return result; }
+        if (!detail || typeof detail !== 'object' || Array.isArray(detail)) { result.reason = 'invalid_agent_experience'; return result; }
+        events.push({ ...event, detail }); last = Number(sequence);
+      }
+      result.status = 'available'; result.source_session_id = context.observation_session; result.events = events;
+      result.provenance = { source: 'engine_agent_view', agent_id: context.agent_id,
+        experience_sequence: context.experience_sequence };
+      Object.assign(result.coverage, { current_visible_entities_only: false, witnessed_by_agent_only: true,
+        supported_boolean_numeric_properties_only: false, omitted_experiences: context.omitted_experiences,
+        entity_samples_omitted: context.entity_samples_omitted, omitted_remembered_objects: context.omitted_remembered_objects,
+        older_projected_events_omitted: 0 });
+      while (result.events.length && Buffer.byteLength(JSON.stringify(result)) > this.maxEvidenceBytes) {
+        result.events.shift(); result.coverage.older_projected_events_omitted++;
+      }
+      return result;
+    }
     const sessions = new Set(known.map((o) => o.state?.observation_session));
     if (input?.observation?.map_id !== 'puzzle_lab' || sessions.size !== 1 || !uuid.test([...sessions][0] ?? '')) {
       result.reason = 'missing_or_ambiguous_observation_session'; return result;

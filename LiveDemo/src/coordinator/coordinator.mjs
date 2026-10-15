@@ -170,7 +170,8 @@ export class Coordinator extends EventEmitter {
         observation, current_execution: summary(this.operation), recent_results: structuredClone(this.results) };
       // observer_id belongs to observation, not the decision envelope.
       delete input.observer_id;
-      if (this.initialSceneProvider) {
+      // A preauthored whole-level graph would bypass per-agent discovery.
+      if (this.initialSceneProvider && !observation.agent_context) {
         stage = 'initial_scene';
         input.initial_scene = await this.bounded(stage, (s) => this.initialSceneProvider.getInitialScene(
           this.context, structuredClone(observation), { signal: s }), this.config.observationTimeoutMs, signal);

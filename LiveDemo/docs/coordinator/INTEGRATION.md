@@ -1,5 +1,7 @@
 # 팀원 연결 안내 — 2026-09-30 초안
 
+**2026-10-16 Puzzle Lab 공간별 기억:** 선택 필드 `observation.agent_context`가 있는 관측은 AI별 현재 Volume·마지막 관찰·직접 본 경험만 전달한다. 이 경우 전역 `initial_scene` 주입과 전역 사건 로그 fallback은 금지한다. remembered 객체는 실행 후보가 될 수 없다. [설정·계약·수명·검증 범위](../../../Docs/AgentVolumeMemory_20261016.md). Node 135개 통과, 이번 Unreal 빌드·실플레이는 미실행.
+
 **2026-10-15 Puzzle Lab 코드 추가:** [별도 연결부·배치·검증 범위](../../../Docs/CausalJsonDiscovery.md). 새 행동 두 개를 추가했으며 기존 맵 경로는 유지한다. Unreal 빌드·실플레이는 아직 하지 않았다.
 
 **2026-10-08 패널 실행 경로 갱신:** `LV_Kyungmin` Play 중 I를 누르면 우리 World Subsystem이 브리지를 처음 생성한다. 첫 I 전에는 기존 NPC 명령 경로를 유지하며, 이후 Tab·숫자 1도 기존 interceptor를 통해 조정기로 전달한다. I 재입력은 UI 표시만 바꾸고 세션/작업을 종료하지 않는다. `-GPTLiveCoordinator` 즉시 생성과 `-GPTLiveNoVoice` 시험 옵션은 유지한다. 게임 어댑터가 있는 브리지의 자동 서버에는 `--coordinator-unreal`을 전달한다. Node와 C++을 함께 갱신·재빌드하며 [패널 사용·시험 기록](PANEL_SHORTCUT_20261008.md)을 따른다.

@@ -39,9 +39,19 @@ void UPuzzleDeviceComponent::SetDeviceState(bool bValue)
 }
 bool UPuzzleDeviceComponent::Interact(AActor* InstigatorActor)
 {
-    if (!IsValid(InstigatorActor) || InstigatorActor->GetWorld() != GetWorld() || Mode == EPuzzleDeviceMode::Hold) return false;
-    if (Mode == EPuzzleDeviceMode::TimedPulse && (!FMath::IsFinite(PulseSeconds) || PulseSeconds < 0.1f)) return false;
+    if (!GetWorld()) return false;
     const FString ActionId = Notify(TEXT("Interact"), InstigatorActor, TEXT("interaction"));
+    const auto Report = [&](bool bAccepted, FName Reason)
+    {
+        if (auto* Observer = GetWorld()->GetSubsystem<UPuzzleObservationSubsystem>())
+            Observer->RecordActionResult(ActionId, bAccepted, Reason);
+        return bAccepted;
+    };
+    if (!IsValid(InstigatorActor) || InstigatorActor->GetWorld() != GetWorld())
+        return Report(false, TEXT("invalid_instigator"));
+    if (Mode == EPuzzleDeviceMode::Hold) return Report(false, TEXT("requires_occupancy"));
+    if (Mode == EPuzzleDeviceMode::TimedPulse && (!FMath::IsFinite(PulseSeconds) || PulseSeconds < 0.1f))
+        return Report(false, TEXT("invalid_pulse_duration"));
     if (Mode == EPuzzleDeviceMode::Toggle) SetDeviceState(!bDeviceActive);
     else
     {
@@ -50,17 +60,20 @@ bool UPuzzleDeviceComponent::Interact(AActor* InstigatorActor)
         GetWorld()->GetTimerManager().SetTimer(PulseTimer, this, &ThisClass::ExpirePulse, PulseSeconds, false);
     }
     FlushObservation();
-    return true;
+    return Report(true, TEXT("device_applied"));
 }
 bool UPuzzleDeviceComponent::SetOccupant(AActor* Occupant, bool bPresent)
 {
     if (Mode != EPuzzleDeviceMode::Hold || !IsValid(Occupant) || Occupant->GetWorld() != GetWorld()) return false;
     const TWeakObjectPtr<AActor> Key(Occupant);
     if (Occupants.Contains(Key) == bPresent) return false;
-    Notify(bPresent ? TEXT("Enter") : TEXT("Leave"), Occupant, TEXT("interaction"));
+    const FString ActionId = Notify(bPresent ? TEXT("Enter") : TEXT("Leave"), Occupant, TEXT("interaction"));
     if (bPresent) Occupants.Add(Key); else Occupants.Remove(Key);
     for (auto It = Occupants.CreateIterator(); It; ++It) if (!It->IsValid()) It.RemoveCurrent();
-    SetDeviceState(!Occupants.IsEmpty()); FlushObservation(); return true;
+    SetDeviceState(!Occupants.IsEmpty()); FlushObservation();
+    if (auto* Observer = GetWorld()->GetSubsystem<UPuzzleObservationSubsystem>())
+        Observer->RecordActionResult(ActionId, true, TEXT("occupancy_changed"));
+    return true;
 }
 void UPuzzleDeviceComponent::ExpirePulse()
 {

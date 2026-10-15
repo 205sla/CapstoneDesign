@@ -2,6 +2,14 @@
 
 사람과 AI 동료가 음성으로 협력하는 퍼즐 게임의 Unreal 구현 저장소. 초기 재질 변화 주제의 기본 프로젝트에서 이어서 개발한다.
 
+**2026-10-16 첫 방부터 갈색 레버 스테이지까지 순서 고정 시험:** 사용자 선택에 따라 `PuzzleStageTestRunner`를 추가했다. 첫 노란 레버 → 첫 문 통과·두 번째 Volume 실제 진입 → 갈색 AI/플레이어/AI → 마지막 노란 레버 → 양쪽 출구 도착 순서다. 플레이어는 E로 조작한다. [실행기 BP 배치·참조 7개·출구 Box·Play 확인](Docs/ScriptedStageTest_20261016.md). C++ 빌드·시험·실제 클리어 확인은 사용자 진행 대기이며 행동 AI 추론 성과가 아니다.
+
+**2026-10-16 갈색 레버 길 생성:** 기존 Device/Condition에 연결하는 `PuzzleBridgePlatform`을 추가했다. 레버 활성 시 다리 표시·물리 충돌을 켜고 내비게이션 갱신을 요청한다. 기본은 생성 후 유지이며 레버 상태를 따르는 설정도 가능하다. [빌드 후 BP 생성·레버 연결·NavMesh·시험 순서](Docs/BrownLeverBridge_20261016.md). 이번 C++ 빌드·네이티브 시험·실플레이는 사용자 진행 대기다.
+
+**2026-10-16 AI별 공간 관찰·경험 기억:** AI가 실제로 들어간 Volume만 현재 정보로 공개하고, 퇴장 후 마지막 관찰과 직접 본 경험을 유지하도록 컴포넌트·Puzzle Lab 브리지·조정기를 연결했다. [빌드 후 BP 설정·T 키 탐색 교체·기억 수명·검증](Docs/AgentVolumeMemory_20261016.md). Node 135개 통과. 사용자 요청으로 이번 C++ 빌드와 Unreal 시험은 미실행이다.
+
+**2026-10-16 레벨 데이터 추출 보완:** 레버 색상·조작 주체 태그, 크기·충돌·컴포넌트 변화, 경로 확인 지점, 행동 결과·스테이지 통지와 기록 재생 검사기를 추가했다. [레벨에 넣을 정보·BP 연결·검증 방법](Docs/LevelObservationSetup.md), [Unreal에서 따라 할 BP 연결 순서](Docs/LevelObservationBlueprintSteps.md). Python 검사기 13개 통과. 브리지 함수 이름 충돌 수정 후 사용자 빌드 성공 보고. 네이티브 시험·실플레이 검증과 AI 입력 전달은 후속이다.
+
 **2026-10-14 통제 실험 실행기:** 1~2개 입력의 무행동/개별/조합 조건을 초기화 후 반복하고, 단일 원인·AND·OR 등 제한된 Boolean 규칙 후보와 근거를 실행별 JSON으로 기록하는 `CausalExperimentRunner`를 추가했다. 대상 관계를 입력받지 않는다. 실제 BP의 초기화·행동 어댑터와 구역 구성은 사용자 연결이 필요하다. [BP 연결·JSON 계약·검증 범위](Docs/CausalJsonDiscovery.md)를 참고한다.
 
 **2026-10-09 JSON 관찰 v2:** 카메라·Controller 잡음을 제외하고 변화 임계값, 행동 전 전체 관찰 상태, 조건별 재현율과 실험 ID, 무행동 대조 기록을 추가했다. 기존 BP BeginIntervention 핀은 유지한다. 새 JSON의 재현율은 인과 확률이 아니며 모든 관계는 candidate다. [v2 사용법·검증 범위](Docs/CausalJsonDiscovery.md)를 참고한다.

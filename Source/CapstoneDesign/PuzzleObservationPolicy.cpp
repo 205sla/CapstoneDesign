@@ -58,6 +58,8 @@ namespace PuzzleObservationPolicy
         if (Actor.IsA<APuzzleContextVolume>()) return TEXT("observation_volume");
         if (Actor.IsA<AInfo>() || Actor.IsA<AController>() || Actor.IsA<APlayerCameraManager>()
             || Actor.IsA<ACameraActor>()) return TEXT("engine_manager_or_camera");
+        // Explicit neutral probe points need no mesh or puzzle component.
+        if (Actor.ActorHasTag(TEXT("Observation.NavTarget"))) return TEXT("");
         // Non-physical project actors can still contain puzzle state.
         if (IsProjectType(Actor.GetClass())) return TEXT("");
         TInlineComponentArray<UActorComponent*> Components;

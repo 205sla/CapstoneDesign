@@ -3,7 +3,11 @@
 #include "PuzzleContextVolume.h"
 #include "PuzzleDeviceComponent.h"
 #include "PuzzleObservationPolicy.h"
+#include "PuzzleObservationMetadata.h"
 #include "GameFramework/Pawn.h"
+#include "AIController.h"
+#include "NavigationSystem.h"
+#include "NavigationData.h"
 #include "Dom/JsonObject.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -54,6 +58,8 @@ bool UPuzzleObservationSubsystem::StartRecording(float SampleInterval)
     LastError.Reset(); LastValidationError.Reset(); Entities.Reset(); TestEvents.Reset(); Layout.Reset(); ExclusionCounts.Reset();
     ReportedLayoutSignature.Reset();
     Sequence = Revision = 0; Interval = SampleInterval;
+    PendingActions.Reset(); Navigation.Reset(); NavigationMembership.Reset(); LastNavigationSample = -1;
+    bSampleValid = false;
     SessionId = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphens);
     LevelId = GetWorld()->GetOutermost()->GetName();
     // PIE prefixes are execution details, not a different level identity.
@@ -83,6 +89,7 @@ void UPuzzleObservationSubsystem::StopRecording()
     AppendEvent(NewEvent(TEXT("session_ended")));
     bRecording = false;
     WriteCurrentState();
+    OnSampled.Broadcast();
 }
 
 void UPuzzleObservationSubsystem::Deinitialize()
@@ -101,6 +108,7 @@ TSharedRef<FJsonObject> UPuzzleObservationSubsystem::NewEvent(const FString& Typ
 {
     auto Event = MakeShared<FJsonObject>();
     Event->SetNumberField(TEXT("schema_version"), 2);
+    Event->SetNumberField(TEXT("observation_extensions_version"), 1);
     Event->SetStringField(TEXT("session_id"), SessionId);
     Event->SetStringField(TEXT("level_id"), LevelId);
     Event->SetStringField(TEXT("event_id"), SessionId + TEXT(":") + FString::FromInt(++Sequence));
@@ -113,6 +121,7 @@ TSharedRef<FJsonObject> UPuzzleObservationSubsystem::NewEvent(const FString& Typ
 
 void UPuzzleObservationSubsystem::AppendEvent(const TSharedRef<FJsonObject>& Event)
 {
+    OnRecorded.Broadcast(Event);
     if (!bWriteOutputFiles) { TestEvents.Add(Event); return; }
     const FString Line = PuzzleObservation::Json(Event) + TEXT("\n");
     if (!FFileHelper::SaveStringToFile(Line, *FPaths::Combine(SessionDirectory, TEXT("Observations.jsonl")),
@@ -196,6 +205,10 @@ bool UPuzzleObservationSubsystem::Capture(TMap<FString, FEntity>& Out)
         if (bAutomatic) Entity.Snapshot.Id = PuzzleObservationPolicy::AutomaticId(**It, TEXT("entity-"));
         Entity.Snapshot.State.Remove(TEXT("property.bHidden")); // alias of actor.hidden
         Entity.Actor = *It;
+        Entity.Metadata = PuzzleObservationMetadata::Read(**It).ToJson();
+        const auto* Pawn = Cast<APawn>(*It);
+        Entity.RuntimeAgentKind = Pawn ? (Pawn->IsPlayerControlled() ? TEXT("player") :
+            Cast<AAIController>(Pawn->GetController()) ? TEXT("ai") : TEXT("unpossessed_or_other")) : TEXT("not_pawn");
         for (const auto* Volume : Matches) Entity.ScopeIds.Add(VolumeIds[Volume]);
         Entity.ScopeIds.Sort();
         Entity.PuzzleId = Entity.ScopeIds[0]; // Compatibility summary; scope_ids contains every membership.
@@ -230,11 +243,97 @@ TSharedRef<FJsonObject> UPuzzleObservationSubsystem::StateObject(const FEntity& 
     Object->SetStringField(TEXT("state_coverage"), Entity.bAutomatic && Entity.Actor.IsValid() && Entity.Actor->IsA<APawn>()
         ? TEXT("pawn_spatial_visibility_collision_only") : TEXT("supported_observable_properties_only"));
     Object->SetArrayField(TEXT("available_actions"), PuzzleObservation::Strings(Entity.Actions));
+    if (Entity.Metadata.IsValid()) Object->SetObjectField(TEXT("public_metadata"), Entity.Metadata);
+    Object->SetStringField(TEXT("runtime_agent_kind"), Entity.RuntimeAgentKind);
     auto State = MakeShared<FJsonObject>();
     TArray<FString> Keys; Entity.Snapshot.State.GetKeys(Keys); Keys.Sort();
     for (const auto& Key : Keys) State->SetStringField(Key, Entity.Snapshot.State[Key]);
     Object->SetObjectField(TEXT("state"), State);
     return Object;
+}
+
+bool UPuzzleObservationSubsystem::CaptureNavigation(const TMap<FString, FEntity>& Current)
+{
+    TArray<FString> Pawns, Targets;
+    for (const auto& Pair : Current)
+    {
+        if (Cast<APawn>(Pair.Value.Actor.Get())) Pawns.Add(Pair.Key);
+        if (Pair.Value.Metadata.IsValid() && Pair.Value.Metadata->GetBoolField(TEXT("navigation_target")))
+            Targets.Add(Pair.Key);
+    }
+    Pawns.Sort(); Targets.Sort();
+    auto Members = MakeShared<FJsonObject>();
+    Members->SetArrayField(TEXT("sources"), PuzzleObservation::Strings(Pawns));
+    Members->SetArrayField(TEXT("targets"), PuzzleObservation::Strings(Targets));
+    const FString Membership = PuzzleObservation::Json(Members);
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Navigation.IsValid() && Membership == NavigationMembership &&
+        (Targets.IsEmpty() || Now - LastNavigationSample < 0.5)) return false;
+    NavigationMembership = Membership; LastNavigationSample = Now;
+    Navigation = MakeShared<FJsonObject>();
+    Navigation->SetNumberField(TEXT("sampled_game_time_seconds"), Now);
+    Navigation->SetNumberField(TEXT("sample_interval_seconds"), 0.5);
+    Navigation->SetStringField(TEXT("provenance"), TEXT("engine_path_query_in_disclosed_volume_not_visual_perception_or_actual_traversal"));
+    Navigation->SetStringField(TEXT("target_semantics"), TEXT("tagged_actor_origin_projected_with_extent_100_100_200_cm_not_interaction_reach"));
+    auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+    const bool bUpdating = Nav && UNavigationSystemV1::IsNavigationBeingBuiltOrLocked(GetWorld());
+    Navigation->SetStringField(TEXT("system_status"), !Nav ? TEXT("unavailable") : bUpdating ? TEXT("updating") : TEXT("available"));
+    constexpr int32 MaxPairs = 64;
+    const int64 PairCount = static_cast<int64>(Pawns.Num()) * Targets.Num();
+    Navigation->SetNumberField(TEXT("candidate_pair_count"), static_cast<double>(PairCount));
+    Navigation->SetNumberField(TEXT("max_pairs"), MaxPairs);
+    Navigation->SetBoolField(TEXT("complete"), PairCount <= MaxPairs);
+    Navigation->SetStringField(TEXT("coverage_status"), Targets.IsEmpty() ? TEXT("no_tagged_targets") :
+        Pawns.IsEmpty() ? TEXT("no_observed_pawns") : PairCount > MaxPairs ? TEXT("pair_limit_exceeded") : TEXT("all_pairs_reported"));
+    TArray<TSharedPtr<FJsonValue>> Queries;
+    for (const FString& SourceKey : Pawns)
+    {
+        for (const FString& TargetKey : Targets)
+        {
+            if (Queries.Num() >= MaxPairs) break;
+            auto Item = MakeShared<FJsonObject>();
+            Item->SetStringField(TEXT("source_key"), SourceKey);
+            Item->SetStringField(TEXT("target_key"), TargetKey);
+            const auto* Pawn = Cast<APawn>(Current[SourceKey].Actor.Get());
+            const auto* Target = Current[TargetKey].Actor.Get();
+            FString Status = TEXT("unknown");
+            FString Reason = !Nav ? TEXT("navigation_system_missing") : bUpdating ? TEXT("navigation_updating") : TEXT("");
+            if (Nav && !bUpdating && Pawn && Target)
+            {
+                const FVector Start = Pawn->GetNavAgentLocation();
+                const ANavigationData* Data = Nav->GetNavDataForProps(Pawn->GetNavAgentPropertiesRef(), Start);
+                FNavLocation ProjectedStart, ProjectedTarget;
+                const FVector Extent(100, 100, 200);
+                if (!Data) Reason = TEXT("agent_navigation_data_missing");
+                else if (!Nav->ProjectPointToNavigation(Start, ProjectedStart, Extent, Data))
+                    Reason = TEXT("source_not_on_navigation");
+                else if (!Nav->ProjectPointToNavigation(Target->GetActorLocation(), ProjectedTarget, Extent, Data))
+                    Reason = TEXT("target_not_on_navigation");
+                else
+                {
+                    Item->SetNumberField(TEXT("source_projection_distance_cm"), FVector::Dist(Start, ProjectedStart.Location));
+                    Item->SetNumberField(TEXT("target_projection_distance_cm"), FVector::Dist(Target->GetActorLocation(), ProjectedTarget.Location));
+                    FPathFindingQuery Query(Pawn, *Data, ProjectedStart.Location, ProjectedTarget.Location);
+                    Query.SetAllowPartialPaths(true);
+                    const auto Result = Nav->FindPathSync(Pawn->GetNavAgentPropertiesRef(), Query);
+                    if (Result.IsSuccessful() && Result.Path.IsValid())
+                    {
+                        Status = Result.Path->IsPartial() ? TEXT("partial") : TEXT("reachable");
+                        Reason = Result.Path->IsPartial() ? TEXT("partial_path_only") : TEXT("complete_path_found");
+                        Item->SetNumberField(TEXT("path_length_cm"), Result.Path->GetLength());
+                    }
+                    else if (Result.Result == ENavigationQueryResult::Fail)
+                    { Status = TEXT("unreachable"); Reason = TEXT("path_query_failed"); }
+                    else Reason = TEXT("path_query_error");
+                }
+            }
+            Item->SetStringField(TEXT("status"), Status); Item->SetStringField(TEXT("reason"), Reason);
+            Queries.Add(MakeShared<FJsonValueObject>(Item));
+        }
+        if (Queries.Num() >= MaxPairs) break;
+    }
+    Navigation->SetArrayField(TEXT("queries"), Queries);
+    return true;
 }
 
 void UPuzzleObservationSubsystem::SampleNow()
@@ -251,7 +350,7 @@ void UPuzzleObservationSubsystem::SampleNow()
             Error->SetStringField(TEXT("reason"), LastValidationError); AppendEvent(Error);
             UE_LOG(LogTemp, Warning, TEXT("Puzzle observation: %s"), *LastValidationError);
         }
-        WriteCurrentState(); return;
+        WriteCurrentState(); OnSampled.Broadcast(); return;
     }
     const bool bRecovered = !PreviousError.IsEmpty();
     bSampleValid = true;
@@ -293,7 +392,9 @@ void UPuzzleObservationSubsystem::SampleNow()
         for (const auto& Field : Pair.Value.Snapshot.State)
             if (!Before->Snapshot.State.Contains(Field.Key)) { bPropertySetChanged = true; break; }
         if (Before->ScopeIds != Pair.Value.ScopeIds || Before->Role != Pair.Value.Role
+            || Before->RuntimeAgentKind != Pair.Value.RuntimeAgentKind
             || Before->Actions != Pair.Value.Actions || Before->Snapshot.Name != Pair.Value.Snapshot.Name
+            || PuzzleObservation::Json(Before->Metadata.ToSharedRef()) != PuzzleObservation::Json(Pair.Value.Metadata.ToSharedRef())
             || bPropertySetChanged)
         {
             auto Item = StateObject(Pair.Value); Item->SetStringField(TEXT("key"), Pair.Key);
@@ -301,7 +402,8 @@ void UPuzzleObservationSubsystem::SampleNow()
         }
     }
     for (const auto& Pair : Entities) if (!Next.Contains(Pair.Key)) Removed.Add(Pair.Key);
-    const bool bChanged = Changes.Num() || Added.Num() || Removed.Num() || Updated.Num() || bLayoutChanged;
+    const bool bNavigationChanged = CaptureNavigation(Next);
+    const bool bChanged = Changes.Num() || Added.Num() || Removed.Num() || Updated.Num() || bLayoutChanged || bNavigationChanged;
     // Preserve the last REPORTED values so sub-threshold drift can accumulate to a detectable change.
     if (bChanged || bRecovered || Revision == 0)
     {
@@ -313,6 +415,7 @@ void UPuzzleObservationSubsystem::SampleNow()
         Event->SetBoolField(TEXT("after_observation_gap"), bRecovered);
         Event->SetStringField(TEXT("attribution"), TEXT("unassigned_observation_not_causal_proof"));
         Event->SetArrayField(TEXT("layout"), Layout);
+        if (Navigation.IsValid()) Event->SetObjectField(TEXT("navigation"), Navigation);
         Event->SetArrayField(TEXT("changes"), Changes);
         Event->SetArrayField(TEXT("added_entities"), Added);
         // Full upsert after applying property changes; records scope changes even for stationary actors.
@@ -330,6 +433,7 @@ void UPuzzleObservationSubsystem::SampleNow()
         AppendEvent(Check); LastCheckpoint = Now;
     }
     WriteCurrentState();
+    OnSampled.Broadcast();
 }
 
 FString UPuzzleObservationSubsystem::RecordAction(AActor* Source, FName Action, AActor* InstigatorActor,
@@ -338,6 +442,8 @@ FString UPuzzleObservationSubsystem::RecordAction(AActor* Source, FName Action, 
     if (!bRecording || !IsValid(Source) || Source->GetWorld() != GetWorld() || Action.IsNone()) return TEXT("");
     SampleNow();
     if (!bSampleValid) return TEXT("");
+    if (Origin == TEXT("interaction") && PendingActions.Num() >= 4096)
+    { LastError = TEXT("unresolved_action_limit_exceeded"); return TEXT(""); }
     for (const auto& Pair : Entities)
     {
         if (Pair.Value.Actor.Get() != Source) continue;
@@ -352,20 +458,58 @@ FString UPuzzleObservationSubsystem::RecordAction(AActor* Source, FName Action, 
                 : GetWorld()->GetSubsystem<UCausalDiscoverySubsystem>()->StableActorId(*InstigatorActor)) : TEXT("unknown"));
         Event->SetStringField(TEXT("related_action_id"), RelatedActionId);
         Event->SetStringField(TEXT("provenance"), TEXT("runtime_notification_not_inferred"));
+        const auto* Pawn = Cast<APawn>(InstigatorActor);
+        Event->SetStringField(TEXT("instigator_kind"), Pawn
+            ? (Pawn->IsPlayerControlled() ? TEXT("player") : Cast<AAIController>(Pawn->GetController())
+                ? TEXT("ai") : TEXT("unpossessed_or_other")) : TEXT("unknown"));
+        // Only interaction attempts require outcomes; timer/lifecycle evidence remains a notification.
+        if (Origin == TEXT("interaction")) PendingActions.Add(Event->GetStringField(TEXT("event_id")), Pair.Key);
         AppendEvent(Event);
+        WriteCurrentState();
         return Event->GetStringField(TEXT("event_id"));
     }
     LastError = TEXT("action_source_not_observed:") + Source->GetName();
     return TEXT("");
 }
 
+bool UPuzzleObservationSubsystem::RecordActionResult(FString ActionId, bool bAccepted, FName Reason)
+{
+    if (!bRecording || !PendingActions.Contains(ActionId)) return false;
+    const FString SourceKey = PendingActions.FindChecked(ActionId);
+    SampleNow();
+    auto Event = NewEvent(TEXT("action_result"));
+    Event->SetStringField(TEXT("action_event_id"), ActionId);
+    Event->SetStringField(TEXT("source_key"), SourceKey);
+    Event->SetStringField(TEXT("outcome"), bAccepted ? TEXT("accepted") : TEXT("rejected"));
+    Event->SetStringField(TEXT("reason"), Reason.IsNone() ? TEXT("unspecified") : Reason.ToString());
+    Event->SetBoolField(TEXT("sample_valid"), bSampleValid);
+    Event->SetStringField(TEXT("semantics"), TEXT("runtime_report_not_effect_or_stage_completion_proof"));
+    AppendEvent(Event); PendingActions.Remove(ActionId); WriteCurrentState();
+    return true;
+}
+
+bool UPuzzleObservationSubsystem::RecordStageEvent(FName StageId, bool bCompleted)
+{
+    if (!bRecording || StageId.IsNone()) return false;
+    SampleNow();
+    auto Event = NewEvent(bCompleted ? TEXT("stage_completed") : TEXT("stage_started"));
+    Event->SetStringField(TEXT("stage_id"), StageId.ToString());
+    Event->SetBoolField(TEXT("sample_valid"), bSampleValid);
+    Event->SetStringField(TEXT("provenance"), TEXT("explicit_game_rule_notification_not_inferred_from_door"));
+    AppendEvent(Event);
+    WriteCurrentState();
+    return true;
+}
+
 void UPuzzleObservationSubsystem::WriteCurrentState()
 {
     auto Root = MakeShared<FJsonObject>();
     Root->SetNumberField(TEXT("schema_version"), 2);
+    Root->SetNumberField(TEXT("observation_extensions_version"), 1);
     Root->SetStringField(TEXT("session_id"), SessionId);
     Root->SetStringField(TEXT("level_id"), LevelId);
     Root->SetNumberField(TEXT("state_revision"), Revision);
+    Root->SetNumberField(TEXT("last_event_sequence"), Sequence);
     Root->SetNumberField(TEXT("game_time_seconds"), GetWorld()->GetTimeSeconds());
     Root->SetBoolField(TEXT("recording"), bRecording);
     Root->SetBoolField(TEXT("sample_valid"), bSampleValid);
@@ -380,6 +524,12 @@ void UPuzzleObservationSubsystem::WriteCurrentState()
     for (const auto& Pair : ExclusionCounts) Exclusions->SetNumberField(Pair.Key, Pair.Value);
     Root->SetObjectField(TEXT("excluded_in_scope_counts"), Exclusions);
     Root->SetArrayField(TEXT("layout"), Layout);
+    if (Navigation.IsValid()) Root->SetObjectField(TEXT("navigation"), Navigation);
+    Root->SetNumberField(TEXT("unresolved_action_count"), PendingActions.Num());
+    int32 MetadataIssueCount = 0;
+    for (const auto& Pair : Entities)
+        if (Pair.Value.Metadata.IsValid() && !Pair.Value.Metadata->GetBoolField(TEXT("valid"))) ++MetadataIssueCount;
+    Root->SetNumberField(TEXT("entities_with_metadata_issues"), MetadataIssueCount);
     auto State = MakeShared<FJsonObject>();
     TArray<FString> Keys; Entities.GetKeys(Keys); Keys.Sort();
     for (const auto& Key : Keys) State->SetObjectField(Key, StateObject(Entities[Key]));

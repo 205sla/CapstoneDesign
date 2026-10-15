@@ -21,6 +21,19 @@ function fixture(t, options = {}) {
 }
 const response = async (input) => new MockActionModel().decide(input);
 
+test('per-agent observations cannot be augmented by an authored whole-level initial scene', async (t) => {
+  const context = { agent_id: 'entity-' + 'a'.repeat(32), observation_session: '11111111-2222-3333-4444-555555555555',
+    active_scope_ids: ['room_a'], experience_sequence: 0, entity_samples_omitted: 0,
+    omitted_remembered_objects: 0, omitted_experiences: 0, recent_experiences: [] };
+  const f = fixture(t, { observationProvider: { getObservation: (identity) => ({ ...mockObservation(identity), agent_context: context }) } });
+  let calls = 0;
+  f.c.initialSceneProvider = { getInitialScene() { calls++; throw new Error('undisclosed map graph'); } };
+  f.submit(); await until(() => f.model.inputs.length > 0);
+  assert.equal(calls, 0);
+  assert.deepEqual(f.model.inputs[0].observation.agent_context, context);
+  assert.equal(f.model.inputs[0].initial_scene, undefined);
+});
+
 test('Puzzle Lab completion requires actual occupancy or interaction, never arrival alone', async (t) => {
   for (const name of ['interact', 'occupy_plate']) {
     const f = fixture(t, {
