@@ -14,7 +14,7 @@ import { mockObservation, MockActionModel } from '../src/coordinator/mock.mjs';
 import { schemas, validate, validateObservation } from '../src/coordinator/contracts.mjs';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 3));
-async function until(fn) { for (let i = 0; i < 200; i++) { if (fn()) return; await tick(); } assert.fail('timed out'); }
+async function until(fn) { for (let i = 0; i < 1000; i++) { if (fn()) return; await tick(); } assert.fail('timed out'); }
 const response = (input) => new MockActionModel().decide(input);
 async function localServer(handler) {
   const server = createServer(handler); server.listen(0, '127.0.0.1'); await once(server, 'listening');
@@ -75,6 +75,7 @@ class VoiceSocket extends EventEmitter {
   send(bytes) {
     const event = JSON.parse(bytes); this.sent.push(event);
     if (event.type === 'session.start') queueMicrotask(() => this.receive({ type: 'session.started', session: { id: 'live_mock' } }));
+    if (/^session\.(thinking|commentary)\.append$/.test(event.type)) queueMicrotask(() => this.receive({ type: event.type.replace(/append$/, 'appended'), client_event_id: event.event_id }));
     if (event.type === 'session.close') queueMicrotask(() => this.receive({ type: 'session.closed', usage: {} }));
   }
   receive(e) { this.emit('message', Buffer.from(JSON.stringify(e))); }
@@ -93,8 +94,9 @@ test('native client delegation keeps synthetic audio flowing while action model 
   const starting = session.create('synthetic-no-real-credential'); socket.open(); await starting;
   assert.deepEqual(socket.sent[0].session.delegation, { type: 'client' });
   socket.receive({ type: 'session.input_transcript.delta', event_id: 'fragment_1', start_ms: 0, end_ms: 100, delta: '파란 발판을 밟고 있어' });
-  socket.receive({ type: 'session.delegation.created', offset_ms: 150, delegation: { id: 'delegation_1', target: 'client' } });
-  runtime.confirm({ draft_id: runtime.dialogue.draft.draft_id }); await until(() => finish);
+  socket.receive({ type: 'session.delegation.created', offset_ms: 50, delegation: { id: 'delegation_1', target: 'client' } });
+  await until(() => finish);
+  assert.equal(input.user_request.source, 'voice_delegated');
   session.appendAudio('AAA='); socket.receive({ type: 'session.output_audio.delta', delta: 'AQI=' });
   socket.receive({ type: 'session.output_transcript.delta', event_id: 'fragment_2', start_ms: 150, end_ms: 200, delta: '확인 중이야.' });
   assert.equal(session.inputBytes, 2); assert.equal(session.outputBytes, 2); assert.equal(events.at(-1).delta, '확인 중이야.');

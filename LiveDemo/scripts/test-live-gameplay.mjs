@@ -12,6 +12,8 @@ import WebSocket from 'ws';
 import { createDemoServer } from '../src/server.mjs';
 import { NativeLiveSession } from '../src/native-live-session.mjs';
 import { GameplayDiagnostics, diagnosticSourceHashes } from '../src/diagnostics.mjs';
+import { dialogueGameFacts } from '../src/coordinator/dialogue-game-context.mjs';
+import { checkMapAnswer, checkOpenDoorAnswer } from './game-answer-checks.mjs';
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -20,11 +22,14 @@ const run = arg('run') ?? new Date().toISOString().replaceAll(/[^0-9]/g, '');
 assert.match(run, /^[a-z0-9-]+$/);
 const nativeUI = process.argv.includes('--native-ui');
 const conversationFirst = process.argv.includes('--conversation-first');
+const dropDelegations = process.argv.includes('--drop-delegations');
+const mapMotion = process.argv.includes('--map-motion');
 if (!nativeUI && !keyFile) throw new Error('Explicit --key-file is required');
-const directory = join(root, 'Saved', 'LiveGameplay20261008', run);
+const directory = join(root, 'Saved', 'AutoVoice20261011', run);
 await mkdir(directory, { recursive: true });
-const report = { date: new Date().toISOString(), evidence: 'real GPT Live/client delegation + real local Qwen + actual Unreal LV_Kyungmin; synthetic speech; automated confirmation and player teleports',
-  native_ui: nativeUI, conversation_first: conversationFirst, checks: [], live_events: [], appends: [], decisions: [], tasks: [], execution: [], errors: [] };
+const report = { date: new Date().toISOString(), evidence: 'real GPT Live/client delegation + real local Qwen + actual Unreal LV_Kyungmin; synthetic speech; automatic voice actions without confirmation; test player teleports',
+  native_ui: nativeUI, conversation_first: conversationFirst, map_motion: mapMotion, fault_injection: dropDelegations ? 'drop real client delegations before adapter only' : null,
+  dropped_delegations: [], checks: [], live_events: [], appends: [], decisions: [], tasks: [], execution: [], errors: [], audio_packets: [] };
 let live, control, child, timer, exited = false, lastOutput = 0, audioBytes = 0, peak = 0, input = Buffer.alloc(0), inputOffset = 0;
 let audioError, inputInHold = 0;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -54,18 +59,42 @@ async function untilTask(fn, timeout, label) {
 function capture(event) {
   if (event.type === 'session.output_audio.delta') {
     const pcm = Buffer.from(event.delta, 'base64'); audioBytes += pcm.length;
+    const packet = { at_ms: performance.now(), bytes: pcm.length };
+    report.audio_packets.push(packet);
     let framePeak = 0;
     for (let i = 0; i + 1 < pcm.length; i += 2) framePeak = Math.max(framePeak, Math.abs(pcm.readInt16LE(i)));
     peak = Math.max(peak, framePeak);
+    packet.peak = framePeak;
     if (framePeak > 200) lastOutput = Date.now();
   } else if (/transcript|delegation|appended/.test(event.type)) report.live_events.push({ at: Date.now(), ...event });
+  else if (event.type === 'session.started') report.live_session_started = {
+    at: Date.now(), id: event.session?.id, model: event.session?.model, delegation: event.session?.delegation };
   else if (event.type === 'error') report.errors.push({ type: event.type, code: event.error?.code, client_event_id: event.error?.client_event_id });
 }
 const diagnostics = new GameplayDiagnostics({ directory: join(directory, 'diagnostics'),
   metadata: { source_sha256: diagnosticSourceHashes(), fixture: 'automated synthetic speech; real Live/Qwen/Unreal' } });
+report.map_context_events = [];
+const recordDiagnostic = diagnostics.record.bind(diagnostics);
+diagnostics.record = (event, data) => {
+  if (event.startsWith('game_context.')) report.map_context_events.push({ at: Date.now(), event, ...data });
+  return recordDiagnostic(event, data);
+};
 const demo = createDemoServer({ port: 0, diagnostics, env: { COORDINATOR_MODE: 'unreal', ACTION_MODEL_ID: 'qwen/qwen3-4b-2507', COORD_MODEL_TIMEOUT_MS: '120000' },
   nativeSessionFactory: (options) => {
     live = new NativeLiveSession(options);
+    if (dropDelegations) {
+      const createExecutor = live.createExecutor.bind(live);
+      live.createExecutor = () => {
+        const executor = createExecutor(), handle = executor.handle.bind(executor);
+        executor.handle = event => {
+          if (event.type === 'session.delegation.created' && event.delegation?.target === 'client') {
+            report.dropped_delegations.push({ at: Date.now(), ...event }); return;
+          }
+          return handle(event);
+        };
+        return executor;
+      };
+    }
     const create = live.create.bind(live);
     live.create = (key) => {
       const promise = create(key);
@@ -74,12 +103,16 @@ const demo = createDemoServer({ port: 0, diagnostics, env: { COORDINATOR_MODE: '
     };
     const send = live.send.bind(live);
     live.send = (event) => {
+      if (event.type === 'session.start') report.live_session_requested = {
+        model: event.session.model, delegation: event.session.delegation, instructions: event.session.instructions };
       if (/^session\.(thinking|commentary|instructions)\.append$/.test(event.type)) report.appends.push({ at: Date.now(), ...event });
       return send(event);
     };
     return live;
   } });
 const port = await demo.listen();
+// This test must never advance a voice request by invoking the legacy API.
+demo.game.confirm = () => { throw new Error('confirmation_is_forbidden_in_auto_voice_test'); };
 report.port = port;
 async function playerStep(step, extra = {}) {
   const id = randomUUID();
@@ -92,13 +125,8 @@ async function playerStep(step, extra = {}) {
   (report.player_fixture ??= []).push(result); return result;
 }
 async function observe() { return demo.game.transport.observationProvider.getObservation(demo.game.coordinator.context, {}); }
-async function post(path, body = {}) {
-  const origin = `http://127.0.0.1:${port}`;
-  const response = await fetch(`${origin}/api/game/${path}`, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const result = await response.json(); assert.equal(response.ok, true, JSON.stringify(result)); return result;
-}
-async function speak(name) {
-  const wav = await readFile(join(root, 'Saved/LiveGameplay20261008/speech', `${name}.wav`));
+async function speak(name, fixture = 'AutoVoice20261011') {
+  const wav = await readFile(join(root, 'Saved', fixture, 'speech', `${name}.wav`));
   assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
   for (let at = 12; at + 8 <= wav.length;) {
     const size = wav.readUInt32LE(at + 4), type = wav.toString('ascii', at, at + 4);
@@ -113,16 +141,46 @@ async function speak(name) {
   await until(() => inputOffset >= input.length, 20000, `audio_${name}`);
 }
 async function quiet() { await until(() => Date.now() - lastOutput > 2500, 40000, 'speech_quiet'); }
-async function confirmed(name) {
-  const before = demo.game.dialogue?.generation ?? 0;
+async function mapQuestion(name) {
+  await quiet();
+  const before = report.live_events.length, calls = report.decisions.length;
+  await speak(name, 'MapContext20261011');
+  await until(() => report.live_events.slice(before).some(e => e.type === 'session.output_transcript.delta'), 30000, `${name}_answer`);
+  await pause(3000); await quiet();
+  const events = report.live_events.slice(before);
+  const result = { question: events.filter(e => e.type === 'session.input_transcript.delta').map(e => e.delta).join(''),
+    answer: events.filter(e => e.type === 'session.output_transcript.delta').map(e => e.delta).join(''),
+    observation: dialogueGameFacts(await observe()) };
+  (report.map_questions ??= {})[name] = result;
+  try {
+    if (name === 'map') checkMapAnswer(result.answer, result.observation);
+    else checkOpenDoorAnswer(result.answer, result.observation, result.question);
+    result.passed = true;
+  } catch (error) {
+    // Preserve the strict answer verdict but finish collecting engine/timing
+    // evidence. Any answer failure still fails the entire run at the end.
+    result.passed = false; result.error = error.message;
+    console.error(`ANSWER FAIL ${name}: ${error.message}`);
+  }
+  assert.equal(report.decisions.length, calls, 'a factual map question must not invoke the action AI');
+  if (result.passed) check(`spoken ${name} question is answered from actual map facts without an action decision`);
+}
+async function spokenRequest(name) {
+  const before = demo.game.dialogue?.lastRequest?.request_id;
   await speak(name);
-  await until(() => demo.game.dialogue?.draft?.generation > before, 25000, `draft_${name}`);
-  const draft = structuredClone(demo.game.dialogue.draft);
-  assert.equal(draft.kind, name === 'cancel' ? 'cancel' : 'request');
-  (report.drafts ??= []).push(draft);
-  console.log(`Draft ${JSON.stringify(draft.text)} (${draft.kind})`);
-  await post('confirm', { draft_id: draft.draft_id });
-  return draft;
+  await until(() => demo.game.dialogue?.lastRequest && demo.game.dialogue.lastRequest.request_id !== before,
+    25000, `automatic_${name}`);
+  const request = structuredClone(demo.game.dialogue.lastRequest);
+  assert.ok(['voice_delegated', 'voice_recovered'].includes(request.source));
+  assert.equal(request.kind, name === 'cancel' && request.source === 'voice_delegated' ? 'cancel' : 'request');
+  if (request.source === 'voice_recovered') {
+    assert.equal(request.delegation_id, null);
+    assert.ok(report.appends.some(e => e.type === 'session.thinking.append' && e.content.startsWith('[game_task unsubmitted]')), 'recovery is observable');
+  } else assert.ok(report.live_events.some(e => e.type === 'session.delegation.created' && e.delegation?.id === request.delegation_id),
+    'delegated request must identify a real upstream event');
+  (report.automatic_requests ??= []).push(request);
+  console.log(`Automatic request ${JSON.stringify(request.text)} (${request.kind})`);
+  return request;
 }
 try {
   const env = { ...process.env, CAPSTONE_COORDINATOR_TEST_DIR: directory }; delete env.OPENAI_API_KEY;
@@ -166,16 +224,25 @@ try {
     await until(() => live?.state === 'connected', 30000, 'live_start');
   }
   check('real GPT Live session started with client delegation');
+  // Windows may round a 20 ms interval up to ~31 ms. Pace PCM by elapsed
+  // time, not callback count, or the service hears slowed/distorted speech.
+  const audioStarted = performance.now(); let sentFrames = 0;
   timer = setInterval(() => {
-    const frame = Buffer.alloc(960);
-    if (inputOffset < input.length) { input.copy(frame, 0, inputOffset, Math.min(inputOffset + 960, input.length)); inputOffset += 960; }
     if (live?.state !== 'connected') return;
-    try {
-      if (nativeUI) live.appendAudio(frame.toString('base64'));
-      else control.send(JSON.stringify({ type: 'audio.input', audio: frame.toString('base64') }));
-    } catch { audioError = 'synthetic_audio_transport_failed'; }
-    if (demo.game.coordinator.task?.phase === 'waiting_for_player') inputInHold += frame.length;
-  }, 20);
+    const due = Math.floor((performance.now() - audioStarted) / 20);
+    if (due - sentFrames > 25) { audioError = 'synthetic_audio_clock_stalled'; return; }
+    while (sentFrames < due) {
+      const frame = Buffer.alloc(960);
+      if (inputOffset < input.length) { input.copy(frame, 0, inputOffset, Math.min(inputOffset + 960, input.length)); inputOffset += 960; }
+      try {
+        if (nativeUI) live.appendAudio(frame.toString('base64'));
+        else control.send(JSON.stringify({ type: 'audio.input', audio: frame.toString('base64') }));
+      } catch { audioError = 'synthetic_audio_transport_failed'; }
+      if (demo.game.coordinator.task?.phase === 'waiting_for_player') inputInHold += frame.length;
+      sentFrames++;
+    }
+    report.audio_pacing = { elapsed_ms: Math.round(performance.now() - audioStarted), pcm_ms: sentFrames * 20 };
+  }, 10);
   await pause(1000);
   await speak('greeting'); await pause(5000); await quiet();
   assert.equal(coordinator.task, null); assert.equal(demo.game.dialogue.draft, null);
@@ -191,31 +258,59 @@ try {
     assert.equal(demo.game.dialogue.error, null); assert.equal(coordinator.task, null);
     check('over sixty real Live transcript deltas before first action do not disable voice requests');
   }
-  const draft = await confirmed('hold'); assert.equal(draft.kind, 'request');
+  if (mapMotion) {
+    const began = Date.now();
+    // Real view/distance changes exercise committed map updates (compact deltas
+    // after the initial snapshot), not just unchanged heartbeats.
+    // Five distinct positions per cycle avoid aliasing a two-position cycle
+    // with the 2 s observation poll. Each cycle restores the original pose.
+    for (let step = 0; step < 25; step++) {
+      await playerStep(step % 5 === 4 ? 'restore_view' : 'change_view'); await pause(900);
+    }
+    report.map_motion_interval = { began, ended: Date.now() };
+    const changed = report.map_context_events.filter(e => e.event === 'game_context.accepted' && !e.unchanged && e.at >= began);
+    assert.ok(changed.length >= 5, 'motion must exercise repeated changed map deliveries');
+    assert.ok(changed.some(e => e.update === 'delta'), 'real motion uses compact delta updates');
+    check('actual camera and player motion exercise at least five changed map deliveries including compact deltas');
+    await mapQuestion('map');
+    assert.equal(coordinator.task, null);
+  }
+  const callsBeforeFirstHold = report.decisions.length;
+  report.pre_action_decision_count = callsBeforeFirstHold;
+  const request = await spokenRequest('hold'); assert.equal(request.kind, 'request');
   await untilTask((task) => ['holding', 'waiting_for_player'].includes(task?.phase), 130000, 'real_hold');
   assert.equal(coordinator.operation.action.action, 'hold_plate');
   assert.equal(coordinator.operation.action.target_id, 'ai_plate');
   const held = await observe(); assert.equal(held.known_objects.find((o) => o.id === 'ai_plate').state.pressed, true);
   assert.equal(coordinator.task.state, 'running');
-  check('spoken hold request confirms once, Qwen chooses hold_plate, NPC physically presses the authored AI plate');
+  const firstCalls = callsBeforeFirstHold + (request.source === 'voice_recovered' ? 2 : 1);
+  check('voice alone automatically reaches the same Qwen and NPC physically moves to and holds the authored AI plate');
+  assert.equal(report.decisions.length, firstCalls);
+  if (request.source === 'voice_recovered') assert.deepEqual(report.decisions.slice(callsBeforeFirstHold).map(d => d.input.request_phase), ['admission', 'selection']);
   await quiet(); const beforeQuestion = audioBytes;
   await speak('progress'); await pause(5000); await quiet();
   assert.ok(audioBytes > beforeQuestion); assert.ok(inputInHold > 0);
   assert.equal(coordinator.task.state, 'running');
+  assert.equal(report.decisions.length, firstCalls);
   check('Live receives and returns audio while NPC holds the plate; no premature completion');
   // Cancellation belongs before the one-shot exit completion. Passing the door
   // permanently removes hold_plate candidates in this authored puzzle instance.
   const callsBeforeCancel = report.decisions.length;
-  const cancellation = await confirmed('cancel'); assert.equal(cancellation.kind, 'cancel');
-  await untilTask((task) => task?.state === 'cancelled', 15000, 'cancel');
+  const cancellation = await spokenRequest('cancel');
+  await untilTask((task) => task?.state === 'cancelled', cancellation.source === 'voice_recovered' ? 130000 : 15000, 'cancel');
   assert.equal(coordinator.operation.result.confirmed, true);
-  assert.equal(report.decisions.length, callsBeforeCancel);
-  check('spoken cancellation after conversation stops the owned action without another model call');
-  await playerStep('release_ai'); await quiet();
-  await confirmed('hold'); await untilTask((task) => ['holding', 'waiting_for_player'].includes(task?.phase), 130000, 'second_hold');
+  assert.equal(report.decisions.length, callsBeforeCancel + (cancellation.source === 'voice_recovered' ? 1 : 0));
+  check('spoken cancellation stops the owned action; recovered cancellation is admitted by the same action AI');
+  await playerStep('release_ai');
+  // An engine ACK can beat the asynchronous cancellation speech. Give that
+  // response time to start before measuring a quiet gap for the next fixture.
+  await pause(3500); await quiet();
+  const second = await spokenRequest('hold'); await untilTask((task) => ['holding', 'waiting_for_player'].includes(task?.phase), 130000, 'second_hold');
+  assert.equal(report.decisions.length, callsBeforeCancel + (cancellation.source === 'voice_recovered' ? 1 : 0) + (second.source === 'voice_recovered' ? 2 : 1));
   await playerStep('player_plate');
   await until(async () => (await observe()).known_objects.find((o) => o.id === 'door_01').state.open, 15000, 'door_open');
   assert.equal(coordinator.task.state, 'running');
+  if (mapMotion) { await pause(3500); await mapQuestion('door'); assert.equal(coordinator.task.state, 'running'); }
   await playerStep('door_exit'); await untilTask((task) => task?.state === 'completed', 15000, 'passage');
   assert.equal(coordinator.task.result.held_until_passage, true);
   assert.equal(coordinator.task.result.player_passed, true);
@@ -225,6 +320,25 @@ try {
   assert.ok(report.live_events.some((e) => e.type === 'session.commentary.appended'));
   await until(() => demo.game.dialogue.pending.size === 0, 15000, 'final_feedback_accepted');
   assert.equal(report.errors.length, 0);
+  const acceptedMaps = report.map_context_events.filter(e => e.event === 'game_context.accepted');
+  report.map_context_health = { accepted: acceptedMaps.length,
+    changed: acceptedMaps.filter(e => !e.unchanged).length,
+    unavailable: report.map_context_events.filter(e => e.event === 'game_context.unavailable'),
+    max_accept_age_ms: Math.max(...acceptedMaps.map(e => e.at - Date.parse(e.observed_at))) };
+  assert.ok(acceptedMaps.length > 0, 'map context was actually acknowledged');
+  assert.equal(report.map_context_health.unavailable.length, 0, 'healthy engine path must not send unavailable, even transiently');
+  assert.ok(report.map_context_health.max_accept_age_ms <= demo.game.coordinator.config.observationMaxAgeMs);
+  check('all real map snapshots stay fresh; no stale or out-of-order unavailable is sent');
+  if (dropDelegations) {
+    assert.equal(report.automatic_requests.length, 3);
+    assert.ok(report.automatic_requests.every(request => request.source === 'voice_recovered' && request.delegation_id === null));
+    if (report.dropped_delegations.length) check('deliberately lost real delegation events recover all three requests without fake IDs or duplicate execution');
+    else {
+      report.fault_not_exercised = 'upstream generated no delegation events; natural omission recovered all three requests';
+      console.log(`NOTE ${report.fault_not_exercised}`);
+    }
+  }
+  assert.ok(Object.values(report.map_questions ?? {}).every(question => question.passed), 'strict map answer checks failed; timing and gameplay results retained');
   report.ok = true;
 } catch (error) {
   report.ok = false; report.error = error.message; process.exitCode = 1;

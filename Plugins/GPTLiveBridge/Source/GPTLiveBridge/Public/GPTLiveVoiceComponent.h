@@ -1,7 +1,10 @@
 #pragma once
 
+#include "GPTLivePlaybackClock.h"
+
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Serialization/Archive.h"
 #include "GPTLiveVoiceComponent.generated.h"
 
 class IWebSocket;
@@ -13,6 +16,7 @@ class USoundWaveProcedural;
 class FJsonObject;
 class APlayerController;
 struct FGPTLiveCaptureState;
+struct FGPTLivePlaybackState;
 namespace Audio { class FAudioCapture; }
 
 /** Native UI/audio frontend. Credentials are never UPROPERTYs or saved settings. */
@@ -51,6 +55,8 @@ protected:
 
 private:
     friend class FGPTLiveVoiceStatusTest;
+    friend class FGPTLivePlaybackTest;
+    friend class FGPTLivePlaybackDeviceCommand;
     friend class FCoordinatorPanelScenario;
     void BuildPanel();
     void ConnectControl();
@@ -67,6 +73,15 @@ private:
     bool StartMicrophone();
     void StopMicrophone();
     void StopPlayback();
+    void TickPlayback(double Now);
+    bool PlaybackReady(double Now) const;
+    double PlaybackReserveMs() const;
+    bool PlaybackNeedsReserve() const;
+    void LogPlayback(const TCHAR* Phase);
+    void TracePlaybackPacket(double Now, int32 Bytes, int32 Peak);
+    void StartAudioTrace();
+    void StopAudioTrace();
+    void TraceAudio(const TCHAR* Stream, const TArray<uint8>& Bytes);
     bool IsVoiceBusy() const;
     FString StatusText() const;
 
@@ -76,6 +91,7 @@ private:
     TSharedPtr<SScrollBox> TranscriptScroll;
     TSharedPtr<Audio::FAudioCapture> Capture;
     TSharedPtr<FGPTLiveCaptureState, ESPMode::ThreadSafe> CaptureState;
+    TSharedPtr<FGPTLivePlaybackState, ESPMode::ThreadSafe> PlaybackState;
     TWeakObjectPtr<APlayerController> LocalController;
 
     UPROPERTY(Transient) TObjectPtr<USoundWaveProcedural> VoiceWave;
@@ -83,10 +99,22 @@ private:
 
     FString LiveState = TEXT("idle"), UnrealState = TEXT("disconnected"), Notice, Transcript, LastSpeaker, Recent;
     FString DeviceName;
-    FString GameStatus, GameDraft, GameDraftId;
+    FString GameStatus, GameDraft;
     FString LocalFailure;
     int32 Port = 3000;
     double NextConnectAt = 0, LastAudioAt = 0;
+    double FirstPlaybackPacketAt = 0, LastPlaybackPacketAt = 0, NextPlaybackLogAt = 0, MaxPlaybackGapMs = 0;
+    bool bPlaybackStarted = false;
+    bool bPlaybackPaused = false;
+    int64 LastVoicedByte = 0;
+    int32 PlaybackReserves = 0;
+    int32 PlaybackStarvationReserves = 0;
+    int32 LastLoggedEmptyCallbacks = 0;
+    FGPTLivePlaybackClock PlaybackClock;
+    TUniquePtr<FArchive> PlaybackTimingTrace;
+    double PlaybackTimingStartedAt = 0;
+    TUniquePtr<FArchive> InputAudioTrace, OutputAudioTrace, AudioTimingTrace;
+    double AudioTraceStartedAt = 0;
     bool bEnding = false, bServerLaunchAttempted = false, bStartRequested = false, bMuted = false;
     bool bAwaitingStartStatus = false;
     bool bWasMouseVisible = false, bSmokePrinted = false;

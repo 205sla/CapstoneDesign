@@ -1,0 +1,406 @@
+{
+  "source": "voice-reliability-01 actual engine transcript-replay failure; not human audio",
+  "input": {
+    "schema_version": 1,
+    "session_id": "8c52f060-0ad6-41f6-8ebf-386d63bb10b2",
+    "map_instance_id": "d3164ff9-4739-6208-c935-eba2c71cd213",
+    "request_id": "ceec7223-4fbf-4bbb-95e9-daba9b39c398",
+    "task_id": "52412def-340e-4b93-ace4-beae4891b220",
+    "task_epoch": 2,
+    "request_phase": "selection",
+    "observation_revision": 9,
+    "user_request": {
+      "text": "어, 버튼을 눌러줘",
+      "source": "voice_recovered",
+      "utterance_ids": [
+        "dd6c8f19-5b80-4d2e-9469-7563f50699e1"
+      ]
+    },
+    "dialogue": [
+      {
+        "utterance_id": "6099cc07-e0e7-4610-9964-d7bf37358bb2",
+        "speaker": "user",
+        "text": "일단 레버를 당겨줘",
+        "task_id": "061e658a-6c99-4091-bde7-3be1d044fa19",
+        "source": "live_transcript",
+        "status": "confirmed",
+        "start_ms": 0,
+        "end_ms": 1000
+      },
+      {
+        "utterance_id": "dd6c8f19-5b80-4d2e-9469-7563f50699e1",
+        "speaker": "user",
+        "text": "어, 버튼을 눌러줘",
+        "task_id": "52412def-340e-4b93-ace4-beae4891b220",
+        "source": "live_transcript",
+        "status": "confirmed",
+        "start_ms": 0,
+        "end_ms": 1000
+      }
+    ],
+    "memory": [
+      {
+        "source": "user_request",
+        "task_id": "52412def-340e-4b93-ace4-beae4891b220",
+        "text": "어, 버튼을 눌러줘"
+      }
+    ],
+    "observation": {
+      "schema_version": 1,
+      "session_id": "8c52f060-0ad6-41f6-8ebf-386d63bb10b2",
+      "map_instance_id": "d3164ff9-4739-6208-c935-eba2c71cd213",
+      "observer_id": "companion",
+      "observation_revision": 9,
+      "observed_at": "2026-10-15T17:11:47.030Z",
+      "map_id": "puzzle_lab",
+      "coordinate_frame": {
+        "kind": "world",
+        "unit": "cm",
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "handedness": "left",
+        "axes": {
+          "x": "forward",
+          "y": "right",
+          "z": "up"
+        }
+      },
+      "known_objects": [
+        {
+          "id": "entity-47534f3021fb3e28ecde11f29037ee7b",
+          "kind": "interactable",
+          "label": "BP_LabLever",
+          "visibility": "visible",
+          "position": [
+            20,
+            490,
+            -70
+          ],
+          "state": {
+            "observation_scope": "volume_disclosed_not_camera_visibility",
+            "observation_session": "638D7A08-4F13-3E50-E299-F58C8C494ACC",
+            "component.Device.property.bDeviceActive": "True",
+            "omitted_state_fields": 0,
+            "device_active": true
+          },
+          "view_context": {
+            "player_distance_m": 4.9144116920843235,
+            "player_right_m": 4.900000001804688,
+            "player_forward_m": 0.33456158219728827
+          }
+        },
+        {
+          "id": "entity-6dc5f69ff45b53f5dd35bd218fc8b423",
+          "kind": "observed_object",
+          "label": "BP_LabDoor",
+          "visibility": "visible",
+          "position": [
+            -480,
+            0,
+            -49.999900000002526
+          ],
+          "state": {
+            "observation_scope": "volume_disclosed_not_camera_visibility",
+            "observation_session": "638D7A08-4F13-3E50-E299-F58C8C494ACC",
+            "component.Condition.property.bIsSatisfied": "True",
+            "property.bAIOnPlate": "False",
+            "property.bDoorOpen": "True",
+            "property.bPlayerOnPlate": "False",
+            "property.openDistance": "150.000000",
+            "omitted_state_fields": 0
+          },
+          "view_context": {
+            "player_distance_m": 4.827923294201331,
+            "player_right_m": 6.018400500675613e-8,
+            "player_forward_m": -4.665438469440005
+          }
+        },
+        {
+          "id": "entity-705bfcb0ed0a497f81314efcec88a454",
+          "kind": "pressure_plate",
+          "label": "BP_LabPlate2",
+          "visibility": "visible",
+          "position": [
+            -2280,
+            -325,
+            -210
+          ],
+          "state": {
+            "observation_scope": "volume_disclosed_not_camera_visibility",
+            "observation_session": "638D7A08-4F13-3E50-E299-F58C8C494ACC",
+            "component.Device.property.bDeviceActive": "False",
+            "omitted_state_fields": 0,
+            "device_active": false
+          },
+          "view_context": {
+            "player_distance_m": 23.055848328580872,
+            "player_right_m": -3.2499997013403914,
+            "player_forward_m": -22.665438572701845
+          }
+        },
+        {
+          "id": "entity-821bf3e8ca153f6ee039b3ec674955a5",
+          "kind": "observed_object",
+          "label": "BP_LabDoor3",
+          "visibility": "visible",
+          "position": [
+            -2620,
+            0,
+            -49.9999
+          ],
+          "state": {
+            "observation_scope": "volume_disclosed_not_camera_visibility",
+            "observation_session": "638D7A08-4F13-3E50-E299-F58C8C494ACC",
+            "component.Condition.property.bIsSatisfied": "False",
+            "property.bAIOnPlate": "False",
+            "property.bDoorOpen": "False",
+            "property.bPlayerOnPlate": "False",
+            "property.openDistance": "150.000000",
+            "omitted_state_fields": 0
+          },
+          "view_context": {
+            "player_distance_m": 26.205130095740643,
+            "player_right_m": 3.2049294742974103e-7,
+            "player_forward_m": -26.065438469439986
+          }
+        },
+        {
+          "id": "entity-8a96162b1cc75fe79ae6ff88eca6ec28",
+          "kind": "observed_object",
+          "label": "BP_LabDoor2",
+          "visibility": "visible",
+          "position": [
+            -1550,
+            0,
+            -49.9999
+          ],
+          "state": {
+            "observation_scope": "volume_disclosed_not_camera_visibility",
+            "observation_session": "638D7A08-4F13-3E50-E299-F58C8C494ACC",
+            "component.Condition.property.bIsSatisfied": "False",
+            "property.bAIOnPlate": "False",
+            "property.bDoorOpen": "False",
+            "property.bPlayerOnPlate": "False",
+            "property.openDistance": "150.000000",
+            "omitted_state_fields": 0
+          },
+          "view_context": {
+            "player_distance_m": 15.508669940865072,
+            "player_right_m": 1.9033847621824844e-7,
+            "player_forward_m": -15.365438469439995
+          }
+        },
+        {
+          "id": "entity-e7ae6411f4e783e8ae2c77ca2bf0315c",
+          "kind": "character",
+          "label": "BP_FirstPersonCharacter_C_0",
+          "visibility": "visible",
+          "position": [
+            0,
+            0,
+            -101.85000459891667
+          ],
+          "state": {
+            "observation_scope": "volume_disclosed_not_camera_visibility",
+            "observation_session": "638D7A08-4F13-3E50-E299-F58C8C494ACC",
+            "omitted_state_fields": 0
+          },
+          "view_context": {
+            "player_distance_m": 0,
+            "player_right_m": 8.124007993890622e-9,
+            "player_forward_m": 0.1345615099077971
+          }
+        },
+        {
+          "id": "entity-f38e421a17f2abdb06481aa7f1906e2f",
+          "kind": "agent",
+          "label": "BP_AICharacter",
+          "visibility": "visible",
+          "position": [
+            122.41654208220069,
+            418.87740133180455,
+            -109.85000133514404
+          ],
+          "state": {
+            "observation_scope": "volume_disclosed_not_camera_visibility",
+            "observation_session": "638D7A08-4F13-3E50-E299-F58C8C494ACC",
+            "omitted_state_fields": 0
+          },
+          "view_context": {
+            "player_distance_m": 4.364723210807628,
+            "player_right_m": 4.18877400752755,
+            "player_forward_m": 1.3587269784954794
+          }
+        },
+        {
+          "id": "entity-f5eb130556cadddac0c30869964d7cd9",
+          "kind": "pressure_plate",
+          "label": "BP_LabPlate",
+          "visibility": "visible",
+          "position": [
+            -2290,
+            330,
+            -210
+          ],
+          "state": {
+            "observation_scope": "volume_disclosed_not_camera_visibility",
+            "observation_session": "638D7A08-4F13-3E50-E299-F58C8C494ACC",
+            "component.Device.property.bDeviceActive": "False",
+            "omitted_state_fields": 0,
+            "device_active": false
+          },
+          "view_context": {
+            "player_distance_m": 23.16181431042321,
+            "player_right_m": 3.3000002998760043,
+            "player_forward_m": -22.765438493027844
+          }
+        },
+        {
+          "id": "entity-f662221a1ae682f80260984c2d0e2a29",
+          "kind": "interactable",
+          "label": "BP_LabButton",
+          "visibility": "visible",
+          "position": [
+            -1200,
+            -490,
+            -45
+          ],
+          "state": {
+            "observation_scope": "volume_disclosed_not_camera_visibility",
+            "observation_session": "638D7A08-4F13-3E50-E299-F58C8C494ACC",
+            "component.Device.property.bDeviceActive": "False",
+            "omitted_state_fields": 0,
+            "device_active": false
+          },
+          "view_context": {
+            "player_distance_m": 12.974328202349811,
+            "player_right_m": -4.899999852845533,
+            "player_forward_m": -11.865438527051962
+          }
+        }
+      ],
+      "execution_idle": true,
+      "available_actions": [
+        {
+          "candidate_id": "wait:1s",
+          "action": "wait",
+          "target_id": null,
+          "arguments": {
+            "duration_ms": 1000
+          },
+          "depends_on": [],
+          "guard_token": "071F812A46C49C83213E7A9096A445C4"
+        },
+        {
+          "candidate_id": "move_to:entity-47534f3021fb3e28ecde11f29037ee7b",
+          "action": "move_to",
+          "target_id": "entity-47534f3021fb3e28ecde11f29037ee7b",
+          "arguments": {},
+          "depends_on": [
+            "entity-47534f3021fb3e28ecde11f29037ee7b"
+          ],
+          "guard_token": "269000484790694F630F30A68101D4C8"
+        },
+        {
+          "candidate_id": "interact:entity-47534f3021fb3e28ecde11f29037ee7b",
+          "action": "interact",
+          "target_id": "entity-47534f3021fb3e28ecde11f29037ee7b",
+          "arguments": {},
+          "depends_on": [
+            "entity-47534f3021fb3e28ecde11f29037ee7b"
+          ],
+          "guard_token": "D862C78746968B43110BA7B7C1E56F50"
+        },
+        {
+          "candidate_id": "occupy_plate:entity-705bfcb0ed0a497f81314efcec88a454",
+          "action": "occupy_plate",
+          "target_id": "entity-705bfcb0ed0a497f81314efcec88a454",
+          "arguments": {},
+          "depends_on": [
+            "entity-705bfcb0ed0a497f81314efcec88a454"
+          ],
+          "guard_token": "BAC96FF54D80AEEA21CBA99C6C0EC1FA"
+        },
+        {
+          "candidate_id": "move_to:entity-e7ae6411f4e783e8ae2c77ca2bf0315c",
+          "action": "move_to",
+          "target_id": "entity-e7ae6411f4e783e8ae2c77ca2bf0315c",
+          "arguments": {},
+          "depends_on": [
+            "entity-e7ae6411f4e783e8ae2c77ca2bf0315c"
+          ],
+          "guard_token": "E683629043DF67396A71A8904BC66A72"
+        },
+        {
+          "candidate_id": "occupy_plate:entity-f5eb130556cadddac0c30869964d7cd9",
+          "action": "occupy_plate",
+          "target_id": "entity-f5eb130556cadddac0c30869964d7cd9",
+          "arguments": {},
+          "depends_on": [
+            "entity-f5eb130556cadddac0c30869964d7cd9"
+          ],
+          "guard_token": "E7823084444BAA5AA3C0729A6EFA718D"
+        },
+        {
+          "candidate_id": "move_to:entity-f662221a1ae682f80260984c2d0e2a29",
+          "action": "move_to",
+          "target_id": "entity-f662221a1ae682f80260984c2d0e2a29",
+          "arguments": {},
+          "depends_on": [
+            "entity-f662221a1ae682f80260984c2d0e2a29"
+          ],
+          "guard_token": "EEFA7BFA4C4FCD4F0AA28B9D1CD6D6C7"
+        },
+        {
+          "candidate_id": "interact:entity-f662221a1ae682f80260984c2d0e2a29",
+          "action": "interact",
+          "target_id": "entity-f662221a1ae682f80260984c2d0e2a29",
+          "arguments": {},
+          "depends_on": [
+            "entity-f662221a1ae682f80260984c2d0e2a29"
+          ],
+          "guard_token": "B5950A0445BF7CC9EB769E8CDDF05BA1"
+        }
+      ]
+    },
+    "current_execution": {
+      "operation_id": "8ff58b2b-cd9d-4947-8634-2e5a4047f77f",
+      "task_id": "061e658a-6c99-4091-bde7-3be1d044fa19",
+      "task_epoch": 1,
+      "action": {
+        "action": "interact",
+        "target_id": "entity-47534f3021fb3e28ecde11f29037ee7b",
+        "arguments": {}
+      },
+      "status": "completed",
+      "result": {
+        "confirmed": true,
+        "detail": "Device accepted one interaction; this is not proof of a door effect",
+        "arrived": true,
+        "interaction_applied": true
+      }
+    },
+    "recent_results": [
+      {
+        "operation_id": "8ff58b2b-cd9d-4947-8634-2e5a4047f77f",
+        "task_id": "061e658a-6c99-4091-bde7-3be1d044fa19",
+        "task_epoch": 1,
+        "action": {
+          "action": "interact",
+          "target_id": "entity-47534f3021fb3e28ecde11f29037ee7b",
+          "arguments": {}
+        },
+        "status": "completed",
+        "result": {
+          "confirmed": true,
+          "detail": "Device accepted one interaction; this is not proof of a door effect",
+          "arrived": true,
+          "interaction_applied": true
+        }
+      }
+    ]
+  }
+}

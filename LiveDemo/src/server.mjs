@@ -39,7 +39,8 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
     const signature = JSON.stringify(connection);
     if (signature !== lastConnectionState) {
       lastConnectionState = signature;
-      diagnose('connection.state', { ...connection, input_bytes: state.live.input_bytes, output_bytes: state.live.output_bytes });
+      diagnose('connection.state', { ...connection, input_bytes: state.live.input_bytes, output_bytes: state.live.output_bytes,
+        output_timing: state.live.output_timing });
     }
     const data = `data: ${JSON.stringify(state)}\n\n`;
     for (const response of observers) response.write(data);
@@ -167,7 +168,8 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
     const current = snapshot();
     diagnose('session.heartbeat', { unreal: current.unreal, live_state: current.live.state,
       live_session_id: current.live.id ?? null, input_bytes: current.live.input_bytes,
-      output_bytes: current.live.output_bytes, task_id: current.game?.state?.task?.task_id ?? null,
+      output_bytes: current.live.output_bytes, output_timing: current.live.output_timing,
+      task_id: current.game?.state?.task?.task_id ?? null,
       task_state: current.game?.state?.task?.state ?? null, draft_id: current.game?.dialogue?.draft?.draft_id ?? null });
     for (const ws of wss.clients) {
       if (!ws.alive) { ws.terminate(); continue; }

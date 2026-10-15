@@ -53,17 +53,24 @@ bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
     if (Observation)
     {
         TSharedPtr<FJsonObject> Interact;
-        bool bPlate = false, bInvalidHold = false;
+        bool bPlate = false, bInvalidHold = false, bUncheckedPlateMove = false, bLeverApproach = false;
         for (const auto& Value : Observation->GetArrayField(TEXT("available_actions")))
         {
             auto C = Value->AsObject();
             if (C->GetStringField(TEXT("action")) == TEXT("interact") && C->GetStringField(TEXT("target_id")) == LeverId) Interact = C;
             if (C->GetStringField(TEXT("action")) == TEXT("occupy_plate") && C->GetStringField(TEXT("target_id")) == PlateId) bPlate = true;
             bInvalidHold |= C->GetStringField(TEXT("action")) == TEXT("hold_plate");
+            if (C->GetStringField(TEXT("action")) == TEXT("move_to"))
+            {
+                bUncheckedPlateMove |= C->GetStringField(TEXT("target_id")) == PlateId;
+                bLeverApproach |= C->GetStringField(TEXT("target_id")) == LeverId;
+            }
         }
         TestTrue(TEXT("Toggle supports interact"), Interact.IsValid());
         TestTrue(TEXT("Hold supports occupy_plate"), bPlate);
         TestFalse(TEXT("No invented exit-long hold"), bInvalidHold);
+        TestFalse(TEXT("Every plate entry requires actual contact confirmation"), bUncheckedPlateMove);
+        TestTrue(TEXT("Non-hold device still permits approach without interaction"), bLeverApproach);
         if (Interact)
         {
             auto Command = MakeShared<FJsonObject>(), Action = MakeShared<FJsonObject>();

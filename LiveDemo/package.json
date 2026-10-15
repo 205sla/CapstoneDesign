@@ -9,6 +9,10 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.mjs",
     "test": "node --test test/*.test.mjs",
+    "test:voice": "node --test test/voice-reliability.test.mjs test/voice-session-report.test.mjs test/human-voice-regression.test.mjs test/voice-movement-followup.test.mjs",
+    "test:voice-model": "node scripts/test-voice-model.mjs",
+    "test:voice-engine": "node scripts/test-puzzle-lab.mjs --transcript-recovery --voice-reliability",
+    "voice:report": "node scripts/analyze-voice-session.mjs",
     "test:unreal": "node scripts/test-unreal.mjs",
     "test:locks": "node scripts/test-output-locks.mjs",
     "test:browser": "node scripts/test-browser.mjs",

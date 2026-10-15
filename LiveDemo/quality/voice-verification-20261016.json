@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-10-15T17:38:24.245500+00:00",
+  "base_commit": "cdc1b1521d555a9a9e23f49c98114d4017618539",
+  "validation_state": "uncommitted worktree; source hashes below",
+  "code_tests": {
+    "passed": 248,
+    "failed": 0
+  },
+  "model_cases": 24,
+  "repeats": 3,
+  "gemma": {
+    "model": "google/gemma-4-12b-qat",
+    "passed": 72,
+    "total": 72,
+    "profile": "reliable_lab",
+    "reasoning_effort": "none",
+    "max_tokens": 512
+  },
+  "qwen_control": {
+    "model": "qwen/qwen3-4b-2507",
+    "passed": 36,
+    "total": 72,
+    "profile": "reliable_lab",
+    "reasoning_effort": "none",
+    "max_tokens": 512
+  },
+  "engine": {
+    "passed": 6,
+    "total": 6,
+    "commands": 3,
+    "confirmed_completions": 3,
+    "actual_preflight_replans": 1,
+    "rendering": "NullRHI",
+    "receipt_clock": "virtual recorded transcript timing"
+  },
+  "new_human_microphone_test": false,
+  "new_external_live_call": false,
+  "new_stt_run": false,
+  "limits": [
+    "Live word-ending loss remains open",
+    "no physical microphone/speaker/graphics certification",
+    "not a general-model benchmark",
+    "plate/door full path still open"
+  ],
+  "model_source_sha256": {
+    "LiveDemo/src/coordinator/chat-action-model.mjs": "1974e94de2528e5fc561756b141b6eae979770438a71286905faa1362e45448b",
+    "LiveDemo/src/coordinator/voice-model-profile.mjs": "5b6823b539edd58465e355c0708835b10867366aea6e462a5aa34e461815a872",
+    "LiveDemo/src/coordinator/contracts.mjs": "17fa8b49d58637016b54af721a425b00ef47e0efa3fd35880aa7bc5c7bd381a3",
+    "LiveDemo/quality/voice-model-cases.json": "be4e1496920ff083e9c99cf417c89bde9271a364957e43e885419fabed352e8c",
+    "LiveDemo/test/fixtures/voice-incidents/button-after-lever.json": "3ba19daef2ce47183fcc6aee98dd58a1daeb5256626a9d7cf0b7b75f35091421"
+  },
+  "engine_source_sha256": {
+    "Content/Maps/LV_PuzzleLab.umap": "2640a2aff6c18666b6c387b891b669dc187c3fd9b0130c277955201f4085e503",
+    "Content/Kyungmin/BP/BP_LabPlate.uasset": "8a289c9c2a4cb03926b1b452d259947001d191993f8e8bd1de8122ba9e488b4d",
+    "Source/CapstoneDesign/PuzzleLabAIBridge.cpp": "c515eb7ccecb512aa287eaab5954400b60b6d5f1969a198d0c0d898a1dc601e3",
+    "LiveDemo/src/coordinator/chat-action-model.mjs": "1974e94de2528e5fc561756b141b6eae979770438a71286905faa1362e45448b",
+    "LiveDemo/src/coordinator/voice-model-profile.mjs": "5b6823b539edd58465e355c0708835b10867366aea6e462a5aa34e461815a872",
+    "LiveDemo/src/coordinator/voice-turn-buffer.mjs": "61cc1b176bc378945d51b13e7da0d0ee6d1b5e0b9e4a5848b805700189ff2cbf",
+    "LiveDemo/src/coordinator/dialogue-adapter.mjs": "920047541ae35d7287034776d33adedfac94975c8c1214b8b66509d463b2cf2b",
+    "LiveDemo/src/coordinator/coordinator.mjs": "90b561fbb5e351e65c5689c6d818cda07f3551b69275d7958aa05f1fd6fb0735",
+    "LiveDemo/src/coordinator/contracts.mjs": "17fa8b49d58637016b54af721a425b00ef47e0efa3fd35880aa7bc5c7bd381a3",
+    "LiveDemo/scripts/test-movement-followups.mjs": "327c9fc4616fd21211752ef66eb2c462fc03b8db745036eaba92c084e41be343",
+    "LiveDemo/prompts/game-live.ko.txt": "7bc2afc88d163b89562e5a197a6c4e81340d813d8076b98cbe84cf9b57bca908",
+    "LiveDemo/scripts/test-puzzle-lab.mjs": "e2a834d340701133628e16cf55694b5faed9e45556453ee91a46e8d26358a01b",
+    "LiveDemo/scripts/test-voice-reliability-engine.mjs": "a1e74f2a9144e32ca12f28b4742afbd851ff4ec40018d8fafa68a10de2ce169e",
+    "LiveDemo/scripts/puzzle-lab-fixture.py": "0a4f0ad0c2505e52849565e5250f387fd1f48ec29e26d2545d5bd118c2e8d74a"
+  },
+  "hash_note": "Hashes cover raw working-tree bytes at validation. Git text line-ending normalization can change byte hashes after checkout; Unreal LFS asset hashes are unchanged.",
+  "archive_record": "S-152 / 20261016_음성행동신뢰성체계화 / 근거",
+  "archive_manifest_sha256": "b548390185067e8b6af60edf5ba6631ce845baf6375da7aaa23459386e4b9dee",
+  "archive_location": "Separate local academic records; full archive is not part of this repository."
+}

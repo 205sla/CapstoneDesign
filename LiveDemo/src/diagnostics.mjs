@@ -38,8 +38,9 @@ export function diagnosticCode(error, fallback = 'unknown_error') {
 
 export function diagnosticSourceHashes() {
   const paths = ['src/diagnostics.mjs', 'src/server.mjs', 'src/native-controller.mjs', 'src/live-session.mjs',
-    'src/native-live-session.mjs', 'src/coordinator/runtime.mjs', 'src/coordinator/dialogue-adapter.mjs',
-    'src/coordinator/coordinator.mjs', 'src/coordinator/chat-action-model.mjs', 'src/coordinator/adapters.mjs',
+    'src/native-live-session.mjs', 'src/coordinator/runtime.mjs', 'src/coordinator/dialogue-adapter.mjs', 'src/coordinator/voice-turn-buffer.mjs',
+    'src/coordinator/dialogue-game-context.mjs', 'src/coordinator/config.mjs', 'src/coordinator/contracts.mjs',
+    'src/coordinator/coordinator.mjs', 'src/coordinator/chat-action-model.mjs', 'src/coordinator/voice-model-profile.mjs', 'src/coordinator/adapters.mjs',
     'prompts/game-live.ko.txt', 'package-lock.json'];
   return Object.fromEntries(paths.map((path) => {
     try { return [path, createHash('sha256').update(readFileSync(new URL(`../${path}`, import.meta.url))).digest('hex')]; }

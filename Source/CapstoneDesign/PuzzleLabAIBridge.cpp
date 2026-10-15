@@ -57,7 +57,7 @@ namespace PuzzleLabAI
         return Devices.Num() == 1 ? Devices[0] : nullptr;
     }
 }
-using namespace PuzzleLabAI;
+
 
 UPuzzleLabAIComponent::UPuzzleLabAIComponent()
 {
@@ -152,21 +152,21 @@ bool UPuzzleLabAIComponent::RouteCommand(const FString& Text, AActor* Target)
 
 void UPuzzleLabAIComponent::HandleMessage(const TSharedPtr<FJsonObject>& Message)
 {
-    if (Field(Message, TEXT("type")) != TEXT("game.coordinator.status")) { Super::HandleMessage(Message); return; }
+    if (PuzzleLabAI::Field(Message, TEXT("type")) != TEXT("game.coordinator.status")) { Super::HandleMessage(Message); return; }
     const auto Own = Super::Hello(); double Version = 0;
     if (!Own || !Message->TryGetNumberField(TEXT("schema_version"), Version) || Version != 1 ||
-        Field(Message, TEXT("map_instance_id")) != Field(Own, TEXT("map_instance_id")) ||
-        Field(Message, TEXT("observer_id")) != ObserverId || !ValidId(Field(Message, TEXT("session_id")))) return;
-    if (!InputContext || Field(InputContext, TEXT("session_id")) != Field(Message, TEXT("session_id"))) PendingInput.Reset();
+        PuzzleLabAI::Field(Message, TEXT("map_instance_id")) != PuzzleLabAI::Field(Own, TEXT("map_instance_id")) ||
+        PuzzleLabAI::Field(Message, TEXT("observer_id")) != ObserverId || !PuzzleLabAI::ValidId(PuzzleLabAI::Field(Message, TEXT("session_id")))) return;
+    if (!InputContext || PuzzleLabAI::Field(InputContext, TEXT("session_id")) != PuzzleLabAI::Field(Message, TEXT("session_id"))) PendingInput.Reset();
     InputContext = Message;
     bool bClosed = false; Message->TryGetBoolField(TEXT("closed"), bClosed);
     if (bClosed) { InputContext.Reset(); PendingInput.Reset(); }
     BindCommands();
-    if (auto* NPC = BoundCommands.Get(); NPC && (PendingInput.IsEmpty() || PendingInput == Field(Message, TEXT("command_id"))))
+    if (auto* NPC = BoundCommands.Get(); NPC && (PendingInput.IsEmpty() || PendingInput == PuzzleLabAI::Field(Message, TEXT("command_id"))))
     {
-        const FString Question = Field(Message, TEXT("question")), Error = Field(Message, TEXT("error"));
-        NPC->LastStatus = !Question.IsEmpty() ? ShortText(Question, 300) : TEXT("Puzzle Lab: ") + Field(Message, TEXT("state"));
-        if (!Error.IsEmpty()) NPC->LastStatus += TEXT(" · ") + ShortText(Error, 100);
+        const FString Question = PuzzleLabAI::Field(Message, TEXT("question")), Error = PuzzleLabAI::Field(Message, TEXT("error"));
+        NPC->LastStatus = !Question.IsEmpty() ? PuzzleLabAI::ShortText(Question, 300) : TEXT("Puzzle Lab: ") + PuzzleLabAI::Field(Message, TEXT("state"));
+        if (!Error.IsEmpty()) NPC->LastStatus += TEXT(" · ") + PuzzleLabAI::ShortText(Error, 100);
     }
 }
 
@@ -192,7 +192,7 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
     auto* Observer = GetWorld()->GetSubsystem<UPuzzleObservationSubsystem>();
     if (!Observer || !Observer->IsRecording()) return Reject(TEXT("automatic_volume_not_recording"));
     Observer->SampleNow();
-    const auto Snapshot = Parse(Observer->GetCurrentStateJson());
+    const auto Snapshot = PuzzleLabAI::Parse(Observer->GetCurrentStateJson());
     bool bValid = false;
     const TSharedPtr<FJsonObject>* Entities = nullptr;
     if (!Snapshot || !Snapshot->TryGetBoolField(TEXT("sample_valid"), bValid) || !bValid ||
@@ -206,7 +206,7 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
     O->SetStringField(TEXT("map_id"), TEXT("puzzle_lab"));
     auto Frame = MakeShared<FJsonObject>(), Axes = MakeShared<FJsonObject>();
     Frame->SetStringField(TEXT("kind"), TEXT("world")); Frame->SetStringField(TEXT("unit"), TEXT("cm"));
-    Frame->SetArrayField(TEXT("origin"), Point(FVector::ZeroVector)); Frame->SetStringField(TEXT("handedness"), TEXT("left"));
+    Frame->SetArrayField(TEXT("origin"), PuzzleLabAI::Point(FVector::ZeroVector)); Frame->SetStringField(TEXT("handedness"), TEXT("left"));
     Axes->SetStringField(TEXT("x"), TEXT("forward")); Axes->SetStringField(TEXT("y"), TEXT("right")); Axes->SetStringField(TEXT("z"), TEXT("up"));
     Frame->SetObjectField(TEXT("axes"), Axes); O->SetObjectField(TEXT("coordinate_frame"), Frame);
     TMap<FString, TSharedPtr<FJsonObject>> Objects;
@@ -221,21 +221,21 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         const auto Entity = (*Entities)->GetObjectField(Id);
         AActor* Actor = Resolve(Id);
         if (!IsValid(Actor) || Actor == GetOwner() || Actor->IsHidden() ||
-            Field(Entity, TEXT("collection_mode")) != TEXT("automatic")) continue;
+            PuzzleLabAI::Field(Entity, TEXT("collection_mode")) != TEXT("automatic")) continue;
         // Full evidence remains in CurrentState/Observations. The action input excludes decorative world geometry.
-        auto* D = Device(Actor);
+        auto* D = PuzzleLabAI::Device(Actor);
         if (!D && !Actor->FindComponentByClass<UPuzzleConditionComponent>() && !Actor->IsA<APawn>() &&
             !PuzzleObservationPolicy::IsProjectType(Actor->GetClass())) continue;
-        if (!ValidId(Id)) return Reject(TEXT("invalid_automatic_entity_id"));
+        if (!PuzzleLabAI::ValidId(Id)) return Reject(TEXT("invalid_automatic_entity_id"));
         auto Object = MakeShared<FJsonObject>(), State = MakeShared<FJsonObject>();
         Object->SetStringField(TEXT("id"), Id);
         Object->SetStringField(TEXT("kind"), Actor == Companion() ? TEXT("agent") : Actor->IsA<APawn>() ? TEXT("character") :
             D ? (D->Mode == EPuzzleDeviceMode::Hold ? TEXT("pressure_plate") : TEXT("interactable")) : TEXT("observed_object"));
-        Object->SetStringField(TEXT("label"), ShortText(Actor->GetActorNameOrLabel(), 100));
+        Object->SetStringField(TEXT("label"), PuzzleLabAI::ShortText(Actor->GetActorNameOrLabel(), 100));
         Object->SetStringField(TEXT("visibility"), TEXT("visible"));
-        Object->SetArrayField(TEXT("position"), Point(Actor->GetActorLocation()));
+        Object->SetArrayField(TEXT("position"), PuzzleLabAI::Point(Actor->GetActorLocation()));
         State->SetStringField(TEXT("observation_scope"), TEXT("volume_disclosed_not_camera_visibility"));
-        State->SetStringField(TEXT("observation_session"), Field(Snapshot, TEXT("session_id")));
+        State->SetStringField(TEXT("observation_session"), PuzzleLabAI::Field(Snapshot, TEXT("session_id")));
         // Select at most 24 supported observed scalar properties, NOT Inputs / Mode / PulseSeconds / TargetDoor.
         const auto Raw = Entity->GetObjectField(TEXT("state"));
         TArray<FString> Properties;
@@ -246,7 +246,7 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         for (const FString& Key : Properties)
         {
             if (!Key.StartsWith(TEXT("property.")) && !Key.Contains(TEXT(".property."))) continue;
-            const FString Value = Field(Raw, *Key);
+            const FString Value = PuzzleLabAI::Field(Raw, *Key);
             if (Retained >= 24 || Key.Len() > 160 || Value.Len() > 300 || Value.IsEmpty()) { ++Omitted; continue; }
             State->SetStringField(Key, Value); ++Retained;
         }
@@ -282,12 +282,12 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         else C->SetStringField(TEXT("target_id"), Id);
         C->SetObjectField(TEXT("arguments"), Args);
         TArray<TSharedPtr<FJsonValue>> Depends;
-        FString Fingerprint = Json(C) + Field(Snapshot, TEXT("session_id"));
+        FString Fingerprint = PuzzleLabAI::Json(C) + PuzzleLabAI::Field(Snapshot, TEXT("session_id"));
         if (!Id.IsEmpty())
         {
             Depends.Add(MakeShared<FJsonValueString>(Id));
             auto ExecutionObject = MakeShared<FJsonObject>(); ExecutionObject->Values = Objects[Id]->Values;
-            ExecutionObject->RemoveField(TEXT("view_context")); Fingerprint += Json(ExecutionObject);
+            ExecutionObject->RemoveField(TEXT("view_context")); Fingerprint += PuzzleLabAI::Json(ExecutionObject);
         }
         C->SetArrayField(TEXT("depends_on"), Depends);
         if (Fingerprints.FindRef(CandidateId) != Fingerprint || !Tokens.Contains(CandidateId))
@@ -300,10 +300,13 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         Add(TEXT("wait"), TEXT(""));
         for (const FString& Id : Keys) if (Objects.Contains(Id))
         {
-            auto* Actor = Resolve(Id); auto* D = Device(Actor);
+            auto* Actor = Resolve(Id); auto* D = PuzzleLabAI::Device(Actor);
             const auto* Pawn = Cast<APawn>(Actor);
             if (Actor == Companion() || (!D && !(Pawn && Pawn->IsPlayerControlled()))) continue;
-            Add(TEXT("move_to"), Id);
+            // A Hold device's destination is its trigger center: even a plain
+            // move physically occupies it. Publish one entry action so the
+            // model cannot omit the real-contact check by choosing move_to.
+            if (!D || D->Mode != EPuzzleDeviceMode::Hold) Add(TEXT("move_to"), Id);
             if (D) Add(D->Mode == EPuzzleDeviceMode::Hold ? TEXT("occupy_plate") : TEXT("interact"), Id);
         }
     }
@@ -312,36 +315,36 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
     if (Candidates.Num() > 100) return Reject(TEXT("too_many_action_candidates"));
     O->SetArrayField(TEXT("available_actions"), Candidates);
     // The base Unreal transport also limits characters; keep room under Node's 64 KiB limit.
-    const FString Encoded = Json(O); FTCHARToUTF8 Bytes(*Encoded);
+    const FString Encoded = PuzzleLabAI::Json(O); FTCHARToUTF8 Bytes(*Encoded);
     if (Encoded.Len() > 30000 || Bytes.Length() > 60000) return Reject(TEXT("action_observation_too_large"));
     LastBridgeError.Reset();
     return O;
 }
 
 FString UPuzzleLabAIComponent::BuildGameObservation_Implementation(const FString& ContextJson)
-{ LastContext = Parse(ContextJson); return Json(Observe(LastContext)); }
+{ LastContext = PuzzleLabAI::Parse(ContextJson); return PuzzleLabAI::Json(Observe(LastContext)); }
 
 bool UPuzzleLabAIComponent::CanExecuteGameAction_Implementation(const FString& CommandJson)
 {
-    const auto Command = Parse(CommandJson), O = Observe(LastContext);
+    const auto Command = PuzzleLabAI::Parse(CommandJson), O = Observe(LastContext);
     if (!Command || !O || !O->GetBoolField(TEXT("execution_idle"))) return false;
     const TSharedPtr<FJsonObject>* Requested = nullptr;
     if (!Command->TryGetObjectField(TEXT("action"), Requested)) return false;
     for (const auto& V : O->GetArrayField(TEXT("available_actions")))
     {
         const auto C = V->AsObject();
-        if (Field(C, TEXT("candidate_id")) == Field(Command, TEXT("candidate_id")) && Field(C, TEXT("guard_token")) == Field(Command, TEXT("guard_token")))
-            return FJsonValue::CompareEqual(FJsonValueObject(Action(C)), FJsonValueObject(*Requested));
+        if (PuzzleLabAI::Field(C, TEXT("candidate_id")) == PuzzleLabAI::Field(Command, TEXT("candidate_id")) && PuzzleLabAI::Field(C, TEXT("guard_token")) == PuzzleLabAI::Field(Command, TEXT("guard_token")))
+            return FJsonValue::CompareEqual(FJsonValueObject(PuzzleLabAI::Action(C)), FJsonValueObject(*Requested));
     }
     return false;
 }
 
 void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& OperationId, const FString& CommandJson)
 {
-    const auto C = Parse(CommandJson), A = C ? C->GetObjectField(TEXT("action")) : nullptr;
+    const auto C = PuzzleLabAI::Parse(CommandJson), A = C ? C->GetObjectField(TEXT("action")) : nullptr;
     ActiveOperation = OperationId;
     if (!A) { Finish(TEXT("failed"), TEXT("Invalid action"), TEXT("invalid_action")); return; }
-    ActiveAction = Field(A, TEXT("action")); ActiveEntityId = Field(A, TEXT("target_id"));
+    ActiveAction = PuzzleLabAI::Field(A, TEXT("action")); ActiveEntityId = PuzzleLabAI::Field(A, TEXT("target_id"));
     ActivePawn = Companion(); ActiveController = Controller(); ActiveTarget = Resolve(ActiveEntityId);
     MoveRequest = FAIRequestID::InvalidRequest; bAwaitingContact = false;
     Deadline = FPlatformTime::Seconds() + 60; NextHeartbeat = FPlatformTime::Seconds() + 1;
@@ -354,14 +357,14 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
     { Finish(TEXT("failed"), TEXT("Executor or target unavailable"), TEXT("target_unavailable")); return; }
     TargetAtDispatch = ActiveTarget->GetActorLocation();
     FVector Destination = TargetAtDispatch;
-    auto* D = Device(ActiveTarget.Get());
+    auto* D = PuzzleLabAI::Device(ActiveTarget.Get());
     bDeviceActiveAtDispatch = D && D->bDeviceActive;
     DeviceModeAtDispatch = D ? static_cast<int32>(D->Mode) : -1;
     if (!D || D->Mode != EPuzzleDeviceMode::Hold)
     {
         FVector Direction = (ActivePawn->GetActorLocation() - Destination).GetSafeNormal2D();
         if (Direction.IsNearlyZero()) Direction = FVector::ForwardVector;
-        Destination += Direction * ApproachDistance;
+        Destination += Direction * PuzzleLabAI::ApproachDistance;
     }
     MoveTarget = NewObject<UCommandTargetComponent>(ActiveTarget.Get(), NAME_None, RF_Transient);
     // Component construction can add it to OwnedComponents. Keep it out of observation/RefreshTargets.
@@ -390,7 +393,7 @@ bool UPuzzleLabAIComponent::CanReachInteraction(AActor* Target) const
 {
     if (!IsValid(Target) || !ActivePawn.IsValid()) return false;
     const FVector Delta = Target->GetActorLocation() - ActivePawn->GetActorLocation();
-    if (Delta.Size2D() > InteractionDistance || FMath::Abs(Delta.Z) > 180.f) return false;
+    if (Delta.Size2D() > PuzzleLabAI::InteractionDistance || FMath::Abs(Delta.Z) > 180.f) return false;
     FVector Eye; FRotator Rotation; ActivePawn->GetActorEyesViewPoint(Eye, Rotation);
     FVector Center, Extent; Target->GetActorBounds(true, Center, Extent);
     FHitResult Hit; FCollisionQueryParams Params(SCENE_QUERY_STAT(PuzzleLabInteraction), false, ActivePawn.Get());
@@ -407,7 +410,7 @@ void UPuzzleLabAIComponent::Arrived()
         FVector::DistSquared(TargetAtDispatch, ActiveTarget->GetActorLocation()) > FMath::Square(10.f))
     { Finish(TEXT("failed"), TEXT("Target moved or left the observation scope"), TEXT("target_changed")); return; }
     if (ActiveAction == TEXT("move_to")) { Finish(TEXT("completed"), TEXT("Arrived at approach point; no interaction was invoked")); return; }
-    auto* D = Device(ActiveTarget.Get());
+    auto* D = PuzzleLabAI::Device(ActiveTarget.Get());
     if (!D) { Finish(TEXT("failed"), TEXT("Unique device component missing"), TEXT("device_unavailable")); return; }
     if (static_cast<int32>(D->Mode) != DeviceModeAtDispatch ||
         (ActiveAction == TEXT("interact") && D->bDeviceActive != bDeviceActiveAtDispatch))
@@ -456,7 +459,7 @@ void UPuzzleLabAIComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
     { Finish(TEXT("failed"), TEXT("Target unavailable or moved during approach"), TEXT("target_changed")); return; }
     if (bAwaitingContact)
     {
-        auto* D = Device(ActiveTarget.Get());
+        auto* D = PuzzleLabAI::Device(ActiveTarget.Get());
         if (ActiveController->GetMoveStatus() != EPathFollowingStatus::Idle)
         { Finish(TEXT("failed"), TEXT("External movement replaced plate entry"), TEXT("external_movement")); return; }
         if (D && D->IsOccupiedBy(ActivePawn.Get()) && ActiveTarget->IsOverlappingActor(ActivePawn.Get()))
@@ -486,7 +489,7 @@ void UPuzzleLabAIComponent::Finish(const FString& Status, const FString& Detail,
     if (bArrived) Result->SetBoolField(TEXT("arrived"), true);
     if (bOccupied) Result->SetBoolField(TEXT("plate_held"), true);
     if (bInteracted) Result->SetBoolField(TEXT("interaction_applied"), true);
-    ReportGameAction(Operation, Status, TEXT(""), Json(Result), Error);
+    ReportGameAction(Operation, Status, TEXT(""), PuzzleLabAI::Json(Result), Error);
     ActiveAction.Reset(); ActiveEntityId.Reset(); ActiveTarget.Reset(); ActiveController.Reset(); ActivePawn.Reset();
     if (IsValid(MoveTarget)) MoveTarget->DestroyComponent();
     MoveTarget = nullptr; MoveRequest = FAIRequestID::InvalidRequest; bAwaitingContact = false;

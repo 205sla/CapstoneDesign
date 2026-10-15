@@ -61,7 +61,9 @@
         "source": {
           "enum": [
             "text",
-            "voice_confirmed"
+            "voice_confirmed",
+            "voice_delegated",
+            "voice_recovered"
           ]
         }
       },
@@ -1550,6 +1552,68 @@
         "snapshot"
       ],
       "additionalProperties": false
+    },
+    "request_phase": {
+      "enum": [
+        "admission",
+        "selection"
+      ]
+    },
+    "clarification_context": {
+      "type": "object",
+      "properties": {
+        "user_request": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "user_request",
+        "question"
+      ],
+      "additionalProperties": false
+    },
+    "pending_user_turns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "utterance_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[A-Za-z0-9_.:-]+$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "start_ms": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end_ms": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "utterance_id",
+          "text",
+          "start_ms",
+          "end_ms"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 8,
+      "minItems": 1
     }
   },
   "required": [

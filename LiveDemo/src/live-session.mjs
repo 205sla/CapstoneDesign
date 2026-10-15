@@ -67,6 +67,7 @@ export class LiveSession {
     if (this.state !== 'connecting') return;
     clearTimeout(this.startTimer);
     this.update('connected');
+    this.executor?.start?.();
   }
   send(event) {
     if (this.socket?.readyState !== WebSocket.OPEN) throw new Error('sideband_not_connected');
@@ -77,6 +78,9 @@ export class LiveSession {
     if (this.env.COORDINATOR_MODE && this.env.COORDINATOR_MODE !== 'off') {
       if (!this.dialogueFactory) throw new Error('game_dialogue_not_configured');
       return this.dialogueFactory({ send: (event) => this.send(event), onChange: this.onChange, liveSessionId: this.id,
+        // Starting before the create handshake gives a conservative upper bound
+        // for both WebRTC and native session timestamps, even with late packets.
+        timelineNow: () => Math.max(performance.now() - this.timelineStartedAt, (this.inputBytes ?? 0) / 48),
         onInvalidated: (code) => {
           this.error = code;
           this.onChange();
@@ -92,6 +96,7 @@ export class LiveSession {
   }
 
   async create(sdp, apiKey) {
+    this.timelineStartedAt = performance.now();
     apiKey = validateApiKey(apiKey);
     let client;
     try {
@@ -143,6 +148,8 @@ export class LiveSession {
         this.socket.once('error', () => reject(new Error('sideband_connection_failed')));
         this.socket.once('close', () => reject(new Error('sideband_closed_before_ready')));
       });
+      // An attached sideband already belongs to a running Live session.
+      this.executor?.start?.();
       // A browser that abandons its SDP answer must not leave a running orphan session.
       if (this.state === 'connecting') this.startTimer = setTimeout(() => { void this.close(); }, 30000);
       return result;

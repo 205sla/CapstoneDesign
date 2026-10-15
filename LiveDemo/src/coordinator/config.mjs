@@ -10,6 +10,10 @@ export function coordinatorConfig(env = {}) {
   if (!['off', 'mock', 'unreal'].includes(mode)) fail('invalid_coordinator_mode');
   const modelProtocol = env.ACTION_MODEL_PROTOCOL || 'auto';
   if (!['auto', 'contract', 'chat_completions'].includes(modelProtocol)) fail('invalid_model_protocol');
+  const modelReasoningEffort = env.ACTION_MODEL_REASONING_EFFORT || null;
+  const modelProfile = env.ACTION_MODEL_PROFILE || 'default';
+  if (!['default','reliable_lab'].includes(modelProfile)) fail('invalid_model_profile');
+  if (modelReasoningEffort !== null && !['none','minimal','low','medium','high','xhigh'].includes(modelReasoningEffort)) fail('invalid_reasoning_effort');
   let initialScene = null;
   if (env.COORD_INITIAL_SCENE_PATH || env.COORD_INITIAL_SCENE_SHA256 || env.COORD_INITIAL_SCENE_PUZZLE_IDS) {
     let puzzleIds;
@@ -21,7 +25,9 @@ export function coordinatorConfig(env = {}) {
     initialScene = { path: env.COORD_INITIAL_SCENE_PATH, sha256: env.COORD_INITIAL_SCENE_SHA256, puzzleIds };
   }
   return {
-    mode, modelUrl: env.ACTION_MODEL_URL || null, modelProtocol, modelId: env.ACTION_MODEL_ID || null, initialScene,
+    mode, modelUrl: env.ACTION_MODEL_URL || null, modelProtocol, modelId: env.ACTION_MODEL_ID || null, initialScene, modelReasoningEffort, modelProfile,
+    modelMaxOutputTokens: number('ACTION_MODEL_MAX_OUTPUT_TOKENS', 256, 128, 4096),
+    preflightReplans: number('COORD_PREFLIGHT_REPLANS', 0, 0, 2),
     observationTimeoutMs: number('COORD_OBSERVATION_TIMEOUT_MS', 5000, 10, 60000),
     modelTimeoutMs: number('COORD_MODEL_TIMEOUT_MS', 120000, 10, 300000),
     executionTimeoutMs: number('COORD_EXECUTION_TIMEOUT_MS', 120000, 10, 3600000),
@@ -35,5 +41,7 @@ export function coordinatorConfig(env = {}) {
     maxCommands: number('COORD_MAX_COMMANDS', 2000, 10, 10000),
     maxTranscriptEvents: number('COORD_MAX_TRANSCRIPT_EVENTS', 20000, 10, 100000),
     appendTimeoutMs: number('COORD_APPEND_TIMEOUT_MS', 15000, 10, 60000),
+    voiceSettleMs: number('COORD_VOICE_SETTLE_MS', 600, 100, 2000),
+    voiceTranscriptWaitMs: number('COORD_VOICE_TRANSCRIPT_WAIT_MS', 5000, 1000, 15000),
   };
 }

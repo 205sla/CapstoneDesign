@@ -91,7 +91,7 @@ test('early delegation waits for late transcript fragments and never executes or
   delegate(d, 1000, 'early'); assert.equal(d.draft.draft_id, first);
   transcript(d, '밟고 있어', 410, 800);
   assert.equal(d.draft.text, '파란 발판을 밟고 있어'); assert.notEqual(d.draft.draft_id, first);
-  assert.equal(sent.filter((e) => e.type === 'session.commentary.append').length, 1);
+  assert.equal(sent.filter((e) => e.type === 'session.commentary.append').length, 0);
   assert.throws(() => d.confirm({ draft_id: first }), /stale_voice_draft/);
   assert.equal(r.coordinator.actionModel.inputs.length, 0);
   const final = d.draft.draft_id; d.confirm({ draft_id: final });
@@ -128,7 +128,7 @@ test('Live delegation at the start of its final delta preserves the whole reques
     assert.equal(r.coordinator.actionModel.inputs.length, 0);
     assert.equal(r.world.executions.length, 0);
     if (incompleteToken) assert.throws(() => d.confirm({ draft_id: incompleteToken }), /stale_voice_draft/);
-    assert.equal(sent.filter((event) => event.type === 'session.commentary.append').length, 1);
+    assert.equal(sent.filter((event) => event.type === 'session.commentary.append').length, 0);
     d.confirm({ draft_id: d.draft.draft_id });
     await until(() => r.world.executions.length === 1);
     assert.equal(r.world.command.action.action, 'hold_plate');
@@ -155,7 +155,7 @@ test('synchronous cancellation ACK wakes the newest queued text request exactly 
   const r = runtime(t); submit(r); await until(() => r.coordinator.task.state === 'accepted'); r.advance('holding');
   const next = submit(r, '파란 발판으로 이동해');
   await until(() => r.world.executions.length === 2);
-  assert.equal(r.world.cancellations.length, 1); assert.equal(r.coordinator.actionModel.inputs.length, 2);
+  assert.equal(r.world.cancellations.length, 1); assert.equal(r.coordinator.actionModel.inputs.length, 3);
   assert.equal(r.world.command.task_id, next.task_id); assert.equal(r.coordinator.pending, false);
   await pause(10); assert.equal(r.world.executions.length, 2);
 });
@@ -175,6 +175,7 @@ class VoiceSocket extends EventEmitter {
   send(bytes) {
     const event = JSON.parse(bytes); this.sent.push(event);
     if (event.type === 'session.start') queueMicrotask(() => this.receive({ type: 'session.started', session: { id: randomUUID() } }));
+    if (/^session\.(thinking|commentary)\.append$/.test(event.type)) queueMicrotask(() => this.receive({ type: event.type.replace(/append$/, 'appended'), client_event_id: event.event_id }));
     if (event.type === 'session.close') queueMicrotask(() => this.receive({ type: 'session.closed', usage: {} }));
   }
   receive(event) { this.emit('message', Buffer.from(JSON.stringify(event))); }

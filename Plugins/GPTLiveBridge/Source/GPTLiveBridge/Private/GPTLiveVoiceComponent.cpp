@@ -14,11 +14,13 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
+#include "HAL/ThreadSafeCounter.h"
 #include "IWebSocket.h"
 #include "Misc/Base64.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Misc/FileHelper.h"
 #include "Misc/ScopeLock.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -44,6 +46,11 @@ struct FGPTLiveCaptureState
     TArray<uint8> Pending;
     float Peak = 0;
     bool bOverflow = false;
+};
+
+struct FGPTLivePlaybackState
+{
+    FThreadSafeCounter EmptyQueueCallbacks;
 };
 
 namespace
@@ -187,11 +194,9 @@ void UGPTLiveVoiceComponent::BuildPanel()
         + SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 4)
         [ SNew(STextBlock).Font(BodyFont).Text_Lambda([this] { return FText::FromString(GameStatus + TEXT("\n") + GameDraft); }).AutoWrapText(true) ]
         + SVerticalBox::Slot().AutoHeight()
+        [ SNew(STextBlock).Font(BodyFont).Text(Text(TEXT("할 일을 말하면 바로 행동합니다. 취소하려면 '멈춰'라고 말하세요."))).AutoWrapText(true) ]
+        + SVerticalBox::Slot().AutoHeight()
         [ SNew(SHorizontalBox)
-            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 5, 0)
-            [ SNew(SButton).TextStyle(&ButtonText).Text(Text(TEXT("게임 요청 확정")))
-                .IsEnabled_Lambda([this] { return !GameDraftId.IsEmpty() && Control && Control->IsConnected(); })
-                .OnClicked_Lambda([this] { auto R = Command(TEXT("task.confirm")); R->SetStringField(TEXT("draft_id"), GameDraftId); Send(R); GameDraftId.Empty(); return FReply::Handled(); }) ]
             + SHorizontalBox::Slot().FillWidth(1)
             [ SNew(SButton).TextStyle(&ButtonText).Text(Text(TEXT("게임 행동 취소")))
                 .OnClicked_Lambda([this] { SendCommand(TEXT("task.cancel")); return FReply::Handled(); }) ] ]
@@ -417,8 +422,140 @@ void UGPTLiveVoiceComponent::StopMicrophone()
 
 void UGPTLiveVoiceComponent::StopPlayback()
 {
+    if (VoiceWave) LogPlayback(TEXT("stop"));
     if (VoicePlayer) { VoicePlayer->Stop(); VoicePlayer->DestroyComponent(); VoicePlayer = nullptr; }
     if (VoiceWave) { VoiceWave->ResetAudio(); VoiceWave = nullptr; }
+    PlaybackState.Reset(); bPlaybackStarted = bPlaybackPaused = false;
+    LastVoicedByte = 0; PlaybackReserves = PlaybackStarvationReserves = 0;
+    PlaybackClock = FGPTLivePlaybackClock(); LastLoggedEmptyCallbacks = 0;
+    PlaybackTimingTrace.Reset(); PlaybackTimingStartedAt = 0;
+    FirstPlaybackPacketAt = LastPlaybackPacketAt = NextPlaybackLogAt = MaxPlaybackGapMs = 0;
+    StopAudioTrace();
+}
+
+double UGPTLiveVoiceComponent::PlaybackReserveMs() const
+{
+    // Keep the startup reserve; after quiet PCM use measured jitter plus a
+    // 100ms margin instead of adding a fixed half second to every pause.
+    return bPlaybackPaused ? FMath::Clamp(MaxPlaybackGapMs + 100.0, 300.0, 500.0) : 500.0;
+}
+
+bool UGPTLiveVoiceComponent::PlaybackReady(double Now) const
+{
+    // Live's continuous 24 kHz mono PCM arrives in uneven packets. A 500 ms
+    // reserve covers short network jitter without changing the microphone or
+    // conversational interruption policy. Flush a short tail after 500 ms too:
+    // Live has no output-audio-done event to wait for.
+    const double ReserveMs = PlaybackReserveMs();
+    return VoiceWave && VoiceWave->GetAvailableAudioByteCount() > 0 &&
+        (VoiceWave->GetAvailableAudioByteCount() >= ReserveMs * 48.0 || (Now - FirstPlaybackPacketAt) * 1000 >= ReserveMs);
+}
+
+bool UGPTLiveVoiceComponent::PlaybackNeedsReserve() const
+{
+    if (!VoiceWave || !bPlaybackStarted) return false;
+    const int32 Queued = VoiceWave->GetAvailableAudioByteCount();
+    // Refill only after at least 200ms of quiet PCM has already been consumed,
+    // with no voiced samples left in the FIFO. This moves accumulated network
+    // waiting into a silent interval instead of a later word. Keep every sample.
+    return Queued < 4800 && PlayedBytes - Queued - LastVoicedByte >= 9600;
+}
+
+void UGPTLiveVoiceComponent::LogPlayback(const TCHAR* Phase)
+{
+    UE_LOG(LogGPTLiveVoice, Display,
+        TEXT("Playback %s: received_bytes=%lld queued_ms=%.1f max_packet_gap_ms=%.1f empty_queue_callbacks=%d quiet_refills=%d reserve_ms=%.1f rate=%.4f supply_rate=%.4f starvation_refills=%d"),
+        Phase, PlayedBytes, VoiceWave ? VoiceWave->GetAvailableAudioByteCount() / 48.0 : 0.0,
+        MaxPlaybackGapMs, PlaybackState ? PlaybackState->EmptyQueueCallbacks.GetValue() : 0, PlaybackReserves, PlaybackReserveMs(),
+        PlaybackClock.Rate, PlaybackClock.SupplyRate, PlaybackStarvationReserves);
+    if (AudioTimingTrace)
+    {
+        const FString Line = FString::Printf(TEXT("{\"stream\":\"playback\",\"phase\":\"%s\",\"elapsed_ms\":%.3f,\"queued_bytes\":%d,\"received_bytes\":%lld}\n"),
+            Phase, (FPlatformTime::Seconds() - AudioTraceStartedAt) * 1000, VoiceWave ? VoiceWave->GetAvailableAudioByteCount() : 0, PlayedBytes);
+        FTCHARToUTF8 Utf8(*Line); AudioTimingTrace->Serialize(const_cast<ANSICHAR*>(Utf8.Get()), Utf8.Length());
+    }
+}
+
+void UGPTLiveVoiceComponent::TracePlaybackPacket(double Now, int32 Bytes, int32 Peak)
+{
+    // Timing/size/peak only, never microphone or generated PCM. This permits
+    // exact packet-clock replay without retaining the user's conversation.
+    if (!PlaybackTimingTrace) return;
+    if (Now - PlaybackTimingStartedAt > 600 || PlaybackTimingTrace->IsError())
+    { PlaybackTimingTrace.Reset(); return; }
+    const FString Line = FString::Printf(TEXT("{\"elapsed_ms\":%.3f,\"bytes\":%d,\"peak\":%d,\"queued_bytes\":%d,\"rate\":%.5f,\"supply_rate\":%.5f,\"empty_callbacks\":%d,\"last_voiced_byte\":%lld}\n"),
+        (Now - PlaybackTimingStartedAt) * 1000, Bytes, Peak, VoiceWave->GetAvailableAudioByteCount(),
+        PlaybackClock.Rate, PlaybackClock.SupplyRate, PlaybackState ? PlaybackState->EmptyQueueCallbacks.GetValue() : 0, LastVoicedByte);
+    FTCHARToUTF8 Utf8(*Line); PlaybackTimingTrace->Serialize(const_cast<ANSICHAR*>(Utf8.Get()), Utf8.Length());
+}
+
+void UGPTLiveVoiceComponent::StartAudioTrace()
+{
+    StopAudioTrace();
+    // Explicit debugging opt-in only. Normal sessions never retain microphone
+    // or model audio. These local files contain no keys and are Git-ignored.
+    if (!FParse::Param(FCommandLine::Get(), TEXT("GPTLiveAudioTrace"))) return;
+    const FString Folder = FPaths::ProjectSavedDir() / TEXT("VoiceDiagnostics") / FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    if (!IFileManager::Get().MakeDirectory(*Folder, true)) return;
+    InputAudioTrace.Reset(IFileManager::Get().CreateFileWriter(*(Folder / TEXT("input.pcm"))));
+    OutputAudioTrace.Reset(IFileManager::Get().CreateFileWriter(*(Folder / TEXT("output.pcm"))));
+    AudioTimingTrace.Reset(IFileManager::Get().CreateFileWriter(*(Folder / TEXT("timing.jsonl"))));
+    if (!InputAudioTrace || !OutputAudioTrace || !AudioTimingTrace) { StopAudioTrace(); return; }
+    AudioTraceStartedAt = FPlatformTime::Seconds();
+    FFileHelper::SaveStringToFile(TEXT("{\"format\":\"pcm_s16le\",\"rate\":24000,\"channels\":1,\"input\":\"post_resample_sent_pcm\",\"output\":\"received_pcm_before_playback\",\"max_bytes_per_stream\":28800000}\n"),
+        *(Folder / TEXT("format.json")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+    UE_LOG(LogGPTLiveVoice, Display, TEXT("Explicit audio trace enabled: %s (local PCM, maximum 10 minutes per stream)."), *Folder);
+}
+
+void UGPTLiveVoiceComponent::StopAudioTrace()
+{
+    InputAudioTrace.Reset(); OutputAudioTrace.Reset(); AudioTimingTrace.Reset();
+}
+
+void UGPTLiveVoiceComponent::TraceAudio(const TCHAR* Stream, const TArray<uint8>& Bytes)
+{
+    FArchive* Archive = FCString::Strcmp(Stream, TEXT("input")) == 0 ? InputAudioTrace.Get() : OutputAudioTrace.Get();
+    if (!Archive || !AudioTimingTrace) return;
+    const int64 Offset = Archive->Tell();
+    if (Offset + Bytes.Num() > 48000LL * 600 || Archive->IsError() || AudioTimingTrace->IsError()) { StopAudioTrace(); return; }
+    const FString Line = FString::Printf(TEXT("{\"stream\":\"%s\",\"elapsed_ms\":%.3f,\"offset\":%lld,\"bytes\":%d}\n"),
+        Stream, (FPlatformTime::Seconds() - AudioTraceStartedAt) * 1000, Offset, Bytes.Num());
+    Archive->Serialize(const_cast<uint8*>(Bytes.GetData()), Bytes.Num());
+    FTCHARToUTF8 Utf8(*Line); AudioTimingTrace->Serialize(const_cast<ANSICHAR*>(Utf8.Get()), Utf8.Length());
+}
+
+void UGPTLiveVoiceComponent::TickPlayback(double Now)
+{
+    if (!VoiceWave || !VoicePlayer) return;
+    const int32 EmptyCallbacks = PlaybackState ? PlaybackState->EmptyQueueCallbacks.GetValue() : 0;
+    const bool bStarved = EmptyCallbacks > LastLoggedEmptyCallbacks;
+    if (bStarved) { LastLoggedEmptyCallbacks = EmptyCallbacks; LogPlayback(TEXT("starved")); }
+    // If a gap exceeds our bounded reserve, refill once instead of repeatedly
+    // draining tiny packets in the middle of the same word. Preserve the FIFO.
+    if (bPlaybackStarted && (bStarved || PlaybackNeedsReserve()))
+    {
+        VoicePlayer->SetPaused(true); bPlaybackPaused = true; bPlaybackStarted = false;
+        FirstPlaybackPacketAt = Now;
+        if (bStarved) PlaybackStarvationReserves++; else PlaybackReserves++;
+        LogPlayback(bStarved ? TEXT("starvation_refill") : TEXT("quiet_refill"));
+    }
+    if (!bPlaybackStarted && PlaybackReady(Now))
+    {
+        bPlaybackStarted = true;
+        if (bPlaybackPaused) VoicePlayer->SetPaused(false);
+        else VoicePlayer->Play();
+        bPlaybackPaused = false;
+        UE_LOG(LogGPTLiveVoice, Display, TEXT("Playback start: buffered_ms=%.1f wait_ms=%.1f"),
+            VoiceWave->GetAvailableAudioByteCount() / 48.0, (Now - FirstPlaybackPacketAt) * 1000);
+        LogPlayback(TEXT("started"));
+    }
+    const double PreviousRate = PlaybackClock.Rate;
+    const double Rate = PlaybackClock.Update(Now, VoiceWave->GetAvailableAudioByteCount(), bPlaybackStarted);
+    if (!FMath::IsNearlyEqual(PreviousRate, Rate, 0.000001)) VoicePlayer->SetPitchMultiplier(static_cast<float>(Rate));
+    if (Now >= NextPlaybackLogAt)
+    {
+        LogPlayback(TEXT("progress")); NextPlaybackLogAt = Now + 5;
+    }
 }
 
 void UGPTLiveVoiceComponent::StartVoice()
@@ -430,6 +567,7 @@ void UGPTLiveVoiceComponent::StartVoice()
     for (TCHAR C : Key) if (C < 33 || C > 126) { Notice = TEXT("API 키 형식이 올바르지 않습니다."); return; }
     GetGPTLiveRuntimeKey().Set(Key);
     if (!StartMicrophone()) return;
+    StartAudioTrace();
     bStartRequested = true; bAwaitingStartStatus = true; bMuted = false;
     CapturedBytes = PlayedBytes = 0; Transcript.Empty(); LastSpeaker.Empty();
     Notice = TEXT("Live 연결 중… 마이크 장치: ") + DeviceName;
@@ -487,7 +625,7 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
     {
         UnrealState = StringField(Object, TEXT("unreal"));
         const TSharedPtr<FJsonObject>* Game = nullptr;
-        GameStatus.Empty(); GameDraft.Empty(); GameDraftId.Empty();
+        GameStatus.Empty(); GameDraft.Empty();
         if (Object->TryGetObjectField(TEXT("game"), Game) && StringField(*Game, TEXT("mode")) != TEXT("off"))
         {
             GameStatus = TEXT("게임 조정기: ") + StringField(*Game, TEXT("mode"));
@@ -498,8 +636,13 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
                     TEXT(" ") + StringField(*Task, TEXT("question")) + TEXT(" ") + StringField(*Task, TEXT("error"));
             const TSharedPtr<FJsonObject>* Dialogue = nullptr;
             const TSharedPtr<FJsonObject>* Draft = nullptr;
-            if ((*Game)->TryGetObjectField(TEXT("dialogue"), Dialogue) && (*Dialogue)->TryGetObjectField(TEXT("draft"), Draft))
-            { GameDraft = TEXT("확인할 요청: ") + StringField(*Draft, TEXT("text")); GameDraftId = StringField(*Draft, TEXT("draft_id")); }
+            if ((*Game)->TryGetObjectField(TEXT("dialogue"), Dialogue))
+            {
+                if ((*Dialogue)->TryGetObjectField(TEXT("draft"), Draft))
+                    GameDraft = TEXT("듣고 있습니다: ") + StringField(*Draft, TEXT("text"));
+                else if ((*Dialogue)->TryGetObjectField(TEXT("last_request"), Draft))
+                    GameDraft = TEXT("전달한 지시: ") + StringField(*Draft, TEXT("text"));
+            }
         }
         else if (GetOwner() && GetOwner()->FindComponentByClass<UGPTLiveGameComponent>())
             GameStatus = TEXT("게임 조정기가 꺼진 서버입니다. 기존 LiveDemo 서버를 종료한 뒤 Play를 다시 시작하세요.");
@@ -563,6 +706,24 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
             VoiceWave->SetSampleRate(24000); VoiceWave->NumChannels = 1;
             VoiceWave->Duration = INDEFINITELY_LOOPING_DURATION;
             VoiceWave->SoundGroup = SOUNDGROUP_Voice;
+            PlaybackState = MakeShared<FGPTLivePlaybackState, ESPMode::ThreadSafe>();
+            const auto State = PlaybackState.ToSharedRef();
+            VoiceWave->OnSoundWaveProceduralUnderflow.BindLambda([State](USoundWaveProcedural* Wave, int32)
+            {
+                // UE can call this before pumping already-queued packets. Only
+                // an empty total FIFO counts; the delegate alone is not proof
+                // of starvation. No game-thread UObject state is touched here.
+                if (Wave->GetAvailableAudioByteCount() == 0) State->EmptyQueueCallbacks.Increment();
+            });
+            FirstPlaybackPacketAt = FPlatformTime::Seconds();
+            PlaybackTimingStartedAt = FirstPlaybackPacketAt;
+            const FString TimingFolder = FPaths::ProjectSavedDir() / TEXT("VoiceDiagnostics") / FGuid::NewGuid().ToString(EGuidFormats::Digits);
+            if (IFileManager::Get().MakeDirectory(*TimingFolder, true))
+            {
+                PlaybackTimingTrace.Reset(IFileManager::Get().CreateFileWriter(*(TimingFolder / TEXT("playback-timing.jsonl"))));
+                if (PlaybackTimingTrace) UE_LOG(LogGPTLiveVoice, Display, TEXT("Playback timing only (no PCM): %s"), *TimingFolder);
+            }
+            NextPlaybackLogAt = FirstPlaybackPacketAt + 5;
             VoicePlayer = NewObject<UAudioComponent>(GetOwner());
             VoicePlayer->bAutoActivate = false; VoicePlayer->bIsUISound = true;
             VoicePlayer->bAllowSpatialization = false; VoicePlayer->SetVolumeMultiplier(OutputVolume);
@@ -572,8 +733,25 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
         {
             StopVoice(); LocalFailure = Notice = TEXT("음성 재생 지연이 5초를 넘어 연결을 종료했습니다."); return;
         }
+        TraceAudio(TEXT("output"), Bytes);
+        const double Now = FPlatformTime::Seconds();
+        // A long outage must not consume the refill timeout before new PCM arrives.
+        if (bPlaybackPaused && VoiceWave->GetAvailableAudioByteCount() == 0) FirstPlaybackPacketAt = Now;
         VoiceWave->QueueAudio(Bytes.GetData(), Bytes.Num()); PlayedBytes += Bytes.Num();
-        if (!VoicePlayer->IsPlaying()) VoicePlayer->Play();
+        const int16* Samples = reinterpret_cast<const int16*>(Bytes.GetData());
+        int32 Peak = 0;
+        for (int32 I = Bytes.Num() / 2 - 1; I >= 0; --I)
+        {
+            const int32 Amplitude = FMath::Abs(static_cast<int32>(Samples[I]));
+            Peak = FMath::Max(Peak, Amplitude);
+            if (Amplitude > 128 && LastVoicedByte <= PlayedBytes - Bytes.Num())
+                LastVoicedByte = PlayedBytes - Bytes.Num() + (I + 1) * 2;
+        }
+        PlaybackClock.Observe(Now, Bytes.Num());
+        if (LastPlaybackPacketAt > 0) MaxPlaybackGapMs = FMath::Max(MaxPlaybackGapMs, (Now - LastPlaybackPacketAt) * 1000);
+        LastPlaybackPacketAt = Now;
+        TickPlayback(Now);
+        TracePlaybackPacket(Now, Bytes.Num(), Peak);
     }
     else if (Type == TEXT("transcript") && bStartRequested)
     {
@@ -607,6 +785,7 @@ void UGPTLiveVoiceComponent::TickComponent(float DeltaTime, ELevelTick TickType,
     if (!Panel) BuildPanel();
     const double Now = FPlatformTime::Seconds();
     if ((!Control || !Control->IsConnected()) && Now >= NextConnectAt) ConnectControl();
+    TickPlayback(Now); // Output continues and short tails flush while the mic is muted.
     if (!CaptureState) return;
     TArray<uint8> Bytes;
     bool bOverflow;
@@ -623,6 +802,7 @@ void UGPTLiveVoiceComponent::TickComponent(float DeltaTime, ELevelTick TickType,
     {
         LastAudioAt = Now;
         CapturedBytes += Bytes.Num();
+        TraceAudio(TEXT("input"), Bytes);
         auto Request = Command(TEXT("audio.input")); Request->SetStringField(TEXT("audio"), FBase64::Encode(Bytes)); Send(Request);
     }
     if (LiveState == TEXT("connected") && !bMuted && Now - LastAudioAt > 5)
