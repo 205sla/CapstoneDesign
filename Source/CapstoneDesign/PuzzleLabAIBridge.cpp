@@ -8,6 +8,7 @@
 #include "PuzzleConditionComponent.h"
 #include "PuzzleObservationSubsystem.h"
 #include "PuzzleObservationPolicy.h"
+#include "PuzzleObservationMetadata.h"
 #include "PuzzleAgentMemoryComponent.h"
 #include "Dom/JsonObject.h"
 #include "EngineUtils.h"
@@ -56,6 +57,15 @@ namespace PuzzleLabAI
         TArray<UPuzzleDeviceComponent*> Devices;
         if (IsValid(Actor)) Actor->GetComponents(Devices);
         return Devices.Num() == 1 ? Devices[0] : nullptr;
+    }
+    bool AllowsAI(const AActor* Actor)
+    {
+        if (!IsValid(Actor)) return false;
+        const auto Metadata = PuzzleObservationMetadata::Read(*Actor);
+        // Untagged legacy devices retain their existing behavior. Explicit restrictions fail closed.
+        return Metadata.InteractionActor != TEXT("player") && Metadata.InteractionActor != TEXT("none") &&
+            !Metadata.Issues.Contains(TEXT("invalid_interaction_actor")) &&
+            !Metadata.Issues.Contains(TEXT("conflicting_interaction_actors"));
     }
 }
 // Keep helpers qualified: Unreal unity builds can combine this file with other bridges.
@@ -363,7 +373,7 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
             const auto* Pawn = Cast<APawn>(Actor);
             if (Actor == Companion() || (!D && !(Pawn && Pawn->IsPlayerControlled()))) continue;
             Add(TEXT("move_to"), Id);
-            if (D) Add(D->Mode == EPuzzleDeviceMode::Hold ? TEXT("occupy_plate") : TEXT("interact"), Id);
+            if (D && PuzzleLabAI::AllowsAI(Actor)) Add(D->Mode == EPuzzleDeviceMode::Hold ? TEXT("occupy_plate") : TEXT("interact"), Id);
         }
     }
     for (auto It = Tokens.CreateIterator(); It; ++It) if (!Current.Contains(It.Key()))
@@ -388,6 +398,13 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         Experiences.RemoveAt(0);
         AgentContext->SetArrayField(TEXT("recent_experiences"), Experiences);
         AgentContext->SetNumberField(TEXT("omitted_experiences"), AgentContext->GetNumberField(TEXT("experience_sequence")) - Experiences.Num());
+    }
+    auto Episodes = AgentContext->GetArrayField(TEXT("related_episodes"));
+    while (!FitsTransport() && !Episodes.IsEmpty())
+    {
+        Episodes.Pop(); // Lowest relevance first; keep the retrieval's ranking stable.
+        AgentContext->SetArrayField(TEXT("related_episodes"), Episodes);
+        AgentContext->SetNumberField(TEXT("omitted_episodes"), AgentContext->GetNumberField(TEXT("omitted_episodes")) + 1);
     }
     if (!FitsTransport()) return Reject(TEXT("action_observation_too_large"));
     LastBridgeError.Reset();
@@ -485,6 +502,8 @@ void UPuzzleLabAIComponent::Arrived()
     if (ActiveAction == TEXT("move_to")) { Finish(TEXT("completed"), TEXT("Arrived at approach point; no interaction was invoked")); return; }
     auto* D = PuzzleLabAI::Device(ActiveTarget.Get());
     if (!D) { Finish(TEXT("failed"), TEXT("Unique device component missing"), TEXT("device_unavailable")); return; }
+    if (!PuzzleLabAI::AllowsAI(ActiveTarget.Get()))
+    { Finish(TEXT("failed"), TEXT("Device is not available to AI interaction"), TEXT("interaction_not_allowed")); return; }
     if (static_cast<int32>(D->Mode) != DeviceModeAtDispatch ||
         (ActiveAction == TEXT("interact") && D->bDeviceActive != bDeviceActiveAtDispatch))
     { Finish(TEXT("failed"), TEXT("Device changed during approach; request a fresh decision"), TEXT("device_changed")); return; }
@@ -532,6 +551,8 @@ void UPuzzleLabAIComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
     { Finish(TEXT("failed"), TEXT("Target unavailable or moved during approach"), TEXT("target_changed")); return; }
     if (bAwaitingContact)
     {
+        if (!PuzzleLabAI::AllowsAI(ActiveTarget.Get()))
+        { Finish(TEXT("failed"), TEXT("Interaction permission changed"), TEXT("interaction_not_allowed")); return; }
         auto* D = PuzzleLabAI::Device(ActiveTarget.Get());
         if (ActiveController->GetMoveStatus() != EPathFollowingStatus::Idle)
         { Finish(TEXT("failed"), TEXT("External movement replaced plate entry"), TEXT("external_movement")); return; }

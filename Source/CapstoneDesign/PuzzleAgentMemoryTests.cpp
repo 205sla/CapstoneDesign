@@ -29,6 +29,8 @@ bool FPuzzleAgentMemoryTest::RunTest(const FString& Parameters)
     Pawn->AddInstanceComponent(Memory); Memory->RegisterComponent(); Memory->InitializeObservation();
     auto* LeverA = World->SpawnActor<AStaticMeshActor>(); LeverA->SetActorLocation(FVector(100, 0, 0));
     auto* LeverB = World->SpawnActor<AStaticMeshActor>(); LeverB->SetActorLocation(FVector(2100, 0, 0));
+    LeverA->Tags = { TEXT("Observation.Kind.Lever"), TEXT("Observation.Color.Yellow"), TEXT("Observation.Use.Both") };
+    LeverB->Tags = LeverA->Tags;
     auto* DeviceA = NewObject<UPuzzleDeviceComponent>(LeverA);
     LeverA->AddInstanceComponent(DeviceA); DeviceA->RegisterComponent();
     auto* DeviceB = NewObject<UPuzzleDeviceComponent>(LeverB);
@@ -37,6 +39,9 @@ bool FPuzzleAgentMemoryTest::RunTest(const FString& Parameters)
     const FString B = PuzzleObservationPolicy::AutomaticId(*LeverB, TEXT("entity-"));
     // Global recorder's explicit inclusions cannot grant remote knowledge to an AI.
     RoomA->AdditionalActors.Add(LeverB); RoomB->AdditionalActors.Add(Pawn);
+    RoomA->ExpectedObservedActors.Add(LeverB);
+    TestTrue(TEXT("Checklist catches outside origin even if globally included"), RoomA->GetObservationSetupIssues().ContainsByPredicate(
+        [](const FString& Issue) { return Issue.Contains(TEXT("actor_origin_outside_volume")); }));
     Observer->StartRecording();
     TestTrue(TEXT("A disclosed"), Memory->CanCurrentlyObserve(LeverA));
     TestFalse(TEXT("B not disclosed by AdditionalActors"), Memory->CanCurrentlyObserve(LeverB));
@@ -59,6 +64,13 @@ bool FPuzzleAgentMemoryTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Entry B reveals B"), Memory->CanCurrentlyObserve(LeverB));
     TestFalse(TEXT("A remains memory"), Memory->CanCurrentlyObserve(LeverA));
     TestTrue(TEXT("B current baseline is active"), Memory->GetView()->GetObjectField(TEXT("entities"))->GetObjectField(B)->GetBoolField(TEXT("device_active")));
+    for (int32 I = 0; I < 150; ++I)
+    {
+        LeverB->SetActorLocation(FVector(I % 2 ? 2100 : 2200, 0, 0)); Memory->RefreshObservation();
+    }
+    const auto Related = Memory->GetModelContext()->GetArrayField(TEXT("related_episodes"));
+    TestEqual(TEXT("First-room witnessed action retrieved beyond recent 128"), Related.Num(), 1);
+    if (!Related.IsEmpty()) TestTrue(TEXT("Retrieved experience is about the old lever"), Related[0]->AsObject()->GetStringField(TEXT("detail")).Contains(A));
     Pawn->SetActorLocation(FVector(0, 0, 0)); Memory->RefreshObservation();
     TestFalse(TEXT("Reentry refreshes A to current inactive state"), Memory->GetView()->GetObjectField(TEXT("entities"))->GetObjectField(A)->GetBoolField(TEXT("device_active")));
     bool bFreshBaseline = false;
@@ -80,6 +92,7 @@ bool FPuzzleAgentMemoryTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Stopped snapshot has no current entities"), Memory->GetView()->GetObjectField(TEXT("entities"))->Values.Num(), 0);
     TestTrue(TEXT("Stop retains old memories"), Memory->GetView()->GetObjectField(TEXT("remembered_entities"))->HasField(A));
     Observer->StartRecording();
+    TestEqual(TEXT("New session clears archived episodes"), Memory->GetView()->GetArrayField(TEXT("action_episodes")).Num(), 0);
     TestFalse(TEXT("New recording session resets action history"), Memory->GetAgentStateJson().Contains(TEXT("action_result")));
     Observer->StopRecording();
     GEngine->DestroyWorldContext(World); World->DestroyWorld(false);

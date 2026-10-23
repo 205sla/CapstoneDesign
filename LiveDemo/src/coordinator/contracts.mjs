@@ -85,7 +85,10 @@ export const schemas = {
       recent_experiences: array(object({ event_id: id, type: enumeration('scope_changed', 'observation_gap',
         'entity_observed', 'entity_changed', 'entity_unobserved', 'action', 'action_result'),
         game_time_seconds: { type: 'number', minimum: 0 }, detail: str(2000) }), 16),
-    }),
+      related_episodes: array(object({ episode_id: id, trigger_sequence: integer(1), last_sequence: integer(1),
+        game_time_seconds: { type: 'number', minimum: 0 }, scope_ids: array(str(200), 100), detail: str(10000) }), 3),
+      omitted_episodes: integer(),
+    }, ['related_episodes', 'omitted_episodes']),
   }, ['agent_context']),
   decision_response: { anyOf: [
     object({ ...taskIdentity, observation_revision: integer(), kind: { const: 'action' },

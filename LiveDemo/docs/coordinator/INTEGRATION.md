@@ -1,5 +1,7 @@
 # 팀원 연결 안내 — 2026-09-30 초안
 
+**2026-10-21 관련 조작 경험 확장:** `agent_context.related_episodes`(최대 3개)와 `omitted_episodes`(이번 입력에 없는 경험 수)가 추가되었다. 항목은 `episode_id`, `trigger_sequence`, `last_sequence`, `game_time_seconds`, `scope_ids`, `detail`(최대 10,000자)이며 엔진은 상세 합계 14,000자도 제한한다. `detail`은 관찰 창의 JSON 문자열이고 인과 규칙이 아니다. 색상/종류 검색에 따라 관련성 순서로 전달하므로 에피소드 배열 자체가 시간순일 필요는 없다. 두 필드가 모두 없는 구형 입력은 유지한다. 증거 어댑터는 중복·미래·외부/내부 식별자 불일치를 거절하고 전역 로그로 대체하지 않는다. 원시 상세를 지시로 실행하거나 과거 ID를 후보로 추가하지 않는다. [BP·문 상태·검색/전송 제한](../../../Docs/AgentVolumeMemory_20261016.md).
+
 **2026-10-16 Puzzle Lab 공간별 기억:** 선택 필드 `observation.agent_context`가 있는 관측은 AI별 현재 Volume·마지막 관찰·직접 본 경험만 전달한다. 이 경우 전역 `initial_scene` 주입과 전역 사건 로그 fallback은 금지한다. remembered 객체는 실행 후보가 될 수 없다. [설정·계약·수명·검증 범위](../../../Docs/AgentVolumeMemory_20261016.md). Node 135개 통과, 이번 Unreal 빌드·실플레이는 미실행.
 
 **2026-10-15 Puzzle Lab 코드 추가:** [별도 연결부·배치·검증 범위](../../../Docs/CausalJsonDiscovery.md). 새 행동 두 개를 추가했으며 기존 맵 경로는 유지한다. Unreal 빌드·실플레이는 아직 하지 않았다.

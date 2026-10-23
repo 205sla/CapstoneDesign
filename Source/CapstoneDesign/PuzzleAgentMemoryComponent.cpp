@@ -56,6 +56,8 @@ void UPuzzleAgentMemoryComponent::RefreshObservation()
 }
 FString UPuzzleAgentMemoryComponent::GetAgentStateJson() const
 { return View ? PuzzleAgentMemory::Encode(View.ToSharedRef()) : TEXT(""); }
+FString UPuzzleAgentMemoryComponent::GetModelContextJson() const
+{ return PuzzleAgentMemory::Encode(GetModelContext()); }
 TSharedRef<FJsonObject> UPuzzleAgentMemoryComponent::GetModelContext() const
 {
     auto Context = MakeShared<FJsonObject>();
@@ -106,6 +108,9 @@ TSharedRef<FJsonObject> UPuzzleAgentMemoryComponent::GetModelContext() const
     }
     Context->SetNumberField(TEXT("omitted_experiences"), Sequence - Events.Num());
     Context->SetArrayField(TEXT("recent_experiences"), Events);
+    const auto Related = ExperienceMemory.Select(Memory, CurrentIds, ActiveScopes);
+    Context->SetArrayField(TEXT("related_episodes"), Related);
+    Context->SetNumberField(TEXT("omitted_episodes"), ExperienceMemory.GetEvictedCount() + ExperienceMemory.Num() - Related.Num());
     return Context;
 }
 bool UPuzzleAgentMemoryComponent::CanCurrentlyObserve(const AActor* Actor) const
@@ -137,6 +142,7 @@ void UPuzzleAgentMemoryComponent::Remember(const FString& Type, const TSharedRef
     Event->SetNumberField(TEXT("game_time_seconds"), GetWorld()->GetTimeSeconds());
     Event->SetObjectField(TEXT("data"), Data);
     Event->SetStringField(TEXT("semantics"), TEXT("witnessed_observation_not_causal_proof"));
+    ExperienceMemory.Record(Event, Memory, CurrentIds, ActiveScopes);
     Recent.Add(MakeShared<FJsonValueObject>(Event));
     if (Recent.Num() > 128) { Recent.RemoveAt(0); ++OmittedEvents; }
     if (bWriteFiles && !Directory.IsEmpty() &&
@@ -148,6 +154,7 @@ void UPuzzleAgentMemoryComponent::CaptureView()
 {
     if (!Observer.IsValid() || !Observer->IsRecording())
     {
+        ExperienceMemory.Close(TEXT("recording_stopped"));
         bValidSample = false; CurrentIds.Reset(); ActiveScopes.Reset();
         if (!Session.IsEmpty()) Publish();
         return;
@@ -156,6 +163,7 @@ void UPuzzleAgentMemoryComponent::CaptureView()
     FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Observer->GetCurrentStateJson()), Snapshot);
     if (!Snapshot)
     {
+        ExperienceMemory.Close(TEXT("observation_gap"));
         bValidSample = false; CurrentIds.Reset(); ActiveScopes.Reset(); ++ScopeRevision;
         if (!Session.IsEmpty()) Publish();
         return;
@@ -165,6 +173,7 @@ void UPuzzleAgentMemoryComponent::CaptureView()
     {
         Session = NewSession; AgentId = PuzzleObservationPolicy::AutomaticId(*GetOwner(), TEXT("entity-"));
         Memory.Reset(); Signatures.Reset(); CurrentIds.Reset(); ActiveScopes.Reset(); Recent.Reset(); WitnessedActions.Reset();
+        ExperienceMemory.Reset();
         Sequence = OmittedEvents = OmittedEntities = ScopeRevision = 0; IoError.Reset();
         Directory = FPaths::Combine(Observer->GetSessionDirectory(), TEXT("Agents"), AgentId);
         if (bWriteFiles && !IFileManager::Get().MakeDirectory(*Directory, true)) IoError = TEXT("agent_directory_failed");
@@ -172,9 +181,11 @@ void UPuzzleAgentMemoryComponent::CaptureView()
     bValidSample = Snapshot->GetBoolField(TEXT("sample_valid"));
     if (!bValidSample)
     {
+        ExperienceMemory.Close(TEXT("observation_gap"));
         if (!CurrentIds.IsEmpty()) Remember(TEXT("observation_gap"), MakeShared<FJsonObject>());
         CurrentIds.Reset(); ActiveScopes.Reset(); ++ScopeRevision; Publish(); return;
     }
+    ExperienceMemory.Advance(GetWorld()->GetTimeSeconds());
     TArray<APuzzleContextVolume*> Volumes;
     TArray<FString> Scopes;
     for (TActorIterator<APuzzleContextVolume> It(GetWorld()); It; ++It)
@@ -307,6 +318,10 @@ void UPuzzleAgentMemoryComponent::Publish()
     }
     View->SetObjectField(TEXT("entities"), Current); View->SetObjectField(TEXT("remembered_entities"), Remembered);
     View->SetArrayField(TEXT("recent_experiences"), Recent);
+    View->SetArrayField(TEXT("action_episodes"), ExperienceMemory.Export());
+    View->SetNumberField(TEXT("evicted_action_episodes"), ExperienceMemory.GetEvictedCount());
+    // Also expose exactly the compact retrieval projection for offline/BP inspection.
+    View->SetObjectField(TEXT("model_context"), GetModelContext());
     if (bWriteFiles && !Directory.IsEmpty() && !FFileHelper::SaveStringToFile(PuzzleAgentMemory::Encode(View.ToSharedRef()),
         *FPaths::Combine(Directory, TEXT("CurrentState.json")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
     { IoError = TEXT("agent_snapshot_write_failed"); View->SetStringField(TEXT("io_error"), IoError); }

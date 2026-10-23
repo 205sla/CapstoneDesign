@@ -18,6 +18,46 @@ function scalar(value) {
   if (/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value) && Number.isFinite(Number(value))) return Number(value);
   return undefined; // Do not forward arbitrary text, instructions, object references, or dialogue.
 }
+// The engine already selected these from this Pawn's witness memory. Do not
+// resolve their old entity IDs against live/global files or turn them into rules.
+function relatedEpisodes(context) {
+  if (!own(context, 'related_episodes') && !own(context, 'omitted_episodes')) return [];
+  const list = context.related_episodes;
+  if (!Array.isArray(list) || list.length > 3 || !Number.isSafeInteger(context.omitted_episodes) || context.omitted_episodes < 0) {
+    throw failure('invalid_agent_episode');
+  }
+  const ids = new Set();
+  return list.map((episode) => {
+    if (!episode || !Number.isSafeInteger(episode.trigger_sequence) || episode.trigger_sequence < 1 ||
+        episode.episode_id !== `experience:${episode.trigger_sequence}` || ids.has(episode.episode_id) ||
+        !Number.isSafeInteger(episode.last_sequence) || episode.last_sequence < episode.trigger_sequence ||
+        episode.last_sequence > context.experience_sequence || !Number.isFinite(episode.game_time_seconds) || episode.game_time_seconds < 0 ||
+        !Array.isArray(episode.scope_ids) || episode.scope_ids.length > 100 ||
+        episode.scope_ids.some((id) => typeof id !== 'string' || !id.length || id.length > 200) ||
+        typeof episode.detail !== 'string' || episode.detail.length > 10000) throw failure('invalid_agent_episode');
+    let detail;
+    try { detail = JSON.parse(episode.detail); } catch { throw failure('invalid_agent_episode'); }
+    if (!detail || detail.episode_id !== episode.episode_id || detail.trigger_sequence !== episode.trigger_sequence ||
+        detail.last_sequence !== episode.last_sequence || detail.game_time_seconds !== episode.game_time_seconds ||
+        JSON.stringify(detail.scope_ids) !== JSON.stringify(episode.scope_ids) ||
+        detail.semantics !== 'witnessed_action_window_not_causal_proof' ||
+        !Array.isArray(detail.observed_before) || detail.observed_before.length > 8 ||
+        !Array.isArray(detail.changes) || detail.changes.length > 8 ||
+        !entityId.test(detail.action?.entity_id ?? '') || detail.action?.origin !== 'interaction' ||
+        !actions.has(detail.action?.action) || detail.window_seconds !== 5 ||
+        !['pending', 'next_action', 'window_elapsed', 'scope_changed', 'observation_gap', 'recording_stopped'].includes(detail.closed_by)) {
+      throw failure('invalid_agent_episode');
+    }
+    for (const change of detail.changes) {
+      const first = Number(/^experience:(\d+)$/.exec(change?.first_event_id ?? '')?.[1]);
+      const last = Number(/^experience:(\d+)$/.exec(change?.last_event_id ?? '')?.[1]);
+      if (!entityId.test(change?.entity_id ?? '') || !Number.isSafeInteger(first) || !Number.isSafeInteger(last) ||
+          first <= episode.trigger_sequence || last < first || last > episode.last_sequence) throw failure('invalid_agent_episode');
+    }
+    ids.add(episode.episode_id);
+    return { ...episode, detail };
+  });
+}
 async function containedFile(root, ...parts) {
   const base = await realpath(root), file = await realpath(join(base, ...parts));
   const rel = relative(base, file);
@@ -83,15 +123,23 @@ export class SessionEvidenceReader {
         if (!detail || typeof detail !== 'object' || Array.isArray(detail)) { result.reason = 'invalid_agent_experience'; return result; }
         events.push({ ...event, detail }); last = Number(sequence);
       }
+      let episodes;
+      try { episodes = relatedEpisodes(context); }
+      catch { result.reason = 'invalid_agent_episode'; return result; }
       result.status = 'available'; result.source_session_id = context.observation_session; result.events = events;
+      result.related_episodes = episodes;
       result.provenance = { source: 'engine_agent_view', agent_id: context.agent_id,
         experience_sequence: context.experience_sequence };
       Object.assign(result.coverage, { current_visible_entities_only: false, witnessed_by_agent_only: true,
         supported_boolean_numeric_properties_only: false, omitted_experiences: context.omitted_experiences,
         entity_samples_omitted: context.entity_samples_omitted, omitted_remembered_objects: context.omitted_remembered_objects,
-        older_projected_events_omitted: 0 });
+        older_projected_events_omitted: 0, omitted_episodes: context.omitted_episodes ?? 0,
+        projected_episodes_omitted: 0 });
       while (result.events.length && Buffer.byteLength(JSON.stringify(result)) > this.maxEvidenceBytes) {
         result.events.shift(); result.coverage.older_projected_events_omitted++;
+      }
+      while (result.related_episodes.length && Buffer.byteLength(JSON.stringify(result)) > this.maxEvidenceBytes) {
+        result.related_episodes.pop(); result.coverage.projected_episodes_omitted++;
       }
       return result;
     }

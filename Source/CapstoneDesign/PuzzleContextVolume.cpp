@@ -2,6 +2,8 @@
 
 #include "Components/BoxComponent.h"
 #include "PuzzleObservationSubsystem.h"
+#include "PuzzleObservationPolicy.h"
+#include "PuzzleObservationMetadata.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 
@@ -24,9 +26,38 @@ void APuzzleContextVolume::BeginPlay()
     GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]()
     {
         if (!bAutomaticObservation) return;
+        ValidateObservationSetup();
         auto* Observer = GetWorld()->GetSubsystem<UPuzzleObservationSubsystem>();
         if (Observer && !Observer->IsRecording()) Observer->StartRecording();
     }));
+}
+
+TArray<FString> APuzzleContextVolume::GetObservationSetupIssues() const
+{
+    TArray<FString> Issues;
+    if (!bAutomaticObservation) Issues.Add(TEXT("automatic_observation_disabled"));
+    if (ExpectedObservedActors.IsEmpty()) Issues.Add(TEXT("expected_actor_checklist_empty: add levers, door and bridges"));
+    for (int32 I = 0; I < ExpectedObservedActors.Num(); ++I)
+    {
+        const AActor* Actor = ExpectedObservedActors[I];
+        if (!IsValid(Actor)) { Issues.Add(FString::Printf(TEXT("expected_actor_missing:%d"), I)); continue; }
+        const FString Name = Actor->GetActorNameOrLabel();
+        if (!ContainsPoint(Actor->GetActorLocation())) Issues.Add(Name + TEXT(": actor_origin_outside_volume"));
+        if (IgnoredActors.Contains(Actor)) Issues.Add(Name + TEXT(": actor_is_ignored"));
+        const FString Excluded = PuzzleObservationPolicy::ExclusionReason(*Actor);
+        if (!Excluded.IsEmpty()) Issues.Add(Name + TEXT(": ") + Excluded);
+        const auto Metadata = PuzzleObservationMetadata::Read(*Actor);
+        if (Metadata.Kind == TEXT("unknown")) Issues.Add(Name + TEXT(": add Observation.Kind tag"));
+        for (const auto& Issue : Metadata.Issues) Issues.Add(Name + TEXT(": ") + Issue);
+    }
+    return Issues;
+}
+
+void APuzzleContextVolume::ValidateObservationSetup() const
+{
+    const auto Issues = GetObservationSetupIssues();
+    if (Issues.IsEmpty()) UE_LOG(LogTemp, Display, TEXT("[PuzzleObservationSetup] %s: placement and tags OK (not gameplay proof)"), *GetActorNameOrLabel());
+    for (const auto& Issue : Issues) UE_LOG(LogTemp, Warning, TEXT("[PuzzleObservationSetup] %s: %s"), *GetActorNameOrLabel(), *Issue);
 }
 
 bool APuzzleContextVolume::ContainsActor(const AActor& Actor) const

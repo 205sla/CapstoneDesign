@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "PuzzleExperienceMemory.h"
 #include "PuzzleAgentMemoryComponent.generated.h"
 
 class FJsonObject;
@@ -23,6 +24,8 @@ public:
     TArray<AActor*> GetCurrentlyObservedActors() const;
     UFUNCTION(BlueprintPure, Category="Puzzle|Agent Observation")
     FString GetAgentDirectory() const { return Directory; }
+    UFUNCTION(BlueprintPure, Category="Puzzle|Agent Observation")
+    FString GetModelContextJson() const;
     bool CanCurrentlyObserve(const AActor* Actor) const;
     TSharedPtr<FJsonObject> GetView() const { return View; }
     TSharedRef<FJsonObject> GetModelContext() const;
@@ -46,4 +49,5 @@ private:
     TArray<FString> ActiveScopes;
     TArray<TSharedPtr<class FJsonValue>> Recent;
     TSharedPtr<FJsonObject> View;
+    FPuzzleExperienceMemory ExperienceMemory;
 };

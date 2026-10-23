@@ -84,6 +84,23 @@ bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
     }
     TestFalse(TEXT("No fabricated occupancy"), PlateDevice->IsOccupiedBy(Pawn));
     TestTrue(TEXT("Sample resolves observed actor"), Observer->ResolveObservedActor(LeverId) == Lever);
+    for (const FName Restriction : { FName(TEXT("Observation.Use.Player")), FName(TEXT("Observation.Use.None")) })
+    {
+        Lever->Tags = { Restriction };
+        const auto Restricted = ParseJson(Bridge->PuzzleAI->BuildGameObservation_Implementation(Context));
+        bool bInteractOffered = false, bMoveOffered = false;
+        for (const auto& Item : Restricted->GetArrayField(TEXT("available_actions")))
+        {
+            const auto Candidate = Item->AsObject();
+            FString Target; Candidate->TryGetStringField(TEXT("target_id"), Target);
+            if (Target != LeverId) continue;
+            bInteractOffered |= Candidate->GetStringField(TEXT("action")) == TEXT("interact");
+            bMoveOffered |= Candidate->GetStringField(TEXT("action")) == TEXT("move_to");
+        }
+        TestFalse(TEXT("Restricted lever cannot be an AI interact candidate"), bInteractOffered);
+        TestTrue(TEXT("May approach a lever to coordinate with player"), bMoveOffered);
+    }
+    Lever->Tags.Reset();
     Pawn->SetActorLocation(FVector(5000, 0, 0));
     const auto Outside = ParseJson(Bridge->PuzzleAI->BuildGameObservation_Implementation(Context));
     TestTrue(TEXT("Outside volume still has a valid memory observation"), Outside.IsValid());

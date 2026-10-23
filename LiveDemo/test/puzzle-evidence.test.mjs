@@ -32,6 +32,18 @@ function inputFixture() {
     user_request: { text: '레버를 눌러 줘', utterance_ids: [], source: 'text' }, dialogue: [], memory: [],
     observation, current_execution: null, recent_results: [] };
 }
+function relatedEpisode() {
+  const metadata = { kind: 'lever', color: 'yellow', interaction_actor: 'player', valid: true };
+  const detail = { episode_id: 'experience:2', trigger_sequence: 2, last_sequence: 7, game_time_seconds: 1,
+    scope_ids: ['room_a'], semantics: 'witnessed_action_window_not_causal_proof', window_seconds: 5, closed_by: 'scope_changed',
+    action: { entity_id: device, action: 'Interact', origin: 'interaction', action_event_id: `${session}:2` },
+    target_metadata: metadata, omitted_entities: 0, omitted_changes: 0,
+    observed_before: [{ entity_id: device, metadata, device_active: false, state: {}, omitted_fields: 0 }],
+    changes: [{ entity_id: door, first_event_id: 'experience:5', last_event_id: 'experience:7', sample_count: 2,
+      before: { state: { 'property.bDoorOpen': 'False' } }, after: { state: { 'property.bDoorOpen': 'True' } } }] };
+  return { episode_id: detail.episode_id, trigger_sequence: 2, last_sequence: 7, game_time_seconds: 1,
+    scope_ids: ['room_a'], detail: JSON.stringify(detail) };
+}
 function event(n, fields) {
   return { schema_version: 2, session_id: session, level_id: level, event_id: `${session}:${n}`,
     state_revision: n, game_time_seconds: n, ...fields };
@@ -87,6 +99,69 @@ test('outside every volume keeps valid agent history without any current objects
   f.input.observation.known_objects = []; f.input.observation.available_actions = [];
   validateObservation(f.input.observation, f.input.observation);
   assert.equal((await f.reader.read(f.input)).status, 'available');
+});
+
+test('old-room action windows survive recent-history eviction and reach action model as hypotheses', async (t) => {
+  const f = await fixture(t);
+  f.input.observation.agent_context = { ...agentContext(), experience_sequence: 300, omitted_experiences: 300,
+    recent_experiences: [], related_episodes: [relatedEpisode()], omitted_episodes: 4 };
+  validateObservation(f.input.observation, f.input.observation);
+  await writeFile(join(f.folder, 'CurrentState.json'), 'global data must not be read');
+  const evidence = await f.reader.read(f.input);
+  assert.equal(evidence.status, 'available'); assert.deepEqual(evidence.events, []);
+  assert.equal(evidence.related_episodes[0].detail.changes[0].after.state['property.bDoorOpen'], 'True');
+  assert.equal(evidence.related_episodes[0].scope_ids[0], 'room_a');
+  assert.equal(evidence.coverage.omitted_episodes, 4);
+  assert.equal(evidence.coverage.causal_attribution, 'unassigned');
+  let body;
+  const model = new EvidenceActionModel({ ...modelOptions, reader: f.reader, fetchImpl: async (_url, request) => {
+    body = JSON.parse(request.body); return response({ kind: 'ask', question: '이전 방처럼 노란 레버 둘을 나눠 조작해 볼까요?' });
+  } });
+  assert.equal((await model.decide(f.input)).kind, 'ask');
+  const payload = JSON.parse(body.messages.at(-1).content);
+  assert.equal(payload.puzzle_evidence.related_episodes[0].episode_id, 'experience:2');
+  assert.deepEqual(payload.available_candidates, f.input.observation.available_actions);
+  assert.match(body.messages[0].content, /한 번의 성공으로 AND나 필수 순서를 확정하지/);
+});
+
+test('malformed, duplicated, future or mismatched action windows fail closed', async (t) => {
+  const f = await fixture(t);
+  const malformed = [
+    { ...relatedEpisode(), last_sequence: 301 },
+    { ...relatedEpisode(), detail: '{bad' },
+    { ...relatedEpisode(), trigger_sequence: 8 },
+    { ...relatedEpisode(), scope_ids: ['wrong-room'] },
+    { ...relatedEpisode(), detail: JSON.stringify({ ...JSON.parse(relatedEpisode().detail), semantics: 'proven_and_rule' }) },
+  ];
+  for (const episode of malformed) {
+    f.input.observation.agent_context = { ...agentContext(), related_episodes: [episode], omitted_episodes: 0 };
+    const result = await f.reader.read(f.input);
+    assert.equal(result.status, 'unavailable'); assert.equal(result.reason, 'invalid_agent_episode');
+    assert.deepEqual(result.events, []);
+  }
+  f.input.observation.agent_context = { ...agentContext(), related_episodes: [relatedEpisode(), relatedEpisode()], omitted_episodes: 0 };
+  assert.equal((await f.reader.read(f.input)).reason, 'invalid_agent_episode');
+});
+
+test('action-window projection is byte-bounded and reports excluded episodes', async (t) => {
+  const f = await fixture(t); const episode = relatedEpisode(), detail = JSON.parse(episode.detail);
+  detail.observed_before[0].state = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`property.test${i}`, 'x'.repeat(100)]));
+  episode.detail = JSON.stringify(detail);
+  f.input.observation.agent_context = { ...agentContext(), related_episodes: [episode], omitted_episodes: 9 };
+  const reader = new SessionEvidenceReader({ sessionsRoot: f.root, maxEvidenceBytes: 2048 });
+  const result = await reader.read(f.input);
+  assert.equal(result.status, 'available'); assert.equal(result.related_episodes.length, 0);
+  assert.equal(result.coverage.projected_episodes_omitted, 1); assert.equal(result.coverage.omitted_episodes, 9);
+  assert.ok(Buffer.byteLength(JSON.stringify(result)) <= 2048);
+});
+
+test('contract bounds retrieved windows and keeps legacy contexts compatible', () => {
+  const input = inputFixture(); input.observation.agent_context = agentContext();
+  validateObservation(input.observation, input.observation);
+  input.observation.agent_context.related_episodes = Array(4).fill(relatedEpisode());
+  assert.throws(() => validateObservation(input.observation, input.observation), /invalid_schema/);
+  input.observation.agent_context.related_episodes = [{ ...relatedEpisode(), detail: 'x'.repeat(10001) }];
+  assert.throws(() => validateObservation(input.observation, input.observation), /invalid_schema/);
 });
 
 test('invalid scoped context fails closed without global-history fallback', async (t) => {
