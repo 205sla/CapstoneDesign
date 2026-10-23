@@ -4,6 +4,10 @@
 
 ## 작업 시작
 
+- 행동 v2는 [인터페이스·담당자 자체 검사](LiveDemo/docs/coordinator/ACTION_CONTRACT.md)를 따른다. 계약/검사 도구만 구현됐으며 실제 적용은 각 담당자가 수행한다. 기존 v1을 자동 전환하지 않는다. 변경 후 LiveDemo에서 `npm run test:interface`와 본인 JSON/trace 검사를 수행한다.
+
+- 행동 인터페이스·통신 통일 작업은 [2026-10-23 계획](LiveDemo/docs/coordinator/ACTION_UNIFICATION_PLAN_20261023.md)을 먼저 읽는다. 사용자 확정 범주와 설계 제안을 구분하고, 계획의 v2 예제를 현재 구현된 v1 API로 취급하지 않는다.
+
 - [지식 관리 시작점](../게임캡스톤디자인/지식관리/README.md), [현재 현황](../게임캡스톤디자인/지식관리/현재현황.md), 관련 결정·과제와 이 저장소의 `README.md`를 먼저 확인한다. 과거 기록의 ‘현재’와 ‘미검증’은 작성일 기준이므로 더 최신 근거를 찾는다.
 - 사용자 확정 구조는 대화 AI + 행동 AI 두 개다. 조정기·기억·Unreal 실행기는 일반 코드다. 세부 역할·이력은 문서 폴더의 `AGENTS.md`를 따른다.
 - 조정기 작업은 `LiveDemo/docs/coordinator/README.md`, `INTEGRATION.md`, `TEST_RESULTS.md`를 읽는다. 실제 팀원 맵·모델 주소·입출력 규격이 없으면 추측하지 않고 어댑터 경계를 유지한다. 모의 시험과 실제 통합 성과를 구분한다.

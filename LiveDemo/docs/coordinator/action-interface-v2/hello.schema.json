@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9_.:-]+$"
+    },
+    "map_instance_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9_.:-]+$"
+    },
+    "supported_actions": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "move_to",
+          "interact"
+        ]
+      },
+      "maxItems": 2
+    }
+  },
+  "required": [
+    "schema_version",
+    "session_id",
+    "map_instance_id",
+    "supported_actions"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,234 @@
+{
+  "now_unix_ms": 1000,
+  "entries": [
+    {
+      "type": "hello",
+      "value": {
+        "schema_version": 2,
+        "session_id": "session-1",
+        "map_instance_id": "map-1",
+        "supported_actions": [
+          "move_to",
+          "interact"
+        ]
+      }
+    },
+    {
+      "type": "decision_input",
+      "value": {
+        "schema_version": 2,
+        "session_id": "session-1",
+        "map_instance_id": "map-1",
+        "request_id": "request-1",
+        "task_id": "task-1",
+        "task_epoch": 1,
+        "observation_revision": 1,
+        "user_request": {
+          "text": "Fixture request",
+          "utterance_ids": [],
+          "source": "text"
+        },
+        "dialogue": [],
+        "memory": [],
+        "observation": {
+          "schema_version": 2,
+          "session_id": "session-1",
+          "map_instance_id": "map-1",
+          "observation_revision": 1,
+          "observed_at": "2026-10-23T00:00:00Z",
+          "observer_id": "npc-1",
+          "map_id": "fixture",
+          "coordinate_frame": {
+            "kind": "world",
+            "unit": "cm",
+            "origin": [
+              0,
+              0,
+              0
+            ],
+            "axes": {
+              "x": "forward",
+              "y": "right",
+              "z": "up"
+            },
+            "handedness": "left"
+          },
+          "known_objects": [
+            {
+              "id": "lever-1",
+              "kind": "lever",
+              "label": "Example target",
+              "position": [
+                100,
+                0,
+                0
+              ],
+              "visibility": "visible",
+              "state": {},
+              "capabilities": {
+                "move_to": true,
+                "interactions": [
+                  "activate_once",
+                  "hold"
+                ],
+                "interaction_actor": "ai"
+              }
+            }
+          ],
+          "available_actions": [
+            {
+              "action": "move_to",
+              "target_id": "lever-1",
+              "arguments": {},
+              "candidate_id": "candidate-1",
+              "guard_token": "guard-1",
+              "depends_on": [
+                "lever-1"
+              ]
+            }
+          ],
+          "execution_idle": true
+        },
+        "current_execution": null,
+        "recent_results": []
+      }
+    },
+    {
+      "type": "decision_response",
+      "value": {
+        "schema_version": 2,
+        "session_id": "session-1",
+        "map_instance_id": "map-1",
+        "request_id": "request-1",
+        "task_id": "task-1",
+        "task_epoch": 1,
+        "observation_revision": 1,
+        "kind": "action",
+        "candidate_id": "candidate-1",
+        "action": {
+          "action": "move_to",
+          "target_id": "lever-1",
+          "arguments": {}
+        }
+      }
+    },
+    {
+      "type": "observation",
+      "value": {
+        "schema_version": 2,
+        "session_id": "session-1",
+        "map_instance_id": "map-1",
+        "observation_revision": 1,
+        "observed_at": "2026-10-23T00:00:00Z",
+        "observer_id": "npc-1",
+        "map_id": "fixture",
+        "coordinate_frame": {
+          "kind": "world",
+          "unit": "cm",
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "axes": {
+            "x": "forward",
+            "y": "right",
+            "z": "up"
+          },
+          "handedness": "left"
+        },
+        "known_objects": [
+          {
+            "id": "lever-1",
+            "kind": "lever",
+            "label": "Example target",
+            "position": [
+              100,
+              0,
+              0
+            ],
+            "visibility": "visible",
+            "state": {},
+            "capabilities": {
+              "move_to": true,
+              "interactions": [
+                "activate_once",
+                "hold"
+              ],
+              "interaction_actor": "ai"
+            }
+          }
+        ],
+        "available_actions": [
+          {
+            "action": "move_to",
+            "target_id": "lever-1",
+            "arguments": {},
+            "candidate_id": "candidate-1",
+            "guard_token": "guard-1",
+            "depends_on": [
+              "lever-1"
+            ]
+          }
+        ],
+        "execution_idle": true
+      }
+    },
+    {
+      "type": "execution_command",
+      "value": {
+        "schema_version": 2,
+        "session_id": "session-1",
+        "map_instance_id": "map-1",
+        "request_id": "request-1",
+        "task_id": "task-1",
+        "task_epoch": 1,
+        "observation_revision": 1,
+        "operation_id": "operation-1",
+        "candidate_id": "candidate-1",
+        "action": {
+          "action": "move_to",
+          "target_id": "lever-1",
+          "arguments": {}
+        },
+        "guard_token": "guard-1",
+        "deadline_unix_ms": 2000
+      }
+    },
+    {
+      "type": "execution_event",
+      "value": {
+        "schema_version": 2,
+        "session_id": "session-1",
+        "map_instance_id": "map-1",
+        "task_id": "task-1",
+        "task_epoch": 1,
+        "operation_id": "operation-1",
+        "sequence": 1,
+        "status": "accepted",
+        "phase": null,
+        "result": null,
+        "error": null
+      }
+    },
+    {
+      "type": "execution_event",
+      "value": {
+        "schema_version": 2,
+        "session_id": "session-1",
+        "map_instance_id": "map-1",
+        "task_id": "task-1",
+        "task_epoch": 1,
+        "operation_id": "operation-1",
+        "sequence": 2,
+        "status": "completed",
+        "phase": null,
+        "result": {
+          "confirmed": true,
+          "arrived": true
+        },
+        "error": null
+      }
+    }
+  ]
+}

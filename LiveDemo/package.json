@@ -15,7 +15,10 @@
     "test:coordinator-ui": "node scripts/test-coordinator-ui.mjs",
     "test:coordinator-unreal": "node scripts/test-coordinator-unreal.mjs",
     "demo:coordinator": "node scripts/demo-coordinator.mjs",
-    "contracts:export": "node scripts/export-coordinator-contracts.mjs"
+    "contracts:export": "node scripts/export-coordinator-contracts.mjs",
+    "interface:export": "node scripts/action-interface.mjs export",
+    "interface:check": "node scripts/action-interface.mjs",
+    "test:interface": "node --test test/action-interface-v2.test.mjs"
   },
   "dependencies": {
     "express": "5.2.1",
