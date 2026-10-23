@@ -1,0 +1,42 @@
+{
+  "action_episodes": [
+    {
+      "episode_id": "experience:49",
+      "scope_ids": [
+        "Stage_02"
+      ],
+      "target_metadata": {
+        "kind": "lever",
+        "color": "brown",
+        "interaction_actor": "ai",
+        "valid": true
+      },
+      "action": {
+        "action": "Interact"
+      },
+      "action_result": {
+        "outcome": "accepted",
+        "reason": "device_applied"
+      },
+      "changes": [
+        {
+          "entity_id": "entity-8ea3a2b291dbd7a019f707c06a2d7063",
+          "before": {
+            "state": {
+              "property.bBridgeDeployed": "False",
+              "component.BridgeMesh.visible": "false",
+              "component.BridgeMesh.collision": "NoCollision"
+            }
+          },
+          "after": {
+            "state": {
+              "property.bBridgeDeployed": "True",
+              "component.BridgeMesh.visible": "true",
+              "component.BridgeMesh.collision": "QueryAndPhysics"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

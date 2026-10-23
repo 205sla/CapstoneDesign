@@ -40,7 +40,7 @@ namespace PuzzleExperience
             if (!(Key.Contains(TEXT("property.")) || Key.EndsWith(TEXT(".location")) || Key.EndsWith(TEXT(".rotation")) ||
                 Key.EndsWith(TEXT(".hidden")) || Key.EndsWith(TEXT(".visible")) || Key.EndsWith(TEXT(".collision")) ||
                 Key == TEXT("actor.collision_enabled"))) continue;
-            const FString Value = Raw->Values[Key]->AsString();
+            const FString Value = Raw->GetStringField(Key);
             if (Fields->Values.Num() >= 10 || Key.Len() > 160 || Value.Len() > 100) { ++Omitted; continue; }
             Fields->SetStringField(Key, Value);
         }
@@ -132,7 +132,7 @@ void FPuzzleExperienceMemory::Record(const TSharedRef<FJsonObject>& Event,
     for (const auto& Pair : AfterFields->Values)
     {
         const FString Key(*Pair.Key);
-        if (!BeforeFields->HasField(Key) || BeforeFields->Values[Key]->AsString() != Pair.Value->AsString()) ChangedKeys.Add(Key);
+        if (!BeforeFields->HasField(Key) || BeforeFields->GetStringField(Key) != Pair.Value->AsString()) ChangedKeys.Add(Key);
     }
     auto Before = PuzzleExperience::State(RawBefore, ChangedKeys);
     auto After = PuzzleExperience::State(RawAfter, ChangedKeys);

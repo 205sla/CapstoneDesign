@@ -15,6 +15,7 @@ class CAPSTONEDESIGN_API UNPCCommandWidget : public UUserWidget
 public:
     UPROPERTY(Transient) TObjectPtr<UNPCCommandComponent> CommandSource;
     void ToggleInput();
+    UFUNCTION()
     void CloseInput();
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
