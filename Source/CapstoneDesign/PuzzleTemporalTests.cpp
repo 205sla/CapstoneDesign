@@ -5,6 +5,7 @@
 #include "PuzzleContextVolume.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Engine/StaticMeshActor.h"
 #include "GameFramework/WorldSettings.h"
 #include "Dom/JsonObject.h"
@@ -56,6 +57,7 @@ bool FPuzzleTemporalTest::RunTest(const FString& Parameters)
     GateActor->AddInstanceComponent(Condition); Condition->RegisterComponent();
     Condition->Inputs = { LeverActor, ButtonActor, PlateActor };
     // Synthetic world has no GameMode. Dispatch actor BeginPlay without running the initial exporter.
+    World->InitializeActorsForPlay(FURL());
     World->GetWorldSettings()->NotifyBeginPlay();
     TestTrue(TEXT("start observer"), Observer->StartRecording(0.05f));
     TestEqual(TEXT("Only five gameplay actors; engine managers excluded"), Observer->Entities.Num(), 5);

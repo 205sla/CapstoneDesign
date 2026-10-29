@@ -9,6 +9,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
+#include "Engine/EngineBaseTypes.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/WorldSettings.h"
@@ -47,6 +48,7 @@ bool FPuzzleObservationContractTest::RunTest(const FString& Parameters)
     Probe->Tags.Add(TEXT("Observation.NavTarget"));
     auto* Pawn = World->SpawnActor<ACharacter>();
     // No navigation system is constructed in this isolated world.
+    World->InitializeActorsForPlay(FURL());
     World->GetWorldSettings()->NotifyBeginPlay();
     TestTrue(TEXT("Manual first sample"), Observer->StartRecording());
     const FString Key = PuzzleObservationPolicy::AutomaticId(*Lever, TEXT("entity-"));

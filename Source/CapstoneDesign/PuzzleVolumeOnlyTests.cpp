@@ -8,6 +8,8 @@
 #include "Engine/Engine.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "Engine/EngineBaseTypes.h"
+#include "EngineUtils.h"
 #include "GameFramework/WorldSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "Misc/AutomationTest.h"
@@ -44,8 +46,19 @@ bool FPuzzleVolumeOnlyTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("No class registration"), V1->AutoIncludeClasses.IsEmpty());
     TestTrue(TEXT("No explicit actor registration"), V1->AdditionalActors.IsEmpty());
     TestFalse(TEXT("Observer initially inactive"), Observer->IsRecording());
+    // BeginPlay must follow actor initialization. Otherwise RouteEndPlay skips
+    // actors (including Water's buoyancy manager), leaving dangling callback
+    // output handles after the test world's physics solver is destroyed.
+    World->InitializeActorsForPlay(FURL());
+    TestTrue(TEXT("Fixture actors initialized before BeginPlay"), World->AreActorsInitialized());
     // No GameMode/initial exporter, no recorder actor, no BeginIntervention or manual StartRecording.
     World->GetWorldSettings()->NotifyBeginPlay();
+    TArray<TWeakObjectPtr<AActor>> BegunActors;
+    for (TActorIterator<AActor> It(World); It; ++It) if (It->HasActorBegunPlay())
+    {
+        TestTrue(TEXT("Every begun actor can receive RouteEndPlay"), It->IsActorInitialized());
+        BegunActors.Add(*It);
+    }
     Tick(2);
     TestTrue(TEXT("Volume BeginPlay automatically starts recording"), Observer->IsRecording());
     TestTrue(TEXT("Default IDs on overlapping volumes are valid"), Observer->bSampleValid);
@@ -130,7 +143,9 @@ bool FPuzzleVolumeOnlyTest::RunTest(const FString& Parameters)
     Door->Destroy(); Tick(2);
     TestFalse(TEXT("Destroyed actor leaves current state"), Observer->Entities.Contains(DoorId));
     Observer->StopRecording();
-    World->EndPlay(EEndPlayReason::Quit);
+    TestTrue(TEXT("Fixture EndPlay dispatched"), World->EndPlay(EEndPlayReason::Quit));
+    for (const auto& Actor : BegunActors) if (Actor.IsValid())
+        TestFalse(TEXT("Begun actors ended before physics teardown"), Actor->HasActorBegunPlay());
     GEngine->DestroyWorldContext(World); World->DestroyWorld(false);
     return true;
 }

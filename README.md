@@ -1,5 +1,7 @@
 # CapstoneDesign
 
+**2026-10-29 Water 혼합 시험 충돌 수정:** 시험 월드의 액터 초기화 누락으로 부력 관리자의 종료 정리가 생략되는 원인을 수정했다. Water 활성·동일 프로세스에서 네이티브/PIE 전체 **21/21을 두 회차 통과**, 정상 종료 확인. 실제 PIE 2개와 나머지 검사 19개다. [원인·재현·검증 범위](LiveDemo/docs/coordinator/WATER_TEST_LIFECYCLE_FIX_20261029.md). NullRHI 시험이며 렌더링·사람 장치 검증은 별도다.
+
 **2026-10-29 PR #1 병합 후 검토:** main과 PR을 통합하고 새 키 GPT Live·Gemma·Unreal 연결을 검증했다. Fable 5.1의 140개 소스 검토를 실제 코드·시험과 대조해 취소·세션 종료·정보 범위·계약 경계를 수정했다. [변경·시험·적용 방법](LiveDemo/docs/coordinator/PR1_REVIEW_20261029.md), [Fable 지적별 판단](LiveDemo/docs/coordinator/FABLE_REVIEW_20261029.md). 기존 런타임 v1과 두 AI 구조를 유지한다. 아래 기록은 작성 시점별 이력이다.
 
 **2026-10-23 행동 v2 인터페이스:** [공통 계약·담당자 자체 검사](LiveDemo/docs/coordinator/ACTION_CONTRACT.md). 스키마·검증 모듈·왕복 검사 CLI를 제공한다. 실제 적용은 각 담당자가 수행하며 기존 런타임은 v1이다.
