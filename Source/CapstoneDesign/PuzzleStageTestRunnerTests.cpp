@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -29,7 +30,12 @@ bool FPuzzleStageTestRunnerTest::RunTest(const FString& Parameters)
     auto* Pawn = World->SpawnActor<ACharacter>(FVector(0, 0, 100), FRotator::ZeroRotator, Spawn);
     auto* Player = World->SpawnActor<ACharacter>(FVector(0, 300, 100), FRotator::ZeroRotator, Spawn);
     auto* AI = World->SpawnActor<AAIController>(); AI->Possess(Pawn);
-    auto* PC = World->SpawnActor<APlayerController>(); PC->Possess(Player);
+    // No GameMode/BeginPlay runs in this fixture. Supply the PlayerState normally
+    // created there so IsPlayerControlled exercises the real runtime guard.
+    auto* PC = World->SpawnActor<APlayerController>();
+    PC->PlayerState = World->SpawnActor<APlayerState>();
+    PC->Possess(Player);
+    TestTrue(TEXT("Fixture represents a human-controlled pawn"), Player->IsPlayerControlled());
     auto* Memory = NewObject<UPuzzleAgentMemoryComponent>(Pawn); Memory->bWriteFiles = false;
     Pawn->AddInstanceComponent(Memory); Memory->RegisterComponent(); Memory->InitializeObservation();
     auto MakeLever = [&](FVector Location, const TCHAR* Color, const TCHAR* User)

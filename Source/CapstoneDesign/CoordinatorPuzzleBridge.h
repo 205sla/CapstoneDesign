@@ -29,6 +29,8 @@ public:
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Function) override;
 
 private:
+    friend class FCoordinatorInputLifecycleTest;
+    friend class FCoordinatorLocalStopTest;
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     TSharedPtr<FJsonObject> InitialScene() const;

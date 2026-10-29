@@ -12,6 +12,9 @@
 #include "GameFramework/Character.h"
 #include "Dom/JsonObject.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "HAL/FileManager.h"
 #include "Serialization/JsonSerializer.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -117,6 +120,34 @@ bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
         for (const auto& Item : Outside->GetArrayField(TEXT("known_objects")))
             TestEqual(TEXT("Outside objects are memories"), Item->AsObject()->GetStringField(TEXT("visibility")), FString(TEXT("remembered")));
         TestTrue(TEXT("Observed experience reaches action input"), Outside->GetObjectField(TEXT("agent_context"))->GetArrayField(TEXT("recent_experiences")).Num() > 0);
+    }
+    // Korean labels and scope IDs must obey the Node observation byte budget,
+    // even when their UTF-16 character count is below the engine's own cap.
+    FString Korean; for (int I = 0; I < 100; ++I) Korean += TEXT("가");
+    Volume->PuzzleId = FName(*Korean);
+    Pawn->SetActorLocation(FVector::ZeroVector);
+    for (int I = 0; I < 50; ++I)
+    {
+        auto* Object = World->SpawnActor<AStaticMeshActor>();
+        Object->Tags.Add(TEXT("Observation.Kind.Door"));
+#if WITH_EDITOR
+        Object->SetActorLabel(Korean + FString::FromInt(I));
+#endif
+    }
+    Memory->RefreshObservation();
+    Pawn->SetActorLocation(FVector(5000, 0, 0));
+    const FString UnicodeText = Bridge->PuzzleAI->BuildGameObservation_Implementation(Context);
+    const auto Unicode = ParseJson(UnicodeText);
+    TestTrue(TEXT("Large Korean memory remains usable"), Unicode.IsValid());
+    if (Unicode)
+    {
+        FTCHARToUTF8 Bytes(*UnicodeText);
+        TestTrue(TEXT("Observation fits Node's default 32 KiB budget"), Bytes.Length() <= 32768);
+        TestTrue(TEXT("Large memories trimmed explicitly"), Unicode->GetObjectField(TEXT("agent_context"))->GetNumberField(TEXT("omitted_remembered_objects")) > 0);
+        const FString Directory = FPaths::ProjectSavedDir() / TEXT("Automation");
+        IFileManager::Get().MakeDirectory(*Directory, true);
+        TestTrue(TEXT("Cross-language observation evidence saved"), FFileHelper::SaveStringToFile(UnicodeText,
+            *(Directory / TEXT("PuzzleLabUnicodeObservation.json")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
     }
     Observer->StopRecording();
     TestNull(TEXT("Stopped session cannot resolve stale actors"), Observer->ResolveObservedActor(LeverId));

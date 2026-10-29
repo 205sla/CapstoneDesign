@@ -72,6 +72,11 @@ async function waitIce(connection) {
   });
 }
 
+function closeOwnedSession(context) {
+  return context?.sessionId ? post('/api/session/close', { id: context.sessionId }) :
+    Promise.resolve({ state: 'idle', finalized: true });
+}
+
 function receive(context, event) {
   if (active !== context) return;
   if (event.type === 'session.started') {
@@ -134,7 +139,7 @@ start.addEventListener('click', async () => {
       liveStatus('연결 끊김', 'bad');
       message(explain('incomplete_finalization'));
       cleanup(context);
-      void post('/api/session/close').catch(() => {});
+      void closeOwnedSession(context).catch(() => {});
     });
     context.peer.addEventListener('connectionstatechange', () => {
       if (context.peer.connectionState === 'failed' && active === context) {
@@ -148,8 +153,8 @@ start.addEventListener('click', async () => {
     context.creating = post('/api/session', { sdp: context.peer.localDescription.sdp, api_key: keyInput.value.trim() });
     keyInput.value = '';
     const result = await context.creating;
-    if (active !== context || context.ending) { await post('/api/session/close'); return; }
     context.sessionId = result.session.id;
+    if (active !== context || context.ending) { await closeOwnedSession(context); return; }
     applyLiveStatus(lastLiveStatus);
     if (active !== context) return;
     await context.peer.setRemoteDescription({ type: 'answer', sdp: result.transport.sdp });
@@ -163,7 +168,7 @@ start.addEventListener('click', async () => {
     liveStatus('연결 실패', 'bad');
     message(error.name === 'NotAllowedError' ? '마이크 권한이 거부되었습니다.' : error.message);
     cleanup(context);
-    void post('/api/session/close').catch(() => {});
+    void closeOwnedSession(context).catch(() => {});
   } finally { if (active === context) connecting = false; }
 });
 
@@ -179,8 +184,8 @@ async function endConversation(context = active) {
   let timer;
   try {
     const closing = (async () => {
-      try { await context.creating; } catch { /* creation failure still needs local cleanup */ }
-      return post('/api/session/close');
+      try { const result = await context.creating; context.sessionId ??= result?.session?.id; } catch { /* creation failure still needs local cleanup */ }
+      return closeOwnedSession(context);
     })();
     const result = await Promise.race([closing, new Promise((resolve) => { timer = setTimeout(() => resolve(null), 22000); })]);
     if (context.finalized || result?.finalized) {
@@ -210,7 +215,8 @@ window.addEventListener('pagehide', () => {
   const context = active;
   if (!context) return;
   if (context.ready && context.events?.readyState === 'open') context.events.send(JSON.stringify({ type: 'session.close' }));
-  void fetch('/api/session/close', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', keepalive: true }).catch(() => {});
+  if (context.sessionId) void fetch('/api/session/close', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: context.sessionId }), keepalive: true }).catch(() => {});
   cleanup(context);
 });
 

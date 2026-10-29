@@ -120,7 +120,8 @@ schemas.decision_input = object({ ...taskIdentity, observation_revision: integer
   initial_scene: initialSceneContext,
   request_phase: enumeration('admission', 'selection'),
   // One unresolved coordinator question, consumed by the immediately next user request.
-  clarification_context: object({ user_request: str(4000), question: questionSchema }),
+  // Up to eight pending turns total 4000 chars, plus seven joining newlines.
+  clarification_context: object({ user_request: str(4007), question: questionSchema }),
   // Unsubmitted user turns only, chronological; no assistant text or old tasks.
   pending_user_turns: pendingUserTurnsSchema,
 }, ['initial_scene', 'request_phase', 'clarification_context', 'pending_user_turns']);
@@ -153,7 +154,7 @@ function matches(value, schema, path) {
     for (const key of schema.required ?? []) if (!Object.hasOwn(value, key)) fail('invalid_schema', `${path}.${key}`);
     for (const [key, item] of Object.entries(value)) {
       if (['__proto__', 'constructor', 'prototype'].includes(key)) fail('invalid_schema', path);
-      const field = schema.properties?.[key] ?? schema.additionalProperties;
+      const field = Object.hasOwn(schema.properties ?? {}, key) ? schema.properties[key] : schema.additionalProperties;
       if (!field) fail('invalid_schema', `${path}.${key}`);
       if (field !== true) matches(item, field, `${path}.${key}`);
     }

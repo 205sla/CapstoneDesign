@@ -193,6 +193,8 @@ static bool ConfigureCurrentPuzzle(UBlueprint* CharacterBP, UWorld* World)
 static bool Configure(UBlueprint* CharacterBP, UWorld* World)
 {
     UBlueprint* LevelBP = World->PersistentLevel->GetLevelScriptBlueprint(true);
+    if (!LevelBP || LevelBP->UbergraphPages.IsEmpty() || !LevelBP->UbergraphPages[0])
+    { UE_LOG(LogTemp, Error, TEXT("Level blueprint event graph is missing; no changes saved.")); return false; }
     UEdGraph* Graph = LevelBP->UbergraphPages[0];
     UEdGraphNode* MoveEvent = FindNode(Graph, TEXT("K2Node_CustomEvent_5"));
     UEdGraphNode* NPCReference = FindNode(Graph, TEXT("K2Node_Literal_23"));
@@ -283,10 +285,12 @@ int32 UNaturalLanguageSetupCommandlet::Main(const FString& Params)
     DumpBlueprint(LoadObject<UBlueprint>(nullptr, TEXT("/Game/Kyungmin/BP_CoopAIController.BP_CoopAIController")), Report);
     UWorld* World = UEditorLoadingAndSavingUtils::LoadMap(TEXT("/Game/Maps/LV_Kyungmin"));
     if (!World) return 1;
+    int32 Code = 0;
     if (FParse::Param(*Params, TEXT("Configure")))
     {
         UBlueprint* BP = LoadObject<UBlueprint>(nullptr, TEXT("/Game/Kyungmin/BP_AICharacter.BP_AICharacter"));
-        if (!BP || !(FParse::Param(*Params, TEXT("CurrentPuzzle")) ? ConfigureCurrentPuzzle(BP, World) : Configure(BP, World))) return 3;
+        if (!BP || !(FParse::Param(*Params, TEXT("CurrentPuzzle")) ? ConfigureCurrentPuzzle(BP, World) : Configure(BP, World)))
+        { Code = 3; Report += TEXT("CONFIGURATION FAILED: inspect the audit and log; configuration was not completed.\n"); }
     }
     DumpBlueprint(World->PersistentLevel->GetLevelScriptBlueprint(true), Report);
     for (TActorIterator<AActor> It(World); It; ++It)
@@ -299,5 +303,5 @@ int32 UNaturalLanguageSetupCommandlet::Main(const FString& Params)
     const FString Output = FPaths::ProjectSavedDir() / TEXT("NaturalLanguageAudit.txt");
     if (!FFileHelper::SaveStringToFile(Report, *Output)) return 2;
     UE_LOG(LogTemp, Display, TEXT("Natural language audit saved: %s"), *Output);
-    return 0;
+    return Code;
 }

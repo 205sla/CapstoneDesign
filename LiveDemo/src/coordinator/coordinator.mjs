@@ -94,7 +94,7 @@ export class Coordinator extends EventEmitter {
       // A new command ID is fresh intent even when it repeats the owned task.
       // Supersede a pending replacement without stopping that task or freeing
       // the model slot before the abandoned call actually settles.
-      this.admissionController?.abort(); this.admission = null; this.admissionPending = false;
+      this.clearAdmission('superseded');
       this.commands.set(command_id, this.task); return structuredClone(this.task);
     }
     // An incoming question, negation or ambiguous instruction is not permission
@@ -105,7 +105,7 @@ export class Coordinator extends EventEmitter {
     // straight to the candidate-selection phase. Both phases use one model.
     if (source === 'voice_recovered' ||
         (this.operation && !terminal.has(this.operation.status) && !this.operation.cancelRequested)) {
-      this.admissionController?.abort();
+      this.clearAdmission('superseded');
       const task = { task_id: randomUUID(), task_epoch: this.epoch + 1, text, source,
         utterance_ids: [...utterance_ids], state: 'assessing', command_id, received_at_ms: performance.now(), submitted_pending_user_turns,
         ...(pending_user_turns ? { pending_user_turns: structuredClone(pending_user_turns) } : {}),
@@ -130,18 +130,32 @@ export class Coordinator extends EventEmitter {
     this.kick();
     return structuredClone(task);
   }
-  invalidate() {
+  clearAdmission(reason) {
+    this.admissionController?.abort();
+    if (this.admission?.state === 'assessing') this.admissionNotice('cancelled', { reason }, this.admission);
+    this.admission = null; this.admissionPending = false;
+  }
+  advanceTaskEpoch() {
+    const previous = this.task;
+    this.task = { ...previous, task_epoch: this.epoch };
+    // Duplicate IDs may alias this same task. All retries must see its latest
+    // cancellation state while old async work retains the obsolete object.
+    for (const [id, task] of this.commands) if (task === previous) this.commands.set(id, this.task);
+  }
+  invalidate(preserveAdmission = null) {
     this.epoch++; this.controller?.abort(); this.admissionController?.abort();
-    this.admission = null; this.admissionPending = false; this.pendingClarification = null;
+    if (this.admission !== preserveAdmission) this.clearAdmission('superseded');
+    else { this.admission = null; this.admissionPending = false; }
+    this.pendingClarification = null;
   }
   withdraw(commandId) {
     if (this.pendingClarification?.command_id === commandId) this.pendingClarification = null;
     if (this.admission?.command_id === commandId) {
-      this.admissionController?.abort(); this.admission = null; this.admissionPending = false;
+      this.clearAdmission('withdrawn');
     } else if (this.task?.command_id === commandId && ['received', 'observing', 'deciding', 'checking', 'blocked'].includes(this.task.state) &&
         (!this.operation || this.operation.task_id !== this.task.task_id || terminal.has(this.operation.status))) {
       this.invalidate(); this.pending = false;
-      this.task = { ...this.task, task_epoch: this.epoch };
+      this.advanceTaskEpoch();
       this.notice('cancelled', { execution_confirmed: false });
     }
   }
@@ -179,7 +193,7 @@ export class Coordinator extends EventEmitter {
         return;
       }
       if (decision.kind !== 'replace') fail('invalid_admission_decision');
-      this.invalidate(); task.task_epoch = this.epoch; this.task = task;
+      this.invalidate(task); task.task_epoch = this.epoch; this.task = task;
       this.memory.bind(task.utterance_ids, task.task_id);
       this.notice('received'); this.pending = true;
       if (this.operation && !terminal.has(this.operation.status)) void this.cancelOperation();
@@ -224,9 +238,10 @@ export class Coordinator extends EventEmitter {
   }
   cancel() {
     if (this.closed) fail('session_closed');
+    this.clearAdmission('cancel_requested');
     this.invalidate(); this.pending = false;
     if ((!this.operation || terminal.has(this.operation.status)) && terminal.has(this.task?.state)) return this.snapshot();
-    if (this.task) this.task = { ...this.task, task_epoch: this.epoch };
+    if (this.task) this.advanceTaskEpoch();
     if (this.operation && !terminal.has(this.operation.status)) {
       if (this.operation.cancelRequested && this.operation.unconfirmedError) {
         this.notice('unknown', { stage: 'execution', error: this.operation.unconfirmedError, execution_confirmed: false });

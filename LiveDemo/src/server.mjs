@@ -115,9 +115,12 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
     } catch (error) { res.status(error.status || 502).json({ error: error.message }); }
     finally { apiKey = ''; }
   });
-  app.post('/api/session/close', async (_req, res) => {
+  app.post('/api/session/close', async (req, res) => {
     diagnose('client.request', { transport: 'webrtc', request_type: 'voice.stop' });
     const target = live;
+    // A failed/stale browser attempt must not stop another tab or native voice.
+    if (target && (target instanceof NativeLiveSession || typeof req.body?.id !== 'string' || req.body.id !== target.id))
+      return res.status(409).json({ error: 'session_mismatch' });
     await target?.creation?.catch(() => {});
     res.json(target ? await target.close() : { state: 'idle', finalized: true });
   });

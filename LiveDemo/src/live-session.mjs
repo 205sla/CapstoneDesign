@@ -128,7 +128,7 @@ export class LiveSession {
         }
         if (event.type === 'error') {
           // Do not log SDK errors, headers, audio, SDP, or keys. Preserve only a machine code.
-          this.error = /^[a-z0-9_]+$/i.test(event.error?.code) ? event.error.code : 'live_error';
+          this.error = typeof event.error?.code === 'string' && /^[a-z0-9_]+$/i.test(event.error.code) ? event.error.code : 'live_error';
           this.executor.fail(this.error);
           this.onChange();
         }

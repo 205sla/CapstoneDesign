@@ -86,7 +86,7 @@ export class NativeLiveSession extends LiveSession {
             reject(new Error('session_closed_before_ready'));
             this.socket.close();
           } else if (event.type === 'error') {
-            this.error = /^[a-z0-9_]+$/i.test(event.error?.code) ? event.error.code : 'live_error';
+            this.error = typeof event.error?.code === 'string' && /^[a-z0-9_]+$/i.test(event.error.code) ? event.error.code : 'live_error';
             this.executor?.fail(this.error);
             this.onChange();
             if (this.state === 'connecting') reject(new Error(this.error));

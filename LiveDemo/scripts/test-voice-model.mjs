@@ -1,6 +1,7 @@
 // Real local action-model gate; recorded observations, no engine/Live/audio.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { ChatActionModel } from '../src/coordinator/chat-action-model.mjs';
 import { validate } from '../src/coordinator/contracts.mjs';
@@ -9,7 +10,7 @@ const url = arg('url') || 'http://127.0.0.1:1234/v1/chat/completions';
 if (!['127.0.0.1','localhost','[::1]'].includes(new URL(url).hostname)) throw new Error('local_model_required');
 const repeats = Number(arg('repeat') || 3);
 if (!Number.isInteger(repeats) || repeats < 1 || repeats > 10) throw new Error('invalid_repeat');
-const output = resolve(arg('output') || `../Saved/VoiceReliability/model-${Date.now()}.json`);
+const output = arg('output') ? resolve(arg('output')) : fileURLToPath(new URL(`../../Saved/VoiceReliability/model-${Date.now()}.json`, import.meta.url));
 await mkdir(dirname(output), { recursive: true });
 const cases = JSON.parse(await readFile(new URL('../quality/voice-model-cases.json',import.meta.url),'utf8'));
 const world = JSON.parse(await readFile(new URL('../test/fixtures/puzzle-lab-human-context.json',import.meta.url),'utf8'));
@@ -52,13 +53,14 @@ for (let repeat = 1; repeat <= repeats; repeat++) for (const c of cases) {
     validate('decision_input',input);
     if(input.request_phase==='selection') {
       result.selection=await model.decide(input);
-      result.ok=result.selection.action?.action===c.action&&result.selection.action?.target_id===input.observation.known_objects.find(o=>o.label===c.target)?.id;
+      result.ok=c.selection_kind ? result.selection.kind===c.selection_kind :
+        result.selection.action?.action===c.action&&result.selection.action?.target_id===input.observation.known_objects.find(o=>o.label===c.target)?.id;
     } else {
     result.admission=await model.decide(input);
     result.ok=c.admission.includes(result.admission.kind);
     if(result.admission.kind==='replace'&&(c.action||c.selection_kind)) {
       result.selection=await model.decide({...input,request_phase:'selection'});
-      const target=objects.find(o=>o.label===c.target);
+      const target=input.observation.known_objects.find(o=>o.label===c.target);
       result.ok &&= c.selection_kind ? result.selection.kind===c.selection_kind : result.selection.action?.action===c.action&&result.selection.action?.target_id===target?.id;
     }
     }

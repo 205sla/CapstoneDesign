@@ -33,6 +33,7 @@ namespace PuzzleLabSetup
         UEdGraphNode* Release = nullptr;
         for (UEdGraph* Graph : Graphs) for (UEdGraphNode* Node : Graph->Nodes)
         {
+            if (!Node) continue;
             if (Node->GetName() == TEXT("K2Node_ComponentBoundEvent_1")) EndOverlap = Node;
             if (Node->GetName() == TEXT("K2Node_PromotableOperator_0")) CapsuleEquals = Node;
             if (Node->GetName() == TEXT("K2Node_CallFunction_0")) Release = Node;

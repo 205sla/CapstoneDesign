@@ -66,6 +66,7 @@ try {
     await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ session: { id: 'mock_live' }, transport: { type: 'webrtc', sdp: 'mock-answer' } }) });
   });
   await page.route('**/api/session/close', async (route) => {
+    assert.equal(route.request().postDataJSON().id, 'mock_live', 'cleanup must target the session owned by this page');
     await page.evaluate(() => window.__channel?.emit({ type: 'session.closed', usage: { seconds: 1 } }));
     await route.fulfill({ contentType: 'application/json', body: '{"state":"closed","finalized":true}' });
   });

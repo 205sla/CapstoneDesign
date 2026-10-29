@@ -41,7 +41,9 @@ export function dialogueGameFacts(observation, initialScene = null) {
     }))),
     // Only relationships between already-disclosed objects. Static export data
     // must never introduce a hidden object or masquerade as a current state.
-    initial_relations: initialScene ? initialScene.snapshot.puzzles.flatMap((puzzle) => puzzle.relations)
+    // Per-agent discovery forbids authored relationships, even between public
+    // endpoints or when a legacy observation already populated the cache.
+    initial_relations: initialScene && !observation.agent_context ? initialScene.snapshot.puzzles.flatMap((puzzle) => puzzle.relations)
       .filter((edge) => known.has(edge.subject) && known.has(edge.object))
       .map(edge => ({ ...edge, subject: alias(edge.subject), object: alias(edge.object) })) : [],
     available_actions: observation.available_actions.map(({ action, target_id, arguments: args }) =>
@@ -160,7 +162,7 @@ export class DialogueGameContext {
       };
       assertFresh();
       if (this.revision !== undefined && observation.observation_revision < this.revision) fail('observation_regressed');
-      if (coordinator.initialSceneProvider && !this.initialScene) {
+      if (coordinator.initialSceneProvider && !observation.agent_context && !this.initialScene) {
         try {
           this.initialScene = await coordinator.bounded('initial_scene', (signal) =>
             coordinator.initialSceneProvider.getInitialScene(coordinator.context, observation, { signal }),

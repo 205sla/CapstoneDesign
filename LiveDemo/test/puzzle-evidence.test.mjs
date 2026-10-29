@@ -120,7 +120,13 @@ test('old-room action windows survive recent-history eviction and reach action m
   assert.equal((await model.decide(f.input)).kind, 'ask');
   const payload = JSON.parse(body.messages.at(-1).content);
   assert.equal(payload.puzzle_evidence.related_episodes[0].episode_id, 'experience:2');
-  assert.deepEqual(payload.available_candidates, f.input.observation.available_actions);
+  assert.deepEqual(payload.decision_input.observation.agent_context, f.input.observation.agent_context);
+  // Model-facing display IDs omit transport guards; execution still maps back
+  // to the exact current candidate. Compare actions instead of wire metadata.
+  const executable = ({ action, target_id, arguments: args }) => ({ action, target_id, arguments: args });
+  assert.deepEqual(payload.available_candidates.map(executable), f.input.observation.available_actions.map(executable));
+  assert.deepEqual(body.response_format.json_schema.schema.anyOf[0].properties.candidate_id.enum,
+    payload.available_candidates.map(candidate => candidate.candidate_id));
   assert.match(body.messages[0].content, /한 번의 성공으로 AND나 필수 순서를 확정하지/);
 });
 

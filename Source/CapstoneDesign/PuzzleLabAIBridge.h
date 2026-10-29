@@ -31,6 +31,7 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Puzzle Lab|AI")
     FString LastBridgeError;
 private:
+    friend class FCoordinatorLocalStopTest;
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     APawn* Companion() const;

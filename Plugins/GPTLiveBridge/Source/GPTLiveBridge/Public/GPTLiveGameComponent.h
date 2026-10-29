@@ -46,6 +46,7 @@ protected:
     void Send(const TSharedPtr<FJsonObject>& Message) const;
 
 private:
+    friend class FGPTLiveGameContractTest;
     FString MapInstanceId, SessionId;
     struct FOperation
     {

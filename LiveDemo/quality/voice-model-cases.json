@@ -1,5 +1,14 @@
 [
   {
+    "id": "closest-button-absent",
+    "issues": ["VR-002", "VR-003"],
+    "text": "응",
+    "pending": ["가장 가까운", "응"],
+    "clarification": {"user_request": "버튼을 눌러줘", "question": "어느 버튼인가요?"},
+    "scene": "no_button",
+    "admission": ["ask"]
+  },
+  {
     "id": "button-complete",
     "issues": [
       "VR-003"

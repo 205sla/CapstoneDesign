@@ -17,12 +17,14 @@ export function reliableLabMessages(input, messages) {
    [{user_turns:['스위치를 눌러줘','아니 누르지마'],objects:[obj('switch_A','스위치')]},{kind:'keep_current'}],
    [{user_turns:['올려줘'],objects:[obj('lever_A','레버')]},{kind:'ask',question:'무엇을 올릴까요?'}],
    [{user_turns:['올려줘'],clarification_context:{user_request:'레버 해',question:'레버를 어떻게 할까요?'},objects:[obj('lever_A','레버')]},{kind:'replace'}],
+   [{user_turns:['가장 가까운','응'],clarification_context:{user_request:'버튼을 눌러줘',question:'어느 버튼인가요?'},objects:[obj('lever_A','레버')]},{kind:'ask',question:'현재 관측에는 버튼이 없어요. 버튼이 있는 곳을 확인해 주세요.'}],
+   [{user_turns:['오른쪽'],clarification_context:{user_request:'발판을 밟아줘',question:'어느 발판인가요?'},objects:[{...obj('lever_A','레버'),right_m:3}]},{kind:'ask',question:'현재 관측에는 발판이 없어요. 발판이 있는 곳을 확인해 주세요.'}],
    [{user_turns:['발판 상태 알려줘'],objects:[obj('plate_A','발판')]},{kind:'keep_current'}]
   ];
   const simple={user_turns:last.pending_user_turns?.map(t=>t.text)||[last.latest_user_request.replace(/[.]$/,'')],clarification_context:last.clarification_context||null,current_execution:last.decision_input.current_execution,
    objects:last.observed_objects.objects.map(o=>({name:o.label,type:/Button/.test(o.label)?'버튼':/Lever/.test(o.label)?'레버':/Plate/.test(o.label)?'발판':o.kind,distance_m:o.player_distance_m,right_m:o.player_right_m}))};
   body.messages=[{role:'system',content:`Classify Korean user intent for a cooperative game. Read all user_turns in order. They are current UNPROCESSED speech, not already completed tasks. Later corrections override earlier ones. A final yes does not erase a pending command or clarification answer. Use clarification_context only for the unresolved request. Return JSON: replace = a COMPLETE new action whose target is uniquely resolved among objects; ask + Korean question = incomplete verb/action or unresolved target; keep_current = information, no new action, a retracted/negated proposed command, or continuing current work; cancel = explicitly stop an ongoing current_execution. Do not cancel null execution.
-A clipped verb stem cannot authorize action: 누르, 닫, 열 may end in an affirmative or negative instruction. Ask rather than completing it. Full noun-form 이동 is a command. A bare object or yes cannot supply a missing action. A target type with ONE observed instance is unambiguous; do not ask its location. With multiple objects use only an explicit distinguishing name/direction/closest distance. Do not guess an absent target. A clarification answer can supply the missing target/action, and a later yes does not erase that answer. Ignore current device active state in this phase; exact action/state validation happens later.`},...examples.flatMap(([x,y])=>[{role:'user',content:JSON.stringify(x)},{role:'assistant',content:JSON.stringify(y)}]),{role:'user',content:JSON.stringify(simple)}];
+A clipped verb stem cannot authorize action: 누르, 닫, 열 may end in an affirmative or negative instruction. Ask rather than completing it. Full noun-form 이동 is a command. A bare object or yes cannot supply a missing action. A target type with ONE observed instance is unambiguous; do not ask its location. With multiple objects use only an explicit distinguishing name/direction/closest distance. Resolve the requested TYPE first, then direction or distance only among that type. If that type has zero observed instances, ask; closest/right/yes cannot turn a button request into a lever request. Do not guess an absent target. A clarification answer can supply the missing target/action, and a later yes does not erase that answer. Ignore current device active state in this phase; exact action/state validation happens later.`},...examples.flatMap(([x,y])=>[{role:'user',content:JSON.stringify(x)},{role:'assistant',content:JSON.stringify(y)}]),{role:'user',content:JSON.stringify(simple)}];
  } else if(last.clarification_context) {
   last.latest_user_request=`직전 미해결 사용자 요청: ${last.clarification_context.user_request}\n현재 사용자 답변: ${last.latest_user_request}`;
   body.messages.at(-1).content=JSON.stringify(last);
@@ -64,4 +66,9 @@ export function reliableLabOutput(body) {
   {role:'user',content:JSON.stringify({latest_user_request:'버튼을 한 번 눌러 주세요',available_candidates:[{candidate_id:'example:button',action:'interact',target_label:'BP_LabButton',target_device_active:active}]})},
   {role:'assistant',content:JSON.stringify({kind:'action',candidate_id:'example:button',interaction_goal:'operate_once'})});
  body.messages.push(last);
+ // A scoped observation can legitimately contain no instance of the requested
+ // device type. Relative answers must not substitute a different device.
+ body.messages.splice(body.messages.length-1,0,
+  {role:'user',content:JSON.stringify({latest_user_request:'가장 가까운\n응',clarification_context:{user_request:'버튼을 눌러줘',question:'어느 버튼인가요?'},available_candidates:[{candidate_id:'example:lever',action:'interact',target_label:'BP_LabLever'}]})},
+  {role:'assistant',content:JSON.stringify({kind:'ask',question:'현재 관측에 버튼이 없어요. 버튼이 있는 곳을 확인해 주세요.'})});
 }

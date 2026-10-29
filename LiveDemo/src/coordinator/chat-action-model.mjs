@@ -279,7 +279,10 @@ export class ChatActionModel {
     }
     // Literal editor labels provide an exact identity check, not another intent
     // model. A schema-valid answer must not silently substitute another device.
-    const named = puzzleLab ? [...new Set(input.user_request.text.match(/\bBP_[A-Za-z0-9_]+/g) ?? [])] : [];
+    const literalText = requestText(input);
+    const excludedLabel = /^\s*(?:(?:은|는|이|가|을|를)\s*)?(?:말고|빼고|아니(?:고|라)?)(?=\s|[,.!?]|$)/;
+    const named = puzzleLab ? [...new Set([...literalText.matchAll(/\bBP_[A-Za-z0-9_]+/g)]
+      .filter(match => !excludedLabel.test(literalText.slice(match.index + match[0].length))).map(match => match[0]))] : [];
     if (named.length === 1) {
       const target = input.observation.known_objects.find(item => item.label === named[0]);
       if (!target || candidate.target_id !== target.id)

@@ -40,17 +40,25 @@ export async function testVoiceReliabilityEngine({ demo, coordinator, report, tr
     }
   }
   for(const [name,text,label] of [['lever','일단 레버를 당겨줘','BP_LabLever'],['button','어, 버튼을 눌러줘','BP_LabButton']])
-    await scenario(`reliability_direct_${name}`,async({dialogue,clock,say})=>{
-      say(text); await clock.advance(7000); await terminal(dialogue,'completed',label);
+    await scenario(`reliability_direct_${name}`,async({entry,dialogue,clock,say})=>{
+      // AI-scoped maps disclose only entered rooms. An unseen device must not
+      // be replaced by a different visible device to satisfy this old scenario.
+      const visible=(await observe()).known_objects.some(o=>o.label===label&&o.visibility==='visible');
+      entry.expected_commands=visible?1:0;
+      entry.expected_state=visible?'completed':'asking';
+      say(text); await clock.advance(7000); await terminal(dialogue,entry.expected_state,label);
     });
   await scenario('reliability_recorded_closest_then_yes',async({entry,dialogue,clock})=>{
     const trace=JSON.parse(await readFile(new URL('../test/fixtures/voice-incidents/closest-followup.json',import.meta.url),'utf8'));
+    const visible=(await observe()).known_objects.some(o=>o.label==='BP_LabButton'&&o.visibility==='visible');
+    entry.expected_commands=visible?1:0;
+    entry.expected_state=visible?'completed':'asking';
     coordinator.pendingClarification={command_id:'recorded-question',created_at:performance.now(),context:trace.initial_clarification};
     entry.seeded_clarification=trace.initial_clarification;
     for(const event of trace.events) { await clock.advance(event.receipt_ms-clock.time);dialogue.handle({...event,event_id:randomUUID()}); }
     await clock.advance(7000);
     assert.equal(dialogue.lastRequest.pending_user_turns[0].text.trim(),'가장 가까운');
-    await terminal(dialogue,'completed','BP_LabButton');
+    await terminal(dialogue,entry.expected_state,'BP_LabButton');
   });
   for(const [name,text,expected] of [['clipped','레버 좀 닫','asking'],['information','레버의 상태를 설명해 줘','unchanged']])
     await scenario(`reliability_no_execution_${name}`,async({dialogue,clock,say})=>{
@@ -66,7 +74,7 @@ export async function testVoiceReliabilityEngine({ demo, coordinator, report, tr
     assert.equal(report.execution.filter(e=>e.status==='accepted').length,count);
   });
   for(const entry of report.trials.filter(t=>t.name.startsWith('reliability_')&&t.ok)) {
-    assert.equal(entry.accepted_commands,entry.name.includes('direct_')||entry.name.includes('recorded_')?1:0);
-    if(entry.name.includes('direct_')) assert.ok(entry.displacement_cm>100,'NPC must physically navigate without teleportation');
+    assert.equal(entry.accepted_commands,entry.expected_commands??0);
+    if(entry.name.includes('direct_')&&entry.expected_commands===1) assert.ok(entry.displacement_cm>100,'NPC must physically navigate without teleportation');
   }
 }

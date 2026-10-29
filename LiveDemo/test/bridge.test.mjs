@@ -131,7 +131,7 @@ test('HTTP accepts a one-session key only from the local POST and never returns 
       state: 'idle',
       snapshot() { return { state: this.state }; },
       async create(sdp, apiKey) {
-        captured.push({ sdp, apiKey, env }); this.state = 'connected'; onChange();
+        captured.push({ sdp, apiKey, env }); this.id = 'mock_live'; this.state = 'connected'; onChange();
         return { session: { id: 'mock_live' }, transport: { type: 'webrtc', sdp: 'mock-answer' } };
       },
       async close() { this.state = 'closed'; onChange(); return { state: this.state, finalized: true }; },
@@ -166,7 +166,7 @@ test('HTTP accepts a one-session key only from the local POST and never returns 
   response = await fetch(url + '/api/events', { signal: events.signal });
   const chunk = await response.body.getReader().read(); events.abort();
   assert.equal(new TextDecoder().decode(chunk.value).includes(syntheticKey), false);
-  await post({}, '/api/session/close');
+  assert.equal((await post({ id: 'mock_live' }, '/api/session/close')).status, 200);
   response = await post({ sdp: 'new-offer' });
   assert.equal(response.status, 400); assert.equal(captured.length, 1);
   response = await fetch(url + '/.env');

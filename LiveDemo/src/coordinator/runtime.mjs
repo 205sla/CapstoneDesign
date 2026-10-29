@@ -28,7 +28,7 @@ export class CoordinatorRuntime {
     const actionModel = this.injectedModel ?? (this.config.modelUrl ? this.config.modelProtocol === 'chat_completions' ?
       new ChatActionModel({ url: this.config.modelUrl, model: this.config.modelId, maxBytes: this.config.maxInputBytes, timeoutMs: this.config.modelTimeoutMs + 10000,
         onDiagnostic: diagnosticEmitter(this.diagnostics), reasoningEffort: this.config.modelReasoningEffort, maxOutputTokens: this.config.modelMaxOutputTokens, profile: this.config.modelProfile }) :
-      new HttpActionModel({ url: this.config.modelUrl, maxBytes: this.config.maxInputBytes }) : this.bridgeModel ??
+      new HttpActionModel({ url: this.config.modelUrl, maxBytes: this.config.maxInputBytes, timeoutMs: this.config.modelTimeoutMs + 10000 }) : this.bridgeModel ??
       (this.config.mode === 'mock' ? new MockActionModel() : { decide: async () => fail('action_model_not_configured') }));
     this.modelKind = actionModel instanceof ChatActionModel ? 'chat_completions' : this.injectedModel ? 'injected' : this.config.modelUrl ? 'contract_http' : this.config.mode === 'mock' ? 'mock' : 'unconfigured';
     this.coordinator = new Coordinator({ context: { session_id: randomUUID(), ...worldContext }, observationProvider,
@@ -56,8 +56,8 @@ export class CoordinatorRuntime {
     if (bridgeScene) new InitialSceneBridgeProvider(bridgeScene);
     // A Live session owns its transcript/delegation IDs. End it explicitly when
     // the game changes instead of leaving its executor bound to the old world.
-    this.dialogue?.invalidate('game_reconnected');
     if (this.coordinator?.modelUnsettled) fail('previous_model_work_unresolved');
+    this.dialogue?.invalidate('game_reconnected');
     this.transport?.close();
     this.bridgeInitialScene = bridgeScene ? structuredClone(bridgeScene) : null;
     this.bridgeModel = !this.injectedModel && !this.config.modelUrl && this.config.modelProtocol !== 'contract' ?
@@ -72,13 +72,13 @@ export class CoordinatorRuntime {
     this.transport.on('execution', (message) => transportTrace('engine.event', { detail: message }));
     this.transport.on('world', (message) => transportTrace('engine.world', { detail: message }));
   }
-  publishGameStatus(error = null) {
+  publishGameStatus(error = null, commandId = this.lastGameCommand) {
     if (!this.transport || this.transport.socket.readyState !== 1 || !this.coordinator) return;
     const { context, task, closed, modelUnsettled, admission } = this.coordinator;
     this.transport.send({ type: 'game.coordinator.status', ...context, closed,
       state: task?.state ?? 'ready', question: admission?.question ?? task?.question ?? null, phase: task?.phase ?? null,
       error: error ?? task?.error ?? null, model_unsettled: modelUnsettled,
-      command_id: this.lastGameCommand ?? null, action: this.coordinator.operation?.action.action ?? null });
+      command_id: commandId ?? null, action: this.coordinator.operation?.action.action ?? null });
   }
   gameInput(message) {
     const c = this.coordinator;
@@ -95,11 +95,11 @@ export class CoordinatorRuntime {
         this.publishGameStatus(); return;
       }
       if (this.inputCommands.size >= this.config.maxCommands) fail('session_command_capacity');
-      this.inputCommands.set(message.command_id, signature); this.lastGameCommand = message.command_id;
       if (message.kind === 'cancel') this.cancel();
       else this.submit({ command_id: message.command_id, text: message.text });
+      this.inputCommands.set(message.command_id, signature); this.lastGameCommand = message.command_id;
       this.publishGameStatus();
-    } catch (error) { this.diagnose('game.input_rejected', { code: diagnosticCode(error) }); this.publishGameStatus(error.code ?? 'game_input_failed'); }
+    } catch (error) { this.diagnose('game.input_rejected', { code: diagnosticCode(error) }); this.publishGameStatus(error.code ?? 'game_input_failed', message.command_id); }
   }
   snapshot() {
     const state = this.coordinator?.snapshot() ?? null;

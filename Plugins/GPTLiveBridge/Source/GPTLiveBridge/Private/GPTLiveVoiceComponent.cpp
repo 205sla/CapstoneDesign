@@ -349,7 +349,8 @@ void UGPTLiveVoiceComponent::TryStartServer()
         Notice = TEXT("서버 자동 시작 불가: Node.js / LiveDemo / npm ci 확인. 수동 npm start도 가능합니다.");
         return;
     }
-    const bool bGameCoordinator = GetOwner()->FindComponentByClass<UGPTLiveGameComponent>() != nullptr;
+    const auto* GameComponent = GetOwner()->FindComponentByClass<UGPTLiveGameComponent>();
+    const bool bGameCoordinator = GameComponent && GameComponent->bEnabled;
     const FString Args = FString::Printf(TEXT("--env-file-if-exists=\"%s\" \"%s\" --native-owned --port=%d%s"),
         *(Folder / TEXT(".env")), *Script, Port, bGameCoordinator ? TEXT(" --coordinator-unreal") : TEXT(""));
     uint32 PID = 0;
@@ -644,7 +645,8 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
                     GameDraft = TEXT("전달한 지시: ") + StringField(*Draft, TEXT("text"));
             }
         }
-        else if (GetOwner() && GetOwner()->FindComponentByClass<UGPTLiveGameComponent>())
+        else if (const auto* GameComponent = GetOwner() ? GetOwner()->FindComponentByClass<UGPTLiveGameComponent>() : nullptr;
+            GameComponent && GameComponent->bEnabled)
             GameStatus = TEXT("게임 조정기가 꺼진 서버입니다. 기존 LiveDemo 서버를 종료한 뒤 Play를 다시 시작하세요.");
         const TSharedPtr<FJsonObject>* Live = nullptr;
         if (Object->TryGetObjectField(TEXT("live"), Live) &&

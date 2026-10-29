@@ -1,5 +1,6 @@
 import { readFile, readdir, stat, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, join, dirname, basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { analyzeVoiceSession, voiceSessionMarkdown } from '../src/coordinator/voice-session-report.mjs';
 
 const arg = name => process.argv.find(value=>value.startsWith(`--${name}=`))?.slice(name.length+3);
@@ -16,7 +17,7 @@ for (const path of paths) {
 }
 const report = analyzeVoiceSession(rows,errors);
 report.source_files = paths;
-const output = resolve(arg('output') || `../Saved/VoiceReliability/${basename(source)}.json`);
+const output = arg('output') ? resolve(arg('output')) : join(fileURLToPath(new URL('../../Saved/VoiceReliability/', import.meta.url)), `${basename(source)}.json`);
 await mkdir(dirname(output),{recursive:true});
 await writeFile(output,JSON.stringify(report,null,2)+'\n');
 await writeFile(output.replace(/\.json$/i,'')+'.md',voiceSessionMarkdown(report));

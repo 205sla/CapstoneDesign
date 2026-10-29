@@ -196,6 +196,31 @@ test('an unavailable optional initial scene does not conceal current engine fact
   assert.deepEqual(snapshots(events)[0].initial_relations, []);
 });
 
+test('per-agent voice context never reads or reuses authored whole-level relations', async t => {
+  for (const cached of [false, true]) {
+    const { runtime, dialogue, feed, events } = fixture(t);
+    const observation = mockObservation(runtime.coordinator.context);
+    observation.agent_context = { agent_id: 'entity-' + 'a'.repeat(32),
+      observation_session: '11111111-2222-3333-4444-555555555555', active_scope_ids: ['room_a'],
+      experience_sequence: 0, entity_samples_omitted: 0, omitted_remembered_objects: 0,
+      omitted_experiences: 0, recent_experiences: [] };
+    const prior = { snapshot: { puzzles: [{ relations: [
+      { subject: 'fixture_plate', predicate: 'controls', object: 'fixture_exit' },
+    ] }] } };
+    let reads = 0;
+    runtime.coordinator.initialSceneProvider = { getInitialScene() { reads++; return prior; } };
+    runtime.world.getObservation = () => ({ ...observation, observed_at: new Date().toISOString() });
+    if (cached) feed.initialScene = prior;
+    // Both endpoints are public, but the authored causal edge is not witnessed evidence.
+    assert.deepEqual(dialogueGameFacts(observation, prior).initial_relations, []);
+    dialogue.start(); await until(() => feed.status === 'accepted');
+    assert.equal(reads, 0);
+    assert.deepEqual(snapshots(events)[0].initial_relations, []);
+    assert.equal(snapshots(events)[0].objects.length, 2);
+    await runtime.close();
+  }
+});
+
 test('stale, mismatched and regressed observations invalidate old context without invoking a model', async (t) => {
   for (const [mutate, code] of [
     [(o) => { o.observed_at = '2000-01-01T00:00:00.000Z'; }, 'observation_stale'],

@@ -74,7 +74,9 @@ export class GameDialogueAdapter {
       if (this.closed || this.stopping) return;
       if (this.submittingDelegation) this.taskDelegations.set(event.task_id, this.submittingDelegation);
       const active = this.coordinator.operation && !['completed', 'failed', 'cancelled'].includes(this.coordinator.operation.status);
-      const content = event.reason === 'execution_already_finished' ? '해당 행동은 엔진 결과로 이미 종료됐습니다. 종료 결과를 유지합니다.' :
+      const content = event.state === 'cancelled' ? (event.reason === 'cancel_requested' ?
+        '행동 취소를 요청했습니다. 실제 정지 여부는 엔진 결과를 기다립니다.' : '실행 전 이전 요청을 철회했습니다.') :
+        event.reason === 'execution_already_finished' ? '해당 행동은 엔진 결과로 이미 종료됐습니다. 종료 결과를 유지합니다.' :
         event.state === 'asking' ? event.question : event.state === 'unchanged' ?
         (active ? '새 요청을 확인했으며 기존 행동을 유지합니다.' : '새 행동을 실행하지 않습니다.') : event.state === 'failed' ?
           (active ? '새 요청을 판단하지 못했습니다. 기존 행동은 유지합니다.' : '새 요청을 판단하지 못했습니다. 실행하지 않았습니다.') :
@@ -339,10 +341,19 @@ export class GameDialogueAdapter {
     const recovery = this.recovery?.requested || this.recovery?.promised ? this.recovery : null;
     const delegation = this.pendingDelegation = { id, offset_ms: event.offset_ms, receivedAt, recovery };
     this.clearRecovery();
-    const alreadyRecovered = !this.currentUserFragments().length && this.lastRequest?.source === 'voice_recovered'
+    delegation.alreadyRecovered = !this.currentUserFragments().length && this.lastRequest?.source === 'voice_recovered'
       ? this.lastRequest.request_id : null;
     // Arm before inspecting transcript: empty input, greetings and an already
     // answered turn need the same finite wait as a partially received request.
+    this.armDelegationDeadline();
+    if (this.draft) this.diagnose('draft.invalidated', { reason: 'new_delegation', draft_id: this.draft.draft_id });
+    this.draft = null;
+    this.refreshDraft();
+    this.onChange();
+  }
+  armDelegationDeadline() {
+    if (!this.pendingDelegation || this.delegationTimer !== null) return;
+    const delegation = this.pendingDelegation, { id, receivedAt, alreadyRecovered } = delegation;
     this.delegationTimer = this.clock.setTimeout(() => {
       if (this.pendingDelegation !== delegation || this.closed || this.stopping) return;
       // A genuine but late delegation cannot run the recovered utterance twice
@@ -357,13 +368,12 @@ export class GameDialogueAdapter {
       this.append('session.commentary.append', id, '말씀의 끝부분을 확인하지 못했습니다. 행동 요청을 한 문장으로 다시 말씀해 주세요.');
       this.onChange();
     }, Math.max(1, this.config.voiceTranscriptWaitMs - (this.clock.now() - receivedAt)));
-    if (this.draft) this.diagnose('draft.invalidated', { reason: 'new_delegation', draft_id: this.draft.draft_id });
-    this.draft = null;
-    this.refreshDraft();
-    this.onChange();
   }
   refreshDraft() {
     if (!this.pendingDelegation || this.inputIncomplete) return;
+    // New input can invalidate previously sufficient evidence after its timer
+    // was cleared. Restore the original deadline; never renew the wait budget.
+    this.armDelegationDeadline();
     const { id, offset_ms } = this.pendingDelegation;
     const pendingIds = new Set(this.turnBuffer.pending().map(t => t.utterance_id));
     const unconfirmed = this.fragments.filter((f) => f.speaker === 'user' && f.index > this.lastConfirmed && pendingIds.has(f.utterance_id));

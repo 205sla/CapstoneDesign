@@ -1,5 +1,7 @@
 # CapstoneDesign
 
+**2026-10-29 PR #1 병합 후 검토:** main과 PR을 통합하고 새 키 GPT Live·Gemma·Unreal 연결을 검증했다. Fable 5.1의 140개 소스 검토를 실제 코드·시험과 대조해 취소·세션 종료·정보 범위·계약 경계를 수정했다. [변경·시험·적용 방법](LiveDemo/docs/coordinator/PR1_REVIEW_20261029.md), [Fable 지적별 판단](LiveDemo/docs/coordinator/FABLE_REVIEW_20261029.md). 기존 런타임 v1과 두 AI 구조를 유지한다. 아래 기록은 작성 시점별 이력이다.
+
 **2026-10-23 행동 v2 인터페이스:** [공통 계약·담당자 자체 검사](LiveDemo/docs/coordinator/ACTION_CONTRACT.md). 스키마·검증 모듈·왕복 검사 CLI를 제공한다. 실제 적용은 각 담당자가 수행하며 기존 런타임은 v1이다.
 
 **2026-10-23 행동 통일 계획:** fetch 후 `main / 62d227b` 기준으로 이동(목표 사물)·주변 상호작용·향후 특수행동의 공통 계약과 통신/전환 순서를 재검토했다. AI별 관찰·경험 검색, 사용 권한, 고정 시험 실행기와의 제어권 및 스테이지 완료 분리를 포함한다. [행동 인터페이스 통일 계획](LiveDemo/docs/coordinator/ACTION_UNIFICATION_PLAN_20261023.md)은 **구현 전 설계**이며 현재 v1 동작을 변경하지 않는다.

@@ -155,6 +155,8 @@ void UInitialLevelStateExporterSubsystem::ExportInitialState(UWorld& World)
     {
         TArray<TSharedPtr<FJsonValue>> Entities;
         TArray<TSharedPtr<FJsonValue>> Relations;
+        TSet<const AActor*> IncludedActors;
+        TSet<FString> IncludedRelations;
     };
     TMap<FName, FPuzzleGraph> Graphs;
 
@@ -170,11 +172,20 @@ void UInitialLevelStateExporterSubsystem::ExportInitialState(UWorld& World)
         Edge->SetStringField(TEXT("subject"), StableId(Subject, SubjectContext));
         Edge->SetStringField(TEXT("predicate"), Predicate.ToString());
         Edge->SetStringField(TEXT("object"), StableId(Object, ObjectContext));
-        Graph.Relations.Add(MakeShared<FJsonValueObject>(Edge));
+        FString Key;
+        FJsonSerializer::Serialize(Edge, TJsonWriterFactory<>::Create(&Key));
+        if (!Graph.IncludedRelations.Contains(Key))
+        {
+            Graph.IncludedRelations.Add(Key);
+            Graph.Relations.Add(MakeShared<FJsonValueObject>(Edge));
+        }
     };
 
     const auto AddEntity = [&AddRelation](FPuzzleGraph& Graph, const AActor& Actor)
     {
+        // Overlapping volumes with the same PuzzleId form one subgraph.
+        if (Graph.IncludedActors.Contains(&Actor)) return;
+        Graph.IncludedActors.Add(&Actor);
         const UPuzzleContextComponent* Context = Actor.FindComponentByClass<UPuzzleContextComponent>();
         const EPuzzleEntityRole Role = Context
             ? Context->Role

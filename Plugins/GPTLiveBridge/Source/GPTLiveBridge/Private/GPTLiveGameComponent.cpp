@@ -20,6 +20,28 @@ namespace
     }
     bool Flag(const TSharedPtr<FJsonObject>& O, const TCHAR* Name)
     { bool B = false; return O && O->TryGetBoolField(Name, B) && B; }
+    bool ValidResult(const TSharedPtr<FJsonObject>& Result)
+    {
+        if (!Flag(Result, TEXT("confirmed"))) return false;
+        FString Detail;
+        const auto* DetailValue = Result->Values.Find(TEXT("detail"));
+        if (!DetailValue || !*DetailValue || (*DetailValue)->Type != EJson::String ||
+            !Result->TryGetStringField(TEXT("detail"), Detail) || Detail.IsEmpty()) return false;
+        int32 Points = 0;
+        for (int32 I = 0; I < Detail.Len(); ++I)
+        {
+            ++Points;
+            if (Detail[I] >= 0xD800 && Detail[I] <= 0xDBFF && I + 1 < Detail.Len() && Detail[I + 1] >= 0xDC00 && Detail[I + 1] <= 0xDFFF) ++I;
+        }
+        if (Points > 400) return false;
+        static const TSet<FString> Flags { TEXT("confirmed"), TEXT("arrived"), TEXT("plate_held"), TEXT("player_passed"), TEXT("held_until_passage"), TEXT("interaction_applied") };
+        for (const auto& Pair : Result->Values)
+        {
+            const FString Key(*Pair.Key);
+            if (Key != TEXT("detail") && (!Flags.Contains(Key) || !Pair.Value || Pair.Value->Type != EJson::Boolean)) return false;
+        }
+        return true;
+    }
 }
 
 void UGPTLiveGameComponent::BeginPlay()
@@ -67,8 +89,13 @@ void UGPTLiveGameComponent::HandleMessage(const TSharedPtr<FJsonObject>& Message
         auto Reply = MakeShared<FJsonObject>();
         Reply->SetStringField(TEXT("type"), TEXT("game.observation")); Reply->SetStringField(TEXT("request_id"), RequestId);
         TSharedPtr<FJsonObject> Observation;
-        if (Data.Len() > 32768 || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Data), Observation) || !Observation)
+        const FTCHARToUTF8 Bytes(*Data);
+        if (Data.IsEmpty())
             Reply->SetStringField(TEXT("error"), TEXT("observation_not_implemented"));
+        else if (Bytes.Length() > 32768)
+            Reply->SetStringField(TEXT("error"), TEXT("observation_too_large"));
+        else if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Data), Observation) || !Observation)
+            Reply->SetStringField(TEXT("error"), TEXT("observation_invalid_json"));
         else
         {
             // An old operation cannot disappear just because the Node/voice session changed.
@@ -135,6 +162,9 @@ bool UGPTLiveGameComponent::ReportGameAction(const FString& OperationId, const F
     if (!Phase.IsEmpty() && Phase != TEXT("moving") && Phase != TEXT("holding") && Phase != TEXT("waiting_for_player") && Phase != TEXT("waiting")) return false;
     TSharedPtr<FJsonObject> Result;
     if (!ResultJson.IsEmpty() && (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(ResultJson), Result) || !Result)) return false;
+    // Reject invalid output before committing the terminal ledger state, so the
+    // executor can correct and report it instead of leaving Node awaiting forever.
+    if ((Result && !ValidResult(Result)) || (!ErrorCode.IsEmpty() && !ValidId(ErrorCode))) return false;
     if (bTerminal && !Flag(Result, TEXT("confirmed"))) return false;
     if ((Phase == TEXT("holding") || Phase == TEXT("waiting_for_player")) && !Flag(Result, TEXT("plate_held"))) return false;
     const TSharedPtr<FJsonObject>* Action = nullptr;

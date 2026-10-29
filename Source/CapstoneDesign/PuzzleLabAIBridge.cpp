@@ -152,12 +152,13 @@ bool UPuzzleLabAIComponent::RouteCommand(const FString& Text, AActor* Target)
 {
     auto* NPC = BoundCommands.Get();
     const auto* Bridge = Cast<AGPTLivePrintBridge>(GetOwner());
-    if (!NPC) return true;
+    const FString Command = Text.TrimStartAndEnd();
+    const bool bStop = !Target && (Command == TEXT("멈춰") || Command == TEXT("정지") || Command.Equals(TEXT("stop"), ESearchCase::IgnoreCase));
+    if (!NPC) return !bStop;
     if (!InputContext || !Bridge || !Bridge->IsGameConnected())
-    { NPC->LastStatus = TEXT("조정기 연결 후 다시 입력하세요."); return true; }
+    { NPC->LastStatus = TEXT("조정기 연결 후 다시 입력하세요."); return !bStop; }
     // Old numeric-1 shortcuts have a map-specific target. Do not silently redirect them.
     if (Target) { NPC->LastStatus = TEXT("Puzzle Lab에서는 Tab 또는 음성으로 장치 이름을 지정하세요."); return true; }
-    const FString Command = Text.TrimStartAndEnd();
     if (Command.IsEmpty() || Command.Len() > 4000) return true;
     auto Message = MakeShared<FJsonObject>();
     for (const TCHAR* Key : { TEXT("schema_version"), TEXT("session_id"), TEXT("map_instance_id"), TEXT("observer_id") })
@@ -165,12 +166,11 @@ bool UPuzzleLabAIComponent::RouteCommand(const FString& Text, AActor* Target)
     PendingInput = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphens);
     Message->SetStringField(TEXT("type"), TEXT("game.input.request"));
     Message->SetStringField(TEXT("command_id"), PendingInput);
-    const bool bStop = Command == TEXT("멈춰") || Command == TEXT("정지") || Command.Equals(TEXT("stop"), ESearchCase::IgnoreCase);
     Message->SetStringField(TEXT("kind"), bStop ? TEXT("cancel") : TEXT("submit"));
     Message->SetStringField(TEXT("text"), Command);
     NPC->LastStatus = TEXT("조정기에 요청 전달 중");
     Send(Message);
-    return true;
+    return !bStop || !ActiveOperation.IsEmpty();
 }
 
 void UPuzzleLabAIComponent::HandleMessage(const TSharedPtr<FJsonObject>& Message)
@@ -383,11 +383,12 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
     { Fingerprints.Remove(It.Key()); It.RemoveCurrent(); }
     if (Candidates.Num() > 100) return Reject(TEXT("too_many_action_candidates"));
     O->SetArrayField(TEXT("available_actions"), Candidates);
-    // The base Unreal transport also limits characters; keep room under Node's 64 KiB limit.
+    // Node's default observation limit is 32 KiB (the complete model input has
+    // a separate 64 KiB limit). Count UTF-8 bytes, including Korean labels.
     auto FitsTransport = [&]()
     {
         const FString Encoded = PuzzleLabAI::Json(O); FTCHARToUTF8 Bytes(*Encoded);
-        return Encoded.Len() <= 30000 && Bytes.Length() <= 60000;
+        return Encoded.Len() <= 30000 && Bytes.Length() <= 30000;
     };
     while (!FitsTransport() && !Known.IsEmpty() && Known.Last()->AsObject()->GetStringField(TEXT("visibility")) == TEXT("remembered"))
     {

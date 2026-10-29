@@ -165,10 +165,11 @@ bool UCoordinatorPuzzleComponent::RouteCommand(const FString& Text, AActor* Targ
 {
     auto* NPC = BoundCommands.Get();
     const auto* Bridge = Cast<AGPTLivePrintBridge>(GetOwner());
-    if (!NPC) return true;
-    if (!InputContext || !Bridge || !Bridge->IsGameConnected())
-    { NPC->LastStatus = TEXT("조정기 서버에 연결되지 않았습니다. 연결 후 다시 입력하세요."); return true; }
     FString Command = Text.TrimStartAndEnd();
+    const bool bStop = !Target && (Command == TEXT("멈춰") || Command == TEXT("정지") || Command.Equals(TEXT("stop"), ESearchCase::IgnoreCase));
+    if (!NPC) return !bStop;
+    if (!InputContext || !Bridge || !Bridge->IsGameConnected())
+    { NPC->LastStatus = TEXT("조정기 서버에 연결되지 않았습니다. 연결 후 다시 입력하세요."); return !bStop; }
     if (Target)
     {
         // The level's numeric-1 shortcut still goes through observation and preflight.
@@ -184,12 +185,11 @@ bool UCoordinatorPuzzleComponent::RouteCommand(const FString& Text, AActor* Targ
     PendingInput = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphens);
     Message->SetStringField(TEXT("type"), TEXT("game.input.request"));
     Message->SetStringField(TEXT("command_id"), PendingInput);
-    const bool bStop = Command == TEXT("멈춰") || Command == TEXT("정지") || Command.Equals(TEXT("stop"), ESearchCase::IgnoreCase);
     Message->SetStringField(TEXT("kind"), bStop ? TEXT("cancel") : TEXT("submit"));
     Message->SetStringField(TEXT("text"), Command);
     NPC->LastStatus = bStop ? TEXT("조정기에 취소를 요청했습니다.") : TEXT("조정기에 명령을 전달했습니다.");
     Send(Message);
-    return true;
+    return !bStop || !ActiveOperation.IsEmpty();
 }
 
 void UCoordinatorPuzzleComponent::HandleMessage(const TSharedPtr<FJsonObject>& Message)
@@ -205,8 +205,17 @@ void UCoordinatorPuzzleComponent::HandleMessage(const TSharedPtr<FJsonObject>& M
     if (bNewSession) PendingInput.Reset();
     InputContext = Message;
     auto* NPC = BoundCommands.Get();
+    bool bClosed = false; Message->TryGetBoolField(TEXT("closed"), bClosed);
+    if (bClosed)
+    {
+        InputContext.Reset(); PendingInput.Reset();
+        if (NPC) NPC->LastStatus = TEXT("조정기 세션이 종료되었습니다. 조정기 세션을 다시 시작하세요.");
+        return;
+    }
     if (!NPC || (!PendingInput.IsEmpty() && CoordinatorPuzzle::Field(Message, TEXT("command_id")) != PendingInput)) return;
     const FString State = CoordinatorPuzzle::Field(Message, TEXT("state")), Phase = CoordinatorPuzzle::Field(Message, TEXT("phase"));
+    if (State == TEXT("completed") || State == TEXT("cancelled") || State == TEXT("failed") ||
+        !CoordinatorPuzzle::Field(Message, TEXT("error")).IsEmpty()) PendingInput.Reset();
     FString Status = TEXT("조정기: ") + State;
     if (State == TEXT("ready")) Status = TEXT("조정기 준비 완료 · Tab 명령 / 숫자 1 이동");
     else if (State == TEXT("deciding")) Status = TEXT("행동 AI가 대화·기억·현재 게임 상태로 판단 중입니다.");
@@ -217,8 +226,6 @@ void UCoordinatorPuzzleComponent::HandleMessage(const TSharedPtr<FJsonObject>& M
     else if (Phase == TEXT("holding") || Phase == TEXT("waiting_for_player")) Status = TEXT("AI 발판 점유 확인 · 플레이어 문 통과를 기다립니다.");
     const FString Error = CoordinatorPuzzle::Field(Message, TEXT("error"));
     if (!Error.IsEmpty()) Status += TEXT(" · ") + Error.Left(100);
-    bool bClosed = false; Message->TryGetBoolField(TEXT("closed"), bClosed);
-    if (bClosed) { InputContext.Reset(); Status = TEXT("조정기 세션이 종료되었습니다. 조정기 세션을 다시 시작하세요."); }
     NPC->LastStatus = Status;
 }
 

@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Engine/StaticMeshActor.h"
 #include "Misc/AutomationTest.h"
+#include "UObject/Script.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleBridgePlatformTest, "Capstone.Puzzle.BridgePlatform",
@@ -13,6 +14,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleBridgePlatformTest, "Capstone.Puzzle.Bri
 bool FPuzzleBridgePlatformTest::RunTest(const FString& Parameters)
 {
     // No BeginPlay, sockets, observation files or navigation build. Tests physical state only.
+    // This isolated world has no initialized actors; allow reflected delegate calls here.
+    FEditorScriptExecutionGuard ScriptExecution;
     UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
     if (!TestNotNull(TEXT("world"), World)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);

@@ -161,9 +161,9 @@ void UNPCCommandComponent::SubmitCommand(const FString& Command)
 {
     const FString Text = Command.TrimStartAndEnd();
     if (Text.IsEmpty()) { SetStatus(TEXT("명령을 입력하세요.")); return; }
-    if (CommandInterceptor.IsBound() && CommandInterceptor.Execute(Text, nullptr)) return;
     if (Text == TEXT("멈춰") || Text == TEXT("정지") || Text.Equals(TEXT("stop"), ESearchCase::IgnoreCase))
     { StopCommand(); return; }
+    if (CommandInterceptor.IsBound() && CommandInterceptor.Execute(Text, nullptr)) return;
     if (!Model) { SetStatus(TEXT("모델 컴포넌트가 없습니다.")); return; }
     Model->CancelRequest(); // Latest explicit command wins; stale responses are invalidated.
     RefreshTargets();
@@ -213,6 +213,8 @@ void UNPCCommandComponent::CancelMovement()
 
 void UNPCCommandComponent::StopCommand()
 {
+    // An owning coordinator must finish its cancellation protocol first. Its
+    // interceptor falls through for local movement or a disconnected bridge.
     if (CommandInterceptor.IsBound() && CommandInterceptor.Execute(TEXT("stop"), nullptr)) return;
     if (Model) Model->CancelRequest();
     ClarificationCommand.Reset();
