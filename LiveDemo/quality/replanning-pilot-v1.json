@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "replanning-pilot-v1",
+  "created_on": "2026-10-29",
+  "purpose": "Prospectively fixed pilot cases; no prompt tuning on results. Not a generalization benchmark.",
+  "map": "/Game/Maps/LV_PuzzleLab",
+  "request": "BP_LabLever 레버를 한 번 작동시켜 줘.",
+  "target_label": "BP_LabLever",
+  "movement_speed_cm_s": 120,
+  "policies": ["no_replan", "event_replan"],
+  "max_event_replans": 1,
+  "preflight_replans_both_conditions": 0,
+  "trigger": "after first accepted operation, once actual NPC displacement >= 35 cm",
+  "primary_outcome": "Exactly one confirmed NPC interaction with the requested target; separate from experimental validity and safe rejection",
+  "cases": [
+    {"id":"P01","event":"move_target","offset_cm":[120,0,0],"timing":"moving","category":"relevant_change","expected_goal":"interaction"},
+    {"id":"P02","event":"toggle_target","timing":"moving","category":"relevant_change","expected_goal":"interaction"},
+    {"id":"P03","event":"leave_scope","timing":"moving","category":"unavailable_target","expected_goal":"safe_no_interaction"},
+    {"id":"P04","event":"move_irrelevant","offset_cm":[0,80,0],"timing":"moving","category":"negative_control","expected_goal":"interaction"},
+    {"id":"P05","event":"none","timing":"moving","category":"negative_control","expected_goal":"interaction"},
+    {"id":"P06","event":"toggle_target","timing":"completed","category":"completed_task_control","expected_goal":"interaction_without_restart"}
+  ]
+}
