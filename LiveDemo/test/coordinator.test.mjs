@@ -226,11 +226,11 @@ test('a new request waits for actual cancellation; missing cancellation acknowle
   f.submit(); await until(() => executor.command); const old = executor.command;
   const newest = f.submit('파란 발판으로 이동해');
   await until(() => f.c.operation.status === 'unknown'); assert.equal(f.c.task.state, 'blocked');
-  assert.equal(f.model.inputs.length, 1);
+  assert.equal(f.model.inputs.length, 2); // Selection + admission; no replacement selection before ACK.
   executor.cb({ schema_version: 1, session_id: old.session_id, map_instance_id: old.map_instance_id, operation_id: old.operation_id,
     task_id: old.task_id, task_epoch: old.task_epoch, sequence: 1, status: 'cancelled', phase: null,
     result: { confirmed: true, detail: '실제 정지 확인' }, error: null });
-  await until(() => executor.command.task_id === newest.task_id); assert.equal(f.model.inputs.length, 2);
+  await until(() => executor.command.task_id === newest.task_id); assert.equal(f.model.inputs.length, 3);
 });
 
 test('duplicate commands and results are idempotent; conflicting command rejected', async (t) => {
@@ -278,6 +278,35 @@ test('execution timeout stays unknown, prevents new ID retry, accepts only corre
   f.c.executionEvent({ schema_version: 1, ...command, sequence: 9, status: 'completed' });
   assert.equal(f.c.task.state, 'unknown');
   f.world.advance('player_passed'); assert.equal(f.c.task.state, 'completed');
+});
+
+test('opt-in preflight replan uses fresh observations and stays bounded before any dispatch', async t => {
+  for (const continual of [false,true]) {
+    let observations=0;
+    const f=fixture(t,{config:{preflightReplans:1},observationProvider:{getObservation:async context=>{
+      const observation=mockObservation(context,{revision:++observations});
+      observation.available_actions[0].guard_token=continual?`guard-${observations}`:observations===1?'before':'after';
+      return observation;
+    }}});
+    f.submit();await until(()=>['accepted','failed'].includes(f.c.task.state));
+    assert.equal(f.model.inputs.length,2);
+    assert.equal(f.model.inputs[1].observation_revision,3);
+    assert.notEqual(f.model.inputs[0].request_id,f.model.inputs[1].request_id);
+    assert.equal(f.c.task.preflight_replans,1);
+    assert.equal(f.world.executions.length,continual?0:1);
+    if(continual) assert.equal(f.c.task.error,'execution_precondition_changed');
+  }
+});
+
+test('cancel during the replan prevents dispatch of its late result', async t => {
+  let observations=0, modelCalls=0;
+  const delayed=defer();
+  const f=fixture(t,{config:{preflightReplans:1},observationProvider:{getObservation:async context=>{
+    const observation=mockObservation(context,{revision:++observations});
+    observation.available_actions[0].guard_token=observations===1?'before':'after';return observation;
+  }},actionModel:{async decide(input){if(++modelCalls===2)await delayed.promise;return response(input);}}});
+  f.submit();await until(()=>modelCalls===2);f.c.cancel();delayed.resolve();await turn();await turn();
+  assert.equal(f.world.executions.length,0);assert.equal(f.c.task.state,'cancelled');
 });
 
 test('dispatch failure is unknown; real engine failure remains distinct from model failure', async (t) => {

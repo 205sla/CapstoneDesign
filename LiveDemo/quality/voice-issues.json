@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "updated": "2026-10-16",
+  "policy": "Closed requires a recorded reproducer, regression gate, real model and engine evidence where applicable, and a new human microphone retest. Automated success is not human success.",
+  "issues": [
+    {
+      "id": "VR-001",
+      "title": "Live 전사의 말끝 누락·잘린 동사",
+      "stage": "capture_or_transcription",
+      "status": "open",
+      "module": "native-live-session / external Live transcription",
+      "reproducer": "docs/coordinator/PUZZLE_LAB_HUMAN_VOICE_ANALYSIS_20261016.md",
+      "fix": "잘린 흔한 동사와 미완성 확인 답변은 reliable_lab 실행 전 검증에서 거절. 원음 수신/VAD/전사 누락 원인은 미확정.",
+      "human_retest": "required"
+    },
+    {
+      "id": "VR-002",
+      "title": "짧은 후속 발화가 미처리 요청을 덮어씀",
+      "stage": "routing",
+      "status": "fixed_pending_human",
+      "module": "voice-turn-buffer / dialogue-adapter / coordinator",
+      "reproducer": "test/fixtures/voice-incidents/closest-followup.json",
+      "tests": [
+        "test/voice-reliability.test.mjs"
+      ],
+      "fix": "미처리 사용자 발화 대장, 기한·용량·명시적 폐기, 모델 추론 중 요청 승계, 취소·중복·오래된 응답 무효화",
+      "human_retest": "required"
+    },
+    {
+      "id": "VR-003",
+      "title": "명확한 요청의 불필요한 재질문·잘못된 대상",
+      "stage": "action_model",
+      "status": "fixed_pending_human",
+      "module": "chat-action-model / voice-model-profile",
+      "reproducer": "quality/voice-model-cases.json",
+      "tests": [
+        "scripts/test-voice-model.mjs"
+      ],
+      "fix": "reliable_lab + Gemma 12B: 동일 24사례 3회 72/72. Qwen 대조군 36/72. 목표를 한 번 조작/켜기/끄기로 구분하고 불완전 전사를 실행 전 거절. 최종 실제 엔진 6/6; 새 사람 시험 필요.",
+      "human_retest": "required"
+    },
+    {
+      "id": "VR-004",
+      "title": "실행 근거 없는 대화 AI의 접수·완료 발언",
+      "stage": "dialogue_feedback",
+      "status": "open",
+      "module": "dialogue-adapter.checkSpokenState",
+      "reproducer": "docs/coordinator/PUZZLE_LAB_HUMAN_VOICE_ANALYSIS_20261016.md",
+      "fix": "기존 감지·정정 유지. 보고서가 실제 엔진 명령과 음성 주장을 별도로 집계. 발언의 사전 차단은 미완료.",
+      "human_retest": "required"
+    },
+    {
+      "id": "VR-005",
+      "title": "이동·발판 점유·장치 조작의 실제 엔진 검증",
+      "stage": "engine",
+      "status": "partially_fixed",
+      "module": "PuzzleLabAIBridge / actual Unreal fixture",
+      "reproducer": "scripts/test-puzzle-lab.mjs",
+      "tests": [
+        "scripts/test-movement-followups.mjs"
+      ],
+      "fix": "레버·버튼·기록 발화 및 비행동 대조군 실제 엔진 6/6. 명령 전 조건 변경은 새 관측으로 같은 행동 AI를 1회만 재호출. 이미 보낸 명령·결과 미확인은 재실행하지 않음. 문/발판 전체 경로와 사람 시험은 별도.",
+      "human_retest": "required"
+    },
+    {
+      "id": "VR-006",
+      "title": "사람이 들은 말 끊김의 재생·전사 경계",
+      "stage": "audio_playback",
+      "status": "open",
+      "module": "GPTLivePlaybackClock / native playback diagnostics",
+      "reproducer": "docs/coordinator/PUZZLE_LAB_HUMAN_VOICE_ANALYSIS_20261016.md",
+      "fix": "기존 재생 버퍼·시계 수정 유지. 최근 사람 회차 FIFO 고갈 0회는 청취 품질 완료를 의미하지 않음.",
+      "human_retest": "required"
+    }
+  ]
+}

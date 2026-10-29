@@ -1,5 +1,16 @@
 # 브라우저 없이 Unreal 안에서 실행
 
+**2026-10-15 재생 속도 보정:** 연속 PCM 공급량이 실시간보다 적을 때 0.90~1.04배 범위에서 서서히 재생 속도를 조절한다. 이 방식은 음높이도 함께 변한다. 단어 중간 PCM을 삭제하지 않으며 실제 고갈 뒤에는 한 번 재충전한다. 새 DLL을 사용하려면 에디터를 다시 연다. [시각 분석·실제 믹서 시험](docs/coordinator/VOICE_CLOCK_FIX_20261015.md).
+
+**2026-10-15 사람 음성 실패 후속 수정:** 위임 없는 자유 발화 복구, 잘린 말 재질문, 목표 상태 대조, 근거 없는 실행 발언 정정, 대화용 관측 축소·재생 대기 개선을 적용했다. Node **228/228**, Unreal native **4/4**, 실제 Qwen 전사 **6/6**·기존 맵 **7/7**, 실제 Live 합성 음성 **6/6** 통과. 사람 마이크 청취·외부 인식 누락은 후속이다. [적용·진단 옵션·검증 범위](docs/coordinator/PUZZLE_LAB_HUMAN_VOICE_FIX_20261015.md). `-GPTLiveAudioTrace`는 명시 실행 시에만 로컬 PCM을 기록하며 기본은 꺼짐이다.
+
+**2026-10-12 음성 연속성 수정:** 맵 시간 문자열의 전사 혼입과 반복 전송, 강한 복구 지시, 재생 버퍼 고갈, 인사·위임 시각 경계를 수정했다. Node **199/199**, Chrome **21/21**, Unreal native **4/4**, Qwen 의도 **10/10**·실제 Unreal 경계 **6/6**, Editor/Game 빌드 통과. 최종 긴 Live 기록의 엔진 FIFO 빈 큐 **108→0회**. 실제 위임 누락 3건의 복구·문 통과와 기능 12개를 통과했지만 맵 설명의 추정 표현 1건은 미통과로 남긴다. 두 AI·버튼 없는 음성·기존 변경 유지, 커밋·푸시 없음. [원인·실패 포함 검증·학기 근거](docs/coordinator/VOICE_CONTINUITY_FIX_20261012.md). 이 PC 빌드 완료, Unreal·Node 재시작과 새 음성 연결로 적용한다. 아래 기록은 각 작성 시점 기준이다.
+
+
+**2026-10-11 음성 자동 행동:** 요청 확정 버튼을 제거했다. 음성 지시가 행동 AI와 엔진에 자동 전달되고 “멈춰”로 취소한다. Node 140개·실제 Live/Qwen/Unreal 8개·맵 질문 회귀 8개·Chrome 7개·PIE 패널 1개·Editor/Game 빌드 통과. Node 재시작·새 음성 연결이 필요하며 다른 PC는 우리 플러그인도 재빌드한다. [변경·사용법·검증 범위](docs/coordinator/AUTO_VOICE_ACTIONS_20261011.md).
+
+**2026-10-11 맵 정보 갱신:** 대화 AI가 공개 발판·문·위치와 최신 상태를 받도록 수정했다. **Node 서버 재시작 → 음성 재연결**로 적용한다. 이번 변경만으로는 추가 C++ 재빌드가 필요 없다. [질문 예시·검증·관측 범위](docs/coordinator/MAP_CONTEXT_FIX_20261011.md).
+
 2026-09-21 추가. 웹페이지를 숨겨 넣은 WebView가 아니라 **Unreal C++/Slate UI + 네이티브 마이크 + 엔진 오디오 재생**이다. 기존 웹페이지는 비교/개발용으로 남겨 두었지만 사용할 필요는 없다.
 
 ## 바로 실행
@@ -8,7 +19,9 @@
 
 새 C++ 코드를 **Editor/Game 대상에 재빌드**해야 한다. 자동 시작되는 서버는 `.env`의 모드가 off여도 조정기 모드로 실행된다. 기존에 수동으로 켜 둔 off 모드 서버는 임의 변경하지 않으며 패널에 재시작 안내를 표시한다. [변경·시험·최신 사람 로그](docs/coordinator/PANEL_SHORTCUT_20261008.md).
 
-[Start-CoordinatorEditor.cmd](../Start-CoordinatorEditor.cmd)는 여전히 사용할 수 있다. `LV_Kyungmin`을 `-GPTLiveCoordinator` 옵션으로 열어 Play 때 패널을 바로 표시한다. 실행 중인 에디터는 임의 종료하지 않는다. 엔진 경로가 다르면 `LiveDemo/scripts/run-coordinator-editor.ps1 -EngineRoot '<설치 경로>'`를 사용한다.
+[Start-CoordinatorEditor.cmd](../Start-CoordinatorEditor.cmd)를 실행하면 **Puzzle Lab**이 열린다. 기존 `C:\tmp\gpt-live-api-key.txt`가 있으면 시작할 때 한 번 읽어 **Play의 가려진 API 키 입력칸**을 채운다. **음성 연결**은 직접 눌러 시작한다. 키 파일이 없으면 에디터를 열고 수동 입력한다. 키 내용은 CMD·프로세스 인수·로그·프로젝트 설정에 기록하지 않으며, 전달되는 것은 파일 경로뿐이다. `키 지우기`는 현재 에디터 메모리만 비우고 원본 파일은 유지하므로 다음 CMD 실행 때 다시 채워진다.
+
+실행 중인 에디터는 임의 종료하지 않는다. 저장 후 닫고 CMD를 실행한다. 다른 파일/맵/엔진은 `Start-CoordinatorEditor.cmd -ApiKeyFile "<키 파일 경로>" -Map /Game/Maps/LV_Kyungmin -EngineRoot "<엔진 설치 경로>"`로 지정한다. `-Preview`는 키를 읽거나 에디터를 시작하지 않고 실행 구성을 확인한다. 이 기능은 C++ 재빌드 후 적용된다. 키 파일은 Git에 추가하지 않는다.
 
 ### 팀원 PC에서 처음 실행할 때
 

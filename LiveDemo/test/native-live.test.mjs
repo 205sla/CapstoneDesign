@@ -60,6 +60,9 @@ test('ordered playback/transcripts, mute, PCM validation and backpressure are ex
   f.socket.receive({ type: 'session.input_transcript.delta', delta: '안녕하세요' });
   f.socket.receive({ type: 'session.output_transcript.delta', delta: '안녕!' });
   assert.deepEqual(f.events.map((e) => e.audio || e.delta), ['AAA=', 'AQI=', '안녕하세요', '안녕!']);
+  const timing = f.session.snapshot().output_timing;
+  assert.equal(timing.packets, 2); assert.ok(timing.max_gap_ms >= 0);
+  assert.deepEqual(Object.keys(timing).sort(), ['max_gap_ms', 'packets'], 'timing carries no PCM or transcript');
   f.session.setMuted(true); f.session.appendAudio('AAA=');
   assert.equal(f.session.inputBytes, 0);
   f.session.setMuted(false); f.session.appendAudio('AAA='); assert.equal(f.session.inputBytes, 2);
@@ -101,6 +104,7 @@ test('large upstream PCM deltas are split into ordered bounded native frames wit
   assert.equal(f.events.length, 3);
   assert.deepEqual(Buffer.concat(f.events.map((event) => Buffer.from(event.audio, 'base64'))), bytes);
   assert.equal(f.session.outputBytes, bytes.length);
+  assert.equal(f.session.snapshot().output_timing.packets, 1, 'splitting local frames must not inflate upstream packet count');
   await f.session.close();
 });
 

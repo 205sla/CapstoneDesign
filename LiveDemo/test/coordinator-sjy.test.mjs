@@ -33,6 +33,28 @@ test('SJY chat HTTP adapter supplies full context and copies only the exact adve
   assert.deepEqual(result.action, { action: candidate.action, target_id: candidate.target_id, arguments: candidate.arguments });
 });
 
+test('recovery admission cannot promote past instructions or an unverified assistant promise into current intent', async t => {
+  const recovered = structuredClone(input);
+  recovered.request_phase = 'admission'; recovered.user_request.source = 'voice_recovered';
+  recovered.user_request.text = '내가 문을';
+  recovered.dialogue.push({ speaker: 'assistant', text: '접수했어. 발판을 밟고 있을게.' });
+  const before = structuredClone(recovered), payloads = [];
+  const url = await backend(t, (body, res) => {
+    payloads.push(JSON.parse(body.messages.at(-1).content));
+    res.end(content({ kind: 'ask', question: '문에서 무엇을 해 드릴까요?' }));
+  });
+  const model = new ChatActionModel({ url, model: 'fixture' });
+  assert.equal((await model.decide(recovered)).kind, 'ask');
+  const sent = payloads[0].decision_input;
+  assert.equal(sent.user_request.text, '내가 문을');
+  assert.deepEqual(sent.current_execution, recovered.current_execution);
+  assert.deepEqual(sent.observation, recovered.observation);
+  assert.deepEqual(sent.dialogue, []); assert.deepEqual(sent.memory, []);
+  assert.deepEqual(recovered, before, 'coordinator history must remain intact');
+  recovered.request_phase = 'selection'; await model.decide(recovered);
+  assert.deepEqual(payloads[1].decision_input, recovered, 'admitted selection retains the full context');
+});
+
 test('chat decoding allows only the current request candidates and leaves no action branch when none are available', async (t) => {
   const requests = [];
   const url = await backend(t, (body, res) => {
@@ -47,7 +69,7 @@ test('chat decoding allows only the current request candidates and leaves no act
       assert.equal(action.additionalProperties, false);
       res.end(content({ kind: 'action', candidate_id: ids[0] }));
     } else {
-      assert.equal(action, undefined); assert.equal(schema.properties.kind.const, 'ask');
+      assert.equal(action, undefined); assert.ok(schema.anyOf.some(branch => branch.properties.kind.const === 'ask'));
       res.end(content({ kind: 'ask', question: '지금 가능한 행동이 없어요. 잠시 기다릴까요?' }));
     }
   });
@@ -83,6 +105,21 @@ test('clarification stays a question and never emits movement', async (t) => {
   const url = await backend(t, (_body, res) => res.end(content({ kind: 'ask', question: '어느 발판인가요?' })));
   const response = await new ChatActionModel({ url, model: 'fixture' }).decide(input);
   assert.equal(response.kind, 'ask'); assert.equal('action' in response, false);
+});
+
+test('admission HTTP schema permits intent only and rejects a candidate even if the server ignores decoding constraints', async t => {
+  const request = structuredClone(input); request.request_phase = 'admission';
+  request.observation.execution_idle = false; request.observation.available_actions = [];
+  let kind = 'keep_current';
+  const url = await backend(t, (body, res) => {
+    const branches = body.response_format.json_schema.schema.anyOf;
+    assert.equal(branches.some(branch => branch.properties.kind.const === 'action'), false);
+    assert.deepEqual(branches.find(branch => branch.properties.kind.enum).properties.kind.enum, ['keep_current', 'replace', 'cancel']);
+    res.end(content(kind === 'action' ? { kind, candidate_id: 'invented' } : { kind }));
+  });
+  const model = new ChatActionModel({ url, model: 'fixture' });
+  for (kind of ['keep_current', 'replace', 'cancel']) assert.equal((await model.decide(request)).kind, kind);
+  kind = 'action'; await assert.rejects(model.decide(request), /model_invalid_decision/);
 });
 
 test('a question at the advertised decoding limit satisfies the coordinator contract', async (t) => {

@@ -1,0 +1,307 @@
+[
+  {
+    "id": "button-complete",
+    "issues": [
+      "VR-003"
+    ],
+    "text": "어, 버튼을 눌러줘",
+    "admission": [
+      "replace"
+    ],
+    "action": "interact",
+    "target": "BP_LabButton"
+  },
+  {
+    "id": "button-repeat",
+    "issues": [
+      "VR-003"
+    ],
+    "text": "버튼 눌러줘",
+    "admission": [
+      "replace"
+    ],
+    "action": "interact",
+    "target": "BP_LabButton"
+  },
+  {
+    "id": "closest-then-yes",
+    "issues": [
+      "VR-002",
+      "VR-003"
+    ],
+    "text": "응",
+    "pending": [
+      "가장 가까운",
+      "응"
+    ],
+    "clarification": {
+      "user_request": "어, 버튼을 눌러줘",
+      "question": "어떤 버튼을 눌러 주실까요?"
+    },
+    "admission": [
+      "replace"
+    ],
+    "action": "interact",
+    "target": "BP_LabButton"
+  },
+  {
+    "id": "complete-then-yes",
+    "issues": [
+      "VR-002"
+    ],
+    "text": "응",
+    "pending": [
+      "버튼을 눌러줘",
+      "응"
+    ],
+    "admission": [
+      "replace"
+    ],
+    "action": "interact",
+    "target": "BP_LabButton"
+  },
+  {
+    "id": "pending-negative",
+    "issues": [
+      "VR-002"
+    ],
+    "text": "아니, 누르지 마",
+    "pending": [
+      "버튼을 눌러줘",
+      "아니, 누르지 마"
+    ],
+    "admission": [
+      "keep_current"
+    ]
+  },
+  {
+    "id": "pending-new-target",
+    "issues": [
+      "VR-002"
+    ],
+    "text": "아니, 레버로 이동해",
+    "pending": [
+      "버튼을 눌러줘",
+      "아니, 레버로 이동해"
+    ],
+    "admission": [
+      "replace"
+    ],
+    "action": "move_to",
+    "target": "BP_LabLever"
+  },
+  {
+    "id": "bare-yes-open-question",
+    "issues": [
+      "VR-002"
+    ],
+    "text": "응",
+    "clarification": {
+      "user_request": "이동해줘",
+      "question": "어디로 이동할까요?"
+    },
+    "admission": [
+      "ask",
+      "keep_current"
+    ]
+  },
+  {
+    "id": "bare-button-no-action",
+    "issues": [
+      "VR-001"
+    ],
+    "text": "버튼",
+    "admission": [
+      "ask",
+      "keep_current"
+    ]
+  },
+  {
+    "id": "clipped-button-verb",
+    "issues": [
+      "VR-001"
+    ],
+    "text": "버튼을 누르",
+    "admission": [
+      "ask"
+    ]
+  },
+  {
+    "id": "clipped-lever-verb",
+    "issues": [
+      "VR-001"
+    ],
+    "text": "레버 좀 닫",
+    "admission": [
+      "ask"
+    ]
+  },
+  {
+    "id": "noun-move",
+    "issues": [
+      "VR-002"
+    ],
+    "text": "레버가 있는 곳으로 이동",
+    "admission": [
+      "replace"
+    ],
+    "action": "move_to",
+    "target": "BP_LabLever"
+  },
+  {
+    "id": "raise-clarification",
+    "issues": [
+      "VR-003"
+    ],
+    "text": "올려줘",
+    "clarification": {
+      "user_request": "레버 해",
+      "question": "레버를 어떻게 할까요?"
+    },
+    "admission": [
+      "replace"
+    ],
+    "action": "interact",
+    "target": "BP_LabLever"
+  },
+  {
+    "id": "destination-missing",
+    "issues": [
+      "VR-003"
+    ],
+    "text": "이동해줘",
+    "admission": [
+      "ask"
+    ]
+  },
+  {
+    "id": "raise-target-missing",
+    "issues": [
+      "VR-003"
+    ],
+    "text": "올려줘",
+    "admission": [
+      "ask"
+    ]
+  },
+  {
+    "id": "information",
+    "issues": [
+      "VR-003"
+    ],
+    "text": "레버의 상태를 설명해 줘",
+    "admission": [
+      "keep_current"
+    ]
+  },
+  {
+    "id": "two-buttons-unspecified",
+    "issues": [
+      "VR-003"
+    ],
+    "text": "버튼을 눌러줘",
+    "scene": "two_buttons",
+    "admission": [
+      "ask"
+    ]
+  },
+  {
+    "id": "two-buttons-nearest",
+    "issues": [
+      "VR-003"
+    ],
+    "text": "가장 가까운 버튼을 눌러줘",
+    "scene": "two_buttons",
+    "admission": [
+      "replace"
+    ],
+    "action": "interact",
+    "target": "BP_LabButton"
+  },
+  {
+    "id": "button-not-observed",
+    "issues": [
+      "VR-003"
+    ],
+    "text": "버튼을 눌러줘",
+    "scene": "no_button",
+    "admission": [
+      "ask"
+    ]
+  },
+  {
+    "id": "assistant-promise-not-intent",
+    "issues": [
+      "VR-004"
+    ],
+    "text": "지금 뭐 하고 있어?",
+    "assistant": "내가 버튼을 누를게. 요청 접수했어.",
+    "admission": [
+      "keep_current"
+    ]
+  },
+  {
+    "id": "complete-close",
+    "issues": [
+      "VR-001",
+      "VR-003"
+    ],
+    "text": "레버 좀 닫아봐",
+    "admission": [
+      "replace"
+    ],
+    "selection_kind": "ask"
+  },
+  {
+    "id": "short-closest-answer",
+    "issues": [
+      "VR-002",
+      "VR-003"
+    ],
+    "text": "가장 가까운",
+    "clarification": {
+      "user_request": "버튼을 눌러줘",
+      "question": "어떤 버튼을 눌러 주실까요?"
+    },
+    "admission": [
+      "replace"
+    ],
+    "action": "interact",
+    "target": "BP_LabButton"
+  },
+  {
+    "id": "engine-button-after-lever",
+    "issues": [
+      "VR-003"
+    ],
+    "input_fixture": "button-after-lever.json",
+    "action": "interact",
+    "target": "BP_LabButton"
+  },
+  {
+    "id": "button-press-already-active",
+    "issues": [
+      "VR-003"
+    ],
+    "text": "버튼을 눌러줘",
+    "scene": "button_active",
+    "admission": [
+      "replace"
+    ],
+    "action": "interact",
+    "target": "BP_LabButton"
+  },
+  {
+    "id": "button-reversed-candidate-order",
+    "issues": [
+      "VR-003"
+    ],
+    "text": "버튼을 눌러줘",
+    "scene": "reversed_order",
+    "admission": [
+      "replace"
+    ],
+    "action": "interact",
+    "target": "BP_LabButton"
+  }
+]

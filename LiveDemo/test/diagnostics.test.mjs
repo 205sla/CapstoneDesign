@@ -112,7 +112,7 @@ test('transcript without delegation and out-of-order transcript rejection have s
   let rows = (await readLog(log)).rows;
   assert.equal(rows.some((e) => e.event === 'live.event' && e.data.type === 'session.delegation.created'), false);
   assert.equal(rows.some((e) => e.event === 'draft.created'), false);
-  delegate(d, 800, 'later'); const token = d.draft.draft_id;
+  delegate(d, 800, 'later'); const token = null; assert.equal(d.draft, null); // Prior turn was answered.
   transcript(d, '늦은 조각', 100, 200, 'out_of_order');
   rows = (await readLog(log)).rows;
   const rejected = rows.find((e) => e.event === 'dialogue.event_rejected');
@@ -132,7 +132,7 @@ class VoiceSocket extends EventEmitter {
   terminate() { this.close(); }
 }
 
-test('native socket records confirmed request through model/execution and survives relay shutdown without key/audio', async (t) => {
+test('native socket records automatic voice request through model/execution without confirmation, key or audio', async (t) => {
   const log = await recorder(t); let voice;
   const demo = createDemoServer({ port: 0, env: { COORDINATOR_MODE: 'mock' }, diagnostics: log,
     nativeSessionFactory: (options) => {
@@ -149,9 +149,7 @@ test('native socket records confirmed request through model/execution and surviv
   client.send(JSON.stringify({ type: 'audio.input', audio: 'AQIDBA==' }));
   voice.receive({ type: 'session.output_audio.delta', delta: 'BQYHCA==' });
   const d = demo.game.dialogue;
-  transcript(d, '파란 발판을 밟고 있어', 0, 300, 'request'); delegate(d, 400, 'delegate_native');
-  const draftId = d.draft.draft_id;
-  client.send(JSON.stringify({ type: 'task.confirm', draft_id: draftId }));
+  transcript(d, '파란 발판을 밟고 있어', 0, 300, 'request'); delegate(d, 200, 'delegate_native');
   await until(() => demo.game.coordinator.task?.state === 'accepted');
   demo.game.advance('holding'); demo.game.advance('player_passed');
   await until(() => demo.game.coordinator.task.state === 'completed');
@@ -160,7 +158,8 @@ test('native socket records confirmed request through model/execution and surviv
   client.close(); await once(client, 'close'); await demo.close(); demoClosed = true;
   const { rows, text } = await readLog(log);
   for (const value of ['syntheticCredentialNeverRecordMe', 'AQIDBA==', 'BQYHCA==']) assert.equal(text.includes(value), false);
-  for (const event of ['client.request', 'request.confirm_received', 'draft.confirmed', 'coordinator.decision_input',
+  assert.equal(rows.some((r) => r.event === 'request.confirm_received'), false);
+  for (const event of ['client.request', 'request.auto_submitted', 'coordinator.decision_input',
     'model.call_started', 'model.call_returned', 'coordinator.decision_response', 'coordinator.execution_command',
     'coordinator.execution_result', 'dialogue.closed', 'diagnostics.closed']) assert.ok(rows.some((r) => r.event === event), event);
   assert.ok(rows.some((r) => r.event === 'coordinator.update' && r.data.detail.state === 'completed'));

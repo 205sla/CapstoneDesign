@@ -242,13 +242,24 @@ test('wrapper appends evidence without altering live input or candidate constrai
   const auditRoot = join(f.root, 'audit');
   const model = new EvidenceActionModel({ ...modelOptions, reader: f.reader, auditRoot, fetchImpl: async (_url, request) => {
     body = JSON.parse(request.body);
-    return response({ kind: 'action', candidate_id: f.input.observation.available_actions[0].candidate_id });
+    return response({ desired_device_active: null, kind: 'action', candidate_id: JSON.parse(body.messages.at(-1).content).available_candidates[0].candidate_id });
   } });
   const result = await model.decide(f.input);
   assert.equal(result.action.action, 'interact'); assert.deepEqual(f.input, before);
   const payload = JSON.parse(body.messages.at(-1).content);
-  assert.equal(payload.puzzle_evidence.events.length, 2); assert.deepEqual(payload.decision_input, f.input);
-  assert.deepEqual(body.response_format.json_schema.schema.anyOf[0].properties.candidate_id.enum, [result.candidate_id]);
+  assert.equal(payload.puzzle_evidence.events.length, 2);
+  // Lab's model adapter removes transport-only duplication; the wrapper must
+  // retain current facts, utterances and the exact executable candidate set.
+  const { available_actions, ...observation } = f.input.observation;
+  assert.deepEqual(payload.decision_input.observation, observation);
+  for (const key of ['user_request', 'dialogue', 'memory', 'current_execution', 'recent_results'])
+    assert.deepEqual(payload.decision_input[key], f.input[key]);
+  assert.deepEqual(payload.available_candidates.map(({ action, target_id, arguments: args }) =>
+    ({ action, target_id, arguments: args })), available_actions.map(({ action, target_id, arguments: args }) =>
+    ({ action, target_id, arguments: args })));
+  assert.deepEqual(body.response_format.json_schema.schema.anyOf[0].properties.candidate_id.enum,
+    payload.available_candidates.map(c => c.candidate_id));
+  assert.equal(result.candidate_id, available_actions[0].candidate_id);
   assert.match(body.messages[0].content, /인과관계/);
   const [folder] = await readdir(auditRoot); assert.match(folder, /^[a-f0-9]{64}$/);
   const [name] = await readdir(join(auditRoot, folder)); assert.match(name, /^[a-f0-9]{64}\.json$/);
@@ -270,7 +281,7 @@ test('unavailable history asks locally; cancellation makes no model call', async
 test('history cannot authorize candidates outside current allowlist', async (t) => {
   const f = await fixture(t);
   const model = new EvidenceActionModel({ ...modelOptions, reader: f.reader,
-    fetchImpl: async () => response({ kind: 'action', candidate_id: 'invented:open-door' }) });
+    fetchImpl: async () => response({ desired_device_active: null, kind: 'action', candidate_id: 'invented:open-door' }) });
   await assert.rejects(model.decide(f.input), /action_not_available/);
 });
 

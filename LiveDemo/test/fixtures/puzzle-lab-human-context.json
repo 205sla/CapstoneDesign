@@ -1,0 +1,278 @@
+{
+  "map": "puzzle_lab",
+  "coordinate_frame": {
+    "kind": "world",
+    "unit": "cm",
+    "origin": [
+      0,
+      0,
+      0
+    ],
+    "handedness": "left",
+    "axes": {
+      "x": "forward",
+      "y": "right",
+      "z": "up"
+    }
+  },
+  "execution_idle": true,
+  "objects": [
+    {
+      "id": "entity-47534f3021fb3e28ecde11f29037ee7b",
+      "label": "BP_LabLever",
+      "kind": "interactable",
+      "visibility": "visible",
+      "position": [
+        20,
+        490,
+        -70
+      ],
+      "state": {
+        "observation_scope": "volume_disclosed_not_camera_visibility",
+        "observation_session": "FC29EC8F-4783-2130-554B-1CB57F9284AA",
+        "component.Device.property.bDeviceActive": "False",
+        "omitted_state_fields": 0,
+        "device_active": false
+      },
+      "view_context": {
+        "player_distance_m": 6.8,
+        "player_right_m": 1.4,
+        "player_forward_m": 6.2
+      }
+    },
+    {
+      "id": "entity-6dc5f69ff45b53f5dd35bd218fc8b423",
+      "label": "BP_LabDoor",
+      "kind": "observed_object",
+      "visibility": "visible",
+      "position": [
+        -480,
+        0,
+        -50
+      ],
+      "state": {
+        "observation_scope": "volume_disclosed_not_camera_visibility",
+        "observation_session": "FC29EC8F-4783-2130-554B-1CB57F9284AA",
+        "component.Condition.property.bIsSatisfied": "False",
+        "property.bAIOnPlate": "False",
+        "property.bDoorOpen": "False",
+        "property.bPlayerOnPlate": "False",
+        "property.openDistance": "150.000000",
+        "omitted_state_fields": 0
+      },
+      "view_context": {
+        "player_distance_m": 9.1,
+        "player_right_m": 8,
+        "player_forward_m": 4
+      }
+    },
+    {
+      "id": "entity-705bfcb0ed0a497f81314efcec88a454",
+      "label": "BP_LabPlate2",
+      "kind": "pressure_plate",
+      "visibility": "visible",
+      "position": [
+        -2280,
+        -325,
+        -210
+      ],
+      "state": {
+        "observation_scope": "volume_disclosed_not_camera_visibility",
+        "observation_session": "FC29EC8F-4783-2130-554B-1CB57F9284AA",
+        "component.Device.property.bDeviceActive": "False",
+        "omitted_state_fields": 0,
+        "device_active": false
+      },
+      "view_context": {
+        "player_distance_m": 27.2,
+        "player_right_m": 25.8,
+        "player_forward_m": 8.7
+      }
+    },
+    {
+      "id": "entity-821bf3e8ca153f6ee039b3ec674955a5",
+      "label": "BP_LabDoor3",
+      "kind": "observed_object",
+      "visibility": "visible",
+      "position": [
+        -2620,
+        0,
+        -50
+      ],
+      "state": {
+        "observation_scope": "volume_disclosed_not_camera_visibility",
+        "observation_session": "FC29EC8F-4783-2130-554B-1CB57F9284AA",
+        "component.Condition.property.bIsSatisfied": "False",
+        "property.bAIOnPlate": "False",
+        "property.bDoorOpen": "False",
+        "property.bPlayerOnPlate": "False",
+        "property.openDistance": "150.000000",
+        "omitted_state_fields": 0
+      },
+      "view_context": {
+        "player_distance_m": 30.5,
+        "player_right_m": 27.5,
+        "player_forward_m": 11.7
+      }
+    },
+    {
+      "id": "entity-8a96162b1cc75fe79ae6ff88eca6ec28",
+      "label": "BP_LabDoor2",
+      "kind": "observed_object",
+      "visibility": "visible",
+      "position": [
+        -1550,
+        0,
+        -50
+      ],
+      "state": {
+        "observation_scope": "volume_disclosed_not_camera_visibility",
+        "observation_session": "FC29EC8F-4783-2130-554B-1CB57F9284AA",
+        "component.Condition.property.bIsSatisfied": "False",
+        "property.bAIOnPlate": "False",
+        "property.bDoorOpen": "False",
+        "property.bPlayerOnPlate": "False",
+        "property.openDistance": "150.000000",
+        "omitted_state_fields": 0
+      },
+      "view_context": {
+        "player_distance_m": 19.8,
+        "player_right_m": 17.8,
+        "player_forward_m": 7.9
+      }
+    },
+    {
+      "id": "entity-e7ae6411f4e783e8ae2c77ca2bf0315c",
+      "label": "BP_FirstPersonCharacter0",
+      "kind": "character",
+      "visibility": "visible",
+      "position": [
+        424.7,
+        -52.3,
+        -61.6
+      ],
+      "state": {
+        "observation_scope": "volume_disclosed_not_camera_visibility",
+        "observation_session": "FC29EC8F-4783-2130-554B-1CB57F9284AA",
+        "omitted_state_fields": 0
+      },
+      "view_context": {
+        "player_distance_m": 0,
+        "player_right_m": 0,
+        "player_forward_m": 0.5
+      }
+    },
+    {
+      "id": "entity-f38e421a17f2abdb06481aa7f1906e2f",
+      "label": "BP_AICharacter",
+      "kind": "agent",
+      "visibility": "visible",
+      "position": [
+        380,
+        240,
+        -109.9
+      ],
+      "state": {
+        "observation_scope": "volume_disclosed_not_camera_visibility",
+        "observation_session": "FC29EC8F-4783-2130-554B-1CB57F9284AA",
+        "omitted_state_fields": 0
+      },
+      "view_context": {
+        "player_distance_m": 3,
+        "player_right_m": -0.8,
+        "player_forward_m": 3.2
+      }
+    },
+    {
+      "id": "entity-f5eb130556cadddac0c30869964d7cd9",
+      "label": "BP_LabPlate",
+      "kind": "pressure_plate",
+      "visibility": "visible",
+      "position": [
+        -2290,
+        330,
+        -210
+      ],
+      "state": {
+        "observation_scope": "volume_disclosed_not_camera_visibility",
+        "observation_session": "FC29EC8F-4783-2130-554B-1CB57F9284AA",
+        "component.Device.property.bDeviceActive": "False",
+        "omitted_state_fields": 0,
+        "device_active": false
+      },
+      "view_context": {
+        "player_distance_m": 27.5,
+        "player_right_m": 23.2,
+        "player_forward_m": 13.9
+      }
+    },
+    {
+      "id": "entity-f662221a1ae682f80260984c2d0e2a29",
+      "label": "BP_LabButton",
+      "kind": "interactable",
+      "visibility": "visible",
+      "position": [
+        -1200,
+        -490,
+        -45
+      ],
+      "state": {
+        "observation_scope": "volume_disclosed_not_camera_visibility",
+        "observation_session": "FC29EC8F-4783-2130-554B-1CB57F9284AA",
+        "component.Device.property.bDeviceActive": "False",
+        "omitted_state_fields": 0,
+        "device_active": false
+      },
+      "view_context": {
+        "player_distance_m": 16.8,
+        "player_right_m": 16.6,
+        "player_forward_m": 2.7
+      }
+    }
+  ],
+  "initial_relations": [],
+  "available_actions": [
+    {
+      "action": "interact",
+      "target_id": "entity-47534f3021fb3e28ecde11f29037ee7b",
+      "arguments": {}
+    },
+    {
+      "action": "interact",
+      "target_id": "entity-f662221a1ae682f80260984c2d0e2a29",
+      "arguments": {}
+    },
+    {
+      "action": "move_to",
+      "target_id": "entity-47534f3021fb3e28ecde11f29037ee7b",
+      "arguments": {}
+    },
+    {
+      "action": "move_to",
+      "target_id": "entity-e7ae6411f4e783e8ae2c77ca2bf0315c",
+      "arguments": {}
+    },
+    {
+      "action": "move_to",
+      "target_id": "entity-f662221a1ae682f80260984c2d0e2a29",
+      "arguments": {}
+    },
+    {
+      "action": "occupy_plate",
+      "target_id": "entity-705bfcb0ed0a497f81314efcec88a454",
+      "arguments": {}
+    },
+    {
+      "action": "occupy_plate",
+      "target_id": "entity-f5eb130556cadddac0c30869964d7cd9",
+      "arguments": {}
+    },
+    {
+      "action": "wait",
+      "target_id": null,
+      "arguments": {
+        "duration_ms": 1000
+      }
+    }
+  ]
+}

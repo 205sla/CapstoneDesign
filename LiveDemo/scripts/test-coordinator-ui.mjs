@@ -7,7 +7,9 @@ import { createDemoServer } from '../src/server.mjs';
 
 const demo = createDemoServer({ port: 0, env: { COORDINATOR_MODE: 'mock' } });
 const port = await demo.listen();
-const directory = new URL('../../Saved/Coordinator/', import.meta.url); await mkdir(directory, { recursive: true });
+const run = process.argv.find(arg => arg.startsWith('--run='))?.slice(6) ?? 'browser';
+assert.match(run, /^[a-z0-9-]+$/);
+const directory = new URL(`../../Saved/AutoVoice20261011/${run}/`, import.meta.url); await mkdir(directory, { recursive: true });
 let browser;
 const report = { evidence: 'actual headless Chrome, mock world/model/executor, no microphone or API', tests: [] };
 try {
@@ -16,6 +18,8 @@ try {
   const errors = []; page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${port}/coordinator.html`);
   await page.locator('#mode').filter({ hasText: 'mock_world' }).waitFor();
+  assert.equal(await page.locator('#confirm').count(), 0);
+  report.tests.push('voice UI has no confirmation button');
   await page.click('#submit');
   await page.locator('#task-state').filter({ hasText: '엔진 접수' }).waitFor();
   assert.equal(demo.game.world.executions.length, 1); report.tests.push('confirmed text reaches one mock execution');
@@ -25,6 +29,15 @@ try {
   await page.click('[data-phase=waiting_for_player]');
   await page.locator('#task-state').filter({ hasText: '플레이어 통과 대기' }).waitFor();
   report.tests.push('contact and waiting remain in progress');
+  await page.fill('#request', '지금 뭐 하고 있어?'); await page.click('#submit');
+  await page.locator('#task-state').filter({ hasText: '기존 행동 유지' }).waitFor();
+  assert.equal(demo.game.world.cancellations.length, 0); assert.equal(demo.game.world.executions.length, 1);
+  report.tests.push('a typed information question preserves the running action');
+  await page.fill('#request', '저거 부탁해'); await page.click('#submit');
+  await page.locator('#task-state').filter({ hasText: '새 요청:' }).waitFor();
+  assert.match(await page.locator('#task-state').innerText(), /진행 중/);
+  assert.equal(demo.game.world.cancellations.length, 0);
+  report.tests.push('clarification for a new request is visible alongside the held operation');
   await page.screenshot({ path: fileURLToPath(new URL('coordinator-holding.png', directory)), fullPage: true });
   await page.click('[data-phase=player_passed]');
   await page.locator('#task-state').filter({ hasText: '완료' }).waitFor();
@@ -37,6 +50,21 @@ try {
   await page.locator('#details').filter({ hasText: '<img' }).waitFor();
   assert.equal(await page.locator('#details img').count(), 0); assert.deepEqual(errors, []);
   report.tests.push('request content rendered as text');
+  const d = demo.game.createDialogue({ send(event) {
+    queueMicrotask(() => d.handle({ type: event.type.replace('.append', '.appended'), client_event_id: event.event_id }));
+  } });
+  demo.game.confirm = () => { throw new Error('confirmation_is_forbidden_in_auto_voice_test'); };
+  d.handle({ type: 'session.input_transcript.delta', event_id: 'voice_1', start_ms: 0, end_ms: 300, delta: '파란 발판으로 이동해' });
+  d.handle({ type: 'session.delegation.created', offset_ms: 200, delegation: { id: 'auto_1', target: 'client' } });
+  await page.locator('#draft').filter({ hasText: '전달한 지시: 파란 발판으로 이동해' }).waitFor();
+  await page.locator('#task-state').filter({ hasText: '엔진 접수' }).waitFor();
+  assert.equal(demo.game.coordinator.task.source, 'voice_delegated');
+  assert.equal(demo.game.world.command.action.action, 'move_to');
+  await page.locator('summary').click();
+  await page.fill('#request', '파란 발판으로 이동해');
+  await page.screenshot({ path: fileURLToPath(new URL('automatic-voice.png', directory)), fullPage: true });
+  assert.deepEqual(errors, []);
+  report.tests.push('delegated voice acts and displays delivered instruction without a button click');
   report.ok = true; console.log(`PASS coordinator UI: ${report.tests.length} scenarios`);
 } catch (error) { report.ok = false; report.error = error.message; process.exitCode = 1; console.error(error); }
 finally { await browser?.close(); await demo.close(); await writeFile(new URL('ui-report.json', directory), JSON.stringify(report, null, 2)); }

@@ -1,0 +1,245 @@
+import { validateObservation, fail, stableJSON } from './contracts.mjs';
+import { diagnosticCode } from '../diagnostics.mjs';
+
+// Keep executable guards and engine plumbing out of conversational facts.
+const internalState = new Set(['approach_position_cm', 'acceptance_radius_cm', 'require_overlap',
+  'command_target_enabled', 'command_role', 'passage_source', 'blueprint_ai_state', 'observation_session', 'omitted_state_fields']);
+const labStateNames = { 'property.bDoorOpen': 'door_open', 'property.bAIOnPlate': 'ai_on_plate',
+  'property.bPlayerOnPlate': 'player_on_plate', 'component.Condition.property.bIsSatisfied': 'condition_satisfied' };
+function publicState(state, lab) {
+  return Object.fromEntries(Object.entries(state).filter(([key]) => !internalState.has(key) &&
+    (!lab || key in labStateNames || !/^(?:component\.|property\.|observation_scope$)/.test(key)))
+    .map(([key, value]) => [labStateNames[key] && lab ? labStateNames[key] : key,
+      lab && /^(?:True|False)$/.test(String(value)) ? value === 'True' :
+        typeof value === 'number' && key.endsWith('_m') ? rounded(value) : value]));
+}
+const rounded = (value) => Number(value.toFixed(1));
+const ordered = (values) => values.sort((a, b) => a.id.localeCompare(b.id));
+
+export function dialogueGameFacts(observation, initialScene = null) {
+  const known = new Set(observation.known_objects.map((object) => object.id));
+  const lab = observation.map_id === 'puzzle_lab';
+  // Labels are readable, stable session aliases only when unique. Exact runtime
+  // IDs and the full observation remain untouched at the action-AI boundary.
+  // A rename/visibility change that changes aliases forces a full snapshot.
+  const counts = new Map();
+  for (const object of observation.known_objects) counts.set(object.label, (counts.get(object.label) ?? 0) + 1);
+  const aliases = new Map(observation.known_objects.map(object => [object.id,
+    lab && counts.get(object.label) === 1 && !known.has(object.label) && /^BP_[A-Za-z0-9_]+$/.test(object.label) ? object.label : object.id]));
+  const alias = id => aliases.get(id) ?? id;
+  return {
+    map: observation.map_id,
+    coordinate_frame: observation.coordinate_frame,
+    execution_idle: observation.execution_idle,
+    ...(lab ? { observation_source: 'filter_volumes_not_camera' } : {}),
+    objects: ordered(observation.known_objects.map((object) => ({
+      id: alias(object.id), label: object.label, kind: object.kind, visibility: object.visibility,
+      position: object.position.map(rounded),
+      state: publicState(object.state, lab),
+      ...(object.view_context ? { view_context: Object.fromEntries(Object.entries(object.view_context)
+        .map(([key, value]) => [key, rounded(value)])) } : {}),
+    }))),
+    // Only relationships between already-disclosed objects. Static export data
+    // must never introduce a hidden object or masquerade as a current state.
+    initial_relations: initialScene ? initialScene.snapshot.puzzles.flatMap((puzzle) => puzzle.relations)
+      .filter((edge) => known.has(edge.subject) && known.has(edge.object))
+      .map(edge => ({ ...edge, subject: alias(edge.subject), object: alias(edge.object) })) : [],
+    available_actions: observation.available_actions.map(({ action, target_id, arguments: args }) =>
+      ({ action, target_id: alias(target_id), arguments: args })).sort((a, b) => stableJSON(a).localeCompare(stableJSON(b))),
+  };
+}
+
+function chunks(value, maxBytes = 320) {
+  const result = []; let part = '', size = 0;
+  for (const character of value) {
+    const bytes = Buffer.byteLength(character);
+    if (size + bytes > maxBytes) { result.push(part); part = ''; size = 0; }
+    part += character; size += bytes;
+  }
+  if (part) result.push(part);
+  return result;
+}
+
+// Public state changes often consist only of a few player-relative distances.
+// Repeating labels, descriptions and rules every two seconds floods Live's
+// context stream. Deltas replace whole changed fields (not a recursive merge).
+// Structural changes use a full snapshot so omitted objects/fields disappear.
+export function dialogueGameDelta(previous, current) {
+  if (!previous || previous.map !== current.map ||
+      stableJSON(previous.coordinate_frame) !== stableJSON(current.coordinate_frame) ||
+      stableJSON(previous.objects.map(o => o.id)) !== stableJSON(current.objects.map(o => o.id))) return null;
+  const delta = {};
+  for (const key of Object.keys(current).filter(key => key !== 'objects')) {
+    if (stableJSON(previous[key]) !== stableJSON(current[key])) delta[key] = current[key];
+  }
+  const objects = [];
+  for (let index = 0; index < current.objects.length; index++) {
+    const before = previous.objects[index], after = current.objects[index];
+    if (Object.keys(before).some(key => !(key in after))) return null;
+    const change = { id: after.id };
+    for (const key of Object.keys(after)) {
+      if (stableJSON(before[key]) !== stableJSON(after[key])) change[key] = after[key];
+    }
+    if (Object.keys(change).length > 1) objects.push(change);
+  }
+  if (objects.length) delta.objects = objects;
+  return delta;
+}
+
+/** Read-only Live context. Never submits a task, calls a model, or updates the
+ * action coordinator's revision/guard state. Starts only on a ready Live transport. */
+export class DialogueGameContext {
+  constructor({ coordinator, config, append, capacity, diagnose, onChange }) {
+    Object.assign(this, { coordinator, config, append, capacity, diagnose, onChange });
+    this.controller = new AbortController(); this.sequence = 0; this.status = 'idle';
+    this.intervalMs = Math.min(2000, Math.max(10, Math.floor(config.observationMaxAgeMs / 2)));
+  }
+  snapshot() { return { status: this.status, map_id: this.mapId ?? null,
+    observation_revision: this.revision ?? null, observed_at: this.observedAt ?? null,
+    error: this.error ?? null, invalidation_accepted: !!this.invalidationAccepted }; }
+  change(status, error = null) { this.status = status; this.error = error; this.onChange(); }
+  start() {
+    if (this.started || this.stopped) return;
+    this.started = true;
+    this.unsubscribe = this.coordinator.observationProvider.subscribe?.((event) => {
+      if (event.type === 'disconnected' || (event.map_instance_id && event.map_instance_id !== this.coordinator.context.map_instance_id)) {
+        this.generation = (this.generation ?? 0) + 1;
+        this.fingerprint = null;
+        void this.unavailable('observation_disconnected');
+      }
+    });
+    this.timer = setInterval(() => { void this.refresh(); }, this.intervalMs);
+    this.timer.unref?.();
+    void this.refresh();
+  }
+  onUserSpeech() {
+    if (this.started && Date.now() - (this.lastReadAt ?? 0) >= 500) void this.refresh();
+  }
+  async unavailable(code, version = this.deliveryVersion ?? 0) {
+    if (this.stopped || version !== (this.deliveryVersion ?? 0)) return;
+    this.fingerprint = null;
+    this.change('unavailable', code);
+    // Local failure and model-side invalidation delivery are separate facts.
+    // Only ACK permits deduplication; negative ACK/send failure/timeout retries.
+    if (this.invalidationAccepted || this.invalidating || this.retryTimer) return;
+    this.invalidating = true;
+    this.diagnose('game_context.unavailable', { code });
+    const accepted = await this.append('[game_context unavailable] 현재 맵 관측을 확인할 수 없습니다. 이전 관측을 현재 상태로 단정하지 마세요.', true);
+    if (this.stopped || version !== (this.deliveryVersion ?? 0)) return;
+    this.invalidating = false;
+    this.invalidationAccepted = accepted;
+    this.onChange();
+    if (!accepted) {
+      const delay = Math.min(2000, this.intervalMs * 2 ** Math.min(this.retryCount ?? 0, 4));
+      this.retryCount = (this.retryCount ?? 0) + 1;
+      this.retryTimer = setTimeout(() => {
+        if (this.stopped || version !== (this.deliveryVersion ?? 0)) return;
+        this.retryTimer = null; void this.unavailable(this.error ?? code, version);
+      }, delay);
+      this.retryTimer.unref?.();
+    }
+  }
+  async refresh() {
+    if (!this.started || this.stopped) return;
+    // An append round trip can outlast the polling interval. Keep one pending
+    // refresh instead of silently losing every tick while waiting for Live.
+    if (this.reading) { this.refreshPending = true; return; }
+    this.refreshPending = false;
+    this.reading = true; this.lastReadAt = Date.now();
+    const generation = this.generation ?? 0, coordinator = this.coordinator;
+    const active = () => !this.stopped && !coordinator.closed && generation === (this.generation ?? 0);
+    try {
+      const observation = await coordinator.bounded('observation', (signal) =>
+        coordinator.observationProvider.getObservation(coordinator.context, { signal }),
+      this.config.observationTimeoutMs, this.controller.signal);
+      if (!active()) return;
+      validateObservation(observation, coordinator.context, this.config.maxObservationBytes);
+      const assertFresh = () => {
+        const age = Date.now() - Date.parse(observation.observed_at);
+        if (age > this.config.observationMaxAgeMs || age < -1000) fail('observation_stale');
+      };
+      assertFresh();
+      if (this.revision !== undefined && observation.observation_revision < this.revision) fail('observation_regressed');
+      if (coordinator.initialSceneProvider && !this.initialScene) {
+        try {
+          this.initialScene = await coordinator.bounded('initial_scene', (signal) =>
+            coordinator.initialSceneProvider.getInitialScene(coordinator.context, observation, { signal }),
+          this.config.observationTimeoutMs, this.controller.signal);
+        } catch (error) {
+          // An optional prior cannot hide a valid current observation.
+          this.diagnose('game_context.prior_unavailable', { code: diagnosticCode(error) });
+        }
+      }
+      if (!active()) return;
+      const facts = dialogueGameFacts(observation, this.initialScene);
+      const fingerprint = stableJSON(facts);
+      const sequence = ++this.sequence;
+      const metadata = { observed_at: observation.observed_at, observation_revision: observation.observation_revision };
+      const unchanged = fingerprint === this.fingerprint;
+      const baseFingerprint = this.fingerprint;
+      const delta = !unchanged && baseFingerprint ? dialogueGameDelta(this.committedFacts, facts) : null;
+      // Freshness is enforced locally. ISO timestamps/revision counters are
+      // transport metadata, not conversational facts; Live has echoed their
+      // fragments into input transcripts during real concurrent audio tests.
+      const payload = delta ? { base: this.committedSequence, changes: delta } : facts;
+      const parts = unchanged ? [] : chunks(JSON.stringify(payload));
+      const inline = !!delta && parts.length === 1;
+      if (parts.length > 24) fail('dialogue_map_context_too_large');
+      if (this.capacity() < (inline ? 1 : parts.length + 1)) {
+        if (!this.observedAt || Date.now() - Date.parse(this.observedAt) >= this.config.observationMaxAgeMs)
+          await this.unavailable('dialogue_append_capacity');
+        else this.change('deferred', 'dialogue_append_capacity');
+        return;
+      }
+      this.change('sending');
+      // Commit only after every fragment was acknowledged. A failed fragment
+      // must not leave a partially received snapshot looking like a complete map.
+      const accepted = await Promise.all((inline ? [] : parts).map((part, index) =>
+        this.append(`[game_context ${sequence} ${index + 1}/${parts.length}]\n${part}`)));
+      if (!active()) return;
+      if (accepted.some((ok) => !ok)) fail('dialogue_map_context_unconfirmed');
+      // Expiry/disconnect invalidates the delta's base even if its fragments
+      // were already in flight. Recover with a full, fresh snapshot next time.
+      if (delta && this.fingerprint !== baseFingerprint) fail('dialogue_map_context_base_expired');
+      assertFresh();
+      // All parts are ACKed: transfer expiry ownership before sending complete.
+      // Otherwise the previous snapshot's timer can append unavailable *after*
+      // complete while its ACK is still in flight. The new deadline is still
+      // observed_at + max age, never ACK time or a grace-period extension.
+      const version = this.deliveryVersion = (this.deliveryVersion ?? 0) + 1;
+      clearTimeout(this.retryTimer); this.retryTimer = null;
+      this.invalidationAccepted = false; this.invalidating = false; this.retryCount = 0;
+      clearTimeout(this.expiryTimer);
+      this.expiryTimer = setTimeout(() => { void this.unavailable('observation_stale', version); },
+        Math.max(1, Date.parse(observation.observed_at) + this.config.observationMaxAgeMs - Date.now()));
+      this.expiryTimer.unref?.();
+      const committed = await this.append(unchanged ?
+        '[game_context unchanged]' : `[game_context ${sequence} complete]${inline ? `\n${parts[0]}` : ''}`);
+      if (!active()) return;
+      if (!committed) fail('dialogue_map_context_unconfirmed');
+      assertFresh();
+      this.fingerprint = fingerprint; this.revision = observation.observation_revision;
+      this.committedFacts = facts;
+      if (!unchanged) this.committedSequence = sequence;
+      this.mapId = observation.map_id; this.observedAt = observation.observed_at;
+      this.change('accepted');
+      this.diagnose('game_context.accepted', { ...metadata, map_id: this.mapId,
+        object_count: facts.objects.length, parts: parts.length, unchanged, inline,
+        update: unchanged ? 'heartbeat' : delta ? 'delta' : 'full',
+        content_bytes: unchanged ? 0 : Buffer.byteLength(JSON.stringify(payload)) });
+    } catch (error) {
+      if (active()) { this.fingerprint = null; await this.unavailable(diagnosticCode(error)); }
+    } finally {
+      this.reading = false;
+      if (this.refreshPending && !this.stopped) {
+        this.refreshPending = false;
+        queueMicrotask(() => { void this.refresh(); });
+      }
+    }
+  }
+  stop() {
+    if (this.stopped) return;
+    this.stopped = true; clearInterval(this.timer); clearTimeout(this.retryTimer); clearTimeout(this.expiryTimer);
+    this.unsubscribe?.(); this.controller.abort();
+  }
+}

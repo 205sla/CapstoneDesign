@@ -58,6 +58,11 @@ export class MockActionModel {
     this.inputs.push(structuredClone(input)); this.inputs = this.inputs.slice(-20);
     const envelope = Object.fromEntries(['schema_version', 'session_id', 'map_instance_id', 'request_id', 'task_id', 'task_epoch', 'observation_revision'].map((k) => [k, input[k]]));
     const text = input.user_request.text;
+    // Deterministic test fixture only; production semantics belong to Qwen.
+    const explicitAction = /발판[^.!?]*(?:이동해|밟고|밟아|가줘|가서)/.test(text);
+    if (!explicitAction && /하지\s*마|멈추지\s*마|계속|뭐\s*하고|어디|설명|열렸|취소하지/i.test(text)) return { ...envelope, kind: 'keep_current' };
+    if (input.request_phase === 'admission') return /발판.*(?:가|이동|밟)|기다|wait/i.test(text)
+      ? { ...envelope, kind: 'replace' } : { ...envelope, kind: 'ask', question: '기존 행동은 유지합니다. 어떤 행동을 원하나요?' };
     const named = input.observation.known_objects.filter((o) => text.includes(o.label) || text.includes(o.id));
     const actionName = /밟|유지|hold/i.test(text) ? 'hold_plate' : /기다|wait/i.test(text) ? 'wait' : 'move_to';
     const candidates = input.observation.available_actions.filter((c) => c.action === actionName &&

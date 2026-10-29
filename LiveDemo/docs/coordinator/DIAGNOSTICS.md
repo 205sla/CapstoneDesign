@@ -1,5 +1,22 @@
 # 사람 플레이 진단 로그
 
+**2026-10-16 요청별 보고:** `voice.turn`의 명시적 처리 결과, `model.wire_request`의 실제 입력·지문, `model.decoded_decision`, `execution.preflight_rejected`, `model.replan_requested`를 기록한다. `npm run voice:report -- --input=<회차 폴더>`로 JSON·Markdown을 만든다. 구형 로그의 입력 대장 부재·잘린 로그는 unknown/incomplete이며 누락 0으로 표시하지 않는다. [문제 대장·명령·검증 범위](VOICE_RELIABILITY.md).
+
+**2026-10-15 네이티브 재생 계측:** 정상 음성 세션은 `Saved/VoiceDiagnostics/<guid>/playback-timing.jsonl`에 최대 10분간 출력 패킷의 경과 시각·크기·신호 최대값·큐 잔량·재생/공급 속도·빈 큐 콜백·마지막 유성 샘플 바이트 위치를 기록한다. 입력 음성, 출력 PCM, 전사, 키는 포함하지 않는다. `starved`·`starvation_refill` 로그로 실제 고갈과 복구를 구분하며 `quiet_refills`와 별도로 센다. 원시 PCM은 기존 `-GPTLiveAudioTrace` 명시 시에만 저장한다. [보정과 검증](VOICE_CLOCK_FIX_20261015.md).
+
+**2026-10-12 음성 연속성 수정:** 맵 시간 문자열의 전사 혼입과 반복 전송, 강한 복구 지시, 재생 버퍼 고갈, 인사·위임 시각 경계를 수정했다. Node **199/199**, Chrome **21/21**, Unreal native **4/4**, Qwen 의도 **10/10**·실제 Unreal 경계 **6/6**, Editor/Game 빌드 통과. 최종 긴 Live 기록의 엔진 FIFO 빈 큐 **108→0회**. 실제 위임 누락 3건의 복구·문 통과와 기능 12개를 통과했지만 맵 설명의 추정 표현 1건은 미통과로 남긴다. 두 AI·버튼 없는 음성·기존 변경 유지, 커밋·푸시 없음. [원인·실패 포함 검증·학기 근거](VOICE_CONTINUITY_FIX_20261012.md). 이 PC 빌드 완료, Unreal·Node 재시작과 새 음성 연결로 적용한다. 아래 기록은 각 작성 시점 기준이다.
+
+최신 진단: Node output_timing은 패킷 수·최대 수신 간격, Unreal Playback은 queued_ms·empty_queue_callbacks·quiet_refills를 기록한다. PCM·키는 저장하지 않는다. 맵 ACK의 full/delta/heartbeat·inline·content_bytes와 함께 본다. 숫자만으로 사람의 청취 공백을 확정하지 않는다.
+
+
+**2026-10-12 12:48–12:51 사람 재시험 분석:** 복구 instructions 2회는 마지막 출력 전사 뒤에 주입됐고, 그 전에도 전사 겹침·발화 전환이 관찰됐다. 프롬프트를 전체 끊김의 원인으로 확정하지 않는다. 최신 맵 ACK 32회·만료 0, Qwen API 연결 실패 2회. 현재 기록에는 PCM 수신 간격·재생 큐 계측이 없으므로 전사 공백과 청취 공백을 구분한다. [시각 대조·코드·한계](VOICE_INTERRUPTION_ANALYSIS_20261012.md). 제품 수정·새 Live 시험 없음.
+
+**2026-10-12 맵 갱신 회귀 기준:** 정상 연결의 실제 전체 시험은 game_context.unavailable 0회, 모든 조각 ACK 후 complete 전송, observed_at 기준 5초 이내 ACK를 검사한다. --map-motion은 실제 플레이어 위치·시점 변경과 맵/문 음성 질문을 추가한다. report.json의 map_context_events·map_context_health·map_questions로 전달과 답변 판정을 구분한다. 실패 회차도 보존하며 accepted만으로 맵 답변 성공을 판정하지 않는다. [사람 로그 경합 수정·검증](MAP_CONTEXT_EXPIRY_FIX_20261012.md).
+
+**2026-10-12 누락 복구 추가:** `delegation.recovery_requested`는 같은 Live에 재평가를 요청한 시점이다. ACK는 접수 확인이며 실제 재위임·행동 완료 증거가 아니다. 이후 `request.auto_submitted`의 `voice_recovered`와 `delegation_id: null`은 위임 없이 같은 행동 AI의 admission으로 넘긴 복구 요청이다. 진짜 위임의 `voice_delegated`와 구분한다. `submission_evidence`로 말끝 뒤 위임·재위임·복구를 구별하며, `delegation.ignored`의 `already_recovered`는 복구 완료 발화의 중복 위임을 버린 경우다. [원인·재현·전체 검증](LIVE_DELEGATION_FIX_20261012.md).
+
+**2026-10-11 추가:** 대화 AI로 맵 정보를 전송하는 `game_context.accepted`(맵·revision·객체 수·조각 수), `game_context.unavailable`(실패 코드), `game_context.prior_unavailable`(초기 관계 조회 실패)를 기록한다. `/api/game/status`의 `dialogue.game_context`에서도 최신 수신 상태를 확인한다. `accepted`는 API 수신 확인이며 실제 답변 품질은 별도로 검사한다. [변경·검증](MAP_CONTEXT_FIX_20261011.md).
+
 2026-10-08 사용자 요청으로 추가했다. AI가 “요청해볼게”라고 말한 뒤 작업이 접수되지 않는 경우와 확정 버튼이 사라지는 경우를, 다음 플레이의 실제 이벤트로 구분하기 위한 기록이다. 기록기 추가 당시에는 요청 후보·확정·실행 규칙과 팀원 C++·맵을 바꾸지 않았다. 이후 수집한 20:34 실제 로그로 [전사 조각 보관 버그를 확인하고 수정](VOICE_TRANSCRIPT_RETENTION_FIX_20261008.md)했다.
 
 ## 실행과 저장 위치
@@ -22,6 +39,7 @@
 | 위임·전사 거절 | `delegation.discarded`, `delegation.ignored`, `dialogue.event_rejected` | 위임보다 늦은 발화, 중복/역순, 용량 제한과 오류 코드 |
 | 대화 보관 정리 | `transcript.history_trimmed` | 발화 한도를 넘겨 통째로 정리한 과거 발화·조각 수. 현재 요청이 잘리거나 오류로 차단됐다는 뜻은 아님 |
 | 사용자 확정/입력 | `client.request`, `request.confirm_received`, `draft.confirmed`, `request.*_rejected`, `game.input` | 서버가 확정 버튼 요청을 받았는지, 오래된 토큰 거절, 텍스트/Tab 경로 입력 |
+| 자동 음성 지시 | `request.auto_submitted`, `request.auto_rejected` | 10/11부터 기본 경로. 위임·전사 문장, `voice_delegated`/`voice_recovered` 출처, 위임 ID·제출 근거·시각/실패 코드. 구형 confirm 이벤트와 구분 |
 | 모델 판단 | `coordinator.decision_input`, `model.call_*`, `coordinator.decision_response` | 전달한 대화·현재 관측·초기 정보, 호출 소요 시간, 파싱/변환된 응답·실패, 취소 뒤 늦은 응답 |
 | 실제 실행 경로 | `coordinator.execution_command`, `engine.event`, `engine.world`, `coordinator.execution_result`, `coordinator.update` | 엔진에 보낸 명령, 엔진 보고, 작업 단계·실패/취소/종료 |
 | 대화로 상태 전달 | `context.sent`, `context.timeout`, `context.send_failed`, `live.event` | 앱 상태를 Live에 전달한 내용, 수신 확인/거절/미확인 |
@@ -34,7 +52,7 @@
 1. 영상의 시각과 `at_kst`를 맞추고 `dialogue_id`/`live_session_id`를 고른다.
 2. 사용자 전사 뒤 `session.delegation.created`가 들어왔는지 확인한다. AI가 요청한다고 말한 자막만으로 위임·접수를 인정하지 않는다.
 3. `draft.created` 이후 `draft.invalidated`/`delegation.discarded`/`dialogue.event_rejected`와 이유·시각을 확인한다.
-4. `client.request`의 `task.confirm` 또는 HTTP `game.confirm`, `request.confirm_received`, `draft.confirmed`를 순서대로 찾는다. 버튼이 눌려 보였다는 영상과 서버 수신 여부를 구분한다.
+4. 현재 음성 경로는 `request.auto_submitted`와 출처·위임 ID를 확인한다. 누락 복구는 `delegation.recovery_requested` → `voice_recovered` → admission 순서다. 구형 confirm 경로는 `task.confirm`/`game.confirm` → `request.confirm_received` → `draft.confirmed`로 별도 추적한다.
 5. 접수된 작업의 `decision_input`→`model.call_*`→명령→엔진 보고를 따라가면 모델 대기·응답 거절·이동/실행 실패를 나눌 수 있다.
 
 로그에 이벤트가 없다는 판단은 먼저 기록 시작/종료, 파일 전체, `capped`/쓰기 오류/생략을 확인한 뒤 내린다. 서버 기록은 UI가 실제로 렌더링했거나 사용자가 음성을 들었다는 증거는 아니므로 영상과 대조한다. 기존 19:31 영상의 누락 이벤트를 소급 복원하지는 못한다.

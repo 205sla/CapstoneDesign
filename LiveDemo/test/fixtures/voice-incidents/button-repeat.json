@@ -1,0 +1,198 @@
+{
+  "id": "human-20261016-0054-button-repeat",
+  "issues": [
+    "VR-002"
+  ],
+  "kind": "recorded_human_transcript_timing",
+  "source": {
+    "run_id": "2026-10-15T15-54-08-508Z-49484-fe016992",
+    "path": "Saved\\GameplayDiagnostics\\2026-10-15T15-54-08-508Z-49484-fe016992\\events-001.jsonl",
+    "sha256": "31fcb8a46d4c0f9df5e96d643433d34e1acd87074344791a74d78809f9a805fc"
+  },
+  "initial_clarification": {
+    "user_request": "어, 버튼을 눌러줘",
+    "question": "어떤 버튼을 눌러 주실까요?"
+  },
+  "events": [
+    {
+      "receipt_ms": 0,
+      "type": "session.input_transcript.delta",
+      "delta": " 버튼",
+      "start_ms": 74000,
+      "end_ms": 74200
+    },
+    {
+      "receipt_ms": 1778,
+      "type": "session.output_transcript.delta",
+      "delta": "버튼",
+      "start_ms": 75800,
+      "end_ms": 76000
+    },
+    {
+      "receipt_ms": 1823,
+      "type": "session.output_transcript.delta",
+      "delta": "을",
+      "start_ms": 76000,
+      "end_ms": 76200
+    },
+    {
+      "receipt_ms": 2068,
+      "type": "session.output_transcript.delta",
+      "delta": " 눌",
+      "start_ms": 76200,
+      "end_ms": 76400
+    },
+    {
+      "receipt_ms": 2159,
+      "type": "session.output_transcript.delta",
+      "delta": "러달",
+      "start_ms": 76400,
+      "end_ms": 76600
+    },
+    {
+      "receipt_ms": 2721,
+      "type": "session.output_transcript.delta",
+      "delta": "라는 거",
+      "start_ms": 76800,
+      "end_ms": 77000
+    },
+    {
+      "receipt_ms": 2949,
+      "type": "session.output_transcript.delta",
+      "delta": "지",
+      "start_ms": 77000,
+      "end_ms": 77200
+    },
+    {
+      "receipt_ms": 3346,
+      "type": "session.output_transcript.delta",
+      "delta": ".",
+      "start_ms": 77200,
+      "end_ms": 77400
+    },
+    {
+      "receipt_ms": 3643,
+      "type": "session.output_transcript.delta",
+      "delta": "지",
+      "start_ms": 77800,
+      "end_ms": 78000
+    },
+    {
+      "receipt_ms": 4084,
+      "type": "session.output_transcript.delta",
+      "delta": "금",
+      "start_ms": 78000,
+      "end_ms": 78200
+    },
+    {
+      "receipt_ms": 4413,
+      "type": "session.output_transcript.delta",
+      "delta": " 플레이",
+      "start_ms": 78400,
+      "end_ms": 78600
+    },
+    {
+      "receipt_ms": 4606,
+      "type": "session.output_transcript.delta",
+      "delta": "어",
+      "start_ms": 78600,
+      "end_ms": 78800
+    },
+    {
+      "receipt_ms": 4788,
+      "type": "session.output_transcript.delta",
+      "delta": "랑",
+      "start_ms": 78800,
+      "end_ms": 79000
+    },
+    {
+      "receipt_ms": 4921,
+      "type": "session.output_transcript.delta",
+      "delta": " 가까",
+      "start_ms": 79000,
+      "end_ms": 79200
+    },
+    {
+      "receipt_ms": 5505,
+      "type": "session.output_transcript.delta",
+      "delta": "운 버튼",
+      "start_ms": 79400,
+      "end_ms": 79600
+    },
+    {
+      "receipt_ms": 5591,
+      "type": "session.input_transcript.delta",
+      "delta": " 응",
+      "start_ms": 79600,
+      "end_ms": 79800
+    },
+    {
+      "receipt_ms": 5825,
+      "type": "session.output_transcript.delta",
+      "delta": "을",
+      "start_ms": 79800,
+      "end_ms": 80000
+    },
+    {
+      "receipt_ms": 6566,
+      "type": "session.output_transcript.delta",
+      "delta": " 누",
+      "start_ms": 80200,
+      "end_ms": 80400
+    },
+    {
+      "receipt_ms": 6589,
+      "type": "session.output_transcript.delta",
+      "delta": "르는",
+      "start_ms": 80400,
+      "end_ms": 80600
+    },
+    {
+      "receipt_ms": 6641,
+      "type": "session.output_transcript.delta",
+      "delta": " 걸",
+      "start_ms": 80600,
+      "end_ms": 80800
+    },
+    {
+      "receipt_ms": 6828,
+      "type": "session.output_transcript.delta",
+      "delta": "로",
+      "start_ms": 80800,
+      "end_ms": 81000
+    },
+    {
+      "receipt_ms": 6984,
+      "type": "session.output_transcript.delta",
+      "delta": " 진행",
+      "start_ms": 81000,
+      "end_ms": 81200
+    },
+    {
+      "receipt_ms": 7402,
+      "type": "session.output_transcript.delta",
+      "delta": "할",
+      "start_ms": 81200,
+      "end_ms": 81400
+    },
+    {
+      "receipt_ms": 7449,
+      "type": "session.output_transcript.delta",
+      "delta": "게",
+      "start_ms": 81400,
+      "end_ms": 81600
+    },
+    {
+      "receipt_ms": 7465,
+      "type": "session.output_transcript.delta",
+      "delta": ".",
+      "start_ms": 81600,
+      "end_ms": 81800
+    }
+  ],
+  "expected": {
+    "latest_user_text": "응",
+    "preserved_user_text": "버튼",
+    "submissions": 1
+  }
+}

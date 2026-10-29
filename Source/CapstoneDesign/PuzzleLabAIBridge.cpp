@@ -372,7 +372,10 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
             auto* Actor = Resolve(Id); auto* D = PuzzleLabAI::Device(Actor);
             const auto* Pawn = Cast<APawn>(Actor);
             if (Actor == Companion() || (!D && !(Pawn && Pawn->IsPlayerControlled()))) continue;
-            Add(TEXT("move_to"), Id);
+            // A Hold device's destination is its trigger center: even a plain
+            // move physically occupies it. Publish one entry action so the
+            // model cannot omit the real-contact check by choosing move_to.
+            if (!D || D->Mode != EPuzzleDeviceMode::Hold) Add(TEXT("move_to"), Id);
             if (D && PuzzleLabAI::AllowsAI(Actor)) Add(D->Mode == EPuzzleDeviceMode::Hold ? TEXT("occupy_plate") : TEXT("interact"), Id);
         }
     }

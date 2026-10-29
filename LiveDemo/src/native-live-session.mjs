@@ -20,14 +20,17 @@ export class NativeLiveSession extends LiveSession {
   constructor({ onEvent = () => {}, startupTimeoutMs = 20000, ...options }) {
     super(options);
     Object.assign(this, { onEvent, startupTimeoutMs, muted: false, inputBytes: 0, outputBytes: 0 });
+    this.outputTiming = { packets: 0, max_gap_ms: 0 };
   }
 
   snapshot() {
     return { ...super.snapshot(), transport: 'native_websocket', muted: this.muted,
-      input_bytes: this.inputBytes, output_bytes: this.outputBytes };
+      input_bytes: this.inputBytes, output_bytes: this.outputBytes,
+      output_timing: { ...this.outputTiming } };
   }
 
   async create(apiKey) {
+    this.timelineStartedAt = performance.now();
     apiKey = validateApiKey(apiKey);
     this.update('connecting');
     try {
@@ -57,6 +60,11 @@ export class NativeLiveSession extends LiveSession {
           } else if (event.type === 'session.output_audio.delta' && this.state === 'connected') {
             try {
               const bytes = decodePCM(event.delta, 1500000);
+              const receivedAt = performance.now();
+              if (this.lastOutputAt !== undefined) this.outputTiming.max_gap_ms = Math.max(
+                this.outputTiming.max_gap_ms, Math.round(receivedAt - this.lastOutputAt));
+              this.lastOutputAt = receivedAt;
+              this.outputTiming.packets++;
               this.outputBytes += bytes.length;
               // Upstream chunk boundaries are arbitrary. Keep local frames bounded
               // without dropping, reordering or cutting through a PCM16 sample.

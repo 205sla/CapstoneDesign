@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="700" viewBox="0 0 1480 700" role="img" aria-labelledby="title desc">
+  <title id="title">플레이어 · 대화 AI · 조정기 · 행동 AI · 게임 엔진</title>
+  <desc id="desc">배경과 상자 채우기가 투명한 구조도. 플레이어와 대화 AI는 음성으로 대화한다. 일반 코드인 조정기와 기억은 전사와 위임, 행동 AI의 판단, 엔진의 상태와 실행 결과를 연결한다. AI는 대화 AI와 행동 AI 두 개다.</desc>
+  <!-- No background, raster images, external fonts, filters, or scripts. -->
+  <g fill="none" stroke-width="2.5">
+    <rect x="30" y="30" width="240" height="126" rx="10" stroke="#b7c4c9"/>
+    <rect x="435" y="30" width="390" height="126" rx="10" stroke="#a17abc"/>
+    <rect x="435" y="287" width="390" height="126" rx="10" stroke="#a9bac3"/>
+    <rect x="435" y="544" width="390" height="126" rx="10" stroke="#539b92"/>
+    <rect x="1080" y="287" width="370" height="126" rx="10" stroke="#a9bac3"/>
+  </g>
+  <g font-family="Malgun Gothic, Noto Sans KR, sans-serif" text-anchor="middle">
+    <g font-size="19" fill="#65767d">
+      <text x="150" y="61">사람</text>
+      <text x="630" y="61">AI ① · GPT Live</text>
+      <text x="630" y="318">일반 코드</text>
+      <text x="630" y="575">AI ② · LLM 한 개</text>
+      <text x="1265" y="318">일반 코드 · Unreal</text>
+    </g>
+    <g font-size="32" font-weight="700" fill="#253b43">
+      <text x="150" y="103">플레이어</text>
+      <text x="630" y="103">대화 AI</text>
+      <text x="630" y="360">조정기 + 기억</text>
+      <text x="630" y="617">행동 AI</text>
+      <text x="1265" y="360">게임 엔진</text>
+    </g>
+    <g font-size="22" fill="#596e77">
+      <text x="150" y="137">말로 요청</text>
+      <text x="630" y="137">듣기와 말하기</text>
+      <text x="630" y="394">지시·상태·결과 연결</text>
+      <text x="630" y="651">행동 선택 · 확인 질문</text>
+      <text x="1265" y="394">상태 제공 · 실제 행동 실행</text>
+    </g>
+    <g font-size="22" fill="#637780">
+      <text x="352" y="65">음성</text>
+      <text x="452" y="229">전사·위임</text>
+      <text x="813" y="229">질문·결과</text>
+      <text x="449" y="486">판단 요청</text>
+      <text x="813" y="486">행동·질문</text>
+      <text x="952" y="310">검증된 명령</text>
+      <text x="952" y="409">게임 상태·결과</text>
+    </g>
+  </g>
+  <!-- Plain paths keep arrows portable when inserted into PowerPoint. -->
+  <g fill="none" stroke="#879aa3" stroke-width="3">
+    <path d="M274 89H422"/>
+    <path d="M431 126H282"/>
+    <path d="M525 160V274"/>
+    <path d="M735 283V169"/>
+    <path d="M525 417V531"/>
+    <path d="M735 540V426"/>
+    <path d="M829 333H1067"/>
+    <path d="M1076 380H838"/>
+  </g>
+  <g fill="#879aa3">
+    <path d="M431 89L417 81V97Z"/>
+    <path d="M274 126L288 118V134Z"/>
+    <path d="M525 283L517 269H533Z"/>
+    <path d="M735 160L727 174H743Z"/>
+    <path d="M525 540L517 526H533Z"/>
+    <path d="M735 417L727 431H743Z"/>
+    <path d="M1076 333L1062 325V341Z"/>
+    <path d="M829 380L843 372V388Z"/>
+  </g>
+</svg>

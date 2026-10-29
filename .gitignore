@@ -80,3 +80,5 @@ LiveDemo/test-results/
 LiveDemo/playwright-report/
 
 Training
+
+LiveDemo/config/action-model.local.json

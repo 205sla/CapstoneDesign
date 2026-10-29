@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="874" viewBox="0 0 1600 874" role="img" aria-labelledby="title desc">
+  <title id="title">사용자 지시에서 행동 제안까지의 순서도</title>
+  <desc id="desc">대화 AI가 조정기 영호에게 실행할 사용자 지시를 전달한다. 조정기는 게임 필터 경민에게 현재 관측 가능한 상태를 요청하고 위치, 발판, 장애물, 가능 행동 JSON을 받는다. 사용자 지시, 게임 상태, 관련 기억을 행동 AI 준영에게 전달하면 파란 발판으로 이동하라는 행동 제안을 받는다. 검증 후 Unreal 실행기로 전달한다. 사용자 제공 도식을 벡터로 옮겼으며 캔버스 배경은 투명하다.</desc>
+  <!-- Transparent canvas. Participant boxes retain the reference's light blue fill. -->
+  <g fill="none" stroke="#a4adb2" stroke-width="2.5">
+    <path d="M154 136V738"/>
+    <path d="M550 136V634M550 706V738"/>
+    <path d="M1090 136V459M1090 499V549M1090 589V738"/>
+    <path d="M1446 136V738"/>
+  </g>
+  <g fill="#e2effb" stroke="#9ab8cb" stroke-width="2.5">
+    <rect x="24" y="24" width="260" height="112" rx="5"/>
+    <rect x="420" y="24" width="260" height="112" rx="5"/>
+    <rect x="960" y="24" width="260" height="112" rx="5"/>
+    <rect x="1316" y="24" width="260" height="112" rx="5"/>
+    <rect x="24" y="738" width="260" height="112" rx="5"/>
+    <rect x="420" y="738" width="260" height="112" rx="5"/>
+    <rect x="960" y="738" width="260" height="112" rx="5"/>
+    <rect x="1316" y="738" width="260" height="112" rx="5"/>
+  </g>
+  <g font-family="Malgun Gothic, Noto Sans KR, sans-serif" text-anchor="middle" fill="#384c58">
+    <g font-size="29" font-weight="600">
+      <text x="154" y="91">대화 AI</text>
+      <text x="550" y="91">조정기 · 영호</text>
+      <text x="1090" y="91">게임 필터 · 경민</text>
+      <text x="1446" y="91">행동 AI · 준영</text>
+      <text x="154" y="805">대화 AI</text>
+      <text x="550" y="805">조정기 · 영호</text>
+      <text x="1090" y="805">게임 필터 · 경민</text>
+      <text x="1446" y="805">행동 AI · 준영</text>
+    </g>
+    <g font-size="27" fill="#4c5c65">
+      <text x="352" y="202">실행할 사용자 지시 전달</text>
+      <text x="820" y="301">현재 관측 가능한 게임 상태 요청</text>
+      <text x="820" y="402">위치·발판·장애물·가능 행동 JSON</text>
+      <text x="998" y="491">사용자 지시 + 게임 상태 + 관련 기억</text>
+      <text x="998" y="581">파란 발판으로 이동하라는 행동 제안</text>
+      <text x="550" y="680">검증 후 Unreal 실행기로 전달</text>
+    </g>
+  </g>
+  <g fill="none" stroke="#8d999f" stroke-width="2.5">
+    <path d="M154 228H539"/>
+    <path d="M550 329H1079"/>
+    <path d="M550 518H1435"/>
+  </g>
+  <g fill="none" stroke="#8d999f" stroke-width="2.5" stroke-dasharray="6 5">
+    <path d="M1090 429H561"/>
+    <path d="M1446 608H561"/>
+  </g>
+  <g fill="#8d999f">
+    <path d="M548 228L533 220V236Z"/>
+    <path d="M1088 329L1073 321V337Z"/>
+    <path d="M552 429L567 421V437Z"/>
+    <path d="M1444 518L1429 510V526Z"/>
+    <path d="M552 608L567 600V616Z"/>
+  </g>
+  <rect x="322" y="634" width="456" height="72" fill="none" stroke="#9abd9e" stroke-width="2.5"/>
+</svg>

@@ -26,7 +26,8 @@ export class CoordinatorRuntime {
     this.coordinator?.close();
     this.observationProvider = observationProvider; this.actionExecutor = actionExecutor; this.worldContext = worldContext;
     const actionModel = this.injectedModel ?? (this.config.modelUrl ? this.config.modelProtocol === 'chat_completions' ?
-      new ChatActionModel({ url: this.config.modelUrl, model: this.config.modelId, maxBytes: this.config.maxInputBytes, timeoutMs: this.config.modelTimeoutMs + 10000 }) :
+      new ChatActionModel({ url: this.config.modelUrl, model: this.config.modelId, maxBytes: this.config.maxInputBytes, timeoutMs: this.config.modelTimeoutMs + 10000,
+        onDiagnostic: diagnosticEmitter(this.diagnostics), reasoningEffort: this.config.modelReasoningEffort, maxOutputTokens: this.config.modelMaxOutputTokens, profile: this.config.modelProfile }) :
       new HttpActionModel({ url: this.config.modelUrl, maxBytes: this.config.maxInputBytes }) : this.bridgeModel ??
       (this.config.mode === 'mock' ? new MockActionModel() : { decide: async () => fail('action_model_not_configured') }));
     this.modelKind = actionModel instanceof ChatActionModel ? 'chat_completions' : this.injectedModel ? 'injected' : this.config.modelUrl ? 'contract_http' : this.config.mode === 'mock' ? 'mock' : 'unconfigured';
@@ -37,11 +38,12 @@ export class CoordinatorRuntime {
     this.inputCommands = new Map(); this.lastGameCommand = null;
     const coordinator = this.coordinator;
     const diagnose = diagnosticEmitter(this.diagnostics, () => ({ ...coordinator.context }));
-    for (const event of ['update', 'decision_input', 'decision_response', 'execution_command', 'execution_result', 'rejected_event'])
+    for (const event of ['update', 'request_update', 'decision_input', 'decision_response', 'execution_command', 'execution_result', 'rejected_event'])
       coordinator.on(event, (data) => diagnose(`coordinator.${event}`, { detail: data }));
     this.diagnose('game.started', { mode: this.config.mode, model: this.modelKind,
       model_id: actionModel.model ?? null, model_url: actionModel.url ?? null, model_timeout_ms: this.config.modelTimeoutMs });
     this.coordinator.on('update', () => { this.publishGameStatus(); this.onChange(); });
+    this.coordinator.on('request_update', () => { this.publishGameStatus(); this.onChange(); });
     this.publishGameStatus();
     this.onChange();
   }
@@ -59,7 +61,8 @@ export class CoordinatorRuntime {
     this.transport?.close();
     this.bridgeInitialScene = bridgeScene ? structuredClone(bridgeScene) : null;
     this.bridgeModel = !this.injectedModel && !this.config.modelUrl && this.config.modelProtocol !== 'contract' ?
-      discoveredChatModel(game.action_model ? { ...game.action_model, model: this.config.modelId ?? game.action_model.model } : null) : null;
+      discoveredChatModel(game.action_model ? { ...game.action_model, model: this.config.modelId ?? game.action_model.model } : null,
+        { onDiagnostic: diagnosticEmitter(this.diagnostics), reasoningEffort: this.config.modelReasoningEffort, maxOutputTokens: this.config.modelMaxOutputTokens, profile: this.config.modelProfile }) : null;
     if (this.bridgeModel) this.bridgeModel.timeoutMs = this.config.modelTimeoutMs + 10000;
     this.transport = new UnrealGameTransport(socket, { timeoutMs: this.config.observationTimeoutMs });
     this.start({ map_instance_id: game.map_instance_id, observer_id: game.observer_id }, this.transport.observationProvider, this.transport.actionExecutor);
@@ -71,9 +74,9 @@ export class CoordinatorRuntime {
   }
   publishGameStatus(error = null) {
     if (!this.transport || this.transport.socket.readyState !== 1 || !this.coordinator) return;
-    const { context, task, closed, modelUnsettled } = this.coordinator;
+    const { context, task, closed, modelUnsettled, admission } = this.coordinator;
     this.transport.send({ type: 'game.coordinator.status', ...context, closed,
-      state: task?.state ?? 'ready', question: task?.question ?? null, phase: task?.phase ?? null,
+      state: task?.state ?? 'ready', question: admission?.question ?? task?.question ?? null, phase: task?.phase ?? null,
       error: error ?? task?.error ?? null, model_unsettled: modelUnsettled,
       command_id: this.lastGameCommand ?? null, action: this.coordinator.operation?.action.action ?? null });
   }
@@ -99,16 +102,20 @@ export class CoordinatorRuntime {
     } catch (error) { this.diagnose('game.input_rejected', { code: diagnosticCode(error) }); this.publishGameStatus(error.code ?? 'game_input_failed'); }
   }
   snapshot() {
+    const state = this.coordinator?.snapshot() ?? null;
+    // Older native panels already display task.question alongside its running
+    // phase. Surface clarification without replacing the owned execution state.
+    if (state?.task && state.proposed_request?.state === 'asking') state.task.question = `새 요청: ${state.proposed_request.question}`;
     return { mode: this.config.mode, evidence: this.config.mode === 'mock' ? 'mock_world' : 'unreal_adapter',
       model: this.modelKind ?? 'unconfigured',
-      state: this.coordinator?.snapshot() ?? null, dialogue: this.dialogue?.snapshot() ?? null };
+      state, dialogue: this.dialogue?.snapshot() ?? null };
   }
   requireCoordinator() {
     if (this.config.mode === 'off') fail('coordinator_disabled');
     if (!this.coordinator || this.coordinator.closed) fail('game_not_connected');
     return this.coordinator;
   }
-  createDialogue({ send, onChange, onInvalidated, liveSessionId = null }) {
+  createDialogue({ send, onChange, onInvalidated, liveSessionId = null, timelineNow, clock }) {
     if (this.config.mode === 'off') return null;
     this.dialogue?.dispose();
     if (!this.coordinator || this.coordinator.closed) {
@@ -119,14 +126,13 @@ export class CoordinatorRuntime {
     const dialogueId = randomUUID();
     const diagnose = diagnosticEmitter(this.diagnostics, () => ({ ...coordinator.context,
       dialogue_id: dialogueId, live_session_id: liveSessionId }));
-    const adapter = new GameDialogueAdapter({ coordinator, send, onInvalidated, config: this.config, diagnose,
+    const adapter = new GameDialogueAdapter({ coordinator, send, onInvalidated, config: this.config, diagnose, timelineNow, clock,
       onChange: () => { onChange?.(); this.onChange(); },
       onDispose: () => {
         if (this.dialogue !== adapter) return;
         this.dialogue = null;
         // Stop current work but retain its ACK/model tracking and text input.
         // Only a game/runtime shutdown owns coordinator.close().
-        if (!coordinator.closed && coordinator.task && !['completed', 'failed', 'cancelled'].includes(coordinator.task.state)) coordinator.cancel();
         this.publishGameStatus(); this.onChange();
       } });
     this.dialogue = adapter;
@@ -140,12 +146,20 @@ export class CoordinatorRuntime {
   }
   submit(body) {
     this.diagnose('request.submit_received', { command_id: body?.command_id, text: body?.text, source: body?.source ?? 'text' });
-    try { return this.requireCoordinator().submit(body); }
+    try {
+      const result = this.requireCoordinator().submit(body);
+      this.dialogue?.discardPendingRequest('new_text_request');
+      return result;
+    }
     catch (error) { this.diagnose('request.submit_rejected', { command_id: body?.command_id, code: diagnosticCode(error) }); throw error; }
   }
   cancel() {
     this.diagnose('request.cancel_received', { task_id: this.coordinator?.task?.task_id ?? null });
-    try { return this.requireCoordinator().cancel(); }
+    try {
+      const coordinator = this.requireCoordinator();
+      this.dialogue?.discardPendingRequest('explicit_cancel');
+      return coordinator.cancel();
+    }
     catch (error) { this.diagnose('request.cancel_rejected', { code: diagnosticCode(error) }); throw error; }
   }
   advance(phase) { if (this.config.mode !== 'mock') fail('mock_only'); return this.world.advance(phase); }

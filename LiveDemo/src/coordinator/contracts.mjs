@@ -34,6 +34,15 @@ const candidateSchema = { anyOf: Object.keys(args).map((name) => object({ candid
 const utteranceSchema = object({ utterance_id: id, speaker: enumeration('user', 'assistant'), text: str(4000),
   task_id: nullable(id), source: enumeration('live_transcript', 'confirmed_text'),
   status: enumeration('fragment', 'confirmed'), start_ms: nullable({ type: 'number', minimum: 0 }), end_ms: nullable({ type: 'number', minimum: 0 }) });
+export const pendingUserTurnsSchema = { ...array(object({ utterance_id: id, text: str(4000),
+  start_ms: { type: 'number', minimum: 0 }, end_ms: { type: 'number', minimum: 0 } }), 8), minItems: 1 };
+export function validatePendingUserTurns(turns, text, ids) {
+  matches(turns, pendingUserTurnsSchema, 'pending_user_turns');
+  if (turns.reduce((n, turn) => n + turn.text.length, 0) > 4000 ||
+      new Set(turns.map(t => t.utterance_id)).size !== turns.length ||
+      turns.some((t, i) => !ids.includes(t.utterance_id) || t.end_ms < t.start_ms ||
+        (i > 0 && t.start_ms < turns[i - 1].end_ms)) || turns.at(-1).text.trim() !== text.trim()) fail('invalid_pending_user_turns');
+}
 const resultSchema = object({ confirmed: { const: true }, detail: str(400),
   arrived: { type: 'boolean' }, plate_held: { type: 'boolean' }, player_passed: { type: 'boolean' },
   held_until_passage: { type: 'boolean' }, interaction_applied: { type: 'boolean' } },
@@ -94,6 +103,7 @@ export const schemas = {
     object({ ...taskIdentity, observation_revision: integer(), kind: { const: 'action' },
       candidate_id: id, action: actionSchema }),
     object({ ...taskIdentity, observation_revision: integer(), kind: { const: 'ask' }, question: questionSchema }),
+    object({ ...taskIdentity, observation_revision: integer(), kind: enumeration('keep_current', 'replace', 'cancel') }),
   ] },
   execution_event: object({ ...identity, operation_id: id, task_id: id, task_epoch: integer(1),
     sequence: integer(1), status: enumeration('accepted', 'running', 'completed', 'failed', 'cancelled'),
@@ -102,13 +112,18 @@ export const schemas = {
   }),
 };
 schemas.decision_input = object({ ...taskIdentity, observation_revision: integer(),
-  user_request: object({ text: str(4000), utterance_ids: array(id, 50), source: enumeration('text', 'voice_confirmed') }),
+  user_request: object({ text: str(4000), utterance_ids: array(id, 50), source: enumeration('text', 'voice_confirmed', 'voice_delegated', 'voice_recovered') }),
   dialogue: array(utteranceSchema, 100),
   memory: array(object({ source: enumeration('user_request', 'engine_result'), task_id: id, text: str(4000) }), 100),
   observation: schemas.observation, current_execution: nullable(operationSummary),
   recent_results: array(operationSummary, 100),
   initial_scene: initialSceneContext,
-}, ['initial_scene']);
+  request_phase: enumeration('admission', 'selection'),
+  // One unresolved coordinator question, consumed by the immediately next user request.
+  clarification_context: object({ user_request: str(4000), question: questionSchema }),
+  // Unsubmitted user turns only, chronological; no assistant text or old tasks.
+  pending_user_turns: pendingUserTurnsSchema,
+}, ['initial_scene', 'request_phase', 'clarification_context', 'pending_user_turns']);
 schemas.execution_command = object({ ...taskIdentity, observation_revision: integer(), operation_id: id,
   candidate_id: id, action: actionSchema, guard_token: id, deadline_unix_ms: integer(1) });
 
