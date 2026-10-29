@@ -78,4 +78,7 @@ node_modules/
 LiveDemo/coverage/
 LiveDemo/test-results/
 LiveDemo/playwright-report/
+
+Training
+
 LiveDemo/config/action-model.local.json

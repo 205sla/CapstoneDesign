@@ -18,6 +18,46 @@ function scalar(value) {
   if (/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value) && Number.isFinite(Number(value))) return Number(value);
   return undefined; // Do not forward arbitrary text, instructions, object references, or dialogue.
 }
+// The engine already selected these from this Pawn's witness memory. Do not
+// resolve their old entity IDs against live/global files or turn them into rules.
+function relatedEpisodes(context) {
+  if (!own(context, 'related_episodes') && !own(context, 'omitted_episodes')) return [];
+  const list = context.related_episodes;
+  if (!Array.isArray(list) || list.length > 3 || !Number.isSafeInteger(context.omitted_episodes) || context.omitted_episodes < 0) {
+    throw failure('invalid_agent_episode');
+  }
+  const ids = new Set();
+  return list.map((episode) => {
+    if (!episode || !Number.isSafeInteger(episode.trigger_sequence) || episode.trigger_sequence < 1 ||
+        episode.episode_id !== `experience:${episode.trigger_sequence}` || ids.has(episode.episode_id) ||
+        !Number.isSafeInteger(episode.last_sequence) || episode.last_sequence < episode.trigger_sequence ||
+        episode.last_sequence > context.experience_sequence || !Number.isFinite(episode.game_time_seconds) || episode.game_time_seconds < 0 ||
+        !Array.isArray(episode.scope_ids) || episode.scope_ids.length > 100 ||
+        episode.scope_ids.some((id) => typeof id !== 'string' || !id.length || id.length > 200) ||
+        typeof episode.detail !== 'string' || episode.detail.length > 10000) throw failure('invalid_agent_episode');
+    let detail;
+    try { detail = JSON.parse(episode.detail); } catch { throw failure('invalid_agent_episode'); }
+    if (!detail || detail.episode_id !== episode.episode_id || detail.trigger_sequence !== episode.trigger_sequence ||
+        detail.last_sequence !== episode.last_sequence || detail.game_time_seconds !== episode.game_time_seconds ||
+        JSON.stringify(detail.scope_ids) !== JSON.stringify(episode.scope_ids) ||
+        detail.semantics !== 'witnessed_action_window_not_causal_proof' ||
+        !Array.isArray(detail.observed_before) || detail.observed_before.length > 8 ||
+        !Array.isArray(detail.changes) || detail.changes.length > 8 ||
+        !entityId.test(detail.action?.entity_id ?? '') || detail.action?.origin !== 'interaction' ||
+        !actions.has(detail.action?.action) || detail.window_seconds !== 5 ||
+        !['pending', 'next_action', 'window_elapsed', 'scope_changed', 'observation_gap', 'recording_stopped'].includes(detail.closed_by)) {
+      throw failure('invalid_agent_episode');
+    }
+    for (const change of detail.changes) {
+      const first = Number(/^experience:(\d+)$/.exec(change?.first_event_id ?? '')?.[1]);
+      const last = Number(/^experience:(\d+)$/.exec(change?.last_event_id ?? '')?.[1]);
+      if (!entityId.test(change?.entity_id ?? '') || !Number.isSafeInteger(first) || !Number.isSafeInteger(last) ||
+          first <= episode.trigger_sequence || last < first || last > episode.last_sequence) throw failure('invalid_agent_episode');
+    }
+    ids.add(episode.episode_id);
+    return { ...episode, detail };
+  });
+}
 async function containedFile(root, ...parts) {
   const base = await realpath(root), file = await realpath(join(base, ...parts));
   const rel = relative(base, file);
@@ -58,6 +98,51 @@ export class SessionEvidenceReader {
       coverage: { bounded_tail: true, full_history: false, current_visible_entities_only: true,
         supported_boolean_numeric_properties_only: true, causal_attribution: 'unassigned' } };
     const known = input?.observation?.known_objects ?? [];
+    // The per-agent engine projection is the authority. Never read the global journal
+    // in this mode: matching IDs alone do not prove this Pawn witnessed an event.
+    if (own(input?.observation, 'agent_context')) {
+      const context = input.observation.agent_context;
+      if (input.observation.map_id !== 'puzzle_lab' || !context || !uuid.test(context.observation_session ?? '') ||
+          !entityId.test(context.agent_id ?? '') || !Array.isArray(context.recent_experiences) ||
+          context.recent_experiences.length > 16 || !Number.isSafeInteger(context.experience_sequence) ||
+          known.some((o) => o.state?.observation_session !== context.observation_session)) {
+        result.reason = 'invalid_agent_context'; return result;
+      }
+      const events = [];
+      let last = 0;
+      const types = new Set(['scope_changed', 'observation_gap', 'entity_observed', 'entity_changed', 'entity_unobserved', 'action', 'action_result']);
+      for (const event of context.recent_experiences) {
+        const sequence = /^experience:(\d+)$/.exec(event.event_id ?? '')?.[1];
+        if (!sequence || Number(sequence) <= last || Number(sequence) > context.experience_sequence ||
+            !types.has(event.type) || !Number.isFinite(event.game_time_seconds) || event.game_time_seconds < 0 ||
+            typeof event.detail !== 'string' || event.detail.length > 2000) {
+          result.reason = 'invalid_agent_experience'; return result;
+        }
+        let detail;
+        try { detail = JSON.parse(event.detail); } catch { result.reason = 'invalid_agent_experience'; return result; }
+        if (!detail || typeof detail !== 'object' || Array.isArray(detail)) { result.reason = 'invalid_agent_experience'; return result; }
+        events.push({ ...event, detail }); last = Number(sequence);
+      }
+      let episodes;
+      try { episodes = relatedEpisodes(context); }
+      catch { result.reason = 'invalid_agent_episode'; return result; }
+      result.status = 'available'; result.source_session_id = context.observation_session; result.events = events;
+      result.related_episodes = episodes;
+      result.provenance = { source: 'engine_agent_view', agent_id: context.agent_id,
+        experience_sequence: context.experience_sequence };
+      Object.assign(result.coverage, { current_visible_entities_only: false, witnessed_by_agent_only: true,
+        supported_boolean_numeric_properties_only: false, omitted_experiences: context.omitted_experiences,
+        entity_samples_omitted: context.entity_samples_omitted, omitted_remembered_objects: context.omitted_remembered_objects,
+        older_projected_events_omitted: 0, omitted_episodes: context.omitted_episodes ?? 0,
+        projected_episodes_omitted: 0 });
+      while (result.events.length && Buffer.byteLength(JSON.stringify(result)) > this.maxEvidenceBytes) {
+        result.events.shift(); result.coverage.older_projected_events_omitted++;
+      }
+      while (result.related_episodes.length && Buffer.byteLength(JSON.stringify(result)) > this.maxEvidenceBytes) {
+        result.related_episodes.pop(); result.coverage.projected_episodes_omitted++;
+      }
+      return result;
+    }
     const sessions = new Set(known.map((o) => o.state?.observation_session));
     if (input?.observation?.map_id !== 'puzzle_lab' || sessions.size !== 1 || !uuid.test([...sessions][0] ?? '')) {
       result.reason = 'missing_or_ambiguous_observation_session'; return result;

@@ -62,6 +62,17 @@ public:
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Puzzle|Collection")
     TArray<TObjectPtr<AActor>> IgnoredActors;
 
+    /** Designer-only checklist, NOT an include override or a rule supplied to the AI. */
+    UPROPERTY(EditInstanceOnly, Category = "Puzzle|Observation Validation")
+    TArray<TObjectPtr<AActor>> ExpectedObservedActors;
+
+    UFUNCTION(BlueprintPure, Category = "Puzzle|Observation Validation")
+    TArray<FString> GetObservationSetupIssues() const;
+
+    /** Select the volume and press this Details button; results appear in Output Log. */
+    UFUNCTION(BlueprintCallable, CallInEditor, Category = "Puzzle|Observation Validation")
+    void ValidateObservationSetup() const;
+
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Collection")
     bool bAcceptLegacyTags = true;
 
@@ -70,6 +81,8 @@ public:
     TArray<FPuzzleVolumeRelation> Relations;
 
     bool ContainsActor(const AActor& Actor) const;
+    // Spatial membership only; AdditionalActors must not grant an observer remote knowledge.
+    bool ContainsPoint(const FVector& WorldPoint) const;
     bool MatchesAutoIncludeClass(const AActor& Actor) const;
 
 protected:

@@ -1,0 +1,28 @@
+{
+  "source_session": "D:\\Unreal Projects\\CapstoneDesign\\Saved\\AI\\Sessions\\3D7031D9-445C-B7EB-5697-D0B235366558",
+  "inspection_date": "2026-10-16",
+  "source_state_sha256": "051D22BF8576AF8127C8B42F07D0039851D5BD47826E2E2FD8E65ED78E75112C",
+  "source_agent_state_sha256": "AD940594E3E335FDD9C653A935EE32D885556075A20F042DC49AF5FD75F34B84",
+  "global_recording": false,
+  "navigation": {
+    "sampled_game_time_seconds": 9.812055688351393,
+    "sample_interval_seconds": 0.5,
+    "provenance": "engine_path_query_in_disclosed_volume_not_visual_perception_or_actual_traversal",
+    "target_semantics": "tagged_actor_origin_projected_with_extent_100_100_200_cm_not_interaction_reach",
+    "system_status": "available",
+    "candidate_pair_count": 0,
+    "max_pairs": 64,
+    "complete": true,
+    "coverage_status": "no_tagged_targets",
+    "queries": []
+  },
+  "notes": [
+    "Global recording is stopped. Agent file is its last saved snapshot; recording=true inside it is not proof of a currently running game.",
+    "Scope grouping uses every scope_ids membership; overlapping volumes can share entities.",
+    "First door is absent from this snapshot; second door metadata kind=unknown.",
+    "Second door condition=true but bDoorOpen=false; inspect Blueprint variable updates before using bDoorOpen as ground truth.",
+    "No stage_completed event for scripted_stage_02 was found in this session.",
+    "No tagged navigation targets; queries array is empty."
+  ],
+  "selected_event_count": 17
+}

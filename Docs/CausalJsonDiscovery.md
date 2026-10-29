@@ -1,5 +1,19 @@
 # 개입 기반 퍼즐 관계 JSON 추출
 
+## 2026-10-16 컴파일 오류 후속 — 브리지 함수 이름 충돌
+
+**후속 사용자 보고:** 수정 후 빌드 성공. 아래 미검증 표기는 수정 직후 기준이며, 현재 남은 검증은 네이티브 시험과 실제 BP·레벨 실행이다. 상세 설정 안내는 [Blueprint 연결 순서](LevelObservationBlueprintSteps.md)에 반영했다.
+
+사용자가 `PuzzleLabAI::Field/Parse/Json/Point/ValidId/Action` 호출 모호성, 문자열 연산 오류, 빌드 종료 코드 6을 보고했다. 생성된 `Intermediate/Build/Win64/x64/UnrealEditor/Development/CapstoneDesign/Module.CapstoneDesign.cpp`에서 `CoordinatorPuzzleBridge.cpp`와 `PuzzleLabAIBridge.cpp`가 같은 번역 단위로 포함됨을 직접 확인했다. 두 파일의 전역 `using namespace`로 동일 이름의 보조 함수가 함께 검색되는 충돌이 있었다.
+
+두 브리지의 전역 using 지시문을 제거하고 외부 보조 함수 호출과 상수 참조를 각각 `CoordinatorPuzzle::`, `PuzzleLabAI::`로 명시했다. 생성 파일이나 빌드 설정은 수정하지 않았다. 소스 정적 검사와 `git diff --check`만 수행했으며, 사용자가 빌드를 담당하므로 **수정 후 C++ 빌드·실행은 미검증**이다. 문자열 연산 오류가 모두 이 충돌의 연쇄 오류인지는 재빌드에서 확인해야 한다. 이 PC에 형제 학기 문서 폴더가 없어 후속 기록은 이 구현 문서에 보관한다.
+
+## 2026-10-16 레벨 관찰 계약 확장
+
+[레벨 구성·태그·BP 연결·검증 안내](LevelObservationSetup.md). 색상/조작 주체의 제한된 Actor 태그, 객체 크기·충돌·컴포넌트 상태, 선택한 지점의 Nav 경로 조회, 행동 수락/거절과 실제 스테이지 통지, 기록 재생 검사기를 추가했다. 기존 schema_version=2에 observation_extensions_version=1을 더한다. **C++ 빌드·실플레이는 미검증이며 AI 전달과 권한 강제는 별도 작업이다.** Python 검사기 13개 시험 통과, 변경 전 로그 26개에서 정상 20개·미종료 1개·기존 관찰 대상 오류 5개를 구분했다.
+
+**2026-10-16 회의 후속 설계안:** [레버 기반 협력 퍼즐 회의 기록과 설계 제안](LeverPuzzleDesign_20261016.md). 노란 레버 두 개의 협력 개방을 먼저 경험하고, 다음 스테이지에서 갈색 레버의 길 생성과 조합하는 사용자 진행안을 기록했다. 색상별 기믹 기억·권한 확인·AI의 순서 제안과 현재 구현의 차이를 구분한다. 다른 기믹과 시간 조건 등은 기획 중이며 구현 계약을 변경한 것은 아니다.
+
 **2026-10-15 실제 Live 후속 완료:** 사용자 전송 승인 후 최종 발판 회차 **13/13**, 음성 대기·레버·버튼/비행동 대조군 **8/8** 통과. 실제 위임 없는 세 요청도 같은 Qwen admission→selection으로 한 번씩 복구했다. 발판 중복 후보·좌우 대상 연결·대화 이력 초과를 추가 수정했고 Node **221/221**, Unreal **5/5**, Editor 재빌드를 통과했다. [실패 포함 결과·범위](../LiveDemo/docs/coordinator/PUZZLE_LAB_VOICE_RETEST_20261015.md). 사람 장치와 자유 발화 품질, 설명의 인과 추정은 후속이다. 최신 맵을 다시 열고 Unreal·Node·음성을 재시작한다. 커밋·푸시 없음.
 
 ## 2026-10-15 — Lab 오류 수정 후속

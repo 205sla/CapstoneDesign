@@ -1,0 +1,27 @@
+{
+  "active_scope_ids": [
+    "Stage_02"
+  ],
+  "model_context": {
+    "related_episodes": [
+      {
+        "episode_id": "experience:14",
+        "scope_ids": [
+          "Stage_01"
+        ]
+      },
+      {
+        "episode_id": "experience:11",
+        "scope_ids": [
+          "Stage_01"
+        ]
+      },
+      {
+        "episode_id": "experience:61",
+        "scope_ids": [
+          "Stage_02"
+        ]
+      }
+    ]
+  }
+}

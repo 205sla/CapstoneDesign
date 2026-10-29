@@ -3,6 +3,7 @@
 #include "PuzzleObservationPolicy.h"
 #include "PuzzleDeviceComponent.h"
 #include "PuzzleContextVolume.h"
+#include "PuzzleAgentMemoryComponent.h"
 #include "NPCCommandComponent.h"
 #include "AIController.h"
 #include "Engine/Engine.h"
@@ -28,6 +29,8 @@ bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
     auto* Bridge = World->SpawnActor<APuzzleLabAIBridge>();
     auto* Pawn = World->SpawnActor<ACharacter>();
     auto* AI = World->SpawnActor<AAIController>(); AI->Possess(Pawn);
+    auto* Memory = NewObject<UPuzzleAgentMemoryComponent>(Pawn); Memory->bWriteFiles = false;
+    Pawn->AddInstanceComponent(Memory); Memory->RegisterComponent(); Memory->InitializeObservation();
     auto* Commands = NewObject<UNPCCommandComponent>(Pawn);
     Pawn->AddInstanceComponent(Commands); Commands->RegisterComponent();
     Bridge->Companion = Pawn;
@@ -88,6 +91,33 @@ bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
     }
     TestFalse(TEXT("No fabricated occupancy"), PlateDevice->IsOccupiedBy(Pawn));
     TestTrue(TEXT("Sample resolves observed actor"), Observer->ResolveObservedActor(LeverId) == Lever);
+    for (const FName Restriction : { FName(TEXT("Observation.Use.Player")), FName(TEXT("Observation.Use.None")) })
+    {
+        Lever->Tags = { Restriction };
+        const auto Restricted = ParseJson(Bridge->PuzzleAI->BuildGameObservation_Implementation(Context));
+        bool bInteractOffered = false, bMoveOffered = false;
+        for (const auto& Item : Restricted->GetArrayField(TEXT("available_actions")))
+        {
+            const auto Candidate = Item->AsObject();
+            FString Target; Candidate->TryGetStringField(TEXT("target_id"), Target);
+            if (Target != LeverId) continue;
+            bInteractOffered |= Candidate->GetStringField(TEXT("action")) == TEXT("interact");
+            bMoveOffered |= Candidate->GetStringField(TEXT("action")) == TEXT("move_to");
+        }
+        TestFalse(TEXT("Restricted lever cannot be an AI interact candidate"), bInteractOffered);
+        TestTrue(TEXT("May approach a lever to coordinate with player"), bMoveOffered);
+    }
+    Lever->Tags.Reset();
+    Pawn->SetActorLocation(FVector(5000, 0, 0));
+    const auto Outside = ParseJson(Bridge->PuzzleAI->BuildGameObservation_Implementation(Context));
+    TestTrue(TEXT("Outside volume still has a valid memory observation"), Outside.IsValid());
+    if (Outside)
+    {
+        TestEqual(TEXT("Only wait is executable outside all volumes"), Outside->GetArrayField(TEXT("available_actions")).Num(), 1);
+        for (const auto& Item : Outside->GetArrayField(TEXT("known_objects")))
+            TestEqual(TEXT("Outside objects are memories"), Item->AsObject()->GetStringField(TEXT("visibility")), FString(TEXT("remembered")));
+        TestTrue(TEXT("Observed experience reaches action input"), Outside->GetObjectField(TEXT("agent_context"))->GetArrayField(TEXT("recent_experiences")).Num() > 0);
+    }
     Observer->StopRecording();
     TestNull(TEXT("Stopped session cannot resolve stale actors"), Observer->ResolveObservedActor(LeverId));
     Bridge->Destroy();

@@ -87,7 +87,18 @@ export const schemas = {
     available_actions: array(candidateSchema, 100),
     // Engine-owned gate: true only after it has verified there is no untracked operation.
     execution_idle: { type: 'boolean' },
-  }),
+    // Engine-owned, per-Pawn knowledge. Absence preserves legacy map contracts.
+    agent_context: object({ agent_id: id, observation_session: id,
+      active_scope_ids: array(str(200), 100), experience_sequence: integer(),
+      entity_samples_omitted: integer(), omitted_remembered_objects: integer(), omitted_experiences: integer(),
+      recent_experiences: array(object({ event_id: id, type: enumeration('scope_changed', 'observation_gap',
+        'entity_observed', 'entity_changed', 'entity_unobserved', 'action', 'action_result'),
+        game_time_seconds: { type: 'number', minimum: 0 }, detail: str(2000) }), 16),
+      related_episodes: array(object({ episode_id: id, trigger_sequence: integer(1), last_sequence: integer(1),
+        game_time_seconds: { type: 'number', minimum: 0 }, scope_ids: array(str(200), 100), detail: str(10000) }), 3),
+      omitted_episodes: integer(),
+    }, ['related_episodes', 'omitted_episodes']),
+  }, ['agent_context']),
   decision_response: { anyOf: [
     object({ ...taskIdentity, observation_revision: integer(), kind: { const: 'action' },
       candidate_id: id, action: actionSchema }),

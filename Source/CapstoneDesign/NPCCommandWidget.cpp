@@ -1,6 +1,7 @@
 #include "NPCCommandWidget.h"
 #include "NPCCommandComponent.h"
 #include "Blueprint/WidgetTree.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/VerticalBox.h"
@@ -18,6 +19,7 @@ TSharedRef<SWidget> UNPCCommandWidget::RebuildWidget()
     if (!WidgetTree->RootWidget)
     {
         UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>();
+        Canvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
         WidgetTree->RootWidget = Canvas;
         UBorder* Background = WidgetTree->ConstructWidget<UBorder>();
         Background->SetBrushColor(FLinearColor(0.015f, 0.025f, 0.05f, 0.94f));
@@ -55,6 +57,12 @@ TSharedRef<SWidget> UNPCCommandWidget::RebuildWidget()
         StopButton->SetContent(StopText);
         StopButton->OnClicked.AddDynamic(this, &ThisClass::Stop);
         Buttons->AddChildToHorizontalBox(StopButton);
+        UButton* CloseButton = WidgetTree->ConstructWidget<UButton>();
+        UTextBlock* CloseText = WidgetTree->ConstructWidget<UTextBlock>();
+        CloseText->SetText(FText::FromString(TEXT("  닫고 게임으로  ")));
+        CloseButton->SetContent(CloseText);
+        CloseButton->OnClicked.AddDynamic(this, &ThisClass::CloseInput);
+        Buttons->AddChildToHorizontalBox(CloseButton);
         Controls->SetVisibility(ESlateVisibility::Collapsed);
     }
     return Super::RebuildWidget();
@@ -94,6 +102,7 @@ void UNPCCommandWidget::CloseInput()
         PC->bShowMouseCursor = bPreviousCursor;
         PC->SetInputMode(FInputModeGameOnly());
         PC->FlushPressedKeys();
+        UWidgetBlueprintLibrary::SetFocusToGameViewport();
     }
 }
 
@@ -106,12 +115,11 @@ FReply UNPCCommandWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, cons
 
 void UNPCCommandWidget::Send()
 {
-    if (CommandSource && Input && !Input->GetText().IsEmpty())
-    {
-        CommandSource->SubmitCommand(Input->GetText().ToString());
-        Input->SetText(FText::GetEmpty());
-        Input->SetKeyboardFocus();
-    }
+    if (!Input) return;
+    const FString Text = Input->GetText().ToString().TrimStartAndEnd();
+    Input->SetText(FText::GetEmpty());
+    CloseInput();
+    if (CommandSource && !Text.IsEmpty()) CommandSource->SubmitCommand(Text);
 }
 void UNPCCommandWidget::Stop() { if (CommandSource) CommandSource->StopCommand(); }
 void UNPCCommandWidget::Committed(const FText& Text, ETextCommit::Type Method) { if (Method == ETextCommit::OnEnter) Send(); }

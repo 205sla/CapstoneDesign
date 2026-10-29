@@ -8,6 +8,8 @@
 #include "PuzzleConditionComponent.h"
 #include "PuzzleObservationSubsystem.h"
 #include "PuzzleObservationPolicy.h"
+#include "PuzzleObservationMetadata.h"
+#include "PuzzleAgentMemoryComponent.h"
 #include "Dom/JsonObject.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
@@ -56,8 +58,17 @@ namespace PuzzleLabAI
         if (IsValid(Actor)) Actor->GetComponents(Devices);
         return Devices.Num() == 1 ? Devices[0] : nullptr;
     }
+    bool AllowsAI(const AActor* Actor)
+    {
+        if (!IsValid(Actor)) return false;
+        const auto Metadata = PuzzleObservationMetadata::Read(*Actor);
+        // Untagged legacy devices retain their existing behavior. Explicit restrictions fail closed.
+        return Metadata.InteractionActor != TEXT("player") && Metadata.InteractionActor != TEXT("none") &&
+            !Metadata.Issues.Contains(TEXT("invalid_interaction_actor")) &&
+            !Metadata.Issues.Contains(TEXT("conflicting_interaction_actors"));
+    }
 }
-
+// Keep helpers qualified: Unreal unity builds can combine this file with other bridges.
 
 UPuzzleLabAIComponent::UPuzzleLabAIComponent()
 {
@@ -83,6 +94,8 @@ AAIController* UPuzzleLabAIComponent::Controller() const
 { return Companion() ? Cast<AAIController>(Companion()->GetController()) : nullptr; }
 UNPCCommandComponent* UPuzzleLabAIComponent::Commands() const
 { return Companion() ? Companion()->FindComponentByClass<UNPCCommandComponent>() : nullptr; }
+UPuzzleAgentMemoryComponent* UPuzzleLabAIComponent::AgentMemory() const
+{ return Companion() ? Companion()->FindComponentByClass<UPuzzleAgentMemoryComponent>() : nullptr; }
 
 void UPuzzleLabAIComponent::BeginPlay()
 {
@@ -97,6 +110,16 @@ void UPuzzleLabAIComponent::EndPlay(const EEndPlayReason::Type Reason)
 }
 void UPuzzleLabAIComponent::BindCommands()
 {
+    if (Companion())
+    {
+        auto* Memory = AgentMemory();
+        if (!Memory)
+        {
+            Memory = NewObject<UPuzzleAgentMemoryComponent>(Companion());
+            Companion()->AddInstanceComponent(Memory); Memory->RegisterComponent();
+        }
+        Memory->InitializeObservation();
+    }
     auto* NPC = Commands();
     if (BoundCommands.Get() == NPC && NPC && NPC->CommandInterceptor.IsBoundToObject(this)) return;
     if (BoundCommands.IsValid() && BoundCommands->CommandInterceptor.IsBoundToObject(this))
@@ -173,7 +196,8 @@ void UPuzzleLabAIComponent::HandleMessage(const TSharedPtr<FJsonObject>& Message
 AActor* UPuzzleLabAIComponent::Resolve(const FString& Id) const
 {
     const auto* Observer = GetWorld()->GetSubsystem<UPuzzleObservationSubsystem>();
-    return Observer ? Observer->ResolveObservedActor(Id) : nullptr;
+    auto* Actor = Observer ? Observer->ResolveObservedActor(Id) : nullptr;
+    return AgentMemory() && AgentMemory()->CanCurrentlyObserve(Actor) ? Actor : nullptr;
 }
 
 TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObject>& Context)
@@ -191,8 +215,10 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
     if (Bridges != 1) return Reject(TEXT("place_exactly_one_live_bridge"));
     auto* Observer = GetWorld()->GetSubsystem<UPuzzleObservationSubsystem>();
     if (!Observer || !Observer->IsRecording()) return Reject(TEXT("automatic_volume_not_recording"));
-    Observer->SampleNow();
-    const auto Snapshot = PuzzleLabAI::Parse(Observer->GetCurrentStateJson());
+    auto* Memory = AgentMemory();
+    if (!Memory) return Reject(TEXT("agent_memory_missing"));
+    Memory->RefreshObservation();
+    const auto Snapshot = Memory->GetView();
     bool bValid = false;
     const TSharedPtr<FJsonObject>* Entities = nullptr;
     if (!Snapshot || !Snapshot->TryGetBoolField(TEXT("sample_valid"), bValid) || !bValid ||
@@ -224,8 +250,7 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
             PuzzleLabAI::Field(Entity, TEXT("collection_mode")) != TEXT("automatic")) continue;
         // Full evidence remains in CurrentState/Observations. The action input excludes decorative world geometry.
         auto* D = PuzzleLabAI::Device(Actor);
-        if (!D && !Actor->FindComponentByClass<UPuzzleConditionComponent>() && !Actor->IsA<APawn>() &&
-            !PuzzleObservationPolicy::IsProjectType(Actor->GetClass())) continue;
+        if (!Entity->GetBoolField(TEXT("ai_relevant"))) continue;
         if (!PuzzleLabAI::ValidId(Id)) return Reject(TEXT("invalid_automatic_entity_id"));
         auto Object = MakeShared<FJsonObject>(), State = MakeShared<FJsonObject>();
         Object->SetStringField(TEXT("id"), Id);
@@ -236,7 +261,11 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         Object->SetArrayField(TEXT("position"), PuzzleLabAI::Point(Actor->GetActorLocation()));
         State->SetStringField(TEXT("observation_scope"), TEXT("volume_disclosed_not_camera_visibility"));
         State->SetStringField(TEXT("observation_session"), PuzzleLabAI::Field(Snapshot, TEXT("session_id")));
-        // Select at most 24 supported observed scalar properties, NOT Inputs / Mode / PulseSeconds / TargetDoor.
+        State->SetStringField(TEXT("last_seen_scope"), PuzzleLabAI::ShortText(Entity->GetStringField(TEXT("puzzle_id")), 300));
+        const auto Metadata = Entity->GetObjectField(TEXT("public_metadata"));
+        for (const TCHAR* Key : { TEXT("color"), TEXT("kind"), TEXT("interaction_actor") })
+            State->SetStringField(Key, Metadata->GetStringField(Key));
+        // Reserve state slots for provenance and metadata.
         const auto Raw = Entity->GetObjectField(TEXT("state"));
         TArray<FString> Properties;
         Properties.Reserve(Raw->Values.Num());
@@ -247,13 +276,13 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         {
             if (!Key.StartsWith(TEXT("property.")) && !Key.Contains(TEXT(".property."))) continue;
             const FString Value = PuzzleLabAI::Field(Raw, *Key);
-            if (Retained >= 24 || Key.Len() > 160 || Value.Len() > 300 || Value.IsEmpty()) { ++Omitted; continue; }
+            if (Retained >= 20 || Key.Len() > 160 || Value.Len() > 300 || Value.IsEmpty()) { ++Omitted; continue; }
             State->SetStringField(Key, Value); ++Retained;
         }
         State->SetNumberField(TEXT("omitted_state_fields"), Omitted);
         if (D) State->SetBoolField(TEXT("device_active"), D->bDeviceActive);
         Object->SetObjectField(TEXT("state"), State);
-        if (auto* Player = GetWorld()->GetFirstPlayerController(); Player && Player->GetPawn())
+        if (auto* Player = GetWorld()->GetFirstPlayerController(); Player && Memory->CanCurrentlyObserve(Player->GetPawn()))
         {
             FVector Eye; FRotator Rotation; Player->GetPlayerViewPoint(Eye, Rotation);
             const FVector Offset = Actor->GetActorLocation() - Eye;
@@ -266,9 +295,48 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         Objects.Add(Id, Object); Known.Add(MakeShared<FJsonValueObject>(Object));
     }
     if (Known.Num() > 60) return Reject(TEXT("too_many_action_observation_objects"));
-    bool bCompanionObserved = false;
-    for (const auto& Pair : Objects) if (Resolve(Pair.Key) == Companion()) bCompanionObserved = true;
-    if (!bCompanionObserved) return Reject(TEXT("companion_outside_automatic_volume"));
+    // Remembered objects use immutable last-seen snapshots and never generate candidates.
+    const auto Remembered = Snapshot->GetObjectField(TEXT("remembered_entities"));
+    TArray<FString> RememberedKeys;
+    for (const auto& Pair : Remembered->Values) RememberedKeys.Emplace(*Pair.Key);
+    RememberedKeys.Sort([&](const FString& A, const FString& B)
+    {
+        const double TA = Remembered->GetObjectField(A)->GetNumberField(TEXT("last_seen_game_time"));
+        const double TB = Remembered->GetObjectField(B)->GetNumberField(TEXT("last_seen_game_time"));
+        return TA == TB ? A < B : TA > TB;
+    });
+    int32 OmittedMemories = 0;
+    for (const FString& Id : RememberedKeys)
+    {
+        const auto Entity = Remembered->GetObjectField(Id);
+        if (!Entity->GetBoolField(TEXT("ai_relevant"))) continue;
+        if (Known.Num() >= 70) { ++OmittedMemories; continue; }
+        auto Object = MakeShared<FJsonObject>(), State = MakeShared<FJsonObject>();
+        Object->SetStringField(TEXT("id"), Id);
+        Object->SetStringField(TEXT("kind"), Entity->GetStringField(TEXT("model_kind")));
+        Object->SetStringField(TEXT("label"), PuzzleLabAI::ShortText(Entity->GetStringField(TEXT("name")), 100));
+        Object->SetStringField(TEXT("visibility"), TEXT("remembered"));
+        Object->SetArrayField(TEXT("position"), Entity->GetArrayField(TEXT("position")));
+        State->SetStringField(TEXT("observation_scope"), TEXT("last_seen_not_current_state"));
+        State->SetStringField(TEXT("observation_session"), Snapshot->GetStringField(TEXT("session_id")));
+        State->SetStringField(TEXT("last_seen_scope"), PuzzleLabAI::ShortText(Entity->GetStringField(TEXT("puzzle_id")), 300));
+        State->SetNumberField(TEXT("last_seen_game_time"), Entity->GetNumberField(TEXT("last_seen_game_time")));
+        const auto Metadata = Entity->GetObjectField(TEXT("public_metadata"));
+        for (const TCHAR* Key : { TEXT("color"), TEXT("kind"), TEXT("interaction_actor") }) State->SetStringField(Key, Metadata->GetStringField(Key));
+        if (Entity->HasField(TEXT("device_active"))) State->SetBoolField(TEXT("device_active"), Entity->GetBoolField(TEXT("device_active")));
+        int32 Retained = 0;
+        for (const auto& Pair : Entity->GetObjectField(TEXT("state"))->Values)
+        {
+            const FString Key(*Pair.Key), Value = Pair.Value->AsString();
+            if (Retained < 20 && Key.Len() <= 160 && Value.Len() <= 300 && !Value.IsEmpty() &&
+                (Key.StartsWith(TEXT("property.")) || Key.Contains(TEXT(".property."))))
+            { State->SetStringField(Key, Value); ++Retained; }
+        }
+        Object->SetObjectField(TEXT("state"), State); Known.Add(MakeShared<FJsonValueObject>(Object));
+    }
+    auto AgentContext = Memory->GetModelContext();
+    AgentContext->SetNumberField(TEXT("omitted_remembered_objects"), OmittedMemories);
+    O->SetObjectField(TEXT("agent_context"), AgentContext);
     O->SetArrayField(TEXT("known_objects"), Known);
     const bool bIdle = ActiveOperation.IsEmpty() && Controller()->GetMoveStatus() == EPathFollowingStatus::Idle && Companion()->GetVelocity().IsNearlyZero();
     O->SetBoolField(TEXT("execution_idle"), bIdle);
@@ -282,7 +350,8 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         else C->SetStringField(TEXT("target_id"), Id);
         C->SetObjectField(TEXT("arguments"), Args);
         TArray<TSharedPtr<FJsonValue>> Depends;
-        FString Fingerprint = PuzzleLabAI::Json(C) + PuzzleLabAI::Field(Snapshot, TEXT("session_id"));
+        FString Fingerprint = PuzzleLabAI::Json(C) + PuzzleLabAI::Field(Snapshot, TEXT("session_id")) +
+            FString::Printf(TEXT(":scope:%d"), static_cast<int32>(Snapshot->GetNumberField(TEXT("scope_revision"))));
         if (!Id.IsEmpty())
         {
             Depends.Add(MakeShared<FJsonValueString>(Id));
@@ -307,7 +376,7 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
             // move physically occupies it. Publish one entry action so the
             // model cannot omit the real-contact check by choosing move_to.
             if (!D || D->Mode != EPuzzleDeviceMode::Hold) Add(TEXT("move_to"), Id);
-            if (D) Add(D->Mode == EPuzzleDeviceMode::Hold ? TEXT("occupy_plate") : TEXT("interact"), Id);
+            if (D && PuzzleLabAI::AllowsAI(Actor)) Add(D->Mode == EPuzzleDeviceMode::Hold ? TEXT("occupy_plate") : TEXT("interact"), Id);
         }
     }
     for (auto It = Tokens.CreateIterator(); It; ++It) if (!Current.Contains(It.Key()))
@@ -315,8 +384,32 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
     if (Candidates.Num() > 100) return Reject(TEXT("too_many_action_candidates"));
     O->SetArrayField(TEXT("available_actions"), Candidates);
     // The base Unreal transport also limits characters; keep room under Node's 64 KiB limit.
-    const FString Encoded = PuzzleLabAI::Json(O); FTCHARToUTF8 Bytes(*Encoded);
-    if (Encoded.Len() > 30000 || Bytes.Length() > 60000) return Reject(TEXT("action_observation_too_large"));
+    auto FitsTransport = [&]()
+    {
+        const FString Encoded = PuzzleLabAI::Json(O); FTCHARToUTF8 Bytes(*Encoded);
+        return Encoded.Len() <= 30000 && Bytes.Length() <= 60000;
+    };
+    while (!FitsTransport() && !Known.IsEmpty() && Known.Last()->AsObject()->GetStringField(TEXT("visibility")) == TEXT("remembered"))
+    {
+        Known.Pop(); ++OmittedMemories;
+        AgentContext->SetNumberField(TEXT("omitted_remembered_objects"), OmittedMemories);
+        O->SetArrayField(TEXT("known_objects"), Known);
+    }
+    auto Experiences = AgentContext->GetArrayField(TEXT("recent_experiences"));
+    while (!FitsTransport() && !Experiences.IsEmpty())
+    {
+        Experiences.RemoveAt(0);
+        AgentContext->SetArrayField(TEXT("recent_experiences"), Experiences);
+        AgentContext->SetNumberField(TEXT("omitted_experiences"), AgentContext->GetNumberField(TEXT("experience_sequence")) - Experiences.Num());
+    }
+    auto Episodes = AgentContext->GetArrayField(TEXT("related_episodes"));
+    while (!FitsTransport() && !Episodes.IsEmpty())
+    {
+        Episodes.Pop(); // Lowest relevance first; keep the retrieval's ranking stable.
+        AgentContext->SetArrayField(TEXT("related_episodes"), Episodes);
+        AgentContext->SetNumberField(TEXT("omitted_episodes"), AgentContext->GetNumberField(TEXT("omitted_episodes")) + 1);
+    }
+    if (!FitsTransport()) return Reject(TEXT("action_observation_too_large"));
     LastBridgeError.Reset();
     return O;
 }
@@ -412,6 +505,8 @@ void UPuzzleLabAIComponent::Arrived()
     if (ActiveAction == TEXT("move_to")) { Finish(TEXT("completed"), TEXT("Arrived at approach point; no interaction was invoked")); return; }
     auto* D = PuzzleLabAI::Device(ActiveTarget.Get());
     if (!D) { Finish(TEXT("failed"), TEXT("Unique device component missing"), TEXT("device_unavailable")); return; }
+    if (!PuzzleLabAI::AllowsAI(ActiveTarget.Get()))
+    { Finish(TEXT("failed"), TEXT("Device is not available to AI interaction"), TEXT("interaction_not_allowed")); return; }
     if (static_cast<int32>(D->Mode) != DeviceModeAtDispatch ||
         (ActiveAction == TEXT("interact") && D->bDeviceActive != bDeviceActiveAtDispatch))
     { Finish(TEXT("failed"), TEXT("Device changed during approach; request a fresh decision"), TEXT("device_changed")); return; }
@@ -459,6 +554,8 @@ void UPuzzleLabAIComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
     { Finish(TEXT("failed"), TEXT("Target unavailable or moved during approach"), TEXT("target_changed")); return; }
     if (bAwaitingContact)
     {
+        if (!PuzzleLabAI::AllowsAI(ActiveTarget.Get()))
+        { Finish(TEXT("failed"), TEXT("Interaction permission changed"), TEXT("interaction_not_allowed")); return; }
         auto* D = PuzzleLabAI::Device(ActiveTarget.Get());
         if (ActiveController->GetMoveStatus() != EPathFollowingStatus::Idle)
         { Finish(TEXT("failed"), TEXT("External movement replaced plate entry"), TEXT("external_movement")); return; }

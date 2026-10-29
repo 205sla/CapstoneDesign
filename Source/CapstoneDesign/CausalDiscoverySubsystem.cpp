@@ -50,7 +50,9 @@ namespace CausalDiscovery
         if (Before == After) return false;
         if (Property.StartsWith(TEXT("actor.")) || Property.StartsWith(TEXT("component.")))
         {
-            if (Property.EndsWith(TEXT(".location")) || Property.EndsWith(TEXT(".rotation")))
+            if (Property.EndsWith(TEXT(".location")) || Property.EndsWith(TEXT(".rotation"))
+                || Property.EndsWith(TEXT(".bounds_origin")) || Property.EndsWith(TEXT(".bounds_extent"))
+                || Property.EndsWith(TEXT(".scale")))
             {
                 TArray<FString> A, B;
                 Before.ParseIntoArray(A, TEXT(","));
@@ -58,8 +60,10 @@ namespace CausalDiscovery
                 if (A.Num() != 3 || B.Num() != 3) return true;
                 const FVector V1(FCString::Atod(*A[0]), FCString::Atod(*A[1]), FCString::Atod(*A[2]));
                 const FVector V2(FCString::Atod(*B[0]), FCString::Atod(*B[1]), FCString::Atod(*B[2]));
-                if (Property.EndsWith(TEXT(".location")))
+                if (Property.EndsWith(TEXT(".location")) || Property.EndsWith(TEXT(".bounds_origin")))
                     return FVector::Distance(V1, V2) > LocationThresholdCm;
+                if (Property.EndsWith(TEXT(".bounds_extent"))) return FVector::Distance(V1, V2) > 0.1;
+                if (Property.EndsWith(TEXT(".scale"))) return FVector::Distance(V1, V2) > FloatThreshold;
                 const FQuat Q1 = FRotator(V1.X, V1.Y, V1.Z).Quaternion();
                 const FQuat Q2 = FRotator(V2.X, V2.Y, V2.Z).Quaternion();
                 return FMath::RadiansToDegrees(Q1.AngularDistance(Q2)) > RotationThresholdDegrees;
@@ -397,8 +401,11 @@ UCausalDiscoverySubsystem::FActorSnapshot UCausalDiscoverySubsystem::CaptureActo
     Result.ClassPath = Actor.GetClass()->GetPathName();
     Result.State.Add(TEXT("actor.location"), VectorText(Actor.GetActorLocation()));
     Result.State.Add(TEXT("actor.rotation"), RotatorText(Actor.GetActorRotation()));
+    Result.State.Add(TEXT("actor.scale"), VectorText(Actor.GetActorScale3D()));
     Result.State.Add(TEXT("actor.hidden"), BoolText(Actor.IsHidden()));
     Result.BooleanProperties.Add(TEXT("actor.hidden"));
+    Result.State.Add(TEXT("actor.collision_enabled"), BoolText(Actor.GetActorEnableCollision()));
+    Result.BooleanProperties.Add(TEXT("actor.collision_enabled"));
 
     TInlineComponentArray<UPrimitiveComponent*> Components;
     Actor.GetComponents(Components);
@@ -415,6 +422,13 @@ UCausalDiscoverySubsystem::FActorSnapshot UCausalDiscoverySubsystem::CaptureActo
         const FString Prefix = TEXT("component.") + Component->GetName();
         Result.State.Add(Prefix + TEXT(".location"), VectorText(Component->GetComponentLocation()));
         Result.State.Add(Prefix + TEXT(".rotation"), RotatorText(Component->GetComponentRotation()));
+        Result.State.Add(Prefix + TEXT(".scale"), VectorText(Component->GetComponentScale()));
+        Result.State.Add(Prefix + TEXT(".bounds_origin"), VectorText(Component->Bounds.Origin));
+        Result.State.Add(Prefix + TEXT(".bounds_extent"), VectorText(Component->Bounds.BoxExtent));
+        Result.State.Add(Prefix + TEXT(".registered"), BoolText(Component->IsRegistered()));
+        Result.State.Add(Prefix + TEXT(".active"), BoolText(Component->IsActive()));
+        Result.BooleanProperties.Add(Prefix + TEXT(".registered"));
+        Result.BooleanProperties.Add(Prefix + TEXT(".active"));
         Result.State.Add(Prefix + TEXT(".visible"), BoolText(Component->IsVisible()));
         Result.BooleanProperties.Add(Prefix + TEXT(".visible"));
         Result.State.Add(Prefix + TEXT(".collision"),

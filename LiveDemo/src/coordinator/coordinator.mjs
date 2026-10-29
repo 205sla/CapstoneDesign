@@ -326,7 +326,8 @@ export class Coordinator extends EventEmitter {
       if (!observation.execution_idle) fail('engine_execution_not_idle');
       task.request_id = randomUUID();
       const input = this.decisionInput(task, observation);
-      if (this.initialSceneProvider) {
+      // A preauthored whole-level graph would bypass per-agent discovery.
+      if (this.initialSceneProvider && !observation.agent_context) {
         stage = 'initial_scene';
         input.initial_scene = await this.bounded(stage, (s) => this.initialSceneProvider.getInitialScene(
           this.context, structuredClone(observation), { signal: s }), this.config.observationTimeoutMs, signal);

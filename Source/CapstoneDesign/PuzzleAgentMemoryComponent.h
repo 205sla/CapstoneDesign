@@ -1,0 +1,53 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "PuzzleExperienceMemory.h"
+#include "PuzzleAgentMemoryComponent.generated.h"
+
+class FJsonObject;
+class UPuzzleObservationSubsystem;
+
+/** Attach to the AI Pawn. Knowledge is acquired only inside its current automatic volumes. */
+UCLASS(ClassGroup=(Puzzle), meta=(BlueprintSpawnableComponent))
+class CAPSTONEDESIGN_API UPuzzleAgentMemoryComponent : public UActorComponent
+{
+    GENERATED_BODY()
+public:
+    UPuzzleAgentMemoryComponent();
+    void InitializeObservation();
+    UFUNCTION(BlueprintCallable, Category="Puzzle|Agent Observation")
+    void RefreshObservation();
+    UFUNCTION(BlueprintPure, Category="Puzzle|Agent Observation")
+    FString GetAgentStateJson() const;
+    UFUNCTION(BlueprintPure, Category="Puzzle|Agent Observation")
+    TArray<AActor*> GetCurrentlyObservedActors() const;
+    UFUNCTION(BlueprintPure, Category="Puzzle|Agent Observation")
+    FString GetAgentDirectory() const { return Directory; }
+    UFUNCTION(BlueprintPure, Category="Puzzle|Agent Observation")
+    FString GetModelContextJson() const;
+    bool CanCurrentlyObserve(const AActor* Actor) const;
+    TSharedPtr<FJsonObject> GetView() const { return View; }
+    TSharedRef<FJsonObject> GetModelContext() const;
+    // Disable disk writes in isolated native tests, never via gameplay input.
+    bool bWriteFiles = true;
+protected:
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+private:
+    void CaptureView();
+    void ReceiveEvent(const TSharedRef<FJsonObject>& Event);
+    void Remember(const FString& Type, const TSharedRef<FJsonObject>& Data);
+    void Publish();
+    FString Session, AgentId, Directory, IoError;
+    int32 Sequence = 0, OmittedEvents = 0, OmittedEntities = 0, ScopeRevision = 0;
+    bool bValidSample = false;
+    TWeakObjectPtr<UPuzzleObservationSubsystem> Observer;
+    TSet<FString> CurrentIds, WitnessedActions;
+    TMap<FString, TSharedPtr<FJsonObject>> Memory;
+    TMap<FString, FString> Signatures;
+    TArray<FString> ActiveScopes;
+    TArray<TSharedPtr<class FJsonValue>> Recent;
+    TSharedPtr<FJsonObject> View;
+    FPuzzleExperienceMemory ExperienceMemory;
+};
