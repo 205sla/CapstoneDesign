@@ -178,6 +178,9 @@ bool FPuzzleLabPlayerLocationTest::RunTest(const FString& Parameters)
     auto* Commands = NewObject<UNPCCommandComponent>(Pawn); Pawn->AddInstanceComponent(Commands); Commands->RegisterComponent();
     Bridge->Companion = Pawn;
     auto* PC = World->SpawnActor<APlayerController>();
+    // This isolated world has not run PostInitializeComponents, which normally registers controllers.
+    World->AddController(PC);
+    TestTrue(TEXT("Fixture controller is registered"), World->GetFirstPlayerController() == PC);
     PC->PlayerState = World->SpawnActor<APlayerState>(); // No GameMode in this isolated fixture.
     auto* Player = World->SpawnActor<ACharacter>(FVector(2000, 0, 100), FRotator::ZeroRotator, Spawn); PC->Possess(Player);
     TestTrue(TEXT("Fixture player is human-controlled"), Player->IsPlayerControlled());
