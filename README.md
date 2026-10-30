@@ -1,5 +1,11 @@
 # CapstoneDesign
 
+**2026-10-29 세션 한정 목표 중심 탐색:** 별도 inquiry 모드에서 같은 로컬 행동 모델이 장애물·가설·실험을 선택하고 현재 세션의 결과를 재사용한다. 공유 소스 변경 없음. 단순 관계 개발 평가 8/8 대 기억 없는 4/8, 조건부 추론은 3/8로 미해결. [구조·실행·실패 포함 근거](LiveDemo/docs/coordinator/SESSION_INQUIRY_20261029.md).
+
+**2026-10-29 로컬 모델 학습 준비:** v1 모델 프롬프트 오프라인 추출, localhost 결정 수집, 검수 승인·평가 분리·어댑터 재검증 기반 JSONL 빌더를 추가했다. 기존 25사례에서 회귀 입력 49개 추출, 학습 정답·새 모델 학습은 아직 0건이다. [사용법·검증·다음 단계](LiveDemo/training-prep/README.md).
+
+**같은 날 데이터 수집 후속:** 새 합성 상황 64개에 실제 로컬 Qwen 4B 응답을 수집했다. 분기/행동 기준 33/64이며 질문 문장 정확도는 포함하지 않는다. 교사 행동 25개와 에이전트 작성 정답 39개를 구분해 train 32 / validation 16 / eval 16으로 준비했다. 사람 검수·실제 엔진 실행·이번 새 학습은 0건이다. Git 제외 Training에서 과거 10/13 학습 이력을 발견했으며 이번 준비와 구분한다. [후속 결과와 한계](LiveDemo/training-prep/README.md).
+
 **2026-10-29 Water 혼합 시험 충돌 수정:** 시험 월드의 액터 초기화 누락으로 부력 관리자의 종료 정리가 생략되는 원인을 수정했다. Water 활성·동일 프로세스에서 네이티브/PIE 전체 **21/21을 두 회차 통과**, 정상 종료 확인. 실제 PIE 2개와 나머지 검사 19개다. [원인·재현·검증 범위](LiveDemo/docs/coordinator/WATER_TEST_LIFECYCLE_FIX_20261029.md). NullRHI 시험이며 렌더링·사람 장치 검증은 별도다.
 
 **2026-10-29 PR #1 병합 후 검토:** main과 PR을 통합하고 새 키 GPT Live·Gemma·Unreal 연결을 검증했다. Fable 5.1의 140개 소스 검토를 실제 코드·시험과 대조해 취소·세션 종료·정보 범위·계약 경계를 수정했다. [변경·시험·적용 방법](LiveDemo/docs/coordinator/PR1_REVIEW_20261029.md), [Fable 지적별 판단](LiveDemo/docs/coordinator/FABLE_REVIEW_20261029.md). 기존 런타임 v1과 두 AI 구조를 유지한다. 아래 기록은 작성 시점별 이력이다.

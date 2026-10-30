@@ -6,6 +6,8 @@ import { createHash } from 'node:crypto';
 import { ChatActionModel } from '../src/coordinator/chat-action-model.mjs';
 import { validate } from '../src/coordinator/contracts.mjs';
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const exportInputs = arg('export-inputs');
+const exported = [];
 const url = arg('url') || 'http://127.0.0.1:1234/v1/chat/completions';
 if (!['127.0.0.1','localhost','[::1]'].includes(new URL(url).hostname)) throw new Error('local_model_required');
 const repeats = Number(arg('repeat') || 3);
@@ -14,13 +16,14 @@ const output = arg('output') ? resolve(arg('output')) : fileURLToPath(new URL(`.
 await mkdir(dirname(output), { recursive: true });
 const cases = JSON.parse(await readFile(new URL('../quality/voice-model-cases.json',import.meta.url),'utf8'));
 const world = JSON.parse(await readFile(new URL('../test/fixtures/puzzle-lab-human-context.json',import.meta.url),'utf8'));
-const model = new ChatActionModel({ url, model: arg('model') || 'qwen/qwen3-4b-2507',
-  profile: arg('profile') || 'default', reasoningEffort: arg('reasoning') || null, maxOutputTokens: Number(arg('max-tokens') || 256) });
+const modelOptions = { url, model: arg('model') || 'qwen/qwen3-4b-2507',
+  profile: arg('profile') || 'default', reasoningEffort: arg('reasoning') || null, maxOutputTokens: Number(arg('max-tokens') || 256) };
+const model = new ChatActionModel(modelOptions);
 const report = { at: new Date().toISOString(), evidence: 'real local action model; recorded observation with explicit scene variants; no engine or Live API',
   model: model.model, profile: model.profile, reasoning_effort: model.reasoningEffort, max_tokens: model.maxOutputTokens, url, repeats,
   source_sha256: {}, cases_sha256: createHash('sha256').update(JSON.stringify(cases)).digest('hex'), results: [] };
 await mkdir(output+'.sources',{recursive:true});
-for (const path of ['src/coordinator/chat-action-model.mjs','src/coordinator/voice-model-profile.mjs','src/coordinator/contracts.mjs','quality/voice-model-cases.json',
+for (const path of ['scripts/test-voice-model.mjs','test/fixtures/puzzle-lab-human-context.json','src/coordinator/chat-action-model.mjs','src/coordinator/voice-model-profile.mjs','src/coordinator/contracts.mjs','quality/voice-model-cases.json',
   ...new Set(cases.filter(c=>c.input_fixture).map(c=>'test/fixtures/voice-incidents/'+c.input_fixture))]) {
   const bytes = await readFile(new URL('../'+path,import.meta.url));
   report.source_sha256[path] = createHash('sha256').update(bytes).digest('hex');
@@ -47,6 +50,25 @@ for (let repeat = 1; repeat <= repeats; repeat++) for (const c of cases) {
     dialogue:c.assistant?[{utterance_id:'assistant',speaker:'assistant',text:c.assistant,source:'live_transcript',status:'fragment',task_id:null,start_ms:0,end_ms:1000}]:[],
     memory:[],observation,current_execution:null,recent_results:[],...(turns?{pending_user_turns:turns}:{}),...(c.clarification?{clarification_context:c.clarification}:{})};
   if(c.input_fixture) input=JSON.parse(await readFile(new URL('../test/fixtures/voice-incidents/'+c.input_fixture,import.meta.url),'utf8')).input;
+  if (exportInputs) {
+    if (repeat !== 1) continue;
+    for (const phase of input.request_phase === 'selection' ? ['selection'] : ['admission', 'selection']) {
+      const decisionInput = {...input, request_phase: phase};
+      validate('decision_input', decisionInput);
+      let request;
+      const capture = new ChatActionModel({...modelOptions, fetchImpl: async (_url, init) => {
+        request = JSON.parse(init.body);
+        throw new Error('offline_capture');
+      }});
+      try { await capture.decide(decisionInput); } catch (error) { if (!request) throw error; }
+      exported.push({format_version: 1, contract_version: 1, id: `${c.id}:${phase}`,
+        split: 'eval', group_id: 'legacy-puzzle-lab', scenario_id: c.id,
+        evidence: 'offline fixture; no model or engine execution', expected: c,
+        input: decisionInput, model_options: modelOptions, request,
+        source_sha256: report.source_sha256});
+    }
+    continue;
+  }
   const result={id:c.id,repeat,issues:c.issues,expected:c,ok:false};
   const began=performance.now();
   try {
@@ -72,5 +94,10 @@ for (let repeat = 1; repeat <= repeats; repeat++) for (const c of cases) {
   console.log(JSON.stringify({id:c.id,repeat,ok:result.ok,admission:result.admission?.kind,selection:result.selection?.kind,question:result.admission?.question||result.selection?.question,error:result.error}));
   if(result.error?.includes('connect') || result.error==='model_http_error') throw new Error('local_model_not_ready; partial report saved');
 }
-console.log(JSON.stringify({passed:report.passed,total:report.results.length,output}));
+if (exportInputs) {
+  const destination = resolve(exportInputs);
+  await mkdir(dirname(destination), {recursive:true});
+  await writeFile(destination, exported.map(row=>JSON.stringify(row)).join('\n')+'\n', {flag:'wx'});
+  console.log(JSON.stringify({evaluation_inputs:exported.length, destination, network_calls:0}));
+} else console.log(JSON.stringify({passed:report.passed,total:report.results.length,output}));
 if(report.failed) process.exitCode=1;
