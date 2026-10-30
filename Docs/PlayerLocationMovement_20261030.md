@@ -1,5 +1,7 @@
 # Volume 밖 플레이어 위치로 이동 — 2026-10-30
 
+**10/30 통합 후속:** Editor/Game 빌드와 `Capstone.CausalDiscovery.PuzzleLabPlayerLocation`을 포함한 native/PIE 24개를 직접 통과했다. 격리 시험 World의 PlayerController 등록을 보완했다. 실제 사람의 방 간 호출 플레이는 별도다. [최신 통합·검증 범위](../LiveDemo/docs/coordinator/MAIN_INTEGRATION_AND_TRANSCRIPTION_20261030.md). 아래 검증 수치는 작성 단계의 이력이다.
+
 ## 요청과 변경
 
 사용자가 확정한 예외: 레버·문·퍼즐은 현재 Volume에서만 관찰하되, 플레이어에게 오라는 명령은 다른 방에서도 실행할 수 있도록 한다. 실행 시작 시점의 플레이어 위치로 한 번 접근하며 지속 추종은 아니다. 대화 AI와 행동 AI 두 개 및 기존 v1 실행 계약을 유지한다.

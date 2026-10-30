@@ -15,7 +15,8 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
   sessionFactory = (options) => new LiveSession(options),
   nativeSessionFactory = (options) => new NativeLiveSession(options) } = {}) {
   const configuration = { LIVE_MODEL: env.LIVE_MODEL, RESPONSES_MODEL: env.RESPONSES_MODEL,
-    COORDINATOR_MODE: env.COORDINATOR_MODE, LOCAL_STT_CONFIG: env.LOCAL_STT_CONFIG };
+    COORDINATOR_MODE: env.COORDINATOR_MODE, COMMAND_TRANSCRIPTION_MODEL: env.COMMAND_TRANSCRIPTION_MODEL,
+    COMMAND_TRANSCRIPTION_DELAY: env.COMMAND_TRANSCRIPTION_DELAY };
   const app = express();
   const server = createServer(app);
   const broker = new PrintBroker({ timeoutMs });

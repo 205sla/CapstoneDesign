@@ -66,7 +66,7 @@ export class GameDialogueAdapter {
     this.speechNotice = new SpeechNotice({ clock, diagnose: this.diagnose, onChange, requireAudio: outputAudioAvailable,
       send: (type, content, settle) => this.append(type, null, content, settle, true),
       current: notice => !this.closed && !this.stopping && !coordinator.closed && executionSpeech(coordinator, notice.query).key === notice.key,
-      canSpeak: () => !this.localPending?.size });
+      canSpeak: () => !this.transcriptionPending?.size });
     this.turnBuffer = new VoiceTurnBuffer({ now: () => this.clock.now(), diagnose: this.diagnose, historyLimit: config.maxUtterances });
     this.seen = new Set(); this.delegations = new Set(); this.taskDelegations = new Map(); this.pending = new Map();
     this.fragments = []; this.open = new Map(); this.generation = 0; this.lastConfirmed = -1;
@@ -82,7 +82,7 @@ export class GameDialogueAdapter {
     this.requestListener = (event) => {
       if (this.closed || this.stopping) return;
       if (this.submittingDelegation) this.taskDelegations.set(event.task_id, this.submittingDelegation);
-      if (this.localAuthority && !['asking', 'failed'].includes(event.state)) { this.onChange(); return; }
+      if (this.transcriptionAuthority && !['asking', 'failed'].includes(event.state)) { this.onChange(); return; }
       const active = this.coordinator.operation && !['completed', 'failed', 'cancelled'].includes(this.coordinator.operation.status);
       const content = event.state === 'cancelled' ? (event.reason === 'cancel_requested' ?
         '행동 취소를 요청했습니다. 실제 정지 여부는 엔진 결과를 기다립니다.' : '실행 전 이전 요청을 철회했습니다.') :
@@ -102,9 +102,9 @@ export class GameDialogueAdapter {
       capacity: () => 31 - this.pending.size, diagnose: this.diagnose, onChange });
   }
   start() {
-    if (!this.closed && !this.stopping && (!this.localAuthority || this.userHasSpoken)) this.gameContext.start();
+    if (!this.closed && !this.stopping && (!this.transcriptionAuthority || this.userHasSpoken)) this.gameContext.start();
   }
-  snapshot() { return { mode: 'automatic', transcript_authority: this.localAuthority ? 'local_whisper' : 'live', draft: this.draft ? structuredClone(this.draft) : null,
+  snapshot() { return { mode: 'automatic', transcript_authority: this.transcriptionAuthority ? 'gpt_live_transcribe' : 'live', draft: this.draft ? structuredClone(this.draft) : null,
     last_request: this.lastRequest ? structuredClone(this.lastRequest) : null, error: this.error,
     delivery: this.delivery, pending_appends: this.pending.size, game_context: this.gameContext.snapshot(),
     voice_turns: this.turnBuffer.snapshot(), execution_feedback: this.speechNotice.snapshot() }; }
@@ -127,7 +127,7 @@ export class GameDialogueAdapter {
       // the user never heard this startup output.
       this.diagnose('transcript.ignored', { reason: 'startup_output_suppressed', event_id: event.event_id }); return;
     }
-    if (this.localAuthority && ['session.input_transcript.delta', 'session.delegation.created'].includes(event.type)) {
+    if (this.transcriptionAuthority && ['session.input_transcript.delta', 'session.delegation.created'].includes(event.type)) {
       this.diagnose('transcript.ignored', { reason: 'local_transcript_authority', event_id: event.event_id }); return;
     }
     try {
@@ -176,7 +176,7 @@ export class GameDialogueAdapter {
       (!greeting.test(previous.text) || greetingContinuation) &&
       (assistant.start_ms <= previous.end_ms || assistant.end_ms >= event.start_ms) &&
       event.start_ms - previous.end_ms <= 800;
-    const correction = !this.localAuthority && speaker === 'user' && previous?.status === 'confirmed' &&
+    const correction = !this.transcriptionAuthority && speaker === 'user' && previous?.status === 'confirmed' &&
       this.lastRequest?.utterance_ids?.includes(previous.utterance_id) &&
       (event.start_ms <= this.lastRequest.delegation_offset_ms ||
         (event.start_ms - previous.end_ms <= 800 && startsCorrection(event.delta)));
@@ -235,7 +235,7 @@ export class GameDialogueAdapter {
       this.scheduleSubmission();
     }
     if (speaker === 'assistant') { this.speechNotice.observeTranscript(event); this.checkSpokenState(); }
-    if (!this.localAuthority) this.watchDelegation();
+    if (!this.transcriptionAuthority) this.watchDelegation();
     this.onChange();
   }
   currentUserFragments() {
@@ -247,30 +247,30 @@ export class GameDialogueAdapter {
     const turns = this.turnBuffer.context();
     return { utterance_ids: turns.map(t => t.utterance_id), ...(turns.length > 1 ? { pending_user_turns: turns } : {}) };
   }
-  useLocalTranscription() {
-    this.localAuthority = true; this.localSeen = new Set(); this.localPending = new Set();
+  useCompletedTranscription() {
+    this.transcriptionAuthority = true; this.transcriptionSeen = new Set(); this.transcriptionPending = new Set();
     this.clearRecovery(); this.clearSubmission(); this.clearDelegation();
   }
-  localSpeechStarted({ id }) {
-    if (!this.localAuthority || this.closed || this.stopping) return;
+  transcriptionStarted({ id }) {
+    if (!this.transcriptionAuthority || this.closed || this.stopping) return;
     this.speechNotice.cancel('user_speech');
     // Do not prime unsolicited map narration while the microphone is silent.
     // Start at speech onset so context can arrive during the first question.
     if (!this.userHasSpoken) { this.userHasSpoken = true; this.start(); }
-    this.localPending.add(id); this.coordinator.holdVoiceInput(id);
+    this.transcriptionPending.add(id); this.coordinator.holdVoiceInput(id);
     this.clearSubmission(); this.clearRecovery();
     // Keep inference running. The completed transcript determines whether its
     // result is retained or invalidated before it can reach the executor.
   }
-  settleLocalSpeech(id) { this.localPending?.delete(id); this.coordinator.releaseVoiceInput(id); }
-  localTranscript(event) {
-    if (!this.localAuthority || this.closed || this.stopping || this.localSeen.has(event.id)) return;
+  settleTranscription(id) { this.transcriptionPending?.delete(id); this.coordinator.releaseVoiceInput(id); }
+  completedTranscript(event) {
+    if (!this.transcriptionAuthority || this.closed || this.stopping || this.transcriptionSeen.has(event.id)) return;
     try {
-      this.localSeen.add(event.id);
-      if (this.localSeen.size > this.config.maxTranscriptEvents) fail('local_transcript_capacity');
+      this.transcriptionSeen.add(event.id);
+      if (this.transcriptionSeen.size > this.config.maxTranscriptEvents) fail('completed_transcript_capacity');
       if (event.end_ms <= this.audioCutoff) return;
       this.open.delete('user');
-      this.transcript({ type: 'session.input_transcript.delta', event_id: `local-${event.id}`,
+      this.transcript({ type: 'session.input_transcript.delta', event_id: `transcribed-${event.item_id ?? event.id}`,
         delta: event.text, start_ms: event.start_ms, end_ms: event.end_ms });
       if (!event.latest) return;
       const last = this.currentUserFragments().at(-1);
@@ -287,7 +287,7 @@ export class GameDialogueAdapter {
         const queries = turns.filter(t => executionStatusQuestion(t.text));
         this.turnBuffer.settle(queries.map(t => t.utterance_id), 'handled', 'status_query');
         const intent = this.turnBuffer.pending().at(-1);
-        if (intent) this.submitLocalRequest(intent.text, intent.through_index, intent.end_ms);
+        if (intent) this.submitTranscribedRequest(intent.text, intent.through_index, intent.end_ms);
         // A read-only query must not replace a task, restart selection, or
         // repeat a completed action. Compound requests still use the model.
         const fact = executionSpeech(this.coordinator, query);
@@ -298,34 +298,34 @@ export class GameDialogueAdapter {
         this.speechNotice.announce(fact, { reason: 'status_query', sinceAudioMs: event.audio_end_ms, audioNowMs: this.audioNow() });
         return;
       }
-      this.submitLocalRequest(event.text, last.index, last.end_ms);
-      this.diagnose('local_stt.submitted', { id: event.id, request_id: this.lastRequest.request_id, text: event.text });
+      this.submitTranscribedRequest(event.text, last.index, last.end_ms);
+      this.diagnose('transcription.submitted', { id: event.id, request_id: this.lastRequest.request_id, text: event.text });
     } catch (error) {
       this.error = diagnosticCode(error);
-      this.diagnose('local_stt.rejected', { id: event.id, code: this.error });
+      this.diagnose('transcription.rejected', { id: event.id, code: this.error });
       this.withdrawPendingVoice(); this.turnBuffer.discard(this.error);
       this.append('session.commentary.append', null, '마지막 말을 못 들었어. 한 번만 다시 말해 줘.');
-    } finally { this.settleLocalSpeech(event.id); this.onChange(); }
+    } finally { this.settleTranscription(event.id); this.onChange(); }
   }
-  submitLocalRequest(text, through_index, end_ms) {
+  submitTranscribedRequest(text, through_index, end_ms) {
       this.speechNotice.cancel('new_request');
       // Live already heard the microphone. Reinjecting the user's sentence as
       // assistant thinking can make it speak that sentence in the user's role.
-      // Keep full local text in coordinator input/memory and UI only; return
+      // Keep the completed microphone text in coordinator input/memory and UI only; return
       // grounded action results to Live through the normal lifecycle updates.
       this.draft = { draft_id: randomUUID(), delegation_id: null, generation: this.generation,
         text, kind: cancelText.test(text) ? 'cancel' : 'request', ...this.pendingTurnContext(),
         through_index, transcript_end_ms: end_ms, delegation_offset_ms: end_ms,
-        submission_evidence: 'local_microphone_final_transcript' };
-      this.submitDraft(this.draft.draft_id, 'voice_local');
+        submission_evidence: 'microphone_completed_transcription' };
+      this.submitDraft(this.draft.draft_id, 'voice_transcribed');
   }
   withdrawPendingVoice() {
     const c = this.coordinator, pending = c.admission?.state === 'assessing' ? c.admission : c.task;
     if (pending?.source?.startsWith('voice_')) c.withdraw(pending.command_id);
   }
-  rejectLocalSpeech(event) {
+  rejectTranscription(event) {
     if (this.closed || this.stopping) return;
-    this.withdrawPendingVoice(); this.settleLocalSpeech(event.id);
+    this.withdrawPendingVoice(); this.settleTranscription(event.id);
     this.error = event.reason; this.turnBuffer.discard(event.reason);
     this.append('session.commentary.append', null, '마지막 말을 못 들었어. 한 번만 다시 말해 줘.'); this.onChange();
   }
@@ -346,7 +346,7 @@ export class GameDialogueAdapter {
       operation?.task_id === this.coordinator.task?.task_id;
     // A promise during ASR/admission is not a claim of physical execution.
     // Keep detecting unsolicited promises when no request or task is pending.
-    const pendingWork = this.localPending?.size || this.turnBuffer.pending().length || this.coordinator.admission?.state === 'assessing' ||
+    const pendingWork = this.transcriptionPending?.size || this.turnBuffer.pending().length || this.coordinator.admission?.state === 'assessing' ||
       (this.coordinator.task && !['completed', 'failed', 'cancelled', 'unchanged'].includes(this.coordinator.task.state));
     if (claim === 'promised' && (pendingWork || currentRequest)) return;
     const sentence = reply.text.trim().replace(/[.!。！]+$/, '').split(/[.!。！]/).at(-1);
@@ -585,8 +585,8 @@ export class GameDialogueAdapter {
   }
   discardPendingRequest(reason) {
     this.speechNotice.cancel(reason);
-    if (this.localPending?.size) this.withdrawPendingVoice();
-    for (const id of this.localPending ?? []) this.settleLocalSpeech(id);
+    if (this.transcriptionPending?.size) this.withdrawPendingVoice();
+    for (const id of this.transcriptionPending ?? []) this.settleTranscription(id);
     this.turnBuffer.discard(reason);
     if (this.draft) this.diagnose('draft.invalidated', { reason, draft_id: this.draft.draft_id, text: this.draft.text });
     this.clearSubmission(); this.clearRecovery(); this.draft = null; this.clearDelegation();
@@ -638,7 +638,7 @@ export class GameDialogueAdapter {
     if (event.task_id !== this.coordinator.task?.task_id || event.task_epoch !== this.coordinator.epoch) return;
     if (this.speechNotice.pending && !this.speechNotice.valid()) this.speechNotice.cancel('state_changed');
     const id = this.taskDelegations.get(event.task_id) ?? null;
-    if (this.localAuthority) {
+    if (this.transcriptionAuthority) {
       if (event.state === 'asking') this.append('session.commentary.append', id, event.question);
       else if (['completed', 'failed', 'unknown', 'cancelled'].includes(event.state)) {
         const fact = executionSpeech(this.coordinator);
@@ -698,7 +698,7 @@ export class GameDialogueAdapter {
     const c = this.coordinator;
     if (!c.closed && (c.admission?.state === 'assessing' ||
         (c.task && !['completed', 'failed', 'cancelled', 'unchanged'].includes(c.task.state)))) c.cancel();
-    for (const id of this.localPending ?? []) this.settleLocalSpeech(id);
+    for (const id of this.transcriptionPending ?? []) this.settleTranscription(id);
   }
   invalidate(code) {
     if (this.closed) return;

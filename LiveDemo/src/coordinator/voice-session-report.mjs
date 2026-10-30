@@ -7,7 +7,7 @@ export function analyzeVoiceSession(rows, readErrors = []) {
     if (!tasks.has(id)) tasks.set(id, { task_id: id, requests: [], decisions: [], operations: [] });
     return tasks.get(id);
   };
-  let sequence = 0, ledger = false, closed = false, ungrounded = 0, modelFailures = 0, localTranscripts = 0, blockedSpeech = 0, approvedSpeech = 0;
+  let sequence = 0, ledger = false, closed = false, ungrounded = 0, modelFailures = 0, legacyLocalTranscripts = 0, blockedSpeech = 0, approvedSpeech = 0, transcribedTurns = 0, transcriptionFailures = 0;
   const runs = new Set(rows.map(row => row.run_id).filter(Boolean));
   if (runs.size !== 1) warnings.push('mixed_or_missing_run_identity');
   for (const row of rows) {
@@ -53,7 +53,9 @@ export function analyzeVoiceSession(rows, readErrors = []) {
     }
     if (row.event === 'speech.ungrounded_claim') ungrounded++;
     if (row.event === 'model.call_failed') modelFailures++;
-    if (row.event === 'local_stt.result' && d.type === 'transcript') localTranscripts++;
+    if (row.event === 'transcription.result' && d.type === 'transcript') transcribedTurns++;
+    if (row.event === 'transcription.error') transcriptionFailures++;
+    if (row.event === 'local_stt.result' && d.type === 'transcript') legacyLocalTranscripts++;
     if (row.event === 'speech.playback_blocked') blockedSpeech++;
     if (row.event === 'speech.playback_approved') approvedSpeech++;
     if (row.event === 'status.query') statusQueries.push({ ...d, at: row.at });
@@ -75,7 +77,8 @@ export function analyzeVoiceSession(rows, readErrors = []) {
     totals: { submissions: submissions.size, model_decisions: [...tasks.values()].reduce((n,t) => n+t.decisions.length,0),
       asks: [...tasks.values()].reduce((n,t) => n+t.decisions.filter(d=>d.kind==='ask').length,0), engine_commands: operations.size,
       confirmed_completions: [...operations.values()].filter(op=>op.status==='completed'&&op.confirmed).length,
-      model_failures: modelFailures, local_transcripts: localTranscripts,
+      transcribed_turns: transcribedTurns, transcription_failures: transcriptionFailures,
+      model_failures: modelFailures, local_transcripts: legacyLocalTranscripts,
       blocked_speech_segments: blockedSpeech, approved_speech_segments: approvedSpeech,
       ungrounded_spoken_claims: ungrounded, pending_turns: ledger ? pending.length : null,
       status_queries: statusQueries.length, feedback_speech_observed: [...notices.values()].filter(n => n.state === 'speech_observed').length,
@@ -91,6 +94,7 @@ export function voiceSessionMarkdown(report) {
   const cell = text => String(text ?? '').replaceAll('|','\\|').replaceAll('\n',' / ');
   return `# 음성·행동 세션 점검\n\n회차: ${report.run_id}\n\n` +
     `접수 ${report.totals.submissions} · 모델 판단 ${report.totals.model_decisions} · 확인 질문 ${report.totals.asks} · 엔진 명령 ${report.totals.engine_commands} · 엔진 확인 완료 ${report.totals.confirmed_completions}\n\n` +
+    `확정 마이크 전사 ${report.totals.transcribed_turns} · 전사 서비스 실패 ${report.totals.transcription_failures}\n\n` +
     `모델 호출 실패 ${report.totals.model_failures} · 구형 로컬 전사 ${report.totals.local_transcripts} · 구형 재생 전 차단 ${report.totals.blocked_speech_segments} · 구형 재생 승인 ${report.totals.approved_speech_segments}\n\n` +
     `수신 전사 이후만 점검한다. 마이크 원음·청취 품질과 성공을 동일시하지 않는다. 입력 대장: ${report.coverage.input_ledger}, 로그 범위: ${report.coverage.integrity}.\n\n` +
     `상태 조회 ${report.totals.status_queries ?? 0} · 안내 자막+유성 PCM 관찰 ${report.totals.feedback_speech_observed ?? 0} · 안내 미확인 ${report.totals.feedback_unconfirmed ?? 0}. 접수 ACK와 실제 사람 청취는 별도다.\n\n` +

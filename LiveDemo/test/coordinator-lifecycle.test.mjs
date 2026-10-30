@@ -205,10 +205,11 @@ test('game replacement explicitly finalizes WebRTC voice and invalidates the old
 
 test('real local native/game sockets recover from game reconnect and voice stop without stale input', async (t) => {
   const sessions = [], clients = [], status = [];
-  const demo = createDemoServer({ port: 0, env: { COORDINATOR_MODE: 'unreal', LOCAL_STT_CONFIG: 'off' }, actionModel: new MockActionModel(),
+  const demo = createDemoServer({ port: 0, env: { COORDINATOR_MODE: 'unreal' }, actionModel: new MockActionModel(),
     nativeSessionFactory: (options) => {
       const socket = new VoiceSocket();
-      const session = new NativeLiveSession({ ...options, socketFactory: () => { setImmediate(() => socket.open()); return socket; } });
+      // This transport-lifecycle fixture injects legacy caption events; production Unreal uses completed transcription.
+      const session = new NativeLiveSession({ ...options, env: { ...options.env, COORDINATOR_MODE: 'mock' }, socketFactory: () => { setImmediate(() => socket.open()); return socket; } });
       sessions.push({ session, socket }); return session;
     } });
   t.after(async () => { for (const client of clients) client.terminate(); await demo.close(); });

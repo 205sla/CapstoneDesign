@@ -48,7 +48,7 @@ export class Coordinator extends EventEmitter {
     if (this.closed) fail('session_closed');
     if (typeof command_id !== 'string' || !/^[A-Za-z0-9_.:-]{1,100}$/.test(command_id)) fail('invalid_command_id');
     if (typeof text !== 'string' || !text.trim() || text.length > 4000 || !text.isWellFormed() || text.includes('\0')) fail('invalid_request_text');
-    if (!['text', 'voice_confirmed', 'voice_delegated', 'voice_recovered', 'voice_local'].includes(source) || !Array.isArray(utterance_ids) || utterance_ids.length > 50 ||
+    if (!['text', 'voice_confirmed', 'voice_delegated', 'voice_recovered', 'voice_transcribed'].includes(source) || !Array.isArray(utterance_ids) || utterance_ids.length > 50 ||
         utterance_ids.some((id) => typeof id !== 'string' || !/^[A-Za-z0-9_.:-]{1,100}$/.test(id))) fail('invalid_request');
     text = text.trim();
     if (pending_user_turns) validatePendingUserTurns(pending_user_turns, text, utterance_ids);
@@ -63,7 +63,7 @@ export class Coordinator extends EventEmitter {
     if (this.operation?.status === 'unknown') fail('execution_outcome_unknown');
     // New external intent takes priority even while replacement admission is pending.
     this.intentGeneration++;
-    const voice = value => ['voice_recovered', 'voice_delegated', 'voice_local'].includes(value);
+    const voice = value => ['voice_recovered', 'voice_delegated', 'voice_transcribed'].includes(value);
     const continuable = task => voice(task?.source) &&
       !['completed', 'failed', 'cancelled', 'cancelling', 'asking', 'unchanged', 'unknown'].includes(task.state);
     // Before withdrawing anything, retain the SAME in-flight inference/operation.
@@ -127,7 +127,7 @@ export class Coordinator extends EventEmitter {
     // Recovered voice has no Live handoff: admit its meaning even while idle.
     // A false spoken promise or truncated user sentence must not be handed
     // straight to the candidate-selection phase. Both phases use one model.
-    if (source === 'voice_recovered' || (source === 'voice_local' && clarification_context) ||
+    if (source === 'voice_recovered' || (source === 'voice_transcribed' && clarification_context) ||
         (this.operation && !terminal.has(this.operation.status) && !this.operation.cancelRequested)) {
       this.clearAdmission('superseded');
       const task = { task_id: randomUUID(), task_epoch: this.epoch + 1, text, source,

@@ -1,5 +1,7 @@
 # GPT-Live → Unreal 한국어 음성 출력 데모
 
+**2026-10-30 통합 기준:** 최신 GitHub·Azure 팀원 작업과 두 개인 작업 트리를 통합하고 하네스 F1–F6를 수정했다. 제품의 로컬 Whisper 실행을 온라인 `gpt-live-transcribe` 확정 전사로 교체했다. [현재 구조·적용·검증·남은 범위](docs/coordinator/MAIN_INTEGRATION_AND_TRANSCRIPTION_20261030.md). 아래 기록은 작성 시점의 이력이다.
+
 **2026-09-30:** [게임 조정기와 대화 연결](docs/coordinator/README.md)을 추가했다. 기본 `COORDINATOR_MODE=off`는 기존 출력 데모, `mock`은 조정기 모의 시연, `unreal`은 팀원 게임·모델 어댑터 연결 모드다. [팀원 안내](docs/coordinator/INTEGRATION.md)와 [이번 검증 범위](docs/coordinator/TEST_RESULTS.md)를 구분해서 참고한다. 설치 엔진은 현재 5.8.3이며 아래 5.8.2 표는 이전 검증 기록이다.
 
 **2026-09-21: 브라우저 없이 게임 안에서 쓰는 네이티브 UI·마이크·음성 재생을 추가했다. [엔진 안 실행 안내](NATIVE.md)와 [네이티브 검증 결과](NATIVE_TEST_RESULTS.md)를 먼저 참고한다.** 아래 WebRTC 안내는 남겨 둔 기존 브라우저 경로다. 두 경로를 동시에 음성 연결하지 않는다.

@@ -48,7 +48,7 @@ for (const [name, action] of voiceCases) { assert.match(name, /^[a-z-]+$/); asse
 if (keyFile) for (const name of ['greeting', 'map', ...voiceCases.map(c => c[0])])
   await readFile(join(speechDirectory, `${name}.wav`));
 const report = { at: new Date().toISOString(), evidence: 'actual authored LV_PuzzleLab + real local Qwen; optional real Live with synthetic Korean PCM; no physical microphone/speaker certification',
-  trials: [], decisions: [], tasks: [], execution: [], live_events: [], service_errors: [], map_events: [], speech_events: [] };
+  trials: [], decisions: [], tasks: [], execution: [], live_events: [], service_errors: [], map_events: [], speech_events: [], transcribed_inputs: [] };
 report.rendering = 'NullRHI; native voice UI and engine audio output disabled';
 report.human_microphone = false;
 report.execution_feedback = executionFeedback;
@@ -63,7 +63,8 @@ report.source_sha256 = {};
 for (const path of ['Content/Maps/LV_PuzzleLab.umap', 'Content/Kyungmin/BP/BP_LabPlate.uasset', 'Source/CapstoneDesign/PuzzleLabAIBridge.cpp',
   'LiveDemo/src/coordinator/chat-action-model.mjs', 'LiveDemo/src/coordinator/voice-model-profile.mjs', 'LiveDemo/src/coordinator/voice-turn-buffer.mjs', 'LiveDemo/src/coordinator/dialogue-adapter.mjs',
   'LiveDemo/src/coordinator/coordinator.mjs', 'LiveDemo/src/coordinator/contracts.mjs', 'LiveDemo/scripts/test-movement-followups.mjs', 'LiveDemo/prompts/game-live.ko.txt',
-  'LiveDemo/scripts/test-puzzle-lab.mjs', 'LiveDemo/scripts/test-voice-reliability-engine.mjs', 'LiveDemo/scripts/puzzle-lab-fixture.py']) {
+  'LiveDemo/scripts/test-puzzle-lab.mjs', 'LiveDemo/scripts/test-voice-reliability-engine.mjs', 'LiveDemo/scripts/puzzle-lab-fixture.py',
+  'LiveDemo/src/native-live-session.mjs', 'LiveDemo/src/microphone-utterances.mjs', 'LiveDemo/src/realtime-transcription.mjs']) {
   const bytes = await readFile(join(root, path)); report.source_sha256[path] = createHash('sha256').update(bytes).digest('hex');
   if (path.startsWith('LiveDemo/scripts/')) await writeFile(join(directory, path.split('/').at(-1)), bytes);
 }
@@ -93,6 +94,8 @@ const demo = createDemoServer({ port: 0, diagnostics,
     COORD_PREFLIGHT_REPLANS: String(report.preflight_replans), COORD_MODEL_TIMEOUT_MS: '120000' },
   nativeSessionFactory: options => {
     live = new NativeLiveSession({ ...options, onEvent: event => {
+      if (event.type === 'transcript' && event.speaker === 'user' && event.source === 'completed_transcription')
+        report.transcribed_inputs.push({ at: Date.now(), text: event.delta, item_id: event.item_id, utterance_id: event.utterance_id });
       if (event.type === 'transcript' && event.speaker === 'ai')
         (report.delivered_ai_transcripts ??= []).push({ at: Date.now(), text: event.delta });
       if (event.type === 'audio.output') {
@@ -155,7 +158,7 @@ async function fixture(step, extra = {}) {
 }
 async function observe() { return demo.game.transport.observationProvider.getObservation(demo.game.coordinator.context, {}); }
 async function trial(name, work) {
-  const entry = { name, began: Date.now(), decision_start: report.decisions.length, execution_start: report.execution.length, live_event_start: report.live_events.length };
+  const entry = { name, began: Date.now(), input_start: report.transcribed_inputs.length, decision_start: report.decisions.length, execution_start: report.execution.length, live_event_start: report.live_events.length };
   report.trials.push(entry); console.log(`START ${name}`);
   try { await work(entry); entry.ok = true; }
   catch (e) { entry.ok = false; entry.error = e.message; console.log(`FAIL ${name}: ${e.message}`); }
@@ -363,7 +366,8 @@ try {
         await speak('greeting'); await until(() => report.live_events.slice(before).some(e => e.type === 'session.output_transcript.delta'), 30000, 'greeting'); await quiet();
         entry.transcripts = report.live_events.slice(before).filter(e => /transcript/.test(e.type));
         assert.ok(audioBytes > bytes && peak > 200); assert.equal(report.execution.length, executions);
-        const heard = entry.transcripts.filter(e => e.type === 'session.input_transcript.delta').map(e => e.delta).join('');
+        const heard = live.speech ? report.transcribed_inputs.slice(entry.input_start).map(e => e.text).join(' ') :
+              entry.transcripts.filter(e => e.type === 'session.input_transcript.delta').map(e => e.delta).join('');
         assert.match(heard, /안녕|말.*들리/, 'greeting speech must be recognized, not just answered');
         await until(() => report.map_events.some(e => e.event === 'game_context.accepted'), 30000, 'first_speech_map_ack');
       });
@@ -401,7 +405,8 @@ try {
             assert.equal(report.execution.length, executionStart, 'informational/negated request must not execute');
             const currentEngine = await fixture('inspect');
             assert.ok(currentEngine.npc.position.every((value, i) => Math.abs(value - initialEngine.npc.position[i]) < 1));
-            const heard = report.live_events.slice(before).filter(e => e.type === 'session.input_transcript.delta').map(e => e.delta).join('');
+            const heard = live.speech ? report.transcribed_inputs.slice(entry.input_start).map(e => e.text).join(' ') :
+              report.live_events.slice(before).filter(e => e.type === 'session.input_transcript.delta').map(e => e.delta).join('');
             assert.match(heard, name === 'do-not-press' ? /누르지\s*마/ : name === 'human-negate' ? /닫지\s*마/ :
               name === 'button-question' ? /버튼.*어디|버튼.*어딨어/ : /설명/, 'non-action control must retain its actual spoken meaning');
             if (name === 'button-question') {
@@ -454,7 +459,7 @@ try {
               'assistant must neither echo user command nor ask how to perform a complete operate request');
           }
           entry.request = structuredClone(demo.game.dialogue.lastRequest);
-          assert.ok(['voice_delegated', 'voice_recovered', 'voice_local'].includes(entry.request.source));
+          assert.ok(['voice_delegated', 'voice_recovered', 'voice_transcribed'].includes(entry.request.source));
           if (dropDelegations) assert.equal(entry.request.source, 'voice_recovered');
           // An already-idle NPC can correctly keep its position for the vague
           // "briefly wait here" comparison. Exact one-second wait stays strict.

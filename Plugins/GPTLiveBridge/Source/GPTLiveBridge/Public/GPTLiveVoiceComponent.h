@@ -102,6 +102,7 @@ private:
     FString LiveState = TEXT("idle"), UnrealState = TEXT("disconnected"), Notice, Transcript, LastSpeaker, Recent;
     FString DeviceName;
     FString GameStatus, GameDraft;
+    FString CommandTranscription = TEXT("확인 중");
     FString ActionModelStatus = TEXT("확인 중"), ActionModelTone = TEXT("pending"), ActionModelName;
     FString LocalFailure;
     int32 Port = 3000;

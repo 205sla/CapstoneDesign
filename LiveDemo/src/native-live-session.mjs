@@ -1,6 +1,6 @@
 import WebSocket from 'ws';
 import { LiveSession, sessionConfig, validateApiKey } from './live-session.mjs';
-import { LocalSpeech, localSpeechConfig } from './local-speech.mjs';
+import { RealtimeTranscription, transcriptionConfig } from './realtime-transcription.mjs';
 
 // GPT-Live primary WebSocket, NOT the Realtime API and NOT a WebRTC sideband.
 export function nativeSessionConfig(env) {
@@ -18,7 +18,7 @@ export function decodePCM(audio, maxEncodedLength = 64000) {
 }
 
 export class NativeLiveSession extends LiveSession {
-  constructor({ onEvent = () => {}, startupTimeoutMs = 20000, speechFactory = options => new LocalSpeech(options), ...options }) {
+  constructor({ onEvent = () => {}, startupTimeoutMs = 20000, speechFactory = options => new RealtimeTranscription(options), ...options }) {
     super(options);
     Object.assign(this, { onEvent, startupTimeoutMs, muted: false, inputBytes: 0, outputBytes: 0 });
     this.outputTiming = { packets: 0, max_gap_ms: 0 };
@@ -27,14 +27,17 @@ export class NativeLiveSession extends LiveSession {
     this.startupSuppressed = { audio_bytes: 0, transcript_deltas: 0 };
     this.speechFactory = speechFactory;
     this.speechEnv = { COORDINATOR_MODE: options.env?.COORDINATOR_MODE ?? this.env.COORDINATOR_MODE,
-      LOCAL_STT_CONFIG: (options.env ?? process.env).LOCAL_STT_CONFIG };
+      COMMAND_TRANSCRIPTION_MODEL: (options.env ?? process.env).COMMAND_TRANSCRIPTION_MODEL,
+      COMMAND_TRANSCRIPTION_DELAY: (options.env ?? process.env).COMMAND_TRANSCRIPTION_DELAY };
   }
 
   snapshot() {
     return { ...super.snapshot(), transport: 'native_websocket', muted: this.muted,
       input_bytes: this.inputBytes, output_bytes: this.outputBytes,
       output_timing: { ...this.outputTiming }, startup_suppressed: { ...this.startupSuppressed },
-      command_transcription: this.speech?.ready ? 'local_whisper' : 'live' };
+      command_transcription: this.speechEnv.COORDINATOR_MODE === 'unreal'
+        ? this.speech?.ready ? 'gpt_live_transcribe' : this.state === 'connecting' ? 'connecting' : 'unavailable' : 'live',
+      transcription: this.speech?.snapshot?.() };
   }
 
   async create(apiKey) {
@@ -42,13 +45,12 @@ export class NativeLiveSession extends LiveSession {
     apiKey = validateApiKey(apiKey);
     this.update('connecting');
     try {
-      const config = this.speechEnv.COORDINATOR_MODE === 'unreal' && this.speechEnv.LOCAL_STT_CONFIG !== 'off'
-        ? await localSpeechConfig(this.speechEnv) : null;
+      const config = this.speechEnv.COORDINATOR_MODE === 'unreal' ? transcriptionConfig(this.speechEnv) : null;
       if (this.state !== 'connecting') throw new Error('session_cancelled');
       if (config) {
-        this.speech = this.speechFactory({ config, onEvent: event => this.localSpeechEvent(event),
+        this.speech = this.speechFactory({ config, onEvent: event => this.transcriptionEvent(event),
           diagnose: (name, data) => this.executor?.diagnose?.(name, data) });
-        await this.speech.start();
+        await this.speech.start(apiKey);
         if (this.state !== 'connecting') throw new Error('session_cancelled');
       }
       await new Promise((resolve, reject) => {
@@ -72,7 +74,7 @@ export class NativeLiveSession extends LiveSession {
             if (typeof this.id !== 'string') { reject(new Error('invalid_session_started')); return; }
             try {
               this.executor = this.createExecutor();
-              if (this.speech) this.executor.useLocalTranscription();
+              if (this.speech) this.executor.useCompletedTranscription();
             }
             catch (error) { reject(error); return; }
             this.markStarted();
@@ -160,30 +162,33 @@ export class NativeLiveSession extends LiveSession {
     const bytes = decodePCM(audio);
     if (this.socket.bufferedAmount > 192000) throw new Error('audio_backpressure');
     this.inputBytes += bytes.length;
-    // Worker timestamps count PCM, not wall time. Rebase after a mute/pause
+    // VAD timestamps count PCM, not wall time. Rebase after a mute/pause
     // while retaining that continuous cursor; do not reuse a pre-mute offset.
     this.speechBaseMs ??= performance.now() - this.timelineStartedAt - (this.inputBytes - bytes.length) / 48;
     this.speech?.push(bytes);
     this.send({ type: 'session.input_audio.append', audio });
   }
 
-  localSpeechEvent(event) {
-    if (this.state !== 'connected' || this.muted) return;
+  transcriptionEvent(event) {
+    // Muting discards microphone results, but a failed service must still close
+    // the session and surface its error so reconnecting can restore authority.
+    if (this.state !== 'connected' || (this.muted && event.type !== 'error')) return;
     const id = String(event.id);
     if (event.type === 'speech_start') {
       if (!this.userHasSpoken) {
         this.userHasSpoken = true;
         this.executor?.diagnose?.('speech.first_user_onset', { id, startup_suppressed: { ...this.startupSuppressed } });
       }
-      this.executor?.localSpeechStarted({ id });
+      this.executor?.transcriptionStarted({ id });
     }
     else if (event.type === 'transcript') {
-      this.executor?.localTranscript({ ...event, id, audio_end_ms: event.end_ms,
+      this.executor?.completedTranscript({ ...event, id, audio_end_ms: event.end_ms,
         start_ms: event.start_ms + (this.speechBaseMs ?? 0), end_ms: event.end_ms + (this.speechBaseMs ?? 0) });
-      this.onEvent({ type: 'transcript', speaker: 'user', delta: event.text });
-    } else if (event.type === 'rejected') this.executor?.rejectLocalSpeech({ ...event, id });
+      this.onEvent({ type: 'transcript', speaker: 'user', delta: event.text,
+        source: 'completed_transcription', utterance_id: id, item_id: event.item_id });
+    } else if (event.type === 'rejected') this.executor?.rejectTranscription({ ...event, id });
     else if (event.type === 'error') {
-      this.error = /^[a-z0-9_]+$/.test(event.code) ? event.code : 'local_stt_failed';
+      this.error = /^[a-z0-9_]+$/.test(event.code) ? event.code : 'transcription_failed';
       this.executor?.fail(this.error); void this.close();
     }
   }

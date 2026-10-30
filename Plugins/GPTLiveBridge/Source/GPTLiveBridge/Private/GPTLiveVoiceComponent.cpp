@@ -278,9 +278,9 @@ bool UGPTLiveVoiceComponent::IsVoiceBusy() const
 FString UGPTLiveVoiceComponent::StatusText() const
 {
     const bool bCapturing = Capture && Capture->IsCapturing();
-    return FString::Printf(TEXT("서버: %s  |  Unreal: %s\nLive: %s  |  마이크: %s (%d%%)\n입력 %lld B / AI 음성 수신 %lld B%s"),
+    return FString::Printf(TEXT("서버: %s  |  Unreal: %s\nLive: %s  |  마이크: %s (%d%%)\n명령 전사: %s\n입력 %lld B / AI 음성 수신 %lld B%s"),
         Control && Control->IsConnected() ? TEXT("connected") : TEXT("disconnected"), *UnrealState, *LiveState,
-        bCapturing ? TEXT("ON") : TEXT("OFF"), FMath::RoundToInt(MicLevel * 100), CapturedBytes, PlayedBytes,
+        bCapturing ? TEXT("ON") : TEXT("OFF"), FMath::RoundToInt(MicLevel * 100), *CommandTranscription, CapturedBytes, PlayedBytes,
         VoiceWave && VoiceWave->GetAvailableAudioByteCount() > 0 ? TEXT(" / 재생 중") : TEXT(""));
 }
 
@@ -684,6 +684,10 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
             bAwaitingStartStatus = false;
             const FString PreviousState = LiveState;
             LiveState = StringField(*Live, TEXT("state"));
+            const FString Transcription = StringField(*Live, TEXT("command_transcription"));
+            CommandTranscription = Transcription == TEXT("gpt_live_transcribe") ? TEXT("온라인 한국어 확정 전사") :
+                Transcription == TEXT("connecting") ? TEXT("전사 서비스 연결 중") :
+                Transcription == TEXT("live") ? TEXT("Live 자막 · 게임 명령 전사 아님") : TEXT("전사 준비 안 됨");
             if (LiveState == TEXT("connected") && PreviousState != LiveState)
                 Notice = bStartRequested ? TEXT("음성 연결됨. 한국어로 말씀하세요. 헤드폰을 권장합니다.") : TEXT("다른 클라이언트에서 음성을 사용 중입니다.");
             const FString Error = StringField(*Live, TEXT("error"));

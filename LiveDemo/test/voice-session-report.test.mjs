@@ -84,3 +84,15 @@ test('reliable model contract keeps pressing separate from desired state and rej
     assert.ok(events.some(e=>e.event==='model.decoded_decision'&&e.data.decision.interaction_goal===goal));
   }
 });
+
+test('completed online transcription and failures remain distinct from historical worker logs', () => {
+  const rows = [
+    { run_id: 'r', event: 'transcription.result', data: { type: 'transcript', text: '레버 조작해줘' } },
+    { run_id: 'r', event: 'transcription.error', data: { code: 'transcription_timeout' } },
+    { run_id: 'r', event: 'local_stt.result', data: { type: 'transcript', text: 'historical' } },
+  ];
+  const report = analyzeVoiceSession(rows);
+  assert.equal(report.totals.transcribed_turns, 1);
+  assert.equal(report.totals.transcription_failures, 1);
+  assert.equal(report.totals.local_transcripts, 1);
+});

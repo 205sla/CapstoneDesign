@@ -1,5 +1,7 @@
 # 팀원 연결 안내 — 2026-09-30 초안
 
+**2026-10-30 통합 기준:** 최신 GitHub·Azure 팀원 작업과 두 개인 작업 트리를 통합하고 하네스 F1–F6를 수정했다. 제품의 로컬 Whisper 실행을 온라인 `gpt-live-transcribe` 확정 전사로 교체했다. [현재 구조·적용·검증·남은 범위](MAIN_INTEGRATION_AND_TRANSCRIPTION_20261030.md). 아래 기록은 작성 시점의 이력이다.
+
 **2026-10-30 플레이어 위치 이동 예외:** Puzzle Lab v1은 현재 플레이어 Pawn만 `player_location_exception`으로 방 밖 위치를 제공한다. `move_to`에 한해 실행 시점의 위치를 사용하며 위치 변화만 재검증에서 제외하고 ID/guard/공개 출처 검사는 유지한다. 퍼즐 객체의 관찰 범위는 그대로다. C++과 Node를 함께 갱신해야 한다. [적용·계약·검증 범위](../../../Docs/PlayerLocationMovement_20261030.md).
 
 **2026-10-30 Opus 자문 후 협동 음성·실행 수정:** 배경 음량/CPU 정책, 근거리 조작, 지시 뒤 상태 질문과 안내 중복을 보완했다. Node 354·인터페이스 31·native/PIE 22·실제 믹서 1·Gemma/Unreal 11·최종 Live 9 통과. Editor/Game 빌드 완료, 에디터·Node·음성 재시작 필요. [자문 비판·실패 포함 검증·사람 재시험](COOPERATION_REVIEW_FIXES_20261030.md). 새 사람 시험과 하네스 F1–F6는 후속이다.

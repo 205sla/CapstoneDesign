@@ -112,7 +112,7 @@ export const schemas = {
   }),
 };
 schemas.decision_input = object({ ...taskIdentity, observation_revision: integer(),
-  user_request: object({ text: str(4000), utterance_ids: array(id, 50), source: enumeration('text', 'voice_confirmed', 'voice_delegated', 'voice_recovered', 'voice_local') }),
+  user_request: object({ text: str(4000), utterance_ids: array(id, 50), source: enumeration('text', 'voice_confirmed', 'voice_delegated', 'voice_recovered', 'voice_transcribed') }),
   dialogue: array(utteranceSchema, 100),
   memory: array(object({ source: enumeration('user_request', 'engine_result'), task_id: id, text: str(4000) }), 100),
   observation: schemas.observation, current_execution: nullable(operationSummary),

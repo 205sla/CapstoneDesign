@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 export async function testNaturalCooperationEngine({demo,coordinator:c,report,trial,fixture,observe,until,pause}) {
   let d, serial=0;
   d=demo.game.createDialogue({timelineNow:()=>0,send:e=>queueMicrotask(()=>d.handle({type:e.type+'ed',client_event_id:e.event_id}))});
-  d.useLocalTranscription();
-  const start=()=>{const id=String(++serial);d.localSpeechStarted({id});return id;};
-  const end=(text,id,latest=true)=>d.localTranscript({id,text,start_ms:Number(id)*5000,end_ms:Number(id)*5000+1200,latest});
+  d.useCompletedTranscription();
+  const start=()=>{const id=String(++serial);d.transcriptionStarted({id});return id;};
+  const end=(text,id,latest=true)=>d.completedTranscript({id,text,start_ms:Number(id)*5000,end_ms:Number(id)*5000+1200,latest});
   const say=text=>end(text,start());
   const accepted=()=>report.execution.filter(e=>e.status==='accepted').length;
   const done=async()=>{

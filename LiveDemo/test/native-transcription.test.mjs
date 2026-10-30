@@ -1,9 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {mkdtemp,writeFile,rm,rmdir} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
 import {NativeLiveSession} from '../src/native-live-session.mjs';
 import {CoordinatorRuntime} from '../src/coordinator/runtime.mjs';
 import {analyzeVoiceSession,voiceSessionMarkdown} from '../src/coordinator/voice-session-report.mjs';
@@ -18,13 +15,10 @@ class Socket extends EventEmitter {
  close(){this.readyState=3;this.emit('close');}terminate(){this.close();}
 }
 async function fixture(t,{waitForLoad=false}={}){
- const directory=await mkdtemp(join(tmpdir(),'capstone-stt-test-')),path=join(directory,'config.json');
- await writeFile(path,JSON.stringify({python:'test-only',model_directory:'test-only',model:'turbo'}));
- t.after(async()=>{await rm(path);await rmdir(directory);});
  const runtime=new CoordinatorRuntime({env:{COORDINATOR_MODE:'mock'},actionModel:{async decide(i){return {
   ...Object.fromEntries(['schema_version','session_id','map_instance_id','request_id','task_id','task_epoch','observation_revision'].map(k=>[k,i[k]])),kind:'keep_current'};}}});
  const events=[],socket=new Socket();let worker,load,opens=0;
- const session=new NativeLiveSession({env:{COORDINATOR_MODE:'unreal',LOCAL_STT_CONFIG:path},onEvent:e=>events.push(e),
+ const session=new NativeLiveSession({env:{COORDINATOR_MODE:'unreal'},onEvent:e=>events.push(e),
   dialogueFactory:o=>runtime.createDialogue(o),socketFactory:()=>{opens++;queueMicrotask(()=>socket.emit('open'));return socket;},
   speechFactory:options=>worker={...options,ready:false,closed:false,resets:0,pushes:0,
    async start(){if(waitForLoad)await new Promise(r=>load=r);this.ready=true;},close(){this.closed=true;},
@@ -34,21 +28,21 @@ async function fixture(t,{waitForLoad=false}={}){
 }
 test('native microphone finals replace upstream captions and delegation; mute and shutdown discard work',async t=>{
  const f=await fixture(t);await f.session.create('synthetic-key');
- assert.equal(f.session.snapshot().command_transcription,'local_whisper');
+ assert.equal(f.session.snapshot().command_transcription,'gpt_live_transcribe');
  f.session.appendAudio(Buffer.alloc(960).toString('base64'));assert.equal(f.worker.pushes,1);
  f.worker.onEvent({type:'speech_start',id:1});
  f.worker.onEvent({type:'transcript',id:1,text:'레버 당겨줘',start_ms:0,end_ms:1000,latest:true});
  assert.equal(f.runtime.dialogue.lastRequest.text,'레버 당겨줘');
  f.socket.receive({type:'session.input_transcript.delta',event_id:'wrong',delta:'a young girl',start_ms:0,end_ms:1000});
  assert.equal(f.events.some(e=>e.delta==='a young girl'),false);
- assert.equal(f.runtime.dialogue.snapshot().transcript_authority,'local_whisper');
+ assert.equal(f.runtime.dialogue.snapshot().transcript_authority,'gpt_live_transcribe');
  f.session.setMuted(true);assert.equal(f.worker.resets,1);
  const count=f.runtime.coordinator.commands.size;
  f.worker.onEvent({type:'transcript',id:2,text:'버튼 눌러줘',start_ms:2000,end_ms:3000,latest:true});
  assert.equal(f.runtime.coordinator.commands.size,count);
  await f.session.close();assert.equal(f.worker.closed,true);
 });
-test('cancel during local model loading cannot open a late Live connection',async t=>{
+test('cancel during transcription connection cannot open a late Live connection',async t=>{
  const f=await fixture(t,{waitForLoad:true});const pending=f.session.create('synthetic-key');
  const rejected=assert.rejects(pending,/session_cancelled/);
  await until(()=>f.worker);await f.session.close();f.release();await rejected;
@@ -72,10 +66,13 @@ test('silent startup cannot speak or prime map narration; first microphone speec
  assert.equal(f.events.filter(e=>e.type==='audio.output').length,1);
  assert.equal(f.events.find(e=>e.speaker==='ai').delta,'응');
 });
-test('local STT worker failure closes the voice session without falling back to damaged Live authority',async t=>{
- const f=await fixture(t);await f.session.create('synthetic-key');
- f.worker.onEvent({type:'error',code:'local_stt_timeout'});await until(()=>f.session.state==='closed');
- assert.equal(f.runtime.coordinator.commands.size,0);assert.equal(f.worker.closed,true);assert.equal(f.session.error,'local_stt_timeout');
+test('transcription service failure closes the voice session without falling back to damaged Live authority',async t=>{
+ for (const muted of [false, true]) {
+  const f=await fixture(t);await f.session.create('synthetic-key');
+  if (muted) f.session.setMuted(true);
+  f.worker.onEvent({type:'error',code:'transcription_timeout'});await until(()=>f.session.state==='closed');
+  assert.equal(f.runtime.coordinator.commands.size,0);assert.equal(f.worker.closed,true);assert.equal(f.session.error,'transcription_timeout');
+ }
 });
 
 test('native feedback requires voiced PCM and status questions never enter action selection', async t => {

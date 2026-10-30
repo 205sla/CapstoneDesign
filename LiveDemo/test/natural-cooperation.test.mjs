@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { CoordinatorRuntime } from '../src/coordinator/runtime.mjs';
-import { MicrophoneUtterances } from '../src/local-speech.mjs';
+import { MicrophoneUtterances } from '../src/microphone-utterances.mjs';
 import { isVoiceContinuation } from '../src/coordinator/voice-continuation.mjs';
 import { dialogueGameFacts } from '../src/coordinator/dialogue-game-context.mjs';
 const tick = () => new Promise(setImmediate);
@@ -18,9 +18,9 @@ function setup(t, decide = async input => action(input)) {
       ...Object.fromEntries(['schema_version','session_id','map_instance_id','request_id','task_id','task_epoch','observation_revision'].map(k=>[k,input[k]])),
       ...await decide(input)};}}});
   let d=r.createDialogue({timelineNow:()=>0,send:e=>{sent.push(e);queueMicrotask(()=>d.handle({type:e.type+'ed',client_event_id:e.event_id}));}});
-  d.useLocalTranscription();t.after(()=>r.close());
-  const start=id=>d.localSpeechStarted({id:String(id)});
-  const end=(text,id,latest=true)=>d.localTranscript({id:String(id),text,start_ms:id*2000,end_ms:id*2000+1000,latest});
+  d.useCompletedTranscription();t.after(()=>r.close());
+  const start=id=>d.transcriptionStarted({id:String(id)});
+  const end=(text,id,latest=true)=>d.completedTranscript({id:String(id),text,start_ms:id*2000,end_ms:id*2000+1000,latest});
   const say=(text,id)=>{start(id);end(text,id);};
   return {r,c:r.coordinator,d,calls,sent,events,start,end,say};
 }
@@ -29,7 +29,7 @@ test('new clear local sentence selects once, independent of Live captions and de
   const f=setup(t); f.say('파란 발판으로 이동해',1);
   await until(()=>f.r.world.executions.length===1);
   assert.deepEqual(f.calls.map(i=>i.request_phase),['selection']);
-  assert.equal(f.calls[0].user_request.source,'voice_local');
+  assert.equal(f.calls[0].user_request.source,'voice_transcribed');
   assert.equal(f.calls[0].user_request.text,'파란 발판으로 이동해');
   assert.equal(f.sent.some(e=>JSON.stringify(e).includes('파란 발판으로 이동해')),false,
     'full command reaches action AI, never reinserted as Live thinking');
@@ -49,7 +49,7 @@ for (const text of ['레버 당겨줘.','어, 어, 맞','응','네']) test(`infe
   assert.equal(f.calls.length,1);assert.equal(f.c.task,task);assert.equal(f.c.epoch,epoch);
   assert.equal(f.r.world.cancellations.length,0);
   const request=f.d.lastRequest;
-  assert.equal(f.c.submit({command_id:request.request_id,text,source:'voice_local'}).task_id,task.task_id,'alias retry retains exact submitted text');
+  assert.equal(f.c.submit({command_id:request.request_id,text,source:'voice_transcribed'}).task_id,task.task_id,'alias retry retains exact submitted text');
   assert.equal(f.events.filter(e=>e.event==='request.continued').length,1);
 });
 
@@ -204,6 +204,6 @@ test('status query links to its pending instruction but never proves completion'
 
 test('unintelligible later speech cannot release a queued earlier instruction', async t => {
   const f=setup(t);f.start(1);f.start(2);f.end('문 앞으로 이동해줘',1,false);
-  f.d.rejectLocalSpeech({id:2,reason:'stt_failed'});await tick();
+  f.d.rejectTranscription({id:2,reason:'stt_failed'});await tick();
   assert.equal(f.calls.length,0);assert.equal(f.r.world.executions.length,0);assert.equal(f.d.turnBuffer.pending().length,0);
 });

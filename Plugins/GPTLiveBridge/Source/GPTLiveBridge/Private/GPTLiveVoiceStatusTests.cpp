@@ -64,6 +64,10 @@ bool FGPTLiveVoiceStatusTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("The configured model is available as a tooltip"), Voice->ActionModelName, FString(TEXT("fixture")));
     Voice->HandleMessage(TEXT("{\"type\":\"status\",\"game\":{\"mode\":\"unreal\"}}"));
     TestEqual(TEXT("An old server cannot leave a stale green model status"), Voice->ActionModelTone, FString(TEXT("pending")));
+    Voice->HandleMessage(TEXT("{\"type\":\"status\",\"live\":{\"state\":\"connected\",\"command_transcription\":\"gpt_live_transcribe\"}}"));
+    TestTrue(TEXT("Panel exposes authoritative online transcription"), Voice->StatusText().Contains(TEXT("온라인 한국어 확정 전사")));
+    Status(TEXT("connected"));
+    TestTrue(TEXT("Missing transcription status cannot retain a ready indicator"), Voice->StatusText().Contains(TEXT("전사 준비 안 됨")));
     Voice->bEnabled = false;
     Voice->ConditionalBeginDestroy();
     TestFalse(TEXT("Object destruction releases even without BeginPlay/UI"), FGPTLiveBackgroundLease::IsActive());
