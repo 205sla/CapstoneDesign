@@ -7,6 +7,20 @@ import { readFileSync } from 'node:fs';
 const rows = entries => entries.map(([event,data],i)=>({run_id:'run',sequence:i+1,at:'2026-10-16T00:00:00Z',event,data}));
 const context = { session_id:'s',dialogue_id:'d' };
 
+test('status and speech accounting separates context ACK, generated speech and unconfirmed notices', () => {
+  const report=analyzeVoiceSession(rows([
+    ['status.query',{...context,id:'q',query:'arrival'}],
+    ['speech.notice_sent',{...context,id:'n1',state:'pending',attempts:1}],
+    ['speech.notice_ack',{...context,id:'n1',accepted:true}],
+    ['speech.notice_sent',{...context,id:'n1',state:'pending',attempts:2,context_accepted:true}],
+    ['speech.notice_outcome',{...context,id:'n1',state:'unconfirmed',attempts:2,context_accepted:true}],
+    ['speech.notice_outcome',{...context,id:'n2',state:'speech_observed',attempts:0,context_accepted:false}],
+  ]));
+  assert.equal(report.totals.status_queries,1);assert.equal(report.totals.submissions,0);
+  assert.equal(report.totals.feedback_speech_observed,1);assert.equal(report.totals.feedback_unconfirmed,1);
+  assert.equal(report.execution_feedback.notices.length,2);
+});
+
 test('voice report traces input outcomes and distinguishes an accepted command from engine-confirmed completion', () => {
   const trace = rows([
     ['diagnostics.started',{}],
@@ -64,7 +78,7 @@ test('reliable model contract keeps pressing separate from desired state and rej
     if(['not_applicable','invented'].includes(goal)) await assert.rejects(model.decide(input),/model_invalid/);
     else {
       const decision=await model.decide(input);
-      assert.equal(decision.kind,goal==='operate_once'?'action':'ask');
+      assert.equal(decision.kind,goal==='operate_once'?'action':'keep_current');
     }
     assert.ok(events.some(e=>e.event==='model.wire_request'&&/^[a-f0-9]{64}$/.test(e.data.payload_sha256)));
     assert.ok(events.some(e=>e.event==='model.decoded_decision'&&e.data.decision.interaction_goal===goal));

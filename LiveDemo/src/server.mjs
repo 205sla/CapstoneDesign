@@ -14,7 +14,8 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
   actionModel = null, diagnostics = null,
   sessionFactory = (options) => new LiveSession(options),
   nativeSessionFactory = (options) => new NativeLiveSession(options) } = {}) {
-  const configuration = { LIVE_MODEL: env.LIVE_MODEL, RESPONSES_MODEL: env.RESPONSES_MODEL, COORDINATOR_MODE: env.COORDINATOR_MODE };
+  const configuration = { LIVE_MODEL: env.LIVE_MODEL, RESPONSES_MODEL: env.RESPONSES_MODEL,
+    COORDINATOR_MODE: env.COORDINATOR_MODE, LOCAL_STT_CONFIG: env.LOCAL_STT_CONFIG };
   const app = express();
   const server = createServer(app);
   const broker = new PrintBroker({ timeoutMs });
@@ -187,6 +188,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
     async listen() {
       await new Promise((done, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', done); });
       actualPort = server.address().port;
+      game.startModelStatus();
       diagnose('server.listening', { port: actualPort, coordinator_mode: game.config.mode });
       return actualPort;
     },

@@ -33,6 +33,8 @@ public:
 private:
     friend class FCoordinatorLocalStopTest;
     friend class FPuzzleLabPlayerLocationTest;
+
+    friend class FPuzzleLabAIBridgeTest;
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     APawn* Companion() const;

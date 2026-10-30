@@ -494,6 +494,13 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
     auto* D = PuzzleLabAI::Device(ActiveTarget.Get());
     bDeviceActiveAtDispatch = D && D->bDeviceActive;
     DeviceModeAtDispatch = D ? static_cast<int32>(D->Mode) : -1;
+    if (ActiveAction == TEXT("interact") && D && D->Mode != EPuzzleDeviceMode::Hold && CanReachInteraction(ActiveTarget.Get()))
+    {
+        UE_LOG(LogTemp, Display, TEXT("PuzzleLabAI: interact within reach; no approach move"));
+        // Arrived rechecks observation, permission, device state and reach,
+        // then invokes the device exactly once. Occupancy still requires contact.
+        Arrived(); return;
+    }
     if (!D || D->Mode != EPuzzleDeviceMode::Hold)
     {
         FVector Direction = (ActivePawn->GetActorLocation() - Destination).GetSafeNormal2D();
@@ -510,7 +517,7 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
     const auto Result = BoundCommands->StartCoordinatedMove(MoveTarget);
     MoveRequest = Result.MoveId;
     if (Result.Code == EPathFollowingRequestResult::Failed)
-    { Finish(TEXT("failed"), TEXT("No complete navigation path to approach point"), TEXT("move_request_failed")); return; }
+    { Finish(TEXT("failed"), TEXT("Approach failed: ") + BoundCommands->LastMoveFailure, TEXT("move_request_failed")); return; }
     if (Result.Code == EPathFollowingRequestResult::AlreadyAtGoal) { Arrived(); return; }
     ReportGameAction(OperationId, TEXT("running"), TEXT("moving"), TEXT(""), TEXT(""));
 }
@@ -531,8 +538,11 @@ bool UPuzzleLabAIComponent::CanReachInteraction(AActor* Target) const
     FVector Eye; FRotator Rotation; ActivePawn->GetActorEyesViewPoint(Eye, Rotation);
     FVector Center, Extent; Target->GetActorBounds(true, Center, Extent);
     FHitResult Hit; FCollisionQueryParams Params(SCENE_QUERY_STAT(PuzzleLabInteraction), false, ActivePawn.Get());
-    const bool bBlocked = GetWorld()->LineTraceSingleByChannel(Hit, Eye, Center, ECC_Visibility, Params);
-    return !bBlocked || Hit.GetActor() == Target;
+    // A transparent collision wall must not enable reaching through it merely
+    // because no approach movement is needed. Apply the same rule after a move.
+    for (const ECollisionChannel Channel : { ECC_Visibility, ECC_Pawn })
+        if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, Center, Channel, Params) && Hit.GetActor() != Target) return false;
+    return true;
 }
 
 void UPuzzleLabAIComponent::Arrived()

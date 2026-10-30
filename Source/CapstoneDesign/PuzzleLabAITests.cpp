@@ -9,6 +9,8 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Engine/StaticMeshActor.h"
+#include "Components/BoxComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -113,6 +115,57 @@ bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("May approach a lever to coordinate with player"), bMoveOffered);
     }
     Lever->Tags.Reset();
+    // Actual executor/device path with no NavMesh. Being within reach must not
+    // require a degenerate approach path, or skip physical/permission guards.
+    Lever->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+    auto* DeviceBounds = NewObject<UBoxComponent>(Lever);
+    Lever->AddInstanceComponent(DeviceBounds); DeviceBounds->SetupAttachment(Lever->GetRootComponent());
+    DeviceBounds->SetBoxExtent(FVector(10)); DeviceBounds->SetCollisionProfileName(TEXT("BlockAll")); DeviceBounds->RegisterComponent();
+    int32 Interactions = 0;
+    const auto Recorded = Observer->OnRecorded.AddLambda([&](const TSharedRef<FJsonObject>& Event)
+    {
+        FString Action;
+        if (Event->TryGetStringField(TEXT("action"), Action) && Action == TEXT("Interact")) ++Interactions;
+    });
+    const auto ExecuteNear = [&]()
+    {
+        Bridge->PuzzleAI->BuildGameObservation_Implementation(Context);
+        Bridge->PuzzleAI->ExecuteGameAction_Implementation(FGuid::NewGuid().ToString(),
+            FString::Printf(TEXT("{\"action\":{\"action\":\"interact\",\"target_id\":\"%s\",\"arguments\":{}}}"), *LeverId));
+    };
+    LeverDevice->ResetDevice();
+    Lever->SetActorLocation(FVector(120, 0, 0));
+    ExecuteNear();
+    TestTrue(TEXT("In-range interaction works without a navigation path"), LeverDevice->bDeviceActive);
+    TestEqual(TEXT("Exactly one real interaction"), Interactions, 1);
+    ExecuteNear();
+    TestFalse(TEXT("A fresh second operation toggles back"), LeverDevice->bDeviceActive);
+    TestEqual(TEXT("Exactly one interaction per operation"), Interactions, 2);
+    const auto CanReach = [&](FVector Location)
+    {
+        Lever->SetActorLocation(Location); Bridge->PuzzleAI->ActivePawn = Pawn;
+        return Bridge->PuzzleAI->CanReachInteraction(Lever);
+    };
+    TestTrue(TEXT("Horizontal reach boundary allowed"), CanReach(FVector(220, 0, 0)));
+    TestFalse(TEXT("Beyond horizontal reach rejected"), CanReach(FVector(221, 0, 0)));
+    TestTrue(TEXT("Vertical reach boundary allowed"), CanReach(FVector(120, 0, 180)));
+    TestFalse(TEXT("Beyond vertical reach rejected"), CanReach(FVector(120, 0, 181)));
+    Lever->SetActorLocation(FVector(120, 0, 0));
+    Lever->Tags = { TEXT("Observation.Use.Player") };
+    ExecuteNear(); TestEqual(TEXT("Player-only device remains guarded"), Interactions, 2);
+    Lever->Tags.Reset();
+    auto* Wall = World->SpawnActor<AActor>();
+    auto* Barrier = NewObject<UBoxComponent>(Wall); Wall->SetRootComponent(Barrier); Wall->AddInstanceComponent(Barrier);
+    Barrier->SetBoxExtent(FVector(5, 100, 200)); Barrier->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Barrier->SetCollisionResponseToAllChannels(ECR_Ignore); Barrier->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+    Barrier->RegisterComponent(); Wall->SetActorLocation(FVector(60, 0, 0));
+    TestFalse(TEXT("Transparent pawn-blocking wall prevents reaching through"), CanReach(FVector(120, 0, 0)));
+    ExecuteNear(); TestEqual(TEXT("Blocked near interaction does not touch device"), Interactions, 2);
+    Barrier->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); Barrier->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+    TestFalse(TEXT("Visibility-blocking wall prevents reaching through"), CanReach(FVector(120, 0, 0)));
+    Wall->Destroy();
+    Observer->OnRecorded.Remove(Recorded);
+    Bridge->PuzzleAI->ActivePawn.Reset();
     Pawn->SetActorLocation(FVector(5000, 0, 0));
     const auto Outside = ParseJson(Bridge->PuzzleAI->BuildGameObservation_Implementation(Context));
     TestTrue(TEXT("Outside volume still has a valid memory observation"), Outside.IsValid());

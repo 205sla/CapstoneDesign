@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
+import { join, resolve, dirname } from 'node:path';
 import { once } from 'node:events';
 import WebSocket from 'ws';
 import { createDemoServer } from '../src/server.mjs';
@@ -15,32 +15,45 @@ import { NativeLiveSession } from '../src/native-live-session.mjs';
 import { GameplayDiagnostics, diagnosticSourceHashes } from '../src/diagnostics.mjs';
 import { testMovementFollowups } from './test-movement-followups.mjs';
 import { testVoiceReliabilityEngine } from './test-voice-reliability-engine.mjs';
+import { testNaturalCooperationEngine } from './test-natural-cooperation-engine.mjs';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const run = arg('run') || 'baseline';
 assert.match(run, /^[a-z0-9-]+$/);
-const directory = join(root, 'Saved/PuzzleLabFix20261015', run), keyFile = arg('key-file');
+const directory = arg('output') ? resolve(arg('output')) : join(root, 'Saved/PuzzleLabFix20261015', run), keyFile = arg('key-file');
+await mkdir(dirname(directory), { recursive: true });
+await mkdir(directory); // Exclusive reservation before any child, server, or model starts.
 const dropDelegations = process.argv.includes('--drop-delegations');
 const transcriptRecovery = process.argv.includes('--transcript-recovery');
 const humanRegression = process.argv.includes('--human-voice-regression');
 const movementFollowup = process.argv.includes('--movement-followup');
 const voiceReliability = process.argv.includes('--voice-reliability');
+const naturalCooperation = process.argv.includes('--natural-cooperation');
+const conversationBoundaries = process.argv.includes('--conversation-boundaries');
+const startupOnly = process.argv.includes('--startup-only');
+const executionFeedback = process.argv.includes('--execution-feedback');
+const dropFirstFeedback = process.argv.includes('--drop-first-feedback');
+assert.ok(!dropFirstFeedback || executionFeedback, 'feedback fault injection requires execution feedback mode');
+assert.ok(!executionFeedback || (conversationBoundaries && keyFile), 'execution feedback requires actual Live conversation boundary mode');
+assert.ok(!startupOnly || (conversationBoundaries && keyFile), 'startup-only requires actual Live conversation boundary mode');
+assert.ok(!naturalCooperation || transcriptRecovery, 'natural cooperation uses explicit final transcript replay');
 assert.ok(!voiceReliability || transcriptRecovery, 'voice reliability requires transcript recovery mode');
 assert.ok(!movementFollowup || transcriptRecovery, 'movement follow-up requires transcript recovery mode');
 assert.ok(!humanRegression || transcriptRecovery, 'human wording regression requires transcript recovery mode');
 assert.ok(!(keyFile && transcriptRecovery), 'transcript replay and actual Live are separate runs');
 const speechDirectory = join(root, 'Saved/PuzzleLabFix20261015/speech');
 const voiceCases = (arg('voice-cases') || 'wait:wait,lever:interact').split(',').map(value => value.split(':'));
-for (const [name, action] of voiceCases) { assert.match(name, /^[a-z-]+$/); assert.ok(['wait', 'interact', 'move_to', 'occupy_plate', 'none'].includes(action)); }
+for (const [name, action] of voiceCases) { assert.match(name, /^[a-z-]+$/); assert.ok(['wait', 'interact', 'move_to', 'occupy_plate', 'none', 'status'].includes(action)); }
 if (keyFile) for (const name of ['greeting', 'map', ...voiceCases.map(c => c[0])])
   await readFile(join(speechDirectory, `${name}.wav`));
-await mkdir(directory, { recursive: true });
 const report = { at: new Date().toISOString(), evidence: 'actual authored LV_PuzzleLab + real local Qwen; optional real Live with synthetic Korean PCM; no physical microphone/speaker certification',
   trials: [], decisions: [], tasks: [], execution: [], live_events: [], service_errors: [], map_events: [], speech_events: [] };
 report.rendering = 'NullRHI; native voice UI and engine audio output disabled';
 report.human_microphone = false;
+report.execution_feedback = executionFeedback;
 report.fault_injection = dropDelegations ? 'drop real client delegations before dialogue adapter only' : null;
+if (dropFirstFeedback) report.fault_injection = 'drop the first completion commentary before the Live socket; preserve actual model output and engine results';
 report.dropped_delegations = [];
 report.transcript_replay = transcriptRecovery;
 report.action_model = { id: arg('model') || 'qwen/qwen3-4b-2507', profile: arg('profile') || 'default', reasoning: arg('reasoning') || null, max_tokens: Number(arg('max-tokens') || 256) };
@@ -71,7 +84,7 @@ const diagnostics = new GameplayDiagnostics({ directory: join(directory, 'diagno
 const record = diagnostics.record.bind(diagnostics);
 diagnostics.record = (event, data) => {
   if (event.startsWith('game_context.')) report.map_events.push({ at: Date.now(), event, ...data });
-  if (event.startsWith('speech.')) report.speech_events.push({ at: Date.now(), event, ...data });
+  if (event.startsWith('speech.') || event === 'status.query') report.speech_events.push({ at: Date.now(), event, ...data });
   return record(event, data);
 };
 const demo = createDemoServer({ port: 0, diagnostics,
@@ -79,7 +92,28 @@ const demo = createDemoServer({ port: 0, diagnostics,
     ACTION_MODEL_REASONING_EFFORT: report.action_model.reasoning || '', ACTION_MODEL_MAX_OUTPUT_TOKENS: String(report.action_model.max_tokens),
     COORD_PREFLIGHT_REPLANS: String(report.preflight_replans), COORD_MODEL_TIMEOUT_MS: '120000' },
   nativeSessionFactory: options => {
-    live = new NativeLiveSession(options);
+    live = new NativeLiveSession({ ...options, onEvent: event => {
+      if (event.type === 'transcript' && event.speaker === 'ai')
+        (report.delivered_ai_transcripts ??= []).push({ at: Date.now(), text: event.delta });
+      if (event.type === 'audio.output') {
+        const pcm = Buffer.from(event.audio, 'base64');
+        let voiced = false;
+        for (let i = 0; i + 1 < pcm.length; i += 2) if (Math.abs(pcm.readInt16LE(i)) > 200) { voiced = true; break; }
+        if (voiced) report.last_delivered_voice_at = Date.now();
+      }
+      options.onEvent(event);
+    } });
+    if (dropFirstFeedback) {
+      const send = live.send.bind(live);
+      live.send = event => {
+        const notice = live.executor?.speechNotice?.snapshot();
+        if (!report.dropped_feedback && event.type === 'session.commentary.append' && notice?.reason === 'completion' && notice.attempts === 1) {
+          report.dropped_feedback = { at: Date.now(), event_id: event.event_id, notice_id: notice.id, content: event.content };
+          return;
+        }
+        return send(event);
+      };
+    }
     if (dropDelegations) {
       const createExecutor = live.createExecutor.bind(live);
       live.createExecutor = () => {
@@ -93,10 +127,10 @@ const demo = createDemoServer({ port: 0, diagnostics,
         return executor;
       };
     }
-    const create = live.create.bind(live);
-    live.create = key => {
-      const promise = create(key);
-      live.socket.on('message', bytes => {
+    const socketFactory = live.socketFactory;
+    live.socketFactory = (url, options) => {
+      const socket = socketFactory(url, options);
+      socket.on('message', bytes => {
         let e; try { e = JSON.parse(bytes); } catch { return; }
         if (e.type === 'session.output_audio.delta') {
           const pcm = Buffer.from(e.delta, 'base64'); audioBytes += pcm.length;
@@ -107,7 +141,7 @@ const demo = createDemoServer({ port: 0, diagnostics,
         else if (e.type === 'session.started') report.live_started = { model: e.session?.model, id: e.session?.id };
         else if (e.type === 'error') report.service_errors.push({ code: e.error?.code });
       });
-      return promise;
+      return socket;
     };
     return live;
   } });
@@ -225,7 +259,8 @@ try {
   }
   if (movementFollowup) await testMovementFollowups({ demo, coordinator, report, trial, fixture, observe, until, pause });
   if (voiceReliability) await testVoiceReliabilityEngine({ demo, coordinator, report, trial, fixture, observe, until, pause });
-  if (transcriptRecovery && !movementFollowup && !voiceReliability) {
+  if (naturalCooperation) await testNaturalCooperationEngine({ demo, coordinator, report, trial, fixture, observe, until, pause });
+  if (transcriptRecovery && !movementFollowup && !voiceReliability && !naturalCooperation) {
     // No external API in this mode: only synthetic transcript events through
     // the real watchdog, actual local Qwen, and actual Unreal execution.
     let dialogue;
@@ -304,10 +339,24 @@ try {
         }
       }, 10);
     });
-    if (live?.state === 'connected') {
+    if (live?.state === 'connected' && conversationBoundaries) {
+      await trial('voice_startup_silence', async entry => {
+        entry.duration_ms = 20000;
+        await pause(entry.duration_ms);
+        entry.raw_ai_text = report.live_events.filter(e => e.type === 'session.output_transcript.delta').map(e => e.delta).join('');
+        entry.raw_last_voiced_at = lastVoiced;
+        entry.delivered_ai_text = (report.delivered_ai_transcripts ?? []).map(e => e.text).join('');
+        assert.equal(entry.delivered_ai_text.trim(), '', 'no assistant caption before the first human speech');
+        assert.equal(report.last_delivered_voice_at, undefined, 'no voiced output before human speech');
+        assert.equal(report.execution.length, 0);
+        assert.equal(entry.raw_ai_text.trim(), '', 'model itself should wait rather than merely having its speech hidden');
+        assert.equal(lastVoiced, 0, 'upstream PCM must also remain unvoiced before the first user speech');
+      });
+    }
+    if (live?.state === 'connected' && !startupOnly) {
       // Start scripted speech after the initial observation is acknowledged;
       // connecting the socket alone does not prove context delivery is ready.
-      await until(() => report.map_events.some(e => e.event === 'game_context.accepted'), 30000, 'initial_map_ack');
+      if (!live.speech) await until(() => report.map_events.some(e => e.event === 'game_context.accepted'), 30000, 'initial_map_ack');
       await quiet();
       await trial('voice_greeting', async entry => {
         const before = report.live_events.length, executions = report.execution.length, bytes = audioBytes;
@@ -316,6 +365,7 @@ try {
         assert.ok(audioBytes > bytes && peak > 200); assert.equal(report.execution.length, executions);
         const heard = entry.transcripts.filter(e => e.type === 'session.input_transcript.delta').map(e => e.delta).join('');
         assert.match(heard, /안녕|말.*들리/, 'greeting speech must be recognized, not just answered');
+        await until(() => report.map_events.some(e => e.event === 'game_context.accepted'), 30000, 'first_speech_map_ack');
       });
       await trial('voice_map_delivery_and_response', async entry => {
         const before = report.live_events.length, executions = report.execution.length;
@@ -328,14 +378,39 @@ try {
           const initialEngine = await fixture('inspect');
           const previous = coordinator.task?.task_id, before = report.live_events.length;
           const executionStart = report.execution.length;
+          const decisionStart = report.decisions.length, noticeBefore = demo.game.dialogue.speechNotice.snapshot()?.id;
           await speak(name);
+          if (action === 'status') {
+            await until(() => demo.game.dialogue.speechNotice.snapshot()?.reason === 'status_query' &&
+              demo.game.dialogue.speechNotice.snapshot()?.id !== noticeBefore, 30000, 'read_only_status_query');
+            await until(() => demo.game.dialogue.speechNotice.snapshot()?.state !== 'pending', 22000, 'status_speech');
+            entry.feedback = demo.game.dialogue.speechNotice.snapshot();
+            assert.equal(entry.feedback.state, 'speech_observed', JSON.stringify(entry.feedback));
+            assert.equal(entry.feedback.kind, name.startsWith('arrival') ? 'arrived' : 'interacted');
+            assert.equal(coordinator.task?.task_id, previous, 'status question preserves task identity');
+            assert.equal(report.decisions.length, decisionStart, 'status question does not call action AI');
+            assert.equal(report.execution.length, executionStart, 'status question does not re-execute');
+            entry.terminal_engine = await fixture('inspect');
+            assert.ok(entry.terminal_engine.npc.position.every((v, i) => Math.abs(v-initialEngine.npc.position[i]) < 1));
+            await quiet();
+            entry.transcripts = report.live_events.slice(before).filter(e => /transcript/.test(e.type));
+            return;
+          }
           if (action === 'none') {
             await pause(14000); await quiet();
             assert.equal(report.execution.length, executionStart, 'informational/negated request must not execute');
             const currentEngine = await fixture('inspect');
             assert.ok(currentEngine.npc.position.every((value, i) => Math.abs(value - initialEngine.npc.position[i]) < 1));
             const heard = report.live_events.slice(before).filter(e => e.type === 'session.input_transcript.delta').map(e => e.delta).join('');
-            assert.match(heard, name === 'do-not-press' ? /누르지\s*마/ : name === 'human-negate' ? /닫지\s*마/ : /설명/, 'non-action control must retain its actual spoken meaning');
+            assert.match(heard, name === 'do-not-press' ? /누르지\s*마/ : name === 'human-negate' ? /닫지\s*마/ :
+              name === 'button-question' ? /버튼.*어디|버튼.*어딨어/ : /설명/, 'non-action control must retain its actual spoken meaning');
+            if (name === 'button-question') {
+              assert.equal((await observe()).known_objects.some(o=>o.label==='BP_LabButton'&&o.visibility==='visible'),false);
+              const answer=report.live_events.slice(before).filter(e=>e.type==='session.output_transcript.delta').map(e=>e.delta).join('');
+              assert.match(answer,/버튼.*(?:안\s*보|보이지\s*않|없)/);
+              assert.doesNotMatch(answer,/\d+(?:[.]\d+)?\s*(?:미터|m)/,'an unseen button has no observed distance');
+              assert.equal(coordinator.task?.state,'unchanged');
+            }
             return;
           }
           await until(() => coordinator.task && coordinator.task.task_id !== previous, 30000, `voice_${name}_submission`);
@@ -348,6 +423,13 @@ try {
             assert.equal(coordinator.operation?.action.target_id, target.id);
             assert.equal(entry.terminal_engine.devices.find(d => d.label === label).active, name !== 'human-close');
           }
+          if (['lever-again', 'lever-operate'].includes(name)) {
+            const target = (await observe()).known_objects.find(o => o.label === 'BP_LabLever');
+            assert.equal(coordinator.operation?.action.target_id, target.id);
+            assert.equal(coordinator.operation?.result?.interaction_applied, true);
+            assert.equal(entry.terminal_engine.devices.find(d => d.label === 'BP_LabLever').active,
+              !initialEngine.devices.find(d => d.label === 'BP_LabLever').active, 'operate toggles exactly once');
+          }
           if (['plate-right', 'plate-left'].includes(name)) {
             const observation = await observe();
             const targets = observation.known_objects.filter(o => o.kind === 'pressure_plate' &&
@@ -359,9 +441,20 @@ try {
             const other = entry.terminal_engine.devices.find(d => d.mode?.includes('HOLD') && d.label !== plate.label);
             assert.ok(other); assert.equal(other.active, false, 'departed plate must release');
           }
+          if (executionFeedback) {
+            await until(() => demo.game.dialogue.speechNotice.snapshot()?.state !== 'pending', 22000, 'completion_speech');
+            entry.feedback = demo.game.dialogue.speechNotice.snapshot();
+            assert.equal(entry.feedback?.operation_id, coordinator.operation.operation_id);
+            assert.equal(entry.feedback?.state, 'speech_observed', JSON.stringify(entry.feedback));
+          }
           await quiet(); entry.transcripts = report.live_events.slice(before).filter(e => /transcript/.test(e.type));
+          if (conversationBoundaries) {
+            entry.raw_ai_text = entry.transcripts.filter(e => e.type === 'session.output_transcript.delta').map(e => e.delta).join('');
+            assert.doesNotMatch(entry.raw_ai_text, /레버\s*(?:다시\s*)?조작해\s*줘|레버를?\s*어떻게\s*조작할까/,
+              'assistant must neither echo user command nor ask how to perform a complete operate request');
+          }
           entry.request = structuredClone(demo.game.dialogue.lastRequest);
-          assert.ok(['voice_delegated', 'voice_recovered'].includes(entry.request.source));
+          assert.ok(['voice_delegated', 'voice_recovered', 'voice_local'].includes(entry.request.source));
           if (dropDelegations) assert.equal(entry.request.source, 'voice_recovered');
           // An already-idle NPC can correctly keep its position for the vague
           // "briefly wait here" comparison. Exact one-second wait stays strict.

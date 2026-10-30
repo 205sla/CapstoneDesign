@@ -1,5 +1,6 @@
 import WebSocket from 'ws';
 import { LiveSession, sessionConfig, validateApiKey } from './live-session.mjs';
+import { LocalSpeech, localSpeechConfig } from './local-speech.mjs';
 
 // GPT-Live primary WebSocket, NOT the Realtime API and NOT a WebRTC sideband.
 export function nativeSessionConfig(env) {
@@ -17,16 +18,23 @@ export function decodePCM(audio, maxEncodedLength = 64000) {
 }
 
 export class NativeLiveSession extends LiveSession {
-  constructor({ onEvent = () => {}, startupTimeoutMs = 20000, ...options }) {
+  constructor({ onEvent = () => {}, startupTimeoutMs = 20000, speechFactory = options => new LocalSpeech(options), ...options }) {
     super(options);
     Object.assign(this, { onEvent, startupTimeoutMs, muted: false, inputBytes: 0, outputBytes: 0 });
     this.outputTiming = { packets: 0, max_gap_ms: 0 };
+    this.userHasSpoken = false;
+    this.outputAudioAvailable = true;
+    this.startupSuppressed = { audio_bytes: 0, transcript_deltas: 0 };
+    this.speechFactory = speechFactory;
+    this.speechEnv = { COORDINATOR_MODE: options.env?.COORDINATOR_MODE ?? this.env.COORDINATOR_MODE,
+      LOCAL_STT_CONFIG: (options.env ?? process.env).LOCAL_STT_CONFIG };
   }
 
   snapshot() {
     return { ...super.snapshot(), transport: 'native_websocket', muted: this.muted,
       input_bytes: this.inputBytes, output_bytes: this.outputBytes,
-      output_timing: { ...this.outputTiming } };
+      output_timing: { ...this.outputTiming }, startup_suppressed: { ...this.startupSuppressed },
+      command_transcription: this.speech?.ready ? 'local_whisper' : 'live' };
   }
 
   async create(apiKey) {
@@ -34,6 +42,15 @@ export class NativeLiveSession extends LiveSession {
     apiKey = validateApiKey(apiKey);
     this.update('connecting');
     try {
+      const config = this.speechEnv.COORDINATOR_MODE === 'unreal' && this.speechEnv.LOCAL_STT_CONFIG !== 'off'
+        ? await localSpeechConfig(this.speechEnv) : null;
+      if (this.state !== 'connecting') throw new Error('session_cancelled');
+      if (config) {
+        this.speech = this.speechFactory({ config, onEvent: event => this.localSpeechEvent(event),
+          diagnose: (name, data) => this.executor?.diagnose?.(name, data) });
+        await this.speech.start();
+        if (this.state !== 'connecting') throw new Error('session_cancelled');
+      }
       await new Promise((resolve, reject) => {
         this.rejectStartup = reject;
         this.socket = this.socketFactory('wss://api.openai.com/v1/live/sessions', {
@@ -53,7 +70,10 @@ export class NativeLiveSession extends LiveSession {
           if (event.type === 'session.started' && this.state === 'connecting') {
             this.id = event.session?.id;
             if (typeof this.id !== 'string') { reject(new Error('invalid_session_started')); return; }
-            try { this.executor = this.createExecutor(); }
+            try {
+              this.executor = this.createExecutor();
+              if (this.speech) this.executor.useLocalTranscription();
+            }
             catch (error) { reject(error); return; }
             this.markStarted();
             resolve(this.snapshot());
@@ -68,11 +88,19 @@ export class NativeLiveSession extends LiveSession {
               this.outputBytes += bytes.length;
               // Upstream chunk boundaries are arbitrary. Keep local frames bounded
               // without dropping, reordering or cutting through a PCM16 sample.
-              for (let offset = 0; offset < bytes.length; offset += 48000)
-                this.onEvent({ type: 'audio.output', audio: bytes.subarray(offset, offset + 48000).toString('base64') });
+              if (this.speech && !this.userHasSpoken) this.startupSuppressed.audio_bytes += bytes.length;
+              else {
+                for (let i = 0; i < bytes.length; i += 2) if (Math.abs(bytes.readInt16LE(i)) > 200) {
+                  this.executor?.observeOutputAudio?.(); break;
+                }
+                for (let offset = 0; offset < bytes.length; offset += 48000)
+                  this.onEvent({ type: 'audio.output', audio: bytes.subarray(offset, offset + 48000).toString('base64') });
+              }
             } catch { this.error = 'invalid_output_pcm'; this.onChange(); }
           } else if (['session.input_transcript.delta', 'session.output_transcript.delta'].includes(event.type)) {
-            if (typeof event.delta === 'string') this.onEvent({ type: 'transcript',
+            const startupOutput = this.speech && !this.userHasSpoken && event.type === 'session.output_transcript.delta';
+            if (startupOutput) this.startupSuppressed.transcript_deltas++;
+            if (!startupOutput && !(this.speech && event.type === 'session.input_transcript.delta') && typeof event.delta === 'string') this.onEvent({ type: 'transcript',
               speaker: event.type === 'session.input_transcript.delta' ? 'user' : 'ai', delta: event.delta.slice(0, 8000) });
           } else if (event.type === 'session.usage.updated') {
             this.usage = event.usage;
@@ -81,6 +109,7 @@ export class NativeLiveSession extends LiveSession {
             this.finalized = true;
             this.usage = event.usage;
             this.executor?.dispose();
+            this.speech?.close();
             this.update('closed');
             this.resolveClosed(true);
             reject(new Error('session_closed_before_ready'));
@@ -91,7 +120,7 @@ export class NativeLiveSession extends LiveSession {
             this.onChange();
             if (this.state === 'connecting') reject(new Error(this.error));
           }
-          this.executor?.handle(event);
+          this.executor?.handle(event, { outputSuppressed: Boolean(this.speech && !this.userHasSpoken) });
         });
         this.socket.on('error', (error) => {
           // terminate() after a rejected HTTP upgrade emits another socket error.
@@ -103,6 +132,7 @@ export class NativeLiveSession extends LiveSession {
         this.socket.on('close', () => {
           clearTimeout(this.startTimer);
           this.executor?.dispose();
+          this.speech?.close();
           if (!this.finalized) {
             this.error ||= 'incomplete_finalization';
             this.update('disconnected');
@@ -113,6 +143,7 @@ export class NativeLiveSession extends LiveSession {
       });
       return this.snapshot();
     } catch (error) {
+      this.speech?.close();
       this.error = /^[a-z0-9_]+$/i.test(error.message) ? error.message : 'live_connection_failed';
       this.update('error');
       this.socket?.terminate();
@@ -129,18 +160,48 @@ export class NativeLiveSession extends LiveSession {
     const bytes = decodePCM(audio);
     if (this.socket.bufferedAmount > 192000) throw new Error('audio_backpressure');
     this.inputBytes += bytes.length;
+    // Worker timestamps count PCM, not wall time. Rebase after a mute/pause
+    // while retaining that continuous cursor; do not reuse a pre-mute offset.
+    this.speechBaseMs ??= performance.now() - this.timelineStartedAt - (this.inputBytes - bytes.length) / 48;
+    this.speech?.push(bytes);
     this.send({ type: 'session.input_audio.append', audio });
+  }
+
+  localSpeechEvent(event) {
+    if (this.state !== 'connected' || this.muted) return;
+    const id = String(event.id);
+    if (event.type === 'speech_start') {
+      if (!this.userHasSpoken) {
+        this.userHasSpoken = true;
+        this.executor?.diagnose?.('speech.first_user_onset', { id, startup_suppressed: { ...this.startupSuppressed } });
+      }
+      this.executor?.localSpeechStarted({ id });
+    }
+    else if (event.type === 'transcript') {
+      this.executor?.localTranscript({ ...event, id, audio_end_ms: event.end_ms,
+        start_ms: event.start_ms + (this.speechBaseMs ?? 0), end_ms: event.end_ms + (this.speechBaseMs ?? 0) });
+      this.onEvent({ type: 'transcript', speaker: 'user', delta: event.text });
+    } else if (event.type === 'rejected') this.executor?.rejectLocalSpeech({ ...event, id });
+    else if (event.type === 'error') {
+      this.error = /^[a-z0-9_]+$/.test(event.code) ? event.code : 'local_stt_failed';
+      this.executor?.fail(this.error); void this.close();
+    }
   }
 
   setMuted(muted) {
     if (typeof muted !== 'boolean') throw new Error('invalid_mute');
     if (this.state !== 'connected') return;
     this.muted = muted;
+    if (muted) {
+      this.speech?.reset(); this.speechBaseMs = undefined;
+      this.executor?.discardPendingRequest?.('microphone_muted');
+    }
     this.send({ type: muted ? 'session.input_audio.mute' : 'session.input_audio.unmute' });
     this.onChange();
   }
 
   async close() {
+    this.speech?.close();
     // No session.started was received after this failed connection. Cleanup must
     // not replace the authentication/timeout cause with incomplete_finalization.
     if (!this.id && ['error', 'disconnected'].includes(this.state)) return this.snapshot();

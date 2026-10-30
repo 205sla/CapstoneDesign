@@ -97,7 +97,7 @@ test('VR-002 expired or overflowing turns are explicit failures and cannot silen
   assert.equal(g.dialogue.turnBuffer.pending().length, 0);
 });
 
-for (const phase of ['admission', 'selection']) test(`VR-002 acknowledgement during ${phase} preserves pending intent and invalidates stale inference`, async t => {
+for (const phase of ['admission', 'selection']) test(`VR-002 acknowledgement during ${phase} retains the original inference`, async t => {
   let release, delayed = false;
   const f = setup(t, input => {
     if (!delayed && input.request_phase === phase) {
@@ -109,19 +109,24 @@ for (const phase of ['admission', 'selection']) test(`VR-002 acknowledgement dur
   f.say('버튼을 눌러줘', 0, 1000);
   await f.clock.advance(7000);
   assert.equal(typeof release, 'function');
+  const retained = phase === 'admission' ? f.runtime.coordinator.admission : f.runtime.coordinator.task;
+  const count = f.calls.length;
   f.say('들었어.', 1200, 1600, 'output');
   f.say('응', 8000, 8200);
   await f.clock.advance(7000);
-  const pending = f.runtime.coordinator.admission;
-  assert.deepEqual(pending.pending_user_turns.map(turn => turn.text), ['버튼을 눌러줘', '응']);
+  const pending = phase === 'admission' ? f.runtime.coordinator.admission : f.runtime.coordinator.task;
+  assert.equal(pending, retained);
+  assert.equal(f.calls.length, count);
   assert.equal(f.runtime.world.executions.length, 0);
-  const duplicate = f.runtime.coordinator.submit({ command_id: pending.command_id, text: '응', source: 'voice_recovered', utterance_ids: pending.utterance_ids.slice(-1) });
+  const duplicate = f.runtime.coordinator.submit({ command_id: f.dialogue.lastRequest.request_id, text: '응', source: 'voice_recovered', utterance_ids: f.dialogue.lastRequest.utterance_ids });
   assert.equal(duplicate.task_id, pending.task_id, 'a retry of the original incoming payload remains idempotent');
-  release({ kind: 'replace' });
+  release({ kind: phase === 'admission' ? 'replace' : 'keep_current' });
   await f.clock.advance(0);
-  assert.deepEqual(f.calls.at(-1).pending_user_turns.map(turn => turn.text), ['버튼을 눌러줘', '응']);
-  assert.equal(f.runtime.world.executions.length, 0, 'the old decision cannot dispatch after the new user turn');
-  assert.ok(f.events.some(e => e.event === 'request.cohort_merged'));
+  assert.equal(f.calls.at(-1).user_request.text, '버튼을 눌러줘');
+  assert.equal(f.calls.length, phase === 'admission' ? count + 1 : count);
+  assert.equal(f.runtime.world.executions.length, 0, 'fixture keep_current does not create an action');
+  assert.ok(f.events.some(e => e.event === 'request.continued'));
+  assert.equal(f.events.some(e => e.event === 'request.cohort_merged'), false);
 });
 
 test('VR-003 both model phases receive pending user words; admission sees disclosed target context without assistant claims', async t => {

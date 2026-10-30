@@ -38,7 +38,9 @@ export function diagnosticCode(error, fallback = 'unknown_error') {
 
 export function diagnosticSourceHashes() {
   const paths = ['src/diagnostics.mjs', 'src/server.mjs', 'src/native-controller.mjs', 'src/live-session.mjs',
-    'src/native-live-session.mjs', 'src/coordinator/runtime.mjs', 'src/coordinator/dialogue-adapter.mjs', 'src/coordinator/voice-turn-buffer.mjs',
+    'src/native-live-session.mjs', 'src/local-speech.mjs', 'scripts/local-speech-worker.py', 'src/coordinator/voice-continuation.mjs',
+    'src/coordinator/runtime.mjs', 'src/coordinator/action-model-status.mjs', 'src/coordinator/dialogue-adapter.mjs', 'src/coordinator/voice-turn-buffer.mjs',
+    'src/coordinator/execution-speech.mjs', 'src/coordinator/speech-notice.mjs',
     'src/coordinator/dialogue-game-context.mjs', 'src/coordinator/config.mjs', 'src/coordinator/contracts.mjs',
     'src/coordinator/coordinator.mjs', 'src/coordinator/chat-action-model.mjs', 'src/coordinator/voice-model-profile.mjs', 'src/coordinator/adapters.mjs',
     'prompts/game-live.ko.txt', 'package-lock.json'];

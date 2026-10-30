@@ -146,6 +146,15 @@ public:
         else if (Stage == 8 && Now - StageStart > 1)
         {
             Test->TestTrue(TEXT("Stopped NPC stays stopped after cancelled request"), FVector::Dist(InitialPosition, Commands->GetOwner()->GetActorLocation()) < 3);
+            // Real PIE navigation regression: an already-reached target must
+            // reach AIController::AlreadyAtGoal even if a zero-length path is invalid.
+            APawn* Pawn = Cast<APawn>(Commands->GetOwner());
+            auto* AtFeet = NewObject<UCommandTargetComponent>(Pawn, NAME_None, RF_Transient);
+            AtFeet->LocalApproachOffset = Pawn->GetActorTransform().InverseTransformPosition(Pawn->GetNavAgentLocation());
+            AtFeet->AcceptanceRadius = 5; AtFeet->bRequireOverlap = false;
+            const auto Result = Commands->StartCoordinatedMove(AtFeet);
+            Test->TestTrue(TEXT("At-goal move returns AlreadyAtGoal in PIE"), Result.Code == EPathFollowingRequestResult::AlreadyAtGoal);
+            AtFeet->DestroyComponent();
             return true;
         }
         return false;

@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile, rename, readdir } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rename, readdir, open } from 'node:fs/promises';
 import { execFileSync, spawn } from 'node:child_process';
 import { join } from 'node:path';
+import { finished } from 'node:stream/promises';
 
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 export const parseJson = text => JSON.parse(text.replace(/^\uFEFF/, ''));
@@ -31,32 +32,74 @@ export async function newRun(directory) {
   await mkdir(directory, { recursive: false });
   return { schema_version: 1, started_at: new Date().toISOString(), steps: [], status: 'running' };
 }
-export async function runProcess(command, args, { cwd, log, timeoutMs = 600000, env = {} }) {
-  const { createWriteStream } = await import('node:fs');
-  const stream = createWriteStream(log, { flags: 'wx' });
-  const environment = { ...process.env, ...env }; delete environment.OPENAI_API_KEY;
-  const child = spawn(command, args, { cwd, windowsHide: true, env: environment, stdio: ['ignore', 'pipe', 'pipe'] });
-  child.stdout.pipe(stream, { end: false }); child.stderr.pipe(stream, { end: false });
-  let timedOut = false, launchError;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    // Only the process tree launched by this step. On Windows killing a Node
-    // wrapper alone would leave its owned Unreal child running.
-    if (process.platform === 'win32' && child.pid) {
-      const cleanup = spawn('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
-      cleanup.once('error', () => child.kill());
-    } else child.kill();
-  }, timeoutMs);
+// Only a process handle created by this runner is eligible for cleanup.
+export async function terminateOwnedProcess(child) {
+  if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return { required: false };
+  if (process.platform !== 'win32') {
+    try { process.kill(-child.pid, 'SIGKILL'); return { required: true, exit_code: 0 }; }
+    catch (error) { return { required: true, exit_code: null, error: error.code }; }
+  }
   return await new Promise(resolve => {
-    child.on('error', error => { launchError = error.message; });
-    child.on('close', (code, signal) => { clearTimeout(timer); stream.end(() => resolve({
-      exit_code: code, signal, timed_out: timedOut, ...(launchError ? { error: launchError } : {}) })); });
+    const cleanup = spawn('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+    let failure;
+    cleanup.once('error', error => { failure = error.code; });
+    cleanup.once('close', code => resolve({ required: true, exit_code: code, ...(failure ? { error: failure } : {}) }));
   });
 }
-export function summarizePilot(trials, expected) {
+
+export async function runProcess(command, args, { cwd, log, timeoutMs = 600000, env = {} }) {
+  // Reserve the log BEFORE launching any process. EEXIST/ENOENT/EACCES become
+  // structured failures and cannot leave an unlogged child running.
+  let handle;
+  try { handle = await open(log, 'wx'); }
+  catch (error) { return { launched: false, exit_code: null, timed_out: false, error: error.code, error_stage: 'log_open' }; }
+  const stream = handle.createWriteStream();
+  let child, loggingError, launchError, timedOut = false, cleanupPromise, terminationTimer;
+  let signalCleanupFailure;
+  const cleanupFailure = new Promise(resolve => { signalCleanupFailure = resolve; });
+  const stop = () => {
+    if (cleanupPromise || !child?.pid) return;
+    cleanupPromise = terminateOwnedProcess(child);
+    void cleanupPromise.then(() => {
+      terminationTimer = setTimeout(() => signalCleanupFailure({ code: null, signal: null, closed: false }), 5000);
+    });
+  };
+  stream.on('error', error => { loggingError = error.code ?? error.message; stop(); });
+  const flushed = finished(stream).then(() => null, error => error.code ?? error.message);
+  const environment = { ...process.env, ...env }; delete environment.OPENAI_API_KEY;
+  let closed;
+  try {
+    child = spawn(command, args, { cwd, windowsHide: true, detached: process.platform !== 'win32',
+      env: environment, stdio: ['ignore', 'pipe', 'pipe'] });
+    closed = new Promise(resolve => {
+      child.once('error', error => { launchError = error.code ?? error.message; });
+      child.once('close', (code, signal) => resolve({ code, signal, closed: true }));
+    });
+    child.stdout.pipe(stream, { end: false }); child.stderr.pipe(stream, { end: false });
+  } catch (error) {
+    stream.end(); await flushed;
+    return { launched: false, exit_code: null, timed_out: false, error: error.code ?? error.message, error_stage: 'spawn' };
+  }
+  const timer = setTimeout(() => { timedOut = true; stop(); }, timeoutMs);
+  const result = await Promise.race([closed, cleanupFailure]);
+  clearTimeout(timer);
+  const cleanup = cleanupPromise ? await cleanupPromise : null;
+  clearTimeout(terminationTimer);
+  child.stdout.unpipe(stream); child.stderr.unpipe(stream);
+  stream.end(); const flushError = await flushed;
+  const error = launchError ?? loggingError ?? flushError;
+  return { launched: !!child.pid, exit_code: result.code, signal: result.signal, timed_out: timedOut,
+    process_closed: result.closed, log_flushed: !loggingError && !flushError, ...(cleanup ? { cleanup } : {}),
+    ...(error ? { error, error_stage: launchError ? 'spawn' : 'log_write' } : {}) };
+}
+
+export function summarizePilot(trials, expected, { paired = true } = {}) {
   const policies = {};
+  const pairedValid = trial => trial.grade?.valid && (!paired || trial.id == null || trials.some(other =>
+    other !== trial && other.id === trial.id && other.repeat === trial.repeat && other.policy !== trial.policy &&
+    other.grade?.valid && other.controlled_initial_sha256 === trial.controlled_initial_sha256));
   for (const policy of ['no_replan', 'event_replan']) {
-    const rows = trials.filter(t => t.policy === policy), valid = rows.filter(t => t.grade?.valid);
+    const rows = trials.filter(t => t.policy === policy), valid = rows.filter(pairedValid);
     policies[policy] = { total: rows.length, valid: valid.length, invalid: rows.length - valid.length,
       correct_outcomes: valid.filter(t => t.grade.correct_outcome).length,
       interaction_goals_achieved: valid.filter(t => t.grade.goal_achieved).length,
@@ -65,6 +108,6 @@ export function summarizePilot(trials, expected) {
       replans: valid.reduce((n, t) => n + t.grade.replans, 0) };
   }
   return { expected, recorded: trials.length, complete: trials.length === expected,
-    valid: trials.filter(t => t.grade?.valid).length, policies,
+    valid: trials.filter(pairedValid).length, individually_valid: trials.filter(t => t.grade?.valid).length, policies,
     interpretation: 'Pilot only; infrastructure validity, correct outcome, interaction goal and safety are separate. No statistical/generalization claim.' };
 }

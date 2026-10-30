@@ -62,7 +62,8 @@
             "text",
             "voice_confirmed",
             "voice_delegated",
-            "voice_recovered"
+            "voice_recovered",
+            "voice_local"
           ]
         }
       },

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GPTLivePlaybackClock.h"
+#include "GPTLiveBackgroundLease.h"
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
@@ -52,6 +53,7 @@ public:
 protected:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    virtual void BeginDestroy() override;
 
 private:
     friend class FGPTLiveVoiceStatusTest;
@@ -100,6 +102,7 @@ private:
     FString LiveState = TEXT("idle"), UnrealState = TEXT("disconnected"), Notice, Transcript, LastSpeaker, Recent;
     FString DeviceName;
     FString GameStatus, GameDraft;
+    FString ActionModelStatus = TEXT("확인 중"), ActionModelTone = TEXT("pending"), ActionModelName;
     FString LocalFailure;
     int32 Port = 3000;
     double NextConnectAt = 0, LastAudioAt = 0;
@@ -111,6 +114,7 @@ private:
     int32 PlaybackStarvationReserves = 0;
     int32 LastLoggedEmptyCallbacks = 0;
     FGPTLivePlaybackClock PlaybackClock;
+    FGPTLiveBackgroundLease BackgroundLease;
     TUniquePtr<FArchive> PlaybackTimingTrace;
     double PlaybackTimingStartedAt = 0;
     TUniquePtr<FArchive> InputAudioTrace, OutputAudioTrace, AudioTimingTrace;

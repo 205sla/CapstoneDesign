@@ -1,6 +1,7 @@
 """Owned research process only: explicit runtime interventions, never saved assets.
 The NPC uses ordinary navigation/interactions. No NPC teleports or fake occupancy.
 """
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -63,7 +64,8 @@ def tick(_delta):
         elif step != 'inspect':
             raise ValueError('unsupported_research_command')
         result.update(ok=True, player_position=point(player.get_actor_location()), player_velocity=point(player.get_velocity()), npc={'position': point(npc.get_actor_location()), 'velocity': point(npc.get_velocity())},
-            target={'label': target.get_actor_label(), 'position': point(target.get_actor_location()), 'active': device.get_editor_property('device_active')}, mutation=mutation)
+            target={'id': 'entity-' + hashlib.md5(target.get_path_name().encode('utf-8')).hexdigest(),
+                    'actor_path': target.get_path_name(), 'label': target.get_actor_label(), 'position': point(target.get_actor_location()), 'active': device.get_editor_property('device_active')}, mutation=mutation)
     except Exception as error:
         result.update(ok=False, error=str(error))
     # Request IDs and the reader's partial-JSON retry make direct writes safe.

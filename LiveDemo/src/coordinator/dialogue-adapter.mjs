@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { fail } from './contracts.mjs';
 import { diagnosticCode } from '../diagnostics.mjs';
-import { DialogueGameContext } from './dialogue-game-context.mjs';
+import { DialogueGameContext, publicLabKind } from './dialogue-game-context.mjs';
 import { VoiceTurnBuffer } from './voice-turn-buffer.mjs';
+import { executionStatusQuestion, executionSpeech } from './execution-speech.mjs';
+import { SpeechNotice } from './speech-notice.mjs';
 
 const greeting = /^(안녕(?:하세요)?|반가워(?:요)?|고마워(?:요)?|감사합니다|hi|hello|thanks)[.!?\s]*$/i;
 // Only a standalone, affirmative cancellation bypasses action-model selection.
@@ -24,7 +26,8 @@ function spokenClaim(text) {
   if (!sentence || /[?？]|아직|않|못|안\s|없|전이|전입|기다리/.test(sentence)) return null;
   if (/(?:요청|지시)[^.!?。！？]{0,20}(?:전달|접수)(?:했|됐|되었)(?:어(?:요)?|습니다|다)(?:\s|,|$)/.test(sentence)) return 'submitted';
   if (/(?:도착했|도착하였|이동(?:을)?\s*완료했|작동시켰|눌렀|닫았|열었|당겼|밟았)(?:어(?:요)?|습니다|다)(?:\s|,|$)/.test(sentence)) return 'completed';
-  if (/움직일게|닫을게|열게|당길게|(?:이동|작동|실행|진행)할게|누를게|밟고\s*있을게|움직이고\s*있|이동\s*중/.test(sentence)) return 'executing';
+  if (/움직일게|닫을게|열게|당길게|(?:이동|작동|실행|진행)할게|누를게|밟고\s*있을게/.test(sentence)) return 'promised';
+  if (/움직이고\s*있|이동\s*중/.test(sentence)) return 'executing';
   return null;
 }
 // A Live delta can end inside a word, or contain only its leading space.
@@ -54,10 +57,16 @@ const labels = { received: '요청을 접수했습니다.', observing: '게임 �
 /** Official client delegation + settled transcript submits automatically. */
 export class GameDialogueAdapter {
   constructor({ coordinator, send, onChange = () => {}, onDispose = () => {}, onInvalidated = () => {}, config, diagnose = () => {}, timelineNow = null,
+    audioNow = () => null, outputAudioAvailable = false,
     clock = { now: () => performance.now(), setTimeout, clearTimeout } }) {
     Object.assign(this, { coordinator, send, onChange, onDispose, onInvalidated, config });
     this.clock = clock;
     this.diagnose = (event, data) => { try { diagnose(event, data); } catch { /* logging cannot change dialogue */ } };
+    this.audioNow = audioNow;
+    this.speechNotice = new SpeechNotice({ clock, diagnose: this.diagnose, onChange, requireAudio: outputAudioAvailable,
+      send: (type, content, settle) => this.append(type, null, content, settle, true),
+      current: notice => !this.closed && !this.stopping && !coordinator.closed && executionSpeech(coordinator, notice.query).key === notice.key,
+      canSpeak: () => !this.localPending?.size });
     this.turnBuffer = new VoiceTurnBuffer({ now: () => this.clock.now(), diagnose: this.diagnose, historyLimit: config.maxUtterances });
     this.seen = new Set(); this.delegations = new Set(); this.taskDelegations = new Map(); this.pending = new Map();
     this.fragments = []; this.open = new Map(); this.generation = 0; this.lastConfirmed = -1;
@@ -73,6 +82,7 @@ export class GameDialogueAdapter {
     this.requestListener = (event) => {
       if (this.closed || this.stopping) return;
       if (this.submittingDelegation) this.taskDelegations.set(event.task_id, this.submittingDelegation);
+      if (this.localAuthority && !['asking', 'failed'].includes(event.state)) { this.onChange(); return; }
       const active = this.coordinator.operation && !['completed', 'failed', 'cancelled'].includes(this.coordinator.operation.status);
       const content = event.state === 'cancelled' ? (event.reason === 'cancel_requested' ?
         '행동 취소를 요청했습니다. 실제 정지 여부는 엔진 결과를 기다립니다.' : '실행 전 이전 요청을 철회했습니다.') :
@@ -87,15 +97,19 @@ export class GameDialogueAdapter {
     };
     coordinator.on('request_update', this.requestListener);
     this.gameContext = new DialogueGameContext({ coordinator, config,
+      canRefresh: () => this.speechNotice.backgroundAllowed(),
       append: (content, priority = false) => new Promise((resolve) => this.append('session.thinking.append', null, content, resolve, priority)),
       capacity: () => 31 - this.pending.size, diagnose: this.diagnose, onChange });
   }
-  start() { if (!this.closed && !this.stopping) this.gameContext.start(); }
-  snapshot() { return { mode: 'automatic', draft: this.draft ? structuredClone(this.draft) : null,
+  start() {
+    if (!this.closed && !this.stopping && (!this.localAuthority || this.userHasSpoken)) this.gameContext.start();
+  }
+  snapshot() { return { mode: 'automatic', transcript_authority: this.localAuthority ? 'local_whisper' : 'live', draft: this.draft ? structuredClone(this.draft) : null,
     last_request: this.lastRequest ? structuredClone(this.lastRequest) : null, error: this.error,
     delivery: this.delivery, pending_appends: this.pending.size, game_context: this.gameContext.snapshot(),
-    voice_turns: this.turnBuffer.snapshot() }; }
-  handle(event) {
+    voice_turns: this.turnBuffer.snapshot(), execution_feedback: this.speechNotice.snapshot() }; }
+  observeOutputAudio() { this.speechNotice.observeAudio(); }
+  handle(event, { outputSuppressed = false } = {}) {
     const beforeDraftId = this.draft?.draft_id ?? null;
     const beforeDelegationId = this.pendingDelegation?.id ?? null;
     if (['session.input_transcript.delta', 'session.output_transcript.delta', 'session.delegation.created',
@@ -108,6 +122,14 @@ export class GameDialogueAdapter {
     }
     const receipt = ['session.commentary.appended', 'session.thinking.appended', 'session.instructions.appended', 'error'].includes(event.type);
     if (this.closed || (this.stopping && !receipt)) return;
+    if (outputSuppressed && event.type === 'session.output_transcript.delta') {
+      // Retain raw diagnostics above, not dialogue memory or correction speech:
+      // the user never heard this startup output.
+      this.diagnose('transcript.ignored', { reason: 'startup_output_suppressed', event_id: event.event_id }); return;
+    }
+    if (this.localAuthority && ['session.input_transcript.delta', 'session.delegation.created'].includes(event.type)) {
+      this.diagnose('transcript.ignored', { reason: 'local_transcript_authority', event_id: event.event_id }); return;
+    }
     try {
       if (['session.input_transcript.delta', 'session.output_transcript.delta'].includes(event.type)) this.transcript(event);
       else if (event.type === 'session.delegation.created' && event.delegation?.target === 'client') this.propose(event);
@@ -154,7 +176,7 @@ export class GameDialogueAdapter {
       (!greeting.test(previous.text) || greetingContinuation) &&
       (assistant.start_ms <= previous.end_ms || assistant.end_ms >= event.start_ms) &&
       event.start_ms - previous.end_ms <= 800;
-    const correction = speaker === 'user' && previous?.status === 'confirmed' &&
+    const correction = !this.localAuthority && speaker === 'user' && previous?.status === 'confirmed' &&
       this.lastRequest?.utterance_ids?.includes(previous.utterance_id) &&
       (event.start_ms <= this.lastRequest.delegation_offset_ms ||
         (event.start_ms - previous.end_ms <= 800 && startsCorrection(event.delta)));
@@ -212,8 +234,8 @@ export class GameDialogueAdapter {
       // Later output is a stream-progress cue, not a transcript-done event.
       this.scheduleSubmission();
     }
-    if (speaker === 'assistant') this.checkSpokenState();
-    this.watchDelegation();
+    if (speaker === 'assistant') { this.speechNotice.observeTranscript(event); this.checkSpokenState(); }
+    if (!this.localAuthority) this.watchDelegation();
     this.onChange();
   }
   currentUserFragments() {
@@ -225,26 +247,127 @@ export class GameDialogueAdapter {
     const turns = this.turnBuffer.context();
     return { utterance_ids: turns.map(t => t.utterance_id), ...(turns.length > 1 ? { pending_user_turns: turns } : {}) };
   }
+  useLocalTranscription() {
+    this.localAuthority = true; this.localSeen = new Set(); this.localPending = new Set();
+    this.clearRecovery(); this.clearSubmission(); this.clearDelegation();
+  }
+  localSpeechStarted({ id }) {
+    if (!this.localAuthority || this.closed || this.stopping) return;
+    this.speechNotice.cancel('user_speech');
+    // Do not prime unsolicited map narration while the microphone is silent.
+    // Start at speech onset so context can arrive during the first question.
+    if (!this.userHasSpoken) { this.userHasSpoken = true; this.start(); }
+    this.localPending.add(id); this.coordinator.holdVoiceInput(id);
+    this.clearSubmission(); this.clearRecovery();
+    // Keep inference running. The completed transcript determines whether its
+    // result is retained or invalidated before it can reach the executor.
+  }
+  settleLocalSpeech(id) { this.localPending?.delete(id); this.coordinator.releaseVoiceInput(id); }
+  localTranscript(event) {
+    if (!this.localAuthority || this.closed || this.stopping || this.localSeen.has(event.id)) return;
+    try {
+      this.localSeen.add(event.id);
+      if (this.localSeen.size > this.config.maxTranscriptEvents) fail('local_transcript_capacity');
+      if (event.end_ms <= this.audioCutoff) return;
+      this.open.delete('user');
+      this.transcript({ type: 'session.input_transcript.delta', event_id: `local-${event.id}`,
+        delta: event.text, start_ms: event.start_ms, end_ms: event.end_ms });
+      if (!event.latest) return;
+      const last = this.currentUserFragments().at(-1);
+      if (!last) return;
+      if (greeting.test(event.text) && this.turnBuffer.context().length === 1) {
+        this.turnBuffer.settle([last.utterance_id], 'ignored', 'greeting'); return;
+      }
+      const query = executionStatusQuestion(event.text);
+      if (query) {
+        // A later status question has no execution authority. Submit any older
+        // unsettled instruction with its own text/IDs, preserving corrections
+        // and standalone cancellation. Never join the question into that text.
+        const turns = this.turnBuffer.context();
+        const queries = turns.filter(t => executionStatusQuestion(t.text));
+        this.turnBuffer.settle(queries.map(t => t.utterance_id), 'handled', 'status_query');
+        const intent = this.turnBuffer.pending().at(-1);
+        if (intent) this.submitLocalRequest(intent.text, intent.through_index, intent.end_ms);
+        // A read-only query must not replace a task, restart selection, or
+        // repeat a completed action. Compound requests still use the model.
+        const fact = executionSpeech(this.coordinator, query);
+        this.lastConfirmed = last.index;
+        this.coordinator.memory.bind(queries.map(t => t.utterance_id), this.coordinator.task?.task_id ?? null);
+        this.statusLink = { utterance_id: last.utterance_id, request_id: this.lastRequest?.request_id };
+        this.diagnose('status.query', { id: event.id, query, ...fact });
+        this.speechNotice.announce(fact, { reason: 'status_query', sinceAudioMs: event.audio_end_ms, audioNowMs: this.audioNow() });
+        return;
+      }
+      this.submitLocalRequest(event.text, last.index, last.end_ms);
+      this.diagnose('local_stt.submitted', { id: event.id, request_id: this.lastRequest.request_id, text: event.text });
+    } catch (error) {
+      this.error = diagnosticCode(error);
+      this.diagnose('local_stt.rejected', { id: event.id, code: this.error });
+      this.withdrawPendingVoice(); this.turnBuffer.discard(this.error);
+      this.append('session.commentary.append', null, '마지막 말을 못 들었어. 한 번만 다시 말해 줘.');
+    } finally { this.settleLocalSpeech(event.id); this.onChange(); }
+  }
+  submitLocalRequest(text, through_index, end_ms) {
+      this.speechNotice.cancel('new_request');
+      // Live already heard the microphone. Reinjecting the user's sentence as
+      // assistant thinking can make it speak that sentence in the user's role.
+      // Keep full local text in coordinator input/memory and UI only; return
+      // grounded action results to Live through the normal lifecycle updates.
+      this.draft = { draft_id: randomUUID(), delegation_id: null, generation: this.generation,
+        text, kind: cancelText.test(text) ? 'cancel' : 'request', ...this.pendingTurnContext(),
+        through_index, transcript_end_ms: end_ms, delegation_offset_ms: end_ms,
+        submission_evidence: 'local_microphone_final_transcript' };
+      this.submitDraft(this.draft.draft_id, 'voice_local');
+  }
+  withdrawPendingVoice() {
+    const c = this.coordinator, pending = c.admission?.state === 'assessing' ? c.admission : c.task;
+    if (pending?.source?.startsWith('voice_')) c.withdraw(pending.command_id);
+  }
+  rejectLocalSpeech(event) {
+    if (this.closed || this.stopping) return;
+    this.withdrawPendingVoice(); this.settleLocalSpeech(event.id);
+    this.error = event.reason; this.turnBuffer.discard(event.reason);
+    this.append('session.commentary.append', null, '마지막 말을 못 들었어. 한 번만 다시 말해 줘.'); this.onChange();
+  }
   checkSpokenState() {
     const reply = this.open.get('assistant');
     if (!reply) return;
     const claim = spokenClaim(reply.text);
     if (!claim) return;
     const user = this.open.get('user'), operation = this.coordinator.operation;
-    const submitted = user && this.lastRequest?.utterance_ids.includes(user.utterance_id) &&
-      this.lastRequest.text === user.text.trim() &&
+    const submitted = user && this.lastRequest &&
+      (this.lastRequest.utterance_ids.includes(user.utterance_id) && this.lastRequest.text === user.text.trim() ||
+       this.statusLink?.utterance_id === user.utterance_id && this.statusLink.request_id === this.lastRequest.request_id) &&
       this.coordinator.commands.has(this.lastRequest.request_id);
-    const currentRequest = submitted &&
-      this.coordinator.task?.command_id === this.lastRequest.request_id && operation?.task_id === this.coordinator.task?.task_id;
-    const verified = claim === 'submitted' ? submitted : currentRequest && (claim === 'completed' ? operation.status === 'completed' :
-      ['accepted', 'running', 'completed'].includes(operation.status));
+    const notice = this.speechNotice.notice;
+    const statusCurrent = notice && notice.state !== 'cancelled' &&
+      notice.key === executionSpeech(this.coordinator, notice.query).key;
+    const currentRequest = (submitted && this.coordinator.task?.task_id === this.lastRequest.task_id || statusCurrent) &&
+      operation?.task_id === this.coordinator.task?.task_id;
+    // A promise during ASR/admission is not a claim of physical execution.
+    // Keep detecting unsolicited promises when no request or task is pending.
+    const pendingWork = this.localPending?.size || this.turnBuffer.pending().length || this.coordinator.admission?.state === 'assessing' ||
+      (this.coordinator.task && !['completed', 'failed', 'cancelled', 'unchanged'].includes(this.coordinator.task.state));
+    if (claim === 'promised' && (pendingWork || currentRequest)) return;
+    const sentence = reply.text.trim().replace(/[.!。！]+$/, '').split(/[.!。！]/).at(-1);
+    const claimedTypes = [['레버','lever'],['버튼','button'],['발판','plate']].filter(([word])=>sentence.includes(word)).map(([,kind])=>kind);
+    const actualType = publicLabKind(operation?.target_label ?? '', null);
+    const targetMismatch = currentRequest && claimedTypes.length === 1 && actualType && claimedTypes[0] !== actualType;
+    const actionMismatch = currentRequest && /눌렀|당겼|작동시켰|조작(?:을|은)?\s*(?:한\s*번\s*)?했/.test(sentence) && operation.action.action !== 'interact';
+    const verified = !targetMismatch && !actionMismatch && (claim === 'submitted' ? submitted : currentRequest && (claim === 'completed' ? operation.status === 'completed' :
+      ['accepted', 'running', 'completed'].includes(operation.status)));
     if (verified) return;
     const key = `${user?.utterance_id ?? 'no-user'}:${claim}`;
     if (this.groundingNotices.has(key)) return;
     this.groundingNotices.add(key);
     if (this.groundingNotices.size > this.config.maxUtterances * 2) this.groundingNotices.delete(this.groundingNotices.values().next().value);
     this.diagnose('speech.ungrounded_claim', { claim, text: reply.text, task_id: this.coordinator.task?.task_id ?? null,
-      execution_status: operation?.status ?? null, current_request: !!currentRequest });
+      execution_status: operation?.status ?? null, current_request: !!currentRequest, target_mismatch: !!targetMismatch, action_mismatch: !!actionMismatch });
+    if (targetMismatch || actionMismatch) {
+      const name = ({lever:'레버',button:'버튼',plate:'발판'})[actualType] ?? operation.target_label;
+      this.append('session.commentary.append', null, `정정: 확인된 대상은 ${name}. 실제 행동은 ${operation.action.action === 'move_to' ? '접근 이동' : '장치 조작'}이고 현재 상태는 ${operation.status}.`, () => {}, true);
+      return;
+    }
     // Verified application state, not an interrupting instruction. Do not stop
     // audio mid-word or mistake the append ACK for a spoken correction.
     this.append('session.commentary.append', null, claim === 'submitted' ?
@@ -461,6 +584,9 @@ export class GameDialogueAdapter {
     this.clock.clearTimeout(this.delegationTimer); this.delegationTimer = null; this.pendingDelegation = null;
   }
   discardPendingRequest(reason) {
+    this.speechNotice.cancel(reason);
+    if (this.localPending?.size) this.withdrawPendingVoice();
+    for (const id of this.localPending ?? []) this.settleLocalSpeech(id);
     this.turnBuffer.discard(reason);
     if (this.draft) this.diagnose('draft.invalidated', { reason, draft_id: this.draft.draft_id, text: this.draft.text });
     this.clearSubmission(); this.clearRecovery(); this.draft = null; this.clearDelegation();
@@ -494,6 +620,7 @@ export class GameDialogueAdapter {
       this.turnBuffer.settle(draft.kind === 'cancel' && source !== 'voice_recovered' ? draft.utterance_ids.slice(-1) : draft.utterance_ids, 'submitted', source, draft.draft_id);
       this.diagnose(source === 'voice_confirmed' ? 'draft.confirmed' : 'request.auto_submitted', { ...draft, source });
       this.lastRequest = { request_id: draft.draft_id, text: draft.text, kind: draft.kind, source,
+        task_id: result?.task_id ?? result?.task?.task_id ?? null,
         delegation_id: draft.delegation_id, utterance_ids: draft.utterance_ids,
         ...(draft.pending_user_turns ? { pending_user_turns: structuredClone(draft.pending_user_turns) } : {}),
         delegation_offset_ms: draft.delegation_offset_ms, submitted_at: new Date().toISOString() };
@@ -509,9 +636,30 @@ export class GameDialogueAdapter {
     if (this.submittingDelegation) this.taskDelegations.set(event.task_id, this.submittingDelegation);
     if (this.taskDelegations.size > this.config.maxHistory) this.taskDelegations.delete(this.taskDelegations.keys().next().value);
     if (event.task_id !== this.coordinator.task?.task_id || event.task_epoch !== this.coordinator.epoch) return;
+    if (this.speechNotice.pending && !this.speechNotice.valid()) this.speechNotice.cancel('state_changed');
     const id = this.taskDelegations.get(event.task_id) ?? null;
+    if (this.localAuthority) {
+      if (event.state === 'asking') this.append('session.commentary.append', id, event.question);
+      else if (['completed', 'failed', 'unknown', 'cancelled'].includes(event.state)) {
+        const fact = executionSpeech(this.coordinator);
+        if (this.speechNotice.notice?.key !== fact.key) this.speechNotice.announce(fact, { audioNowMs: this.audioNow() });
+      }
+      // Routine inference/dispatch transitions are not conversational turns.
+      // They used to produce stale progress speech after fast completion.
+      return;
+    }
     const spoken = ['asking', 'completed', 'failed', 'unknown', 'cancelled'].includes(event.state);
     let content = event.state === 'asking' ? event.question : labels[event.state] || event.state;
+    const op = this.coordinator.operation;
+    if (op?.task_id === event.task_id && op.task_epoch === event.task_epoch) {
+      const name = ({ lever: '레버', button: '버튼', plate: '발판' })[publicLabKind(op.target_label ?? '', '')] ?? op.target_label ?? '그곳';
+      const action = op.action.action;
+      if (event.state === 'accepted') this.append('session.thinking.append', id,
+        `확인된 실행: ${JSON.stringify({ target: op.target_label, action, status: event.state })}. 이 대상과 행동만 진행 중이다.`);
+      if (event.state === 'completed' && event.result?.confirmed) content = action === 'move_to' ? `${name} 앞에 왔어.` :
+        action === 'interact' ? `${name} 한 번 조작했어.` : action === 'occupy_plate' ? `${name} 밟고 있어.` :
+        action === 'wait' ? '기다렸어.' : '통과 확인했어.';
+    }
     if (event.state === 'cancelled') content = event.result?.confirmed ? '엔진이 취소와 정지를 확인했습니다.' : '실행 전 요청을 취소했습니다.';
     if (event.phase === 'holding') content = '엔진이 발판 접촉과 유지를 확인했습니다. 전체 작업은 진행 중입니다.';
     if (event.phase === 'waiting_for_player') content = '발판을 계속 밟으며 플레이어 통과를 기다리고 있습니다. 전체 작업은 진행 중입니다.';
@@ -541,6 +689,7 @@ export class GameDialogueAdapter {
   fail(code) { this.diagnose('dialogue.error', { code }); this.error = code; this.onChange(); }
   stopNewWork() {
     if (this.stopping || this.closed) return;
+    this.speechNotice.cancel('voice_stopped');
     this.turnBuffer.discard('voice_stopped');
     this.diagnose('dialogue.stopping'); this.stopping = true; this.clearSubmission(); this.clearRecovery(); this.gameContext.stop();
     this.clock.clearTimeout(this.delegationTimer); this.delegationTimer = null;
@@ -549,6 +698,7 @@ export class GameDialogueAdapter {
     const c = this.coordinator;
     if (!c.closed && (c.admission?.state === 'assessing' ||
         (c.task && !['completed', 'failed', 'cancelled', 'unchanged'].includes(c.task.state)))) c.cancel();
+    for (const id of this.localPending ?? []) this.settleLocalSpeech(id);
   }
   invalidate(code) {
     if (this.closed) return;

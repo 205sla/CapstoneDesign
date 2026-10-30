@@ -35,7 +35,8 @@ export function dialogueGameFacts(observation, initialScene = null) {
     ...(lab ? { observation_source: observation.known_objects.some(o => o.state.observation_scope === 'player_location_exception')
       ? 'filter_volumes_with_player_location_exception' : 'filter_volumes_not_camera' } : {}),
     objects: ordered(observation.known_objects.map((object) => ({
-      id: alias(object.id), label: object.label, kind: object.kind, visibility: object.visibility,
+      id: alias(object.id), label: object.label,
+      kind: lab ? publicLabKind(object.label, object.kind) : object.kind, visibility: object.visibility,
       position: object.position.map(rounded),
       state: publicState(object.state, lab),
       ...(object.view_context ? { view_context: Object.fromEntries(Object.entries(object.view_context)
@@ -51,6 +52,13 @@ export function dialogueGameFacts(observation, initialScene = null) {
     available_actions: observation.available_actions.map(({ action, target_id, arguments: args }) =>
       ({ action, target_id: alias(target_id), arguments: args })).sort((a, b) => stableJSON(a).localeCompare(stableJSON(b))),
   };
+}
+
+// Authored class vocabulary for display only; a lever's coordinates cannot be
+// interpreted as a button's merely because both are generic interactors.
+export function publicLabKind(label, fallback) {
+  return /^BP_LabLever(?:_|\d|$)/.test(label) ? 'lever' : /^BP_LabButton(?:_|\d|$)/.test(label) ? 'button' :
+    /^BP_LabPlate(?:_|\d|$)/.test(label) ? 'plate' : fallback;
 }
 
 function chunks(value, maxBytes = 320) {
@@ -93,8 +101,8 @@ export function dialogueGameDelta(previous, current) {
 /** Read-only Live context. Never submits a task, calls a model, or updates the
  * action coordinator's revision/guard state. Starts only on a ready Live transport. */
 export class DialogueGameContext {
-  constructor({ coordinator, config, append, capacity, diagnose, onChange }) {
-    Object.assign(this, { coordinator, config, append, capacity, diagnose, onChange });
+  constructor({ coordinator, config, append, capacity, diagnose, onChange, canRefresh = () => true }) {
+    Object.assign(this, { coordinator, config, append, capacity, diagnose, onChange, canRefresh });
     this.controller = new AbortController(); this.sequence = 0; this.status = 'idle';
     this.intervalMs = Math.min(2000, Math.max(10, Math.floor(config.observationMaxAgeMs / 2)));
   }
@@ -145,6 +153,7 @@ export class DialogueGameContext {
   }
   async refresh() {
     if (!this.started || this.stopped) return;
+    if (!this.canRefresh()) return; // A brief speech window; expiry/invalidation timers remain active.
     // An append round trip can outlast the polling interval. Keep one pending
     // refresh instead of silently losing every tick while waiting for Live.
     if (this.reading) { this.refreshPending = true; return; }

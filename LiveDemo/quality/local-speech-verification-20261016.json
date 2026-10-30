@@ -1,0 +1,172 @@
+{
+  "source_id": "S-156",
+  "recorded_at": "2026-10-16T12:24:52.317365+09:00",
+  "base_head": "d64566879cb5c6b44a599cc609bf8e73491f41c9",
+  "branch": "codex/puzzle-lab-voice-reliability-20261016",
+  "working_tree": "uncommitted; no commit/push/merge in this task",
+  "node": {
+    "passed": 265,
+    "failed": 0
+  },
+  "native": {
+    "passed": 4,
+    "failed": 0
+  },
+  "editor_build": "Succeeded",
+  "local_stt_engine": {
+    "passed": 5,
+    "total": 5,
+    "run": "Saved/PuzzleLabFix20261015/local-stt-grounding-first/report.json",
+    "scope": "actual offline Whisper + Gemma + Unreal, accelerated synthetic PCM; earlier checkpoint before short-noise onset hardening",
+    "trials": [
+      {
+        "name": "local_speech_move",
+        "ok": true,
+        "commands": 1,
+        "displacement_cm": 313.65852966175305,
+        "transcripts": [
+          "레버가 있는 곳으로 이동해줘."
+        ]
+      },
+      {
+        "name": "local_speech_lever",
+        "ok": true,
+        "commands": 1,
+        "displacement_cm": 0,
+        "transcripts": [
+          "레버를 작동시켜줘."
+        ]
+      },
+      {
+        "name": "local_speech_human-negate",
+        "ok": true,
+        "commands": 0,
+        "displacement_cm": 0,
+        "transcripts": [
+          "레버 좀 닫아봐.",
+          "아니 닫지마."
+        ]
+      },
+      {
+        "name": "local_speech_button",
+        "ok": true,
+        "commands": 1,
+        "displacement_cm": 1479.6722456162038,
+        "transcripts": [
+          "버튼을 눌러줘."
+        ]
+      },
+      {
+        "name": "local_speech_do-not-press",
+        "ok": true,
+        "commands": 0,
+        "displacement_cm": 0,
+        "transcripts": [
+          "버튼을 누르지 마 설명만 해줘."
+        ]
+      }
+    ]
+  },
+  "live_engine": {
+    "passed": 7,
+    "total": 7,
+    "run": "Saved/PuzzleLabFix20261015/local-stt-live-release/report.json",
+    "model": {
+      "id": "google/gemma-4-12b-qat",
+      "profile": "reliable_lab",
+      "reasoning": "none",
+      "max_tokens": 512
+    },
+    "scope": "actual Live + offline Whisper + Gemma + Unreal, synthetic Korean PCM; final runtime source hashes verified",
+    "engine_commands": 3,
+    "confirmed_completions": 3,
+    "local_transcripts": 7,
+    "worker_inference_ms": {
+      "min": 3210,
+      "max": 3362,
+      "excludes": "capture, segmentation, queue wait, model loading, dialogue and playback"
+    },
+    "invalid_delivered_claims": 0,
+    "recognized_completed_claims": [
+      {
+        "kind": "completed",
+        "action": "move",
+        "target": "lever",
+        "text": "레버 앞으로는 이동 완료했고,"
+      },
+      {
+        "kind": "completed",
+        "action": "interact",
+        "target": "button",
+        "text": "버튼 조작은 완료됐어"
+      }
+    ],
+    "delivered_segments": 11,
+    "native_audio": {
+      "frames": 3863,
+      "voiced_frames": 1096
+    },
+    "final_blocked_segments": 0
+  },
+  "earlier_live_runs": [
+    {
+      "run": "local-stt-live-first",
+      "passed": 7,
+      "blocked": "completed move was falsely described as moving; withheld before delivery; generic apology then improved"
+    },
+    {
+      "run": "local-stt-live-final",
+      "passed": 7,
+      "blocked": "two long explanations exceeded 15 second buffer; playback quality not certified"
+    },
+    {
+      "run": "local-stt-live-verified",
+      "passed": 7,
+      "blocked": "promise to proceed without an accepted action; withheld before delivery"
+    }
+  ],
+  "reported_prior_model_failures": 3,
+  "human_microphone": false,
+  "speaker_listening": false,
+  "rendering": "NullRHI / no engine audio",
+  "open_limits": [
+    "new human microphone and listening test",
+    "latency and long speech suppression",
+    "finite Korean claim patterns and approximate PCM/transcript grouping",
+    "all door/plate routes",
+    "external Live internal transcription cause"
+  ],
+  "source_sha256": {
+    "Content/Maps/LV_PuzzleLab.umap": "2640a2aff6c18666b6c387b891b669dc187c3fd9b0130c277955201f4085e503",
+    "Content/Kyungmin/BP/BP_LabPlate.uasset": "8a289c9c2a4cb03926b1b452d259947001d191993f8e8bd1de8122ba9e488b4d",
+    "Source/CapstoneDesign/PuzzleLabAIBridge.cpp": "c515eb7ccecb512aa287eaab5954400b60b6d5f1969a198d0c0d898a1dc601e3",
+    "LiveDemo/src/coordinator/chat-action-model.mjs": "1974e94de2528e5fc561756b141b6eae979770438a71286905faa1362e45448b",
+    "LiveDemo/src/coordinator/voice-model-profile.mjs": "5b6823b539edd58465e355c0708835b10867366aea6e462a5aa34e461815a872",
+    "LiveDemo/src/coordinator/voice-turn-buffer.mjs": "61cc1b176bc378945d51b13e7da0d0ee6d1b5e0b9e4a5848b805700189ff2cbf",
+    "LiveDemo/src/coordinator/dialogue-adapter.mjs": "93e9c809915797fec0c02f6cb2927daaeed6d8587c54d637c0f28ba457d4ab68",
+    "LiveDemo/src/coordinator/coordinator.mjs": "99fc6f523b5a4bcb543469f46354bbe33067348373afcc930f4562d195752812",
+    "LiveDemo/src/coordinator/contracts.mjs": "17fa8b49d58637016b54af721a425b00ef47e0efa3fd35880aa7bc5c7bd381a3",
+    "LiveDemo/scripts/test-movement-followups.mjs": "327c9fc4616fd21211752ef66eb2c462fc03b8db745036eaba92c084e41be343",
+    "LiveDemo/prompts/game-live.ko.txt": "986a22b2d3b386d28d7ddf631915316c0b95561b601eb1d01db465d1efe8aa35",
+    "LiveDemo/scripts/test-puzzle-lab.mjs": "07adfaab4617c72fd75c9e8c6599e2fa264183823e54f7d08f6b3b8fcdc391ae",
+    "LiveDemo/scripts/test-voice-reliability-engine.mjs": "a1e74f2a9144e32ca12f28b4742afbd851ff4ec40018d8fafa68a10de2ce169e",
+    "LiveDemo/scripts/puzzle-lab-fixture.py": "0a4f0ad0c2505e52849565e5250f387fd1f48ec29e26d2545d5bd118c2e8d74a",
+    "LiveDemo/src/local-speech.mjs": "1ed15d5eb0ef71e44597b31aa727a5818addd0ee43e76198f01d8111ee35c3aa",
+    "LiveDemo/scripts/local-speech-worker.py": "e7c6c3264207242217ad337f694c43a8c3816d2d15f392015d17b21a9b1eab74",
+    "LiveDemo/src/speech-playback-gate.mjs": "3a9652b94bed4d7d54755477aa05076fb0540893b2404ab6ef33f0046c355913",
+    "LiveDemo/src/native-live-session.mjs": "faf2676cd0cc9a444506bfb6b2d9ffd30d3cdde64d90d9e5a9723ab3fe13c6e8",
+    "LiveDemo/src/server.mjs": "2b38c5d6e3642c8350d7cf389ab99b8fe841a243069fbc9c7c3b28856f89345c",
+    "LiveDemo/src/coordinator/speech-grounding.mjs": "fb0e2ecaeb7171549c282b529122128ac554a715bc2fb19a475dd123577b9b46",
+    "LiveDemo/scripts/test-local-speech-engine.mjs": "a293e5b0490ca7ae8c42b217be2bc3554e9107ef9fce3a6cc1ed735185f21971"
+  },
+  "additional_final_source_sha256": {
+    "LiveDemo/src/coordinator/voice-session-report.mjs": "019085c520b6566b2880098fb589350dcd4c4046d0fcd974d458f1c05030236c",
+    "LiveDemo/test/local-speech-grounding.test.mjs": "3aa98527cc75f0aee43c1a48abaaf8e93b35163696b4d345c4e839a64a41b24a",
+    "LiveDemo/test/native-local-speech.test.mjs": "c5dedf6b5b4021a2632262abaf61207a137260122b39cb9daa2edf90b852ca8d",
+    "LiveDemo/test/coordinator-lifecycle.test.mjs": "ce709aeeb8d85f85a9762f059f6aea2b980449b178afd7175c34f612fb3a058e",
+    "LiveDemo/package.json": "893c54eb7ab0ed8cf27a3a7bd751c5556ec8b1c074865e83e3069dbf28989156",
+    "Plugins/GPTLiveBridge/Source/GPTLiveBridge/Private/GPTLiveVoiceComponent.cpp": "4d8ad03d1f22a6871fd6de3af2520e8c02ea1602223aaa9ad3558121ad106fdf",
+    "Plugins/GPTLiveBridge/Source/GPTLiveBridge/Private/GPTLiveVoiceStatusTests.cpp": "95d462576da38f64c7ba7761fc773eb0733d56ae3bf101f95c62a86959d42cf1",
+    "Plugins/GPTLiveBridge/Source/GPTLiveBridge/Public/GPTLiveVoiceComponent.h": "9b9347f86a8739a010dc8cde2ed8696006581e47d2e13cb15d927664281670ca"
+  }
+}

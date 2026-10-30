@@ -1,0 +1,5 @@
+{
+  "python": "C:/path/to/local-whisper-stt/.venv/Scripts/python.exe",
+  "model_directory": "C:/path/to/local-whisper-stt/models",
+  "model": "turbo"
+}

@@ -67,6 +67,7 @@ public:
     FNPCCommandInterceptor CommandInterceptor;
     FPathFollowingRequestResult StartCoordinatedMove(UCommandTargetComponent* Target);
     void CancelCoordinatedMove(FAIRequestID RequestId);
+    FString LastMoveFailure;
 
 protected:
     virtual void BeginPlay() override;

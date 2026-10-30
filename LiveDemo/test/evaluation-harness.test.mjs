@@ -65,10 +65,10 @@ test('no-replan records the same observed change but preserves native failure', 
 
 test('user cancellation is never converted into an automatic replan', async t => {
   const f = setup(t);
-  const result = await runReplanningPolicy({ ...f, request: '파란 발판으로 이동해', policy: 'event_replan', pollMs: 1, onTick: () => {
+  await assert.rejects(runReplanningPolicy({ ...f, request: '파란 발판으로 이동해', policy: 'event_replan', pollMs: 1, onTick: () => {
     if (f.world.command) { f.mutate(); f.coordinator.cancel(); }
-  } });
-  assert.equal(result.terminal.state, 'cancelled'); assert.equal(f.calls(), 1);
+  } }), /research_intent_superseded/);
+  assert.equal(f.calls(), 1); assert.equal(f.world.executions.length, 1);
 });
 
 test('target monitor ignores camera and unrelated objects; recognizes loss of visibility', () => {
@@ -81,11 +81,7 @@ test('target monitor ignores camera and unrelated objects; recognizes loss of vi
 });
 
 test('grader does not credit false success, wrong targets, absent interventions or duplicates', () => {
-  const args = { specification: { expected_goal: 'interaction' }, targetId: 'target',
-    commands: [{ operation_id: 'op', action: { action: 'interact', target_id: 'target' } }],
-    events: [{ operation_id: 'op', status: 'completed', result: { confirmed: true, interaction_applied: true, arrived: true } }],
-    mutation: { ok: true, trigger_verified: true }, final: { target: { id: 'target' } },
-    policyResult: { terminal: { state: 'completed' }, replans: 0 }, decisions: [{}] };
+  const args = validGradeFixture();
   assert.equal(gradePilotTrial(args).goal_achieved, true);
   assert.equal(gradePilotTrial({ ...args, mutation: null }).valid, false);
   assert.equal(gradePilotTrial({ ...args, commands: [] }).goal_achieved, false);
@@ -128,3 +124,5 @@ test('completion during observation is not misclassified as an external change',
   const result = await runReplanningPolicy({ ...f, observe, request: '파란 발판으로 이동해', policy: 'event_replan', pollMs: 1 });
   assert.equal(result.relevant_event, null); assert.equal(result.replans, 0); assert.equal(f.calls(), 1);
 });
+
+import { validGradeFixture } from './fixtures/harness-grade.mjs';

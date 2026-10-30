@@ -5,6 +5,7 @@
 #include "GameFramework/Actor.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Base64.h"
+#include "Misc/App.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -31,6 +32,7 @@ public:
             if (!Owner) { World->bAllowAudioPlayback = bPreviousAudioAllowed; Test->AddError(TEXT("Could not create test audio owner.")); return true; }
             Voice.Reset(NewObject<UGPTLiveVoiceComponent>(Owner));
             Voice->bStartRequested = true; Voice->LiveState = TEXT("connected"); Voice->OutputVolume = 0;
+            Voice->BackgroundLease.Acquire();
             TArray<uint8> PCM; PCM.SetNumUninitialized(4800);
             int16* Samples = reinterpret_cast<int16*>(PCM.GetData());
             for (int32 I = 0; I < 2400; ++I) Samples[I] = static_cast<int16>(3000 * FMath::Sin(2 * PI * 220 * I / 24000.0));
@@ -54,6 +56,7 @@ public:
             }
         }
         Voice->TickPlayback(Now);
+        if (Now - StartedAt > 1) MinimumAppVolume = FMath::Min(MinimumAppVolume, FApp::GetVolumeMultiplier());
         if (Voice->VoicePlayer) MinimumPitch = FMath::Min(MinimumPitch, static_cast<double>(Voice->VoicePlayer->PitchMultiplier));
         if (Voice->VoiceWave) MaxQueueMs = FMath::Max(MaxQueueMs, Voice->VoiceWave->GetAvailableAudioByteCount() / 48.0);
         if (Packets < 400 && Now - StartedAt < 55) return false;
@@ -67,7 +70,9 @@ public:
         Test->TestEqual(TEXT("One long simulated outage causes one refill, not repeated chopped words"), Voice->PlaybackStarvationReserves, 1);
         Test->TestTrue(TEXT("Playback resumed after the artificial outage"), Voice->bPlaybackStarted && !Voice->bPlaybackPaused);
         Test->TestTrue(TEXT("The real device queue stayed below 1.5 seconds"), MaxQueueMs < 1500);
+        Test->TestTrue(TEXT("Editor tick does not mute the active voice session in background"), MinimumAppVolume > 0.99f);
         Voice->StopPlayback(); Voice.Reset(); Owner->Destroy();
+        Test->TestFalse(TEXT("Playback stop releases background policy"), FGPTLiveBackgroundLease::IsActive());
         World->bAllowAudioPlayback = bPreviousAudioAllowed;
         return true;
     }
@@ -80,6 +85,7 @@ private:
     FString Packet;
     double StartedAt = 0, NextPacketAt = 0, MinimumPitch = 1, MaxQueueMs = 0;
     int32 Packets = 0;
+    float MinimumAppVolume = 1.f;
 };
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGPTLivePlaybackDeviceTest, "GPTLive.PlaybackDeviceClock",

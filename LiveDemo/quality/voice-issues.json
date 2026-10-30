@@ -11,7 +11,14 @@
       "module": "native-live-session / external Live transcription",
       "reproducer": "docs/coordinator/PUZZLE_LAB_HUMAN_VOICE_ANALYSIS_20261016.md",
       "fix": "잘린 흔한 동사와 미완성 확인 답변은 reliable_lab 실행 전 검증에서 거절. 원음 수신/VAD/전사 누락 원인은 미확정.",
-      "human_retest": "required"
+      "human_retest": "required",
+      "historical_evidence": [
+        {
+          "date": "2026-10-16",
+          "record": "docs/coordinator/LOCAL_SPEECH_GROUNDING_FIX_20261016.md",
+          "result": "Node 265/265, native 4/4, STT→실제 엔진 5/5, 최종 Live→실제 엔진 7/7. 실제 마이크/스피커는 미검증."
+        }
+      ]
     },
     {
       "id": "VR-002",
@@ -37,7 +44,14 @@
         "scripts/test-voice-model.mjs"
       ],
       "fix": "reliable_lab + Gemma 12B: 동일 24사례 3회 72/72. Qwen 대조군 36/72. 목표를 한 번 조작/켜기/끄기로 구분하고 불완전 전사를 실행 전 거절. 최종 실제 엔진 6/6; 새 사람 시험 필요.",
-      "human_retest": "required"
+      "human_retest": "required",
+      "historical_evidence": [
+        {
+          "date": "2026-10-16 11:02–11:03 KST",
+          "record": "docs/coordinator/PUZZLE_LAB_HUMAN_VOICE_ANALYSIS_20261016_110212.md",
+          "result": "Gemma 응답 6/6, 레버 앞으로 이동은 선택·도착 완료. 조작 원문이 손상돼 ask/keep_current. 모델 전체 사람 검증 완료 아님."
+        }
+      ]
     },
     {
       "id": "VR-004",
@@ -47,7 +61,14 @@
       "module": "dialogue-adapter.checkSpokenState",
       "reproducer": "docs/coordinator/PUZZLE_LAB_HUMAN_VOICE_ANALYSIS_20261016.md",
       "fix": "기존 감지·정정 유지. 보고서가 실제 엔진 명령과 음성 주장을 별도로 집계. 발언의 사전 차단은 미완료.",
-      "human_retest": "required"
+      "human_retest": "required",
+      "historical_evidence": [
+        {
+          "date": "2026-10-16",
+          "record": "docs/coordinator/LOCAL_SPEECH_GROUNDING_FIX_20261016.md",
+          "result": "Node 265/265, native 4/4, STT→실제 엔진 5/5, 최종 Live→실제 엔진 7/7. 실제 마이크/스피커는 미검증."
+        }
+      ]
     },
     {
       "id": "VR-005",
@@ -60,7 +81,14 @@
         "scripts/test-movement-followups.mjs"
       ],
       "fix": "레버·버튼·기록 발화 및 비행동 대조군 실제 엔진 6/6. 명령 전 조건 변경은 새 관측으로 같은 행동 AI를 1회만 재호출. 이미 보낸 명령·결과 미확인은 재실행하지 않음. 문/발판 전체 경로와 사람 시험은 별도.",
-      "human_retest": "required"
+      "human_retest": "required",
+      "historical_evidence": [
+        {
+          "date": "2026-10-16",
+          "record": "docs/coordinator/LOCAL_SPEECH_GROUNDING_FIX_20261016.md",
+          "result": "최종 합성 음성 실제 Live·Whisper·Gemma·Unreal: 레버 접근/조작·버튼 조작 각 1, 엔진 확인 완료 3. 부정 요청 명령 0. 새 사람/문·발판 전체 경로는 후속."
+        }
+      ]
     },
     {
       "id": "VR-006",
@@ -70,7 +98,71 @@
       "module": "GPTLivePlaybackClock / native playback diagnostics",
       "reproducer": "docs/coordinator/PUZZLE_LAB_HUMAN_VOICE_ANALYSIS_20261016.md",
       "fix": "기존 재생 버퍼·시계 수정 유지. 최근 사람 회차 FIFO 고갈 0회는 청취 품질 완료를 의미하지 않음.",
-      "human_retest": "required"
+      "human_retest": "required",
+      "historical_evidence": [
+        {
+          "date": "2026-10-16",
+          "record": "docs/coordinator/LOCAL_SPEECH_GROUNDING_FIX_20261016.md",
+          "result": "Node 265/265, native 4/4, STT→실제 엔진 5/5, 최종 Live→실제 엔진 7/7. 실제 마이크/스피커는 미검증."
+        }
+      ]
+    },
+    {
+      "id": "VR-007",
+      "title": "중계 연결만 보고 행동 AI 미기동을 알아채기 어려움",
+      "stage": "availability_ui",
+      "status": "fixed_pending_human",
+      "module": "action-model-status / GPTLiveVoiceComponent",
+      "reproducer": "docs/coordinator/PUZZLE_LAB_HUMAN_VOICE_ANALYSIS_20261016_102535.md",
+      "tests": [
+        "test/action-model-status.test.mjs",
+        "GPTLive.Native.VoiceStatus"
+      ],
+      "fix": "로컬 API·설정 모델·로드 인스턴스를 읽기 전용 조회해 별도 색상 표시. 3초 간격 자동 복구. Node 253/253, native 1/1, Editor 빌드 통과. 실제 현재 API 연결 끊김 표시도 확인.",
+      "human_retest": "패널에서 켜짐/꺼짐을 확인한 뒤 새 음성 지시로 실제 이동 재시험 필요",
+      "latest_evidence": {
+        "date": "2026-10-16 11:02–11:03 KST",
+        "record": "docs/coordinator/PUZZLE_LAB_HUMAN_VOICE_ANALYSIS_20261016_110212.md",
+        "result": "녹화 43초·85초에서 연결됨/모델 준비됨 초록 표시, Gemma 실제 응답 6/6과 레버 이동 1회 확인. 연결 상태는 의미 처리·안내 정확성을 보장하지 않음."
+      }
+    },
+    {
+      "id": "VR-008",
+      "title": "game_context 문자열이 사용자 전사에 혼입",
+      "stage": "capture_or_transcription",
+      "status": "pending_human_retest",
+      "module": "native-live-session / game context / external Live transcription",
+      "reproducer": "docs/coordinator/PUZZLE_LAB_HUMAN_VOICE_ANALYSIS_20261016_102535.md",
+      "fix": "마이크 전용 확정 전사와 관측·안내 경계는 최신 통합에서 검증한다. 아래 evidence는 10/16 실험 기록이다.",
+      "human_retest": "required",
+      "latest_evidence": {
+        "date": "2026-10-16",
+        "record": "docs/coordinator/LOCAL_SPEECH_GROUNDING_FIX_20261016.md",
+        "result": "Node 265/265, native 4/4, STT→실제 엔진 5/5, 최종 Live→실제 엔진 7/7. 실제 마이크/스피커는 미검증."
+      },
+      "tests": [
+        "test/local-speech-grounding.test.mjs",
+        "test/native-local-speech.test.mjs"
+      ]
+    },
+    {
+      "id": "VR-009",
+      "title": "세션 보고서가 모델 연결 실패를 집계하지 않음",
+      "stage": "diagnostics",
+      "status": "fixed",
+      "module": "voice-session-report",
+      "reproducer": "docs/coordinator/PUZZLE_LAB_HUMAN_VOICE_ANALYSIS_20261016_102535.md",
+      "fix": "보고서에 model.call_failed·local_stt.result·재생 승인/차단을 독립 집계. 실제 10:25 로그 실패 3건 재집계와 JSON/Markdown 회귀 통과. 부분 전사 감지는 사용자 재생 사실과 구분.",
+      "human_retest": "not_applicable_to_report_accounting; actual old logs verified",
+      "latest_evidence": {
+        "date": "2026-10-16",
+        "record": "docs/coordinator/LOCAL_SPEECH_GROUNDING_FIX_20261016.md",
+        "result": "Node 265/265, native 4/4, STT→실제 엔진 5/5, 최종 Live→실제 엔진 7/7. 실제 마이크/스피커는 미검증."
+      },
+      "tests": [
+        "test/local-speech-grounding.test.mjs",
+        "test/native-local-speech.test.mjs"
+      ]
     }
   ]
 }

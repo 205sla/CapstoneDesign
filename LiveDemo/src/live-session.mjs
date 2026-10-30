@@ -81,6 +81,8 @@ export class LiveSession {
         // Starting before the create handshake gives a conservative upper bound
         // for both WebRTC and native session timestamps, even with late packets.
         timelineNow: () => Math.max(performance.now() - this.timelineStartedAt, (this.inputBytes ?? 0) / 48),
+        audioNow: () => this.inputBytes === undefined ? null : this.inputBytes / 48,
+        outputAudioAvailable: this.outputAudioAvailable === true,
         onInvalidated: (code) => {
           this.error = code;
           this.onChange();

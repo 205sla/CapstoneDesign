@@ -6,6 +6,6 @@ public class GPTLiveBridge : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine" });
-        PrivateDependencyModuleNames.AddRange(new[] { "WebSockets", "Json", "Slate", "SlateCore", "InputCore", "AudioCaptureCore" });
+        PrivateDependencyModuleNames.AddRange(new[] { "WebSockets", "Json", "Slate", "SlateCore", "InputCore", "AudioCaptureCore", "ApplicationCore" });
     }
 }

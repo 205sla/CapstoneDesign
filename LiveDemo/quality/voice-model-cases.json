@@ -1,5 +1,19 @@
 [
   {
+    "id": "operate-lever-after-door-question",
+    "issues": ["VR-003"],
+    "text": "레버 다시 조작해줘",
+    "clarification": {"user_request": "문 앞으로 가줘", "question": "문이 관측에 없어요. 문이 있는 곳을 확인해 주세요."},
+    "admission": ["replace"], "action": "interact", "target": "BP_LabLever"
+  },
+  {
+    "id": "operate-lever-after-how-question",
+    "issues": ["VR-003"],
+    "text": "레버 조작해줘",
+    "clarification": {"user_request": "레버 다시 조작해줘", "question": "레버를 어떻게 조작할까요?"},
+    "admission": ["replace"], "action": "interact", "target": "BP_LabLever"
+  },
+  {
     "id": "closest-button-absent",
     "issues": ["VR-002", "VR-003"],
     "text": "응",
@@ -259,7 +273,7 @@
     "admission": [
       "replace"
     ],
-    "selection_kind": "ask"
+    "selection_kind": "keep_current"
   },
   {
     "id": "short-closest-answer",

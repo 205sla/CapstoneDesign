@@ -252,17 +252,43 @@ void UNPCCommandComponent::CancelCoordinatedMove(FAIRequestID RequestId)
 
 FPathFollowingRequestResult UNPCCommandComponent::MoveToTarget(UCommandTargetComponent* Target)
 {
+    LastMoveFailure.Reset();
     APawn* Pawn = Cast<APawn>(GetOwner());
-    if (!Pawn) { SetStatus(TEXT("명령 대상이 Pawn이 아닙니다.")); return {}; }
+    if (!Pawn || !IsValid(Target)) { LastMoveFailure = TEXT("executor_or_target_unavailable"); SetStatus(TEXT("명령 대상 Pawn이나 목적지가 없습니다.")); return {}; }
     if (!Pawn->GetController()) Pawn->SpawnDefaultController();
     AAIController* AI = Cast<AAIController>(Pawn->GetController());
     UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
     FNavLocation Projected;
-    if (!AI || !Nav || !Nav->ProjectPointToNavigation(Target->GetApproachLocation(), Projected, FVector(40, 40, 200)))
-    { SetStatus(TEXT("대상 근처에 이동 가능한 NavMesh가 없습니다. 기존 행동을 유지합니다.")); return {}; }
-    UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(this, Pawn->GetNavAgentLocation(), Projected.Location, Pawn);
-    if (!Path || !Path->IsValid() || Path->IsPartial())
-    { SetStatus(TEXT("대상까지 완전한 경로가 없습니다. 기존 행동을 유지합니다.")); return {}; }
+    if (!AI || !AI->GetPathFollowingComponent() || !Nav || !Nav->ProjectPointToNavigation(Target->GetApproachLocation(), Projected, FVector(40, 40, 200)))
+    {
+        LastMoveFailure = TEXT("nav_projection_failed");
+        UE_LOG(LogTemp, Display, TEXT("NPC navigation: %s start=%s requested=%s controller=%d nav=%d"),
+            *LastMoveFailure, *Pawn->GetNavAgentLocation().ToString(), *Target->GetApproachLocation().ToString(), AI != nullptr, Nav != nullptr);
+        SetStatus(TEXT("대상 근처에 이동 가능한 NavMesh가 없습니다. 기존 행동을 유지합니다.")); return {};
+    }
+    FAIMoveRequest Request(Projected.Location);
+    Request.SetAcceptanceRadius(FMath::Max(1.0f, Target->AcceptanceRadius));
+    Request.SetReachTestIncludesAgentRadius(false);
+    Request.SetReachTestIncludesGoalRadius(false);
+    Request.SetAllowPartialPath(false);
+    Request.SetUsePathfinding(true);
+    // Use exactly the same reach test as AIController::MoveTo. Recast may
+    // return a one-point path at the goal, which fails Path::IsValid (>1 point).
+    const bool bAlreadyAtGoal = AI->GetPathFollowingComponent()->HasReached(Request);
+    if (!bAlreadyAtGoal)
+    {
+        UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(this, Pawn->GetNavAgentLocation(), Projected.Location, Pawn);
+        if (!Path || !Path->IsValid() || Path->IsPartial())
+        {
+            LastMoveFailure = Path && Path->IsPartial() ? TEXT("path_partial") : TEXT("path_invalid");
+            UE_LOG(LogTemp, Display, TEXT("NPC navigation: %s start=%s projected=%s points=%d valid=%d partial=%d"),
+                *LastMoveFailure, *Pawn->GetNavAgentLocation().ToString(), *Projected.Location.ToString(), Path ? Path->PathPoints.Num() : 0,
+                Path && Path->IsValid(), Path && Path->IsPartial());
+            SetStatus(TEXT("대상까지 완전한 경로가 없습니다. 기존 행동을 유지합니다.")); return {};
+        }
+    }
+    else UE_LOG(LogTemp, Display, TEXT("NPC navigation: already_at_goal start=%s projected=%s"),
+        *Pawn->GetNavAgentLocation().ToString(), *Projected.Location.ToString());
     if (BoundController.Get() != AI)
     {
         if (BoundController.IsValid()) BoundController->GetPathFollowingComponent()->OnRequestFinished.Remove(MoveHandle);
@@ -273,17 +299,11 @@ FPathFollowingRequestResult UNPCCommandComponent::MoveToTarget(UCommandTargetCom
     ActiveTarget = Target;
     bMoving = true;
     SetCoopState(0);
-    FAIMoveRequest Request(Projected.Location);
-    Request.SetAcceptanceRadius(FMath::Max(1.0f, Target->AcceptanceRadius));
-    Request.SetReachTestIncludesAgentRadius(false);
-    Request.SetReachTestIncludesGoalRadius(false);
-    Request.SetAllowPartialPath(false);
-    Request.SetUsePathfinding(true);
     const FPathFollowingRequestResult Result = AI->MoveTo(Request);
     MoveId = Result.MoveId;
     SetStatus(Target->DisplayName + TEXT("(으)로 이동 중입니다."));
     if (Result.Code == EPathFollowingRequestResult::AlreadyAtGoal) FinishMove(true, TEXT("이미 목적지에 있습니다."));
-    else if (Result.Code == EPathFollowingRequestResult::Failed) FinishMove(false, TEXT("이동 요청이 실패했습니다."));
+    else if (Result.Code == EPathFollowingRequestResult::Failed) { LastMoveFailure = TEXT("move_to_failed"); FinishMove(false, TEXT("이동 요청이 실패했습니다.")); }
     return Result;
 }
 

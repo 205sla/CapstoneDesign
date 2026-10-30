@@ -1,0 +1,29 @@
+{
+  "evidence": "Required native regression names after teammate and personal integration, 2026-10-30. Missing, extra or failed tests require review.",
+  "tests": [
+    "Capstone.CausalDiscovery.AgentVolumeMemory",
+    "Capstone.CausalDiscovery.ControlledExperiments",
+    "Capstone.CausalDiscovery.JsonEvidence",
+    "Capstone.CausalDiscovery.ObservationContract",
+    "Capstone.CausalDiscovery.PuzzleLabAIContract",
+    "Capstone.CausalDiscovery.PuzzleLabPlayerLocation",
+    "Capstone.CausalDiscovery.RelatedActionEpisodes",
+    "Capstone.CausalDiscovery.TemporalDevices",
+    "Capstone.CausalDiscovery.VolumeOnly",
+    "Capstone.Coordinator.InputLifecycle",
+    "Capstone.Coordinator.LocalStop",
+    "Capstone.Coordinator.OverlappingInitialGraph",
+    "Capstone.Coordinator.PanelShortcutPIE",
+    "Capstone.Integration.LegacyButtonPIE",
+    "Capstone.NaturalLanguage.CooperativePIE",
+    "Capstone.NaturalLanguage.Validation",
+    "Capstone.Puzzle.BridgePlatform",
+    "Capstone.Puzzle.ScriptedStageTest",
+    "GPTLive.Native.BackgroundPolicy",
+    "GPTLive.Native.GameResultContract",
+    "GPTLive.Native.PlaybackJitter",
+    "GPTLive.Native.RuntimeKey",
+    "GPTLive.Native.StreamingPCM",
+    "GPTLive.Native.VoiceStatus"
+  ]
+}

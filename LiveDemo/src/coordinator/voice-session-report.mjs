@@ -1,13 +1,13 @@
 // Read-only incident accounting. No model calls, audio access or game controls.
 export function analyzeVoiceSession(rows, readErrors = []) {
   const warnings = [...readErrors], inputs = new Map(), accounted = new Set(), turns = new Map(),
-    legacyTurns = new Map(), usedTurns = new Set(), submissions = new Map(), decisions = new Map(), tasks = new Map(), operations = new Map();
+    legacyTurns = new Map(), usedTurns = new Set(), submissions = new Map(), decisions = new Map(), tasks = new Map(), operations = new Map(), notices = new Map(), statusQueries = [];
   const scoped = (data, id) => `${data.dialogue_id ?? data.session_id ?? ''}:${id}`;
   const taskFor = id => {
     if (!tasks.has(id)) tasks.set(id, { task_id: id, requests: [], decisions: [], operations: [] });
     return tasks.get(id);
   };
-  let sequence = 0, ledger = false, closed = false, ungrounded = 0;
+  let sequence = 0, ledger = false, closed = false, ungrounded = 0, modelFailures = 0, localTranscripts = 0, blockedSpeech = 0, approvedSpeech = 0;
   const runs = new Set(rows.map(row => row.run_id).filter(Boolean));
   if (runs.size !== 1) warnings.push('mixed_or_missing_run_identity');
   for (const row of rows) {
@@ -52,6 +52,13 @@ export function analyzeVoiceSession(rows, readErrors = []) {
         result: detail.result, confirmed: detail.result?.confirmed === true, error: detail.error, last_event_at: row.at });
     }
     if (row.event === 'speech.ungrounded_claim') ungrounded++;
+    if (row.event === 'model.call_failed') modelFailures++;
+    if (row.event === 'local_stt.result' && d.type === 'transcript') localTranscripts++;
+    if (row.event === 'speech.playback_blocked') blockedSpeech++;
+    if (row.event === 'speech.playback_approved') approvedSpeech++;
+    if (row.event === 'status.query') statusQueries.push({ ...d, at: row.at });
+    if (['speech.notice_sent', 'speech.notice_outcome'].includes(row.event)) notices.set(scoped(d, d.id), { ...d, at: row.at });
+    if (row.event === 'speech.notice_ack' && d.accepted && notices.has(scoped(d, d.id))) notices.get(scoped(d, d.id)).context_accepted = true;
   }
   for (const task of tasks.values()) for (const submission of submissions.values())
     if (submission.utterance_ids.length && task.requests.some(request => submission.utterance_ids.every(id => request.utterance_ids.includes(id)))) submission.tasks.push(task.task_id);
@@ -68,7 +75,13 @@ export function analyzeVoiceSession(rows, readErrors = []) {
     totals: { submissions: submissions.size, model_decisions: [...tasks.values()].reduce((n,t) => n+t.decisions.length,0),
       asks: [...tasks.values()].reduce((n,t) => n+t.decisions.filter(d=>d.kind==='ask').length,0), engine_commands: operations.size,
       confirmed_completions: [...operations.values()].filter(op=>op.status==='completed'&&op.confirmed).length,
-      ungrounded_spoken_claims: ungrounded, pending_turns: ledger ? pending.length : null },
+      model_failures: modelFailures, local_transcripts: localTranscripts,
+      blocked_speech_segments: blockedSpeech, approved_speech_segments: approvedSpeech,
+      ungrounded_spoken_claims: ungrounded, pending_turns: ledger ? pending.length : null,
+      status_queries: statusQueries.length, feedback_speech_observed: [...notices.values()].filter(n => n.state === 'speech_observed').length,
+      feedback_unconfirmed: [...notices.values()].filter(n => n.state === 'unconfirmed').length },
+    execution_feedback: { notices: [...notices.values()], status_queries: statusQueries,
+      evidence: 'context ACK is not speech; speech_observed requires matching generated transcript and voiced output PCM, not physical playback certification' },
     turns: [...turns.values()], requests: [...submissions.values()], tasks: [...tasks.values()], operations: [...operations.values()],
     legacy_unsubmitted_candidates: legacyCandidates, warnings: [...new Set(warnings)] };
   return report;
@@ -78,7 +91,9 @@ export function voiceSessionMarkdown(report) {
   const cell = text => String(text ?? '').replaceAll('|','\\|').replaceAll('\n',' / ');
   return `# 음성·행동 세션 점검\n\n회차: ${report.run_id}\n\n` +
     `접수 ${report.totals.submissions} · 모델 판단 ${report.totals.model_decisions} · 확인 질문 ${report.totals.asks} · 엔진 명령 ${report.totals.engine_commands} · 엔진 확인 완료 ${report.totals.confirmed_completions}\n\n` +
+    `모델 호출 실패 ${report.totals.model_failures} · 구형 로컬 전사 ${report.totals.local_transcripts} · 구형 재생 전 차단 ${report.totals.blocked_speech_segments} · 구형 재생 승인 ${report.totals.approved_speech_segments}\n\n` +
     `수신 전사 이후만 점검한다. 마이크 원음·청취 품질과 성공을 동일시하지 않는다. 입력 대장: ${report.coverage.input_ledger}, 로그 범위: ${report.coverage.integrity}.\n\n` +
+    `상태 조회 ${report.totals.status_queries ?? 0} · 안내 자막+유성 PCM 관찰 ${report.totals.feedback_speech_observed ?? 0} · 안내 미확인 ${report.totals.feedback_unconfirmed ?? 0}. 접수 ACK와 실제 사람 청취는 별도다.\n\n` +
     `| 요청 | 사용자 원문 | 연결된 판단 | 엔진 결과 |\n|---|---|---|---|\n` +
     report.requests.map(request => {
       const tasks = report.tasks.filter(task => request.tasks.includes(task.task_id));
@@ -86,5 +101,5 @@ export function voiceSessionMarkdown(report) {
       return `| ${request.request_id} | ${cell(request.text)} | ${cell(tasks.flatMap(t=>t.decisions.map(d=>d.kind+(d.question?': '+d.question:''))).join(' → ')) || '없음'} | ${cell(ops.map(op=>`${op.action.action}: ${op.status} (confirmed=${op.confirmed})`).join(', ')) || '명령 없음'} |`;
     }).join('\n') + `\n\n## 확인할 항목\n\n` +
     (report.warnings.length ? report.warnings.map(w=>`- ${w}`).join('\n') : '- 기록된 범위에서 로그 누락 경고 없음') +
-    `\n\n근거 없는 실행 발언: ${report.totals.ungrounded_spoken_claims}건. 구형 로그의 미접수 의심 발화: ${report.legacy_unsubmitted_candidates.length}건(자동 실패 확정 아님). 자세한 ID·원문·엔진 근거는 같은 이름의 JSON에 보관한다.\n`;
+    `\n\n출력 전사에서 감지한 근거 없는 실행 주장 후보: ${report.totals.ungrounded_spoken_claims}건(부분 전사 감지이며 실제 재생 여부는 별도). 구형 로그의 미접수 의심 발화: ${report.legacy_unsubmitted_candidates.length}건(자동 실패 확정 아님). 자세한 ID·원문·엔진 근거는 같은 이름의 JSON에 보관한다.\n`;
 }

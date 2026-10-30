@@ -11,6 +11,7 @@ const exported = [];
 const url = arg('url') || 'http://127.0.0.1:1234/v1/chat/completions';
 if (!['127.0.0.1','localhost','[::1]'].includes(new URL(url).hostname)) throw new Error('local_model_required');
 const repeats = Number(arg('repeat') || 3);
+const localFinal = arg('source') === 'voice_local';
 if (!Number.isInteger(repeats) || repeats < 1 || repeats > 10) throw new Error('invalid_repeat');
 const output = arg('output') ? resolve(arg('output')) : fileURLToPath(new URL(`../../Saved/VoiceReliability/model-${Date.now()}.json`, import.meta.url));
 await mkdir(dirname(output), { recursive: true });
@@ -21,6 +22,7 @@ const modelOptions = { url, model: arg('model') || 'qwen/qwen3-4b-2507',
 const model = new ChatActionModel(modelOptions);
 const report = { at: new Date().toISOString(), evidence: 'real local action model; recorded observation with explicit scene variants; no engine or Live API',
   model: model.model, profile: model.profile, reasoning_effort: model.reasoningEffort, max_tokens: model.maxOutputTokens, url, repeats,
+  input_source: localFinal ? 'voice_local' : 'voice_recovered',
   source_sha256: {}, cases_sha256: createHash('sha256').update(JSON.stringify(cases)).digest('hex'), results: [] };
 await mkdir(output+'.sources',{recursive:true});
 for (const path of ['scripts/test-voice-model.mjs','test/fixtures/puzzle-lab-human-context.json','src/coordinator/chat-action-model.mjs','src/coordinator/voice-model-profile.mjs','src/coordinator/contracts.mjs','quality/voice-model-cases.json',
@@ -50,6 +52,7 @@ for (let repeat = 1; repeat <= repeats; repeat++) for (const c of cases) {
     dialogue:c.assistant?[{utterance_id:'assistant',speaker:'assistant',text:c.assistant,source:'live_transcript',status:'fragment',task_id:null,start_ms:0,end_ms:1000}]:[],
     memory:[],observation,current_execution:null,recent_results:[],...(turns?{pending_user_turns:turns}:{}),...(c.clarification?{clarification_context:c.clarification}:{})};
   if(c.input_fixture) input=JSON.parse(await readFile(new URL('../test/fixtures/voice-incidents/'+c.input_fixture,import.meta.url),'utf8')).input;
+  if(localFinal) {input.user_request.source='voice_local';input.request_phase=input.clarification_context?'admission':'selection';}
   if (exportInputs) {
     if (repeat !== 1) continue;
     for (const phase of input.request_phase === 'selection' ? ['selection'] : ['admission', 'selection']) {
@@ -69,14 +72,16 @@ for (let repeat = 1; repeat <= repeats; repeat++) for (const c of cases) {
     }
     continue;
   }
+
   const result={id:c.id,repeat,issues:c.issues,expected:c,ok:false};
   const began=performance.now();
   try {
     validate('decision_input',input);
     if(input.request_phase==='selection') {
       result.selection=await model.decide(input);
-      result.ok=c.selection_kind ? result.selection.kind===c.selection_kind :
-        result.selection.action?.action===c.action&&result.selection.action?.target_id===input.observation.known_objects.find(o=>o.label===c.target)?.id;
+      result.ok=c.selection_kind ? result.selection.kind===c.selection_kind : c.action ?
+        result.selection.action?.action===c.action&&result.selection.action?.target_id===input.observation.known_objects.find(o=>o.label===c.target)?.id :
+        c.admission.includes(result.selection.kind);
     } else {
     result.admission=await model.decide(input);
     result.ok=c.admission.includes(result.admission.kind);

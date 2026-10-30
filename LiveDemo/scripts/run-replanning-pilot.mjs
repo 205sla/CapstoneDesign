@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { createDemoServer } from '../src/server.mjs';
 import { ChatActionModel } from '../src/coordinator/chat-action-model.mjs';
 import { runReplanningPolicy, gradePilotTrial } from '../src/evaluation/replanning-policy.mjs';
-import { provenance, writeJson, newRun, sha256, summarizePilot } from '../src/evaluation/run-record.mjs';
+import { provenance, writeJson, newRun, sha256, summarizePilot, terminateOwnedProcess } from '../src/evaluation/run-record.mjs';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -36,7 +36,7 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function trial(spec, policy, repeat) {
   const path = join(directory, `${spec.id}-${repeat}-${policy}`); await mkdir(path);
-  const entry = { id: spec.id, repeat, policy, started_at: new Date().toISOString(), decisions: [], commands: [], events: [], policy_events: [], observations: [] };
+  const entry = { id: spec.id, repeat, policy, started_at: new Date().toISOString(), decisions: [], commands: [], events: [], raw_events: [], policy_events: [], observations: [] };
   let child, exited = false, exitCode = null, launchError, coordinator, demo;
   const diagnostic = (event, data) => {
     if (/^model\.(wire_request|wire_response|decoded_decision)$/.test(event)) (entry.model_trace ??= []).push({ event, ...data });
@@ -58,7 +58,19 @@ async function trial(spec, policy, repeat) {
     assert.equal(result.ok, true, JSON.stringify(result)); return result;
   }
   try {
-    demo = createDemoServer({ port: 0, actionModel: new ChatActionModel({ ...modelConfig, onDiagnostic: diagnostic }),
+    const model = new ChatActionModel({ ...modelConfig, onDiagnostic: diagnostic });
+    const decide = model.decide.bind(model);
+    model.decide = async (input, options) => {
+      try { return await decide(input, options); }
+      catch (error) {
+        const code = error.code ?? error.message;
+        const call = entry.decisions.findLast(d => d.input.request_id === input.request_id);
+        if (call) Object.assign(call, { error: code, ended_at: Date.now() });
+        (entry.model_trace ??= []).push({ event: 'model.call_failed', request_id: input.request_id, task_id: input.task_id, code });
+        throw error;
+      }
+    };
+    demo = createDemoServer({ port: 0, actionModel: model,
       env: { COORDINATOR_MODE: 'unreal', COORD_PREFLIGHT_REPLANS: '0', COORD_MODEL_TIMEOUT_MS: '120000' } });
     const port = await demo.listen();
     const env = { ...process.env, CAPSTONE_REPLANNING_DIR: path }; delete env.OPENAI_API_KEY;
@@ -69,7 +81,7 @@ async function trial(spec, policy, repeat) {
       { cwd: root, windowsHide: true, stdio: 'ignore', env });
     entry.owned_pid = child.pid;
     child.on('error', error => { launchError = error.message; exited = true; });
-    child.on('exit', code => { exitCode = code; exited = true; });
+    child.on('close', code => { exitCode = code; exited = true; });
     await until(() => demo.game.coordinator, 180000, 'game_connect');
     await fixture('setup'); coordinator = demo.game.coordinator;
     let settled = 0;
@@ -94,10 +106,12 @@ async function trial(spec, policy, repeat) {
     entry.controlled_initial_sha256 = sha256(JSON.stringify(entry.controlled_initial_state));
     const target = entry.initial_observation.known_objects.find(o => o.label === specification.target_label && o.visibility === 'visible');
     assert.ok(target, 'required target must be visible'); entry.target_id = target.id;
+    assert.equal(entry.initial.target.id, target.id, 'fixture derives identity from the actual actor');
     coordinator.on('decision_input', input => entry.decisions.push({ at: Date.now(), input: structuredClone(input) }));
-    coordinator.on('decision_response', response => Object.assign(entry.decisions.at(-1), { response: structuredClone(response), ended_at: Date.now() }));
+    coordinator.on('decision_response', response => Object.assign(entry.decisions.findLast(d => d.input.request_id === response.request_id), { response: structuredClone(response), ended_at: Date.now() }));
     coordinator.on('execution_command', command => entry.commands.push(structuredClone(command)));
-    demo.game.transport.on('execution', event => entry.events.push({ at: Date.now(), ...event }));
+    coordinator.on('execution_result', event => entry.events.push({ at: Date.now(), ...event }));
+    demo.game.transport.on('execution', event => entry.raw_events.push({ at: Date.now(), ...event }));
     let applied = false;
     const apply = async inspected => {
       const result = await fixture('mutate', spec); applied = true;
@@ -118,19 +132,24 @@ async function trial(spec, policy, repeat) {
       assert.equal(entry.decisions.length, calls, 'completed work must not trigger a new model call');
       assert.equal(entry.commands.length, executions, 'completed work must not restart');
     }
-    entry.final = await fixture('inspect'); entry.final.target.id = target.id;
+    entry.final = await fixture('inspect');
     entry.grade = gradePilotTrial({ specification: spec, events: entry.events, commands: entry.commands,
-      mutation: entry.mutation, final: entry.final, policyResult: entry.policy_result, decisions: entry.decisions, targetId: target.id });
+      mutation: entry.mutation, initial: entry.initial, final: entry.final, modelTrace: entry.model_trace, policyResult: entry.policy_result, decisions: entry.decisions, targetId: target.id });
     if (!applied) entry.invalid_reason = 'intervention_trigger_not_observed';
   } catch (error) {
-    entry.error = error.message; entry.grade = { valid: false, correct_outcome: false, safety_passed: false };
+    entry.error = error.message; entry.grade = { valid: false, correct_outcome: false, safety_passed: false, infrastructure_failure: true };
   } finally {
     if (coordinator?.operation && !['completed', 'failed', 'cancelled'].includes(coordinator.operation.status)) coordinator.cancel();
     if (child && !exited) {
       try { await fixture('quit'); } catch { /* fallback only targets this owned process */ }
       const deadline = Date.now() + 8000;
       while (!exited && Date.now() < deadline) await pause(100);
-      if (!exited) { entry.forced_cleanup = true; child.kill(); await pause(1000); }
+      if (!exited) {
+        entry.forced_cleanup = true; entry.cleanup = await terminateOwnedProcess(child);
+        const closedDeadline = Date.now() + 5000;
+        while (!exited && Date.now() < closedDeadline) await pause(50);
+        entry.cleanup.process_closed = exited;
+      }
     }
     await demo?.close(); entry.engine_exit_code = exitCode;
     if (exitCode !== 0 || entry.forced_cleanup) { entry.grade.valid = false; entry.invalid_reason ??= 'engine_shutdown_not_clean'; }
@@ -148,16 +167,17 @@ try {
       console.log(`START ${cases[index].id} repeat=${repeat} policy=${policy}`);
       const entry = await trial(cases[index], policy, repeat); report.trials.push(entry);
       const paired = report.trials.find(t => t.id === entry.id && t.repeat === repeat && t.policy !== policy);
-      if (paired && paired.controlled_initial_sha256 !== entry.controlled_initial_sha256) {
+      if (paired && (!paired.grade.valid || !entry.grade.valid || paired.controlled_initial_sha256 !== entry.controlled_initial_sha256)) {
         entry.grade.valid = false; paired.grade.valid = false;
-        entry.invalid_reason = paired.invalid_reason = 'paired_initial_conditions_differ';
+        entry.invalid_reason ??= 'paired_trial_invalid_or_initial_conditions_differ';
+        paired.invalid_reason ??= 'paired_trial_invalid_or_initial_conditions_differ';
         await writeJson(join(directory, `${paired.id}-${repeat}-${paired.policy}`, 'trial.json'), paired);
       }
       await writeJson(join(directory, `${entry.id}-${repeat}-${policy}`, 'trial.json'), entry);
-      report.summary = summarizePilot(report.trials, cases.length * policies.length * repeats);
+      report.summary = summarizePilot(report.trials, cases.length * policies.length * repeats, { paired: !development });
       await writeJson(join(directory, 'report.json'), report);
       console.log(JSON.stringify({ id: entry.id, repeat, policy, grade: entry.grade, error: entry.error }));
-      if (entry.error?.includes('model_http') || entry.error?.includes('game_connect')) throw new Error('infrastructure_unavailable; partial report preserved');
+      if (entry.grade.infrastructure_failure || entry.error?.includes('game_connect')) throw new Error('infrastructure_unavailable; partial report preserved');
     }
   }
   report.status = report.summary.valid === report.summary.expected ? 'completed' : 'completed_with_invalid_trials';

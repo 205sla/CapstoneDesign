@@ -229,7 +229,7 @@ test('Lab display keys stay unique and map only to the exact current guarded can
 });
 
 test('a model-stated desired device state cannot toggle an already satisfied observation', async () => {
-  for (const [active, desired, expected] of [[false,false,'ask'],[true,true,'ask'],[true,false,'action'],[false,true,'action'],[false,null,'action']]) {
+  for (const [active, desired, expected] of [[false,false,'keep_current'],[true,true,'keep_current'],[true,false,'action'],[false,true,'action'],[false,null,'action']]) {
     const {input,observation}=fixture('interact');
     observation.known_objects[0].state.device_active=active;
     const model = new ChatActionModel({url:'http://127.0.0.1:1234/v1/chat/completions',model:'fixture',fetchImpl:async (_url,options)=>{
@@ -241,6 +241,6 @@ test('a model-stated desired device state cannot toggle an already satisfied obs
     }});
     const result=await model.decide(input);
     assert.equal(result.kind,expected);
-    if(expected==='ask') assert.equal('action' in result,false);
+    if(expected==='keep_current') assert.equal('action' in result,false);
   }
 });

@@ -22,6 +22,8 @@
 #include "Misc/Paths.h"
 #include "Misc/FileHelper.h"
 #include "Misc/ScopeLock.h"
+#include "Misc/App.h"
+#include "HAL/PlatformApplicationMisc.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Sound/SoundWaveProcedural.h"
@@ -127,6 +129,12 @@ void UGPTLiveVoiceComponent::BuildPanel()
                 .OnClicked_Lambda([this] { SetPanelVisible(false); return FReply::Handled(); }) ] ]
         + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
         [ SNew(STextBlock).Font(BodyFont).Text_Lambda([this] { return FText::FromString(StatusText()); }).AutoWrapText(true) ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
+        [ SNew(STextBlock).Font(BodyFont).AutoWrapText(true)
+            .Text_Lambda([this] { return FText::FromString(TEXT("로컬 행동 AI: ") + ActionModelStatus); })
+            .ToolTipText_Lambda([this] { return FText::FromString(ActionModelName); })
+            .ColorAndOpacity_Lambda([this] { return FSlateColor(ActionModelTone == TEXT("good") ? FLinearColor(0.35f, 0.9f, 0.6f) :
+                ActionModelTone == TEXT("bad") ? FLinearColor(1.0f, 0.35f, 0.3f) : FLinearColor(1.0f, 0.8f, 0.3f)); }) ]
         + SVerticalBox::Slot().AutoHeight().Padding(0, 5)
         [ SNew(SHorizontalBox)
             + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 5, 0)
@@ -318,6 +326,8 @@ void UGPTLiveVoiceComponent::ConnectControl()
             if (!Self.IsValid() || Self->bEnding || Self->Control != Source.Pin()) return;
             Self->StopMicrophone(); Self->StopPlayback(); Self->bStartRequested = false; Self->bAwaitingStartStatus = false;
             Self->LiveState = TEXT("disconnected"); Self->UnrealState = TEXT("disconnected");
+            Self->ActionModelStatus = TEXT("확인 불가 · 중계 서버 연결 끊김"); Self->ActionModelTone = TEXT("bad");
+            Self->ActionModelName.Empty();
             Self->Notice = TEXT("로컬 서버 연결 끊김. 자동 재연결 중 (음성은 자동 시작하지 않음).");
             Self->NextConnectAt = FPlatformTime::Seconds() + 2;
             Self->TryStartServer();
@@ -432,6 +442,7 @@ void UGPTLiveVoiceComponent::StopPlayback()
     PlaybackTimingTrace.Reset(); PlaybackTimingStartedAt = 0;
     FirstPlaybackPacketAt = LastPlaybackPacketAt = NextPlaybackLogAt = MaxPlaybackGapMs = 0;
     StopAudioTrace();
+    BackgroundLease.Release();
 }
 
 double UGPTLiveVoiceComponent::PlaybackReserveMs() const
@@ -465,10 +476,12 @@ bool UGPTLiveVoiceComponent::PlaybackNeedsReserve() const
 void UGPTLiveVoiceComponent::LogPlayback(const TCHAR* Phase)
 {
     UE_LOG(LogGPTLiveVoice, Display,
-        TEXT("Playback %s: received_bytes=%lld queued_ms=%.1f max_packet_gap_ms=%.1f empty_queue_callbacks=%d quiet_refills=%d reserve_ms=%.1f rate=%.4f supply_rate=%.4f starvation_refills=%d"),
+        TEXT("Playback %s: received_bytes=%lld queued_ms=%.1f max_packet_gap_ms=%.1f empty_queue_callbacks=%d quiet_refills=%d reserve_ms=%.1f rate=%.4f supply_rate=%.4f starvation_refills=%d focus=%d app_vol=%.2f unfocused_vol=%.2f dt_ms=%.1f background_lease=%d"),
         Phase, PlayedBytes, VoiceWave ? VoiceWave->GetAvailableAudioByteCount() / 48.0 : 0.0,
         MaxPlaybackGapMs, PlaybackState ? PlaybackState->EmptyQueueCallbacks.GetValue() : 0, PlaybackReserves, PlaybackReserveMs(),
-        PlaybackClock.Rate, PlaybackClock.SupplyRate, PlaybackStarvationReserves);
+        PlaybackClock.Rate, PlaybackClock.SupplyRate, PlaybackStarvationReserves,
+        FPlatformApplicationMisc::IsThisApplicationForeground(), FApp::GetVolumeMultiplier(),
+        FApp::GetUnfocusedVolumeMultiplier(), FApp::GetDeltaTime() * 1000, FGPTLiveBackgroundLease::IsActive());
     if (AudioTimingTrace)
     {
         const FString Line = FString::Printf(TEXT("{\"stream\":\"playback\",\"phase\":\"%s\",\"elapsed_ms\":%.3f,\"queued_bytes\":%d,\"received_bytes\":%lld}\n"),
@@ -484,9 +497,11 @@ void UGPTLiveVoiceComponent::TracePlaybackPacket(double Now, int32 Bytes, int32 
     if (!PlaybackTimingTrace) return;
     if (Now - PlaybackTimingStartedAt > 600 || PlaybackTimingTrace->IsError())
     { PlaybackTimingTrace.Reset(); return; }
-    const FString Line = FString::Printf(TEXT("{\"elapsed_ms\":%.3f,\"bytes\":%d,\"peak\":%d,\"queued_bytes\":%d,\"rate\":%.5f,\"supply_rate\":%.5f,\"empty_callbacks\":%d,\"last_voiced_byte\":%lld}\n"),
+    const FString Line = FString::Printf(TEXT("{\"elapsed_ms\":%.3f,\"bytes\":%d,\"peak\":%d,\"queued_bytes\":%d,\"rate\":%.5f,\"supply_rate\":%.5f,\"empty_callbacks\":%d,\"last_voiced_byte\":%lld,\"focus\":%s,\"app_volume\":%.3f,\"unfocused_volume\":%.3f,\"dt_ms\":%.3f,\"background_lease\":%s}\n"),
         (Now - PlaybackTimingStartedAt) * 1000, Bytes, Peak, VoiceWave->GetAvailableAudioByteCount(),
-        PlaybackClock.Rate, PlaybackClock.SupplyRate, PlaybackState ? PlaybackState->EmptyQueueCallbacks.GetValue() : 0, LastVoicedByte);
+        PlaybackClock.Rate, PlaybackClock.SupplyRate, PlaybackState ? PlaybackState->EmptyQueueCallbacks.GetValue() : 0, LastVoicedByte,
+        FPlatformApplicationMisc::IsThisApplicationForeground() ? TEXT("true") : TEXT("false"), FApp::GetVolumeMultiplier(),
+        FApp::GetUnfocusedVolumeMultiplier(), FApp::GetDeltaTime() * 1000, FGPTLiveBackgroundLease::IsActive() ? TEXT("true") : TEXT("false"));
     FTCHARToUTF8 Utf8(*Line); PlaybackTimingTrace->Serialize(const_cast<ANSICHAR*>(Utf8.Get()), Utf8.Length());
 }
 
@@ -570,6 +585,7 @@ void UGPTLiveVoiceComponent::StartVoice()
     if (!StartMicrophone()) return;
     StartAudioTrace();
     bStartRequested = true; bAwaitingStartStatus = true; bMuted = false;
+    if (!FParse::Param(FCommandLine::Get(), TEXT("GPTLiveNoBackgroundPolicy"))) BackgroundLease.Acquire();
     CapturedBytes = PlayedBytes = 0; Transcript.Empty(); LastSpeaker.Empty();
     Notice = TEXT("Live 연결 중… 마이크 장치: ") + DeviceName;
     auto Request = Command(TEXT("voice.start"));
@@ -625,10 +641,19 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
     if (Type == TEXT("status"))
     {
         UnrealState = StringField(Object, TEXT("unreal"));
+        ActionModelStatus = TEXT("상태 미지원 · 중계 서버를 다시 시작하세요");
+        ActionModelTone = TEXT("pending"); ActionModelName.Empty();
         const TSharedPtr<FJsonObject>* Game = nullptr;
         GameStatus.Empty(); GameDraft.Empty();
         if (Object->TryGetObjectField(TEXT("game"), Game) && StringField(*Game, TEXT("mode")) != TEXT("off"))
         {
+            const TSharedPtr<FJsonObject>* ModelConnection = nullptr;
+            if ((*Game)->TryGetObjectField(TEXT("model_connection"), ModelConnection))
+            {
+                ActionModelStatus = StringField(*ModelConnection, TEXT("label"));
+                ActionModelTone = StringField(*ModelConnection, TEXT("tone"));
+                ActionModelName = StringField(*ModelConnection, TEXT("model"));
+            }
             GameStatus = TEXT("게임 조정기: ") + StringField(*Game, TEXT("mode"));
             const TSharedPtr<FJsonObject>* State = nullptr;
             const TSharedPtr<FJsonObject>* Task = nullptr;
@@ -814,6 +839,7 @@ void UGPTLiveVoiceComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 void UGPTLiveVoiceComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
     bEnding = true;
+    BackgroundLease.Release();
     if (bEnabled)
     {
         StopVoice(); ResetControl();
@@ -826,4 +852,10 @@ void UGPTLiveVoiceComponent::EndPlay(const EEndPlayReason::Type Reason)
         }
     }
     Super::EndPlay(Reason);
+}
+
+void UGPTLiveVoiceComponent::BeginDestroy()
+{
+    BackgroundLease.Release();
+    Super::BeginDestroy();
 }

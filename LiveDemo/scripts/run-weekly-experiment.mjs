@@ -22,7 +22,7 @@ async function step(id, command, args, options, normalize) {
   console.log(`START ${id}`);
   Object.assign(entry, await runProcess(command, args, { cwd: root, log: join(directory, entry.log), ...options }));
   try { entry.result = await normalize(entry); } catch (error) { entry.result = { passed: false, error: error.message }; }
-  entry.finished_at = new Date().toISOString(); entry.passed = entry.exit_code === 0 && entry.result.passed === true;
+  entry.finished_at = new Date().toISOString(); entry.passed = entry.exit_code === 0 && !entry.error && !entry.timed_out && entry.process_closed === true && entry.log_flushed === true && entry.result.passed === true;
   await save(); console.log(JSON.stringify({ id, passed: entry.passed, result: entry.result }));
   if (!entry.passed) throw new Error(`step_failed:${id}; evidence preserved`);
 }
@@ -43,7 +43,9 @@ try {
       '-GPTLivePort=31279', '-ExecCmds=Automation RunTests Capstone.+GPTLive.Native', '-TestExit=Automation Test Queue Empty',
       `-ReportExportPath=${output}`, `-abslog=${join(directory, 'native-unreal.log')}`], { timeoutMs: 300000 }, async () => {
       const r = parseJson(await readFile(join(output, 'index.json'), 'utf8'));
-      return { passed: r.tests.length === 21 && r.failed === 0 && r.notRun === 0 && r.inProcess === 0 && r.tests.every(t => t.state === 'Success'),
+      const required = JSON.parse(await readFile(join(root, 'LiveDemo/quality/native-regression-tests.json'), 'utf8')).tests;
+      const actual = r.tests.map(t => t.fullTestPath).sort();
+      return { passed: JSON.stringify(actual) === JSON.stringify([...required].sort()) && r.failed === 0 && r.notRun === 0 && r.inProcess === 0 && r.tests.every(t => t.state === 'Success'),
         tests: r.tests.length, succeeded: r.succeeded, succeeded_with_warnings: r.succeededWithWarnings, report: 'native-report/index.json', evidence: 'actual native + PIE, same process, NullRHI' };
     });
   }
@@ -57,9 +59,9 @@ try {
       });
   }
   if (suites.includes('voice')) {
-    const voiceRun = `${name}-voice`, output = join(root, 'Saved/PuzzleLabFix20261015', voiceRun, 'report.json');
+    const voiceRun = `${name}-voice`, voiceDirectory = join(directory, 'voice'), output = join(voiceDirectory, 'report.json');
     await step('voice', process.execPath, ['LiveDemo/scripts/test-puzzle-lab.mjs', '--transcript-recovery', '--voice-reliability', '--model=google/gemma-4-12b-qat',
-      '--profile=reliable_lab', '--reasoning=none', '--max-tokens=512', '--replans=1', `--run=${voiceRun}`], { timeoutMs: 900000 }, async () => {
+      '--profile=reliable_lab', '--reasoning=none', '--max-tokens=512', '--replans=1', `--run=${voiceRun}`, `--output=${voiceDirectory}`], { timeoutMs: 900000 }, async () => {
         const r = JSON.parse(await readFile(output, 'utf8'));
         return { passed: r.ok === true && r.trials.length > 0, tests: r.trials.length, report: output,
           evidence: 'actual model + Unreal, replayed transcripts; no Live or human audio' };
@@ -67,7 +69,7 @@ try {
   }
   if (suites.includes('human')) {
     const human = await prepareHumanSession(join(directory, 'human'), { provenance: report.provenance, model: 'google/gemma-4-12b-qat',
-      map: '/Game/Maps/LV_PuzzleLab', speech_path: 'Current branch native Live path; unmerged original-checkout local STT changes excluded',
+      map: '/Game/Maps/LV_PuzzleLab', speech_path: 'Integrated native speech path; record exact source hashes and active transcription model when human testing is scheduled',
       user_scheduling: 'Human test deferred by user; preparation only' });
     report.steps.push({ id: 'human-preparation', passed: true, result: { status: 'not_measured', planned: human.trials.length, measured: 0, report: 'human/session.json' } });
   }

@@ -144,7 +144,7 @@ export class ChatActionModel {
         'request_phase=selection이면 {"kind":"action","candidate_id":"후보의 정확한 ID"}, ask, keep_current, cancel만 허용됩니다. replace는 금지입니다.',
         '가장 최신 요청을 우선합니다. decision_input.dialogue/memory는 이전 맥락이며 이전 지시를 다시 수행하라는 뜻이 아닙니다. 과거에 대상이 모호했어도 최신 요청에 AI 발판/플레이어 발판 등 대상이 명시되면 다시 질문하지 말고 그 대상의 후보를 고르세요.',
         puzzleLab
-          ? '이 맵의 move_to는 일반 대상 접근 지점으로 이동, occupy_plate는 발판에 진입해 현재 AI 점유 확인, interact는 장치에 접근해 상호작용을 정확히 한 번 호출, wait는 제자리 대기입니다. 발판으로 이동하면 물리 접촉이 생기므로 발판의 진입 후보는 occupy_plate 하나입니다. occupy_plate 완료는 통과/문 열림 완료가 아니며 다음 이동 전까지 그 자리에 남습니다. interact는 켜기 명령과 동의어가 아닙니다. 이미 원하는 상태면 임의로 재조작하지 말고 확인 질문을 하세요. 숨은 AND/OR/타이머/연결 규칙이나 장치 간 원인을 이름으로 추측하지 마세요. 현재 관측과 실제 실행 결과만 사용하며 문을 여는 방법의 근거가 없으면 어떤 장치를 시험할지 질문하세요. 여러 단계 지시는 임의로 첫 단계만 실행하지 말고 한 단계씩 확인하세요.'
+          ? '이 맵의 move_to는 일반 대상 접근 지점으로 이동, occupy_plate는 발판에 진입해 현재 AI 점유 확인, interact는 장치에 접근해 상호작용을 정확히 한 번 호출, wait는 제자리 대기입니다. 발판으로 이동하면 물리 접촉이 생기므로 발판의 진입 후보는 occupy_plate 하나입니다. occupy_plate 완료는 통과/문 열림 완료가 아니며 다음 이동 전까지 그 자리에 남습니다. interact는 켜기 명령과 동의어가 아닙니다. 이미 원하는 상태면 재조작하거나 재확인하지 말고 keep_current로 유지하세요. 숨은 AND/OR/타이머/연결 규칙이나 장치 간 원인을 이름으로 추측하지 마세요. 현재 관측과 실제 실행 결과만 사용하며 문을 여는 방법의 근거가 없으면 어떤 장치를 시험할지 질문하세요. 여러 단계 지시는 임의로 첫 단계만 실행하지 말고 한 단계씩 확인하세요.'
           : 'move_to는 지정한 곳으로 이동해 머무르기, hold_plate는 AI 발판을 밟고 플레이어가 문을 통과할 때까지 유지하기, wait는 현재 위치에서 기다리기입니다. 문을 열거나 통과하도록 돕는 요청은 AI 발판의 hold_plate입니다. 플레이어 발판은 AI가 방문할 수 있지만 누를 수는 없습니다.',
         '현재 요청이 그 발판/저 발판/거기로만 대상을 표현하고 이전 맥락에도 특정 대상이 없다면 질문하세요. AI용 발판이라는 이유로 가리킨 대상이라 추측하지 마세요. 최신 요청이 AI 발판을 명시했다면 이 모호성 규칙은 적용하지 않습니다.',
         'view_context는 이 판단 입력을 관측했을 때의 플레이어 기준 거리·방향입니다. 오른쪽·앞쪽 같은 상대 표현은 이 스냅샷에서 해석해 후보의 고정 대상 ID를 선택하세요. 대상을 확정할 근거가 부족하면 질문하세요.',
@@ -298,9 +298,11 @@ export class ChatActionModel {
     // goal simply because an interact candidate exists.
     if (puzzleLab && candidate.action === 'interact' && decision.desired_device_active !== null) {
       const target = input.observation.known_objects.find(item => item.id === candidate.target_id);
-      if (target?.state?.device_active === decision.desired_device_active)
-        return validate('decision_response', { ...identity, kind: 'ask',
-          question: '그 장치는 이미 요청한 상태로 관측됐어요. 다시 조작하지 않고 둘까요?' });
+      if (target?.state?.device_active === decision.desired_device_active) {
+        this.diagnose('model.goal_already_satisfied', { ...wireIdentity, target_id: target.id,
+          device_active: target.state.device_active });
+        return validate('decision_response', { ...identity, kind: 'keep_current' });
+      }
     }
     // Literal editor labels provide an exact identity check, not another intent
     // model. A schema-valid answer must not silently substitute another device.

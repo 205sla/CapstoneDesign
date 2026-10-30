@@ -9,13 +9,25 @@ import { InitialSceneBridgeProvider, InitialSceneFileProvider } from './initial-
 import { ChatActionModel, discoveredChatModel } from './chat-action-model.mjs';
 import { diagnosticEmitter, diagnosticCode } from '../diagnostics.mjs';
 
+import { ActionModelStatus } from './action-model-status.mjs';
+
 /** Composition root; session/model/world changes never change coordinator logic. */
 export class CoordinatorRuntime {
   constructor({ env = {}, onChange = () => {}, actionModel = null, diagnostics = null } = {}) {
     this.config = coordinatorConfig(env); this.onChange = onChange; this.injectedModel = actionModel;
     this.diagnostics = diagnostics;
     this.diagnose = diagnosticEmitter(diagnostics, () => ({ ...this.coordinator?.context }));
+    this.modelStatus = new ActionModelStatus({ onChange: status => {
+      this.diagnose('model.connection', status); this.onChange();
+    } });
+    this.modelStatusTarget = { kind: this.config.mode === 'off' ? 'off' :
+      this.config.modelUrl && this.config.modelProtocol === 'chat_completions' ? 'chat_completions' : 'unconfigured',
+      url: this.config.modelUrl, model: this.config.modelId };
     if (this.config.mode === 'mock') this.startMock();
+  }
+  startModelStatus() {
+    this.modelStatusEnabled = true;
+    this.modelStatus.configure(this.modelStatusTarget);
   }
   startMock() {
     this.world?.close(); this.world = new MockWorld();
@@ -31,6 +43,8 @@ export class CoordinatorRuntime {
       new HttpActionModel({ url: this.config.modelUrl, maxBytes: this.config.maxInputBytes, timeoutMs: this.config.modelTimeoutMs + 10000 }) : this.bridgeModel ??
       (this.config.mode === 'mock' ? new MockActionModel() : { decide: async () => fail('action_model_not_configured') }));
     this.modelKind = actionModel instanceof ChatActionModel ? 'chat_completions' : this.injectedModel ? 'injected' : this.config.modelUrl ? 'contract_http' : this.config.mode === 'mock' ? 'mock' : 'unconfigured';
+    this.modelStatusTarget = { kind: this.modelKind, url: actionModel.url, model: actionModel.model ?? null };
+    if (this.modelStatusEnabled) this.modelStatus.configure(this.modelStatusTarget);
     this.coordinator = new Coordinator({ context: { session_id: randomUUID(), ...worldContext }, observationProvider,
       actionModel, actionExecutor, config: this.config, onDiagnostic: diagnosticEmitter(this.diagnostics),
       initialSceneProvider: this.config.initialScene ? new InitialSceneFileProvider(this.config.initialScene) :
@@ -108,6 +122,7 @@ export class CoordinatorRuntime {
     if (state?.task && state.proposed_request?.state === 'asking') state.task.question = `새 요청: ${state.proposed_request.question}`;
     return { mode: this.config.mode, evidence: this.config.mode === 'mock' ? 'mock_world' : 'unreal_adapter',
       model: this.modelKind ?? 'unconfigured',
+      model_connection: this.modelStatus.snapshot(),
       state, dialogue: this.dialogue?.snapshot() ?? null };
   }
   requireCoordinator() {
@@ -115,7 +130,7 @@ export class CoordinatorRuntime {
     if (!this.coordinator || this.coordinator.closed) fail('game_not_connected');
     return this.coordinator;
   }
-  createDialogue({ send, onChange, onInvalidated, liveSessionId = null, timelineNow, clock }) {
+  createDialogue({ send, onChange, onInvalidated, liveSessionId = null, timelineNow, clock, audioNow, outputAudioAvailable }) {
     if (this.config.mode === 'off') return null;
     this.dialogue?.dispose();
     if (!this.coordinator || this.coordinator.closed) {
@@ -126,7 +141,7 @@ export class CoordinatorRuntime {
     const dialogueId = randomUUID();
     const diagnose = diagnosticEmitter(this.diagnostics, () => ({ ...coordinator.context,
       dialogue_id: dialogueId, live_session_id: liveSessionId }));
-    const adapter = new GameDialogueAdapter({ coordinator, send, onInvalidated, config: this.config, diagnose, timelineNow, clock,
+    const adapter = new GameDialogueAdapter({ coordinator, send, onInvalidated, config: this.config, diagnose, timelineNow, clock, audioNow, outputAudioAvailable,
       onChange: () => { onChange?.(); this.onChange(); },
       onDispose: () => {
         if (this.dialogue !== adapter) return;
@@ -173,6 +188,7 @@ export class CoordinatorRuntime {
     return this.snapshot();
   }
   close() {
+    this.modelStatusEnabled = false; this.modelStatus.close();
     this.diagnose('game.closed', { task_id: this.coordinator?.task?.task_id ?? null, state: this.coordinator?.task?.state ?? null,
       model_unsettled: this.coordinator?.modelUnsettled ?? false });
     this.dialogue?.dispose(); this.coordinator?.close(); this.transport?.close(); this.world?.close();

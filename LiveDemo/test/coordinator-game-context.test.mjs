@@ -68,6 +68,16 @@ test('first ready voice session receives actual map facts before any command or 
   assert.equal(dialogue.snapshot().game_context.status, 'accepted');
 });
 
+test('feedback speech window defers periodic context but never blocks invalidation', async t => {
+  const { dialogue, feed, events } = fixture(t);
+  dialogue.start(); await until(() => feed.status === 'accepted');
+  feed.canRefresh = () => false;
+  const count = events.length; await feed.refresh(); assert.equal(events.length, count);
+  await feed.unavailable('observation_stale');
+  assert.equal(feed.status, 'unavailable'); assert.match(events.at(-1).content, /game_context unavailable/);
+  feed.canRefresh = () => true; await feed.refresh(); assert.equal(feed.status, 'accepted');
+});
+
 test('ordinary conversation refreshes door state and view; identical observations send only a heartbeat', async (t) => {
   const { runtime, dialogue, feed, events } = fixture(t);
   dialogue.start(); await until(() => feed.status === 'accepted');
