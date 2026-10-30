@@ -1,5 +1,7 @@
 # CapstoneDesign
 
+**2026-10-30 플레이어 위치 이동 예외:** 플레이어 위치만 Volume 밖에서도 이동 후보로 제공하고 실행 시점 위치로 한 번 접근하도록 수정했다. 퍼즐 관찰·경험 범위는 유지한다. C++ 빌드·실제 플레이는 사용자 확인 대기. [변경·적용·시험](Docs/PlayerLocationMovement_20261030.md).
+
 **2026-10-29 Water 혼합 시험 충돌 수정:** 시험 월드의 액터 초기화 누락으로 부력 관리자의 종료 정리가 생략되는 원인을 수정했다. Water 활성·동일 프로세스에서 네이티브/PIE 전체 **21/21을 두 회차 통과**, 정상 종료 확인. 실제 PIE 2개와 나머지 검사 19개다. [원인·재현·검증 범위](LiveDemo/docs/coordinator/WATER_TEST_LIFECYCLE_FIX_20261029.md). NullRHI 시험이며 렌더링·사람 장치 검증은 별도다.
 
 **2026-10-29 PR #1 병합 후 검토:** main과 PR을 통합하고 새 키 GPT Live·Gemma·Unreal 연결을 검증했다. Fable 5.1의 140개 소스 검토를 실제 코드·시험과 대조해 취소·세션 종료·정보 범위·계약 경계를 수정했다. [변경·시험·적용 방법](LiveDemo/docs/coordinator/PR1_REVIEW_20261029.md), [Fable 지적별 판단](LiveDemo/docs/coordinator/FABLE_REVIEW_20261029.md). 기존 런타임 v1과 두 AI 구조를 유지한다. 아래 기록은 작성 시점별 이력이다.

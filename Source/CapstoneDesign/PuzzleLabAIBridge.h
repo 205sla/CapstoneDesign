@@ -13,7 +13,7 @@ class UNPCCommandComponent;
 class UCommandTargetComponent;
 class UPuzzleAgentMemoryComponent;
 
-/** New volume-only adapter. Does not read authored door inputs, rules, or the old initial scene. */
+/** Volume-scoped puzzles plus an explicit player-location movement exception. */
 UCLASS()
 class CAPSTONEDESIGN_API UPuzzleLabAIComponent : public UGPTLiveGameComponent
 {
@@ -32,9 +32,11 @@ public:
     FString LastBridgeError;
 private:
     friend class FCoordinatorLocalStopTest;
+    friend class FPuzzleLabPlayerLocationTest;
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     APawn* Companion() const;
+    APawn* PlayerPawn() const;
     AAIController* Controller() const;
     UNPCCommandComponent* Commands() const;
     UPuzzleAgentMemoryComponent* AgentMemory() const;
@@ -42,6 +44,7 @@ private:
     bool RouteCommand(const FString& Text, AActor* Target);
     TSharedPtr<FJsonObject> Observe(const TSharedPtr<FJsonObject>& Context);
     AActor* Resolve(const FString& Id) const;
+    bool ActiveTargetValid() const;
     void Arrived();
     void Finish(const FString& Status, const FString& Detail, const FString& Error = TEXT(""));
     bool CanReachInteraction(AActor* Target) const;
@@ -61,6 +64,7 @@ private:
     double Deadline = 0, ContactDeadline = 0, NextHeartbeat = 0;
     int64 Revision = 0;
     bool bAwaitingContact = false;
+    bool bPlayerLocationMove = false;
     bool bDeviceActiveAtDispatch = false;
     int32 DeviceModeAtDispatch = -1;
 };

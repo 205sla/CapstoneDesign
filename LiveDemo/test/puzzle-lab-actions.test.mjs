@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { schemas, validate, validateObservation, allowedCandidate, revalidateDecision } from '../src/coordinator/contracts.mjs';
 import { mockObservation } from '../src/coordinator/mock.mjs';
 import { ChatActionModel } from '../src/coordinator/chat-action-model.mjs';
+import { dialogueGameFacts } from '../src/coordinator/dialogue-game-context.mjs';
 
 const context = { schema_version: 1, session_id: 'lab_session', map_instance_id: 'lab_instance', observer_id: 'companion' };
 test('generated schemas match runtime contracts after Puzzle Lab extension', async () => {
@@ -26,6 +27,89 @@ function fixture(action) {
     dialogue: [], memory: [], observation, current_execution: null, recent_results: [] };
   return { observation, input };
 }
+
+function playerFixture() {
+  const data = fixture('move_to');
+  const target = data.observation.known_objects[0];
+  target.kind = 'character'; target.label = 'BP_FirstPersonCharacter0';
+  target.state = { role: 'player', observation_scope: 'player_location_exception', movement_mode: 'snapshot_at_dispatch' };
+  data.input.user_request.text = 'Move to my position.';
+  return data;
+}
+
+test('cross-volume player move revalidates fresh coordinates but not identity, provenance or guards', () => {
+  const { observation } = playerFixture();
+  validateObservation(observation, context);
+  const facts = dialogueGameFacts(observation);
+  assert.equal(facts.observation_source, 'filter_volumes_with_player_location_exception');
+  assert.equal(facts.objects[0].state.observation_scope, 'player_location_exception');
+  const c = observation.available_actions[0];
+  const decision = { candidate_id: c.candidate_id, action: { action: c.action, target_id: c.target_id, arguments: {} } };
+  const after = structuredClone(observation); after.observation_revision++;
+  after.known_objects[0].position = [3000, 0, 100];
+  assert.equal(revalidateDecision(decision, observation, after), after.available_actions[0]);
+  assert.deepEqual(observation.known_objects[0].position, [0, 0, 0], 'validation does not mutate observations');
+  for (const change of [
+    o => { o.available_actions[0].guard_token = 'respawned-player'; },
+    o => { o.known_objects[0].state.role = 'npc'; },
+    o => { o.known_objects[0].state.observation_scope = 'volume_disclosed_not_camera_visibility'; },
+    o => { o.known_objects[0].visibility = 'remembered'; },
+    o => { o.known_objects[0].kind = 'interactable'; },
+    o => { o.available_actions = []; },
+  ]) {
+    const invalid = structuredClone(after); change(invalid);
+    assert.throws(() => revalidateDecision(decision, observation, invalid));
+  }
+  const ordinary = fixture('move_to').observation;
+  const movedDevice = structuredClone(ordinary); movedDevice.known_objects[0].position[0] = 3000;
+  assert.throws(() => revalidateDecision(decision, ordinary, movedDevice), /execution_precondition_changed/);
+});
+
+test('player location provenance reaches both model profiles and exact move candidate is retained (fake fetch)', async () => {
+  for (const profile of ['default', 'reliable_lab']) {
+    const { input, observation } = playerFixture();
+    const model = new ChatActionModel({ url: 'http://127.0.0.1:1234/v1/chat/completions', model: 'offline-fixture', profile,
+      fetchImpl: async (_url, options) => {
+        const body = JSON.parse(options.body), payload = JSON.parse(body.messages.at(-1).content);
+        assert.match(body.messages[0].content, /player_location_exception/);
+        assert.match(body.messages[0].content, /Move to my position/);
+        const candidate = payload.available_candidates.find(c => c.target_role === 'player');
+        assert.equal(candidate.action, 'move_to');
+        assert.equal(candidate.movement_mode, 'snapshot_at_dispatch');
+        assert.match(candidate.candidate_id, /플레이어 위치/);
+        assert.equal(payload.decision_input.observation.known_objects[0].state.role, 'player');
+        const decision = { kind: 'action', candidate_id: candidate.candidate_id,
+          ...(profile === 'reliable_lab' ? { interaction_goal: 'not_applicable' } : { desired_device_active: null }) };
+        return new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(decision) } }] }));
+      } });
+    const result = await model.decide(input);
+    assert.equal(result.candidate_id, observation.available_actions[0].candidate_id);
+    assert.equal(result.action.action, 'move_to');
+  }
+});
+
+test('contradictory device goals on movement are rejected instead of silently completing an approach (fake fetch)', async () => {
+  for (const goal of [false, true, null]) {
+    const { input } = fixture('move_to');
+    input.user_request.text = 'Interact with Lever_01 once.';
+    const diagnostics = [];
+    const model = new ChatActionModel({ url: 'http://127.0.0.1:1234/v1/chat/completions', model: 'offline-fixture',
+      onDiagnostic: (event, data) => diagnostics.push({ event, data }),
+      fetchImpl: async (_url, options) => {
+        const body = JSON.parse(options.body);
+        assert.match(body.messages[0].content, /interact, which already includes approaching/);
+        const exampleIndex = body.messages.findIndex(m => m.role === 'user' && m.content.includes('Interact with Switch_A once.'));
+        assert.deepEqual(JSON.parse(body.messages[exampleIndex + 1].content),
+          { kind: 'action', candidate_id: 'example:operate', desired_device_active: null });
+        const candidate = JSON.parse(body.messages.at(-1).content).available_candidates[0];
+        return new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: {
+          content: JSON.stringify({ kind: 'action', candidate_id: candidate.candidate_id, desired_device_active: goal }) } }] }));
+      } });
+    const decision = await model.decide(input);
+    assert.equal(decision.kind, goal === null ? 'action' : 'ask');
+    if (goal !== null) assert.ok(diagnostics.some(d => d.data.reason === 'non_interaction_device_goal'));
+  }
+});
 
 test('Puzzle Lab empty-argument actions are exact allowlists, not arbitrary function calls', () => {
   for (const name of ['interact', 'occupy_plate']) {

@@ -199,15 +199,24 @@ export function allowedCandidate(decision, observation) {
   if (!candidate || stableJSON(decision.action) !== stableJSON({ action: candidate.action, target_id: candidate.target_id, arguments: candidate.arguments })) fail('action_not_available');
   return candidate;
 }
+// v1 explicitly discloses only the current player's location across volumes.
+// This is not permission to execute on remembered devices or other characters.
+export function isPlayerLocationMove(observation, candidate) {
+  const target = observation.known_objects.find(obj => obj.id === candidate.target_id);
+  return observation.map_id === 'puzzle_lab' && candidate.action === 'move_to' &&
+    target?.kind === 'character' && target.visibility === 'visible' && target.state?.role === 'player' &&
+    target.state.observation_scope === 'player_location_exception' && target.state.movement_mode === 'snapshot_at_dispatch';
+}
 export function revalidateDecision(decision, before, after) {
   const old = allowedCandidate(decision, before), current = allowedCandidate(decision, after);
   if (after.observation_revision < before.observation_revision) fail('observation_regressed');
   // The chosen ID is bound to the model's input snapshot. Turning the camera
   // must neither retarget it nor invalidate an otherwise unchanged action.
-  // All object identity/position/state and engine guard checks remain strict.
+  // Player-location moves sample coordinates at dispatch; identity/state/guards stay strict.
   const projection = (obs, candidate) => ({ candidate, frame: obs.coordinate_frame,
     objects: candidate.depends_on.map((id) => {
       const { view_context: _view, ...conditions } = obs.known_objects.find((obj) => obj.id === id);
+      if (id === candidate.target_id && isPlayerLocationMove(obs, candidate)) delete conditions.position;
       return conditions;
     }) });
   if (stableJSON(projection(before, old)) !== stableJSON(projection(after, current))) fail('execution_precondition_changed');

@@ -1,4 +1,4 @@
-import { fail, validate, questionSchema } from './contracts.mjs';
+import { fail, validate, questionSchema, isPlayerLocationMove } from './contracts.mjs';
 import { readModelResponse } from './model-http.mjs';
 import { createHash } from 'node:crypto';
 import { reliableLabMessages, incompleteVoiceQuestion, reliableLabOutput } from './voice-model-profile.mjs';
@@ -47,11 +47,13 @@ function labModelCandidates(observation) {
     // A request-local display key makes the observed action/side readable while
     // decoding. The runtime IDs, guards and arguments stay on the original
     // candidate; the ordinal keeps even duplicate labels distinct.
-    return { candidate_id: `${index}: ${side ?? (candidate.target_id ? '위치 미상' : '제자리')} ${names[candidate.action] ?? candidate.action} ${target?.label ?? ''}`,
+    const playerMove = isPlayerLocationMove(observation, candidate);
+    return { candidate_id: `${index}: ${playerMove ? '플레이어 위치' : side ?? (candidate.target_id ? '위치 미상' : '제자리')} ${names[candidate.action] ?? candidate.action} ${target?.label ?? ''}`,
       action: candidate.action, target_id: candidate.target_id, arguments: candidate.arguments,
       target_label: target?.label ?? null, target_kind: target?.kind ?? null,
       target_device_active: typeof target?.state?.device_active === 'boolean' ? target.state.device_active : null,
-      target_player_side: side, target_view: target?.view_context ?? null };
+      target_player_side: side, target_view: target?.view_context ?? null,
+      ...(playerMove ? { target_role: 'player', movement_mode: 'snapshot_at_dispatch' } : {}) };
   });
 }
 
@@ -168,6 +170,12 @@ export class ChatActionModel {
         { role: 'assistant', content: '{"kind":"action","candidate_id":"example:lever","desired_device_active":false}' },
         { role: 'user', content: '{"latest_user_request":"올려줘","clarification_context":{"user_request":"레버 해","question":"레버를 어떻게 할까요?"},"available_candidates":[{"candidate_id":"example:lever","action":"interact","target_label":"BP_LabLever","target_device_active":false}]}' },
         { role: 'assistant', content: '{"kind":"action","candidate_id":"example:lever","desired_device_active":true}' },
+        ...(this.profile === 'default' ? [
+        { role: 'user', content: '{"latest_user_request":"Interact with Switch_A once.","available_candidates":[{"candidate_id":"example:approach","action":"move_to","target_label":"Switch_A"},{"candidate_id":"example:operate","action":"interact","target_label":"Switch_A","target_device_active":false}]}' },
+        { role: 'assistant', content: '{"kind":"action","candidate_id":"example:operate","desired_device_active":null}' },
+        { role: 'user', content: '{"latest_user_request":"Move to Switch_A. Do not interact with it.","available_candidates":[{"candidate_id":"example:operate","action":"interact","target_label":"Switch_A"},{"candidate_id":"example:approach","action":"move_to","target_label":"Switch_A"}]}' },
+        { role: 'assistant', content: '{"kind":"action","candidate_id":"example:approach","desired_device_active":null}' },
+        ] : []),
       ] : [
       { role: 'user', content: '{"latest_user_request":"그 발판으로 가줘","decision_input":{"dialogue":[],"current_execution":null},"available_candidates":[{"candidate_id":"example:move_ai","action":"move_to","target_id":"ai_plate"},{"candidate_id":"example:move_player","action":"move_to","target_id":"player_plate"}]}' },
       { role: 'assistant', content: '{"kind":"ask","question":"어느 발판인가요? AI 발판과 플레이어 발판 중 알려주세요."}' },
@@ -211,11 +219,23 @@ export class ChatActionModel {
       });
     } else if (puzzleLab) {
       body.messages[0].content += '\naction을 고르면 desired_device_active에 사용자가 원하는 장치 상태를 먼저 명시하세요. 열어/켜/활성화는 true, 닫아/꺼/비활성화는 false, 상태 지정 없는 작동/토글/버튼 누르기나 이동/발판 점유/대기는 null입니다. 이 값은 현재 상태가 아니라 사용자가 원하는 상태입니다. 레버는 한 번 조작하면 활성/비활성이 반전되므로 이미 원하는 상태라면 재조작하지 않습니다.';
+      body.messages[0].content += '\nMatch BOTH target and action. "Interact with X once", "X를 한 번 조작해", and "go to X and interact once" select interact, which already includes approaching X. Do not select move_to as a first step. Only approaching without operating selects move_to. An interact-once request means one operation regardless of current on/off state. Never copy the current device state into the desired state. If no matching interact candidate exists, ask instead of substituting move_to.';
     }
     body.max_tokens = this.maxOutputTokens;
     if (puzzleLab && this.profile === 'reliable_lab') {
       body.messages = reliableLabMessages(input, body.messages);
       reliableLabOutput(body);
+    }
+    if (puzzleLab && !admission) {
+      body.messages[0].content += '\n플레이어 위치는 명시적 예외로 Volume 밖에서도 제공됩니다. state.observation_scope=player_location_exception은 플레이어 위치만 공개하며 그 방의 퍼즐을 관찰했다는 뜻이 아닙니다. "내 옆으로 와", "내 위치로 이동해", "Move to my position", "Come to me"는 target_role=player인 move_to 후보를 선택하세요. 이전 레버를 다시 선택하지 마세요. 해당 후보가 없으면 ask로 플레이어 위치를 확인할 수 없다고 알리세요. 실행 시작 시점 위치로 한 번 이동하며 지속 추종은 아닙니다.';
+      const playerExample = { candidate_id: 'example:player', action: 'move_to', target_role: 'player' };
+      const answer = this.profile === 'reliable_lab'
+        ? { kind: 'action', candidate_id: 'example:player', interaction_goal: 'not_applicable' }
+        : { kind: 'action', candidate_id: 'example:player', desired_device_active: null };
+      body.messages.splice(body.messages.length - 1, 0,
+        { role: 'user', content: JSON.stringify({ latest_user_request: 'Move to my position. / 내 옆으로 와.', available_candidates: [
+          { candidate_id: 'example:lever', action: 'move_to', target_label: 'Lever_01' }, playerExample] }) },
+        { role: 'assistant', content: JSON.stringify(answer) });
     }
     if (this.reasoningEffort !== null) body.reasoning_effort = this.reasoningEffort;
     const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -268,6 +288,11 @@ export class ChatActionModel {
     const index = candidateIds.indexOf(decision.candidate_id);
     const candidate = input.observation.available_actions[index];
     if (!candidate) fail('action_not_available');
+    if (puzzleLab && candidate.action !== 'interact' && decision.desired_device_active !== null) {
+      this.diagnose('model.decision_rejected', { ...wireIdentity, reason: 'non_interaction_device_goal', proposed_action: candidate.action });
+      return validate('decision_response', { ...identity, kind: 'ask',
+        question: '이동과 장치 조작을 일관되게 해석하지 못했어요. 대상에 접근할까요, 한 번 조작할까요?' });
+    }
     // The same model states the intended goal; ordinary code compares it with
     // observed state before dispatching a toggle. Never invert an already met
     // goal simply because an interact candidate exists.
