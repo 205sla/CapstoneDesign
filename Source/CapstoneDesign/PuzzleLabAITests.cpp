@@ -10,6 +10,8 @@
 #include "Engine/World.h"
 #include "Engine/StaticMeshActor.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "Dom/JsonObject.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
@@ -152,6 +154,111 @@ bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
     Observer->StopRecording();
     TestNull(TEXT("Stopped session cannot resolve stale actors"), Observer->ResolveObservedActor(LeverId));
     Bridge->Destroy();
+    GEngine->DestroyWorldContext(World); World->DestroyWorld(false);
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuzzleLabPlayerLocationTest, "Capstone.CausalDiscovery.PuzzleLabPlayerLocation",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FPuzzleLabPlayerLocationTest::RunTest(const FString& Parameters)
+{
+    // Contract/target checks only: no BeginPlay, navigation, model, sockets or evidence writes.
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestNotNull(TEXT("world"), World)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    auto* Observer = World->GetSubsystem<UPuzzleObservationSubsystem>(); Observer->bWriteOutputFiles = false;
+    auto* RoomA = World->SpawnActor<APuzzleContextVolume>(); RoomA->PuzzleId = TEXT("Stage_01");
+    auto* RoomB = World->SpawnActor<APuzzleContextVolume>(); RoomB->PuzzleId = TEXT("Stage_02");
+    RoomB->SetActorLocation(FVector(2000, 0, 0));
+    auto* Bridge = World->SpawnActor<APuzzleLabAIBridge>();
+    FActorSpawnParameters Spawn; Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    auto* Pawn = World->SpawnActor<ACharacter>(FVector(0, 0, 100), FRotator::ZeroRotator, Spawn);
+    auto* AI = World->SpawnActor<AAIController>(); AI->Possess(Pawn);
+    auto* Memory = NewObject<UPuzzleAgentMemoryComponent>(Pawn); Memory->bWriteFiles = false;
+    Pawn->AddInstanceComponent(Memory); Memory->RegisterComponent(); Memory->InitializeObservation();
+    auto* Commands = NewObject<UNPCCommandComponent>(Pawn); Pawn->AddInstanceComponent(Commands); Commands->RegisterComponent();
+    Bridge->Companion = Pawn;
+    auto* PC = World->SpawnActor<APlayerController>();
+    PC->PlayerState = World->SpawnActor<APlayerState>(); // No GameMode in this isolated fixture.
+    auto* Player = World->SpawnActor<ACharacter>(FVector(2000, 0, 100), FRotator::ZeroRotator, Spawn); PC->Possess(Player);
+    TestTrue(TEXT("Fixture player is human-controlled"), Player->IsPlayerControlled());
+    auto* HiddenLever = World->SpawnActor<AStaticMeshActor>(); HiddenLever->SetActorLocation(FVector(2100, 0, 0));
+    HiddenLever->Tags.Add(TEXT("Observation.Kind.Lever"));
+    auto* Device = NewObject<UPuzzleDeviceComponent>(HiddenLever);
+    HiddenLever->AddInstanceComponent(Device); Device->RegisterComponent();
+    const FString PlayerId = PuzzleObservationPolicy::AutomaticId(*Player, TEXT("entity-"));
+    const FString LeverId = PuzzleObservationPolicy::AutomaticId(*HiddenLever, TEXT("entity-"));
+    auto* Component = Bridge->PuzzleAI.Get();
+    Observer->StartRecording();
+    const FString Context = TEXT("{\"schema_version\":1,\"session_id\":\"fixture\",\"map_instance_id\":\"fixture_map\",\"observer_id\":\"companion\"}");
+    const auto Read = [&]()
+    {
+        TSharedPtr<FJsonObject> O;
+        FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Component->BuildGameObservation_Implementation(Context)), O);
+        return O;
+    };
+    const auto O = Read();
+    TestNotNull(TEXT("Cross-room observation"), O.Get());
+    if (O)
+    {
+        int32 PlayerRecords = 0, PlayerActions = 0;
+        TSharedPtr<FJsonObject> Move;
+        for (const auto& V : O->GetArrayField(TEXT("known_objects")))
+        {
+            const auto Object = V->AsObject();
+            TestNotEqual(TEXT("Other room lever stays undisclosed"), Object->GetStringField(TEXT("id")), LeverId);
+            if (Object->GetStringField(TEXT("id")) != PlayerId) continue;
+            ++PlayerRecords;
+            TestEqual(TEXT("Explicit location provenance"), Object->GetObjectField(TEXT("state"))->GetStringField(TEXT("observation_scope")), FString(TEXT("player_location_exception")));
+            TestEqual(TEXT("Only minimal player state"), Object->GetObjectField(TEXT("state"))->Values.Num(), 3);
+        }
+        for (const auto& V : O->GetArrayField(TEXT("available_actions")))
+        {
+            const auto C = V->AsObject(); FString Id; C->TryGetStringField(TEXT("target_id"), Id);
+            if (Id != PlayerId) continue;
+            ++PlayerActions; Move = C;
+            TestEqual(TEXT("Player only supports movement"), C->GetStringField(TEXT("action")), FString(TEXT("move_to")));
+        }
+        TestEqual(TEXT("One live player record"), PlayerRecords, 1);
+        TestEqual(TEXT("One player move candidate"), PlayerActions, 1);
+        TestTrue(TEXT("Resolve cross-room player"), Component->Resolve(PlayerId) == Player);
+        TestNull(TEXT("Cannot resolve undisclosed lever"), Component->Resolve(LeverId));
+        if (Move)
+        {
+            auto Command = MakeShared<FJsonObject>(), Action = MakeShared<FJsonObject>();
+            Command->SetStringField(TEXT("candidate_id"), Move->GetStringField(TEXT("candidate_id")));
+            Command->SetStringField(TEXT("guard_token"), Move->GetStringField(TEXT("guard_token")));
+            for (const TCHAR* K : { TEXT("action"), TEXT("target_id"), TEXT("arguments") }) Action->SetField(K, Move->Values[K]);
+            Command->SetObjectField(TEXT("action"), Action);
+            FString Encoded; FJsonSerializer::Serialize(Command, TJsonWriterFactory<>::Create(&Encoded));
+            Player->SetActorLocation(FVector(2300, 0, 0));
+            Pawn->SetActorLocation(FVector(1000, 0, 0)); // Neither room contains the AI.
+            TestTrue(TEXT("Fresh player position and scope transition preserve movement guard"), Component->CanExecuteGameAction_Implementation(Encoded));
+            Component->ActiveTarget = Player; Component->ActiveEntityId = PlayerId;
+            Component->ActiveAction = TEXT("move_to"); Component->bPlayerLocationMove = true;
+            Component->TargetAtDispatch = Player->GetActorLocation();
+            Player->SetActorLocation(FVector(2400, 0, 0));
+            TestTrue(TEXT("Player movement does not cancel snapshot move"), Component->ActiveTargetValid());
+            Component->bPlayerLocationMove = false;
+            TestFalse(TEXT("Other moves retain target movement check"), Component->ActiveTargetValid());
+            Component->bPlayerLocationMove = true;
+            PC->UnPossess();
+            TestFalse(TEXT("Possession loss invalidates active player target"), Component->ActiveTargetValid());
+            TestFalse(TEXT("Possession loss invalidates candidate"), Component->CanExecuteGameAction_Implementation(Encoded));
+            PC->Possess(Player);
+        }
+        Pawn->SetActorLocation(FVector(2000, 0, 0));
+        const auto Entered = Read();
+        bool bLeverNowVisible = false; int32 PlayerCount = 0;
+        if (Entered) for (const auto& V : Entered->GetArrayField(TEXT("known_objects")))
+        {
+            const auto Object = V->AsObject();
+            bLeverNowVisible |= Object->GetStringField(TEXT("id")) == LeverId && Object->GetStringField(TEXT("visibility")) == TEXT("visible");
+            PlayerCount += Object->GetStringField(TEXT("id")) == PlayerId ? 1 : 0;
+        }
+        TestTrue(TEXT("Room B lever disclosed only after entry"), bLeverNowVisible);
+        TestEqual(TEXT("No duplicate player after entry"), PlayerCount, 1);
+    }
+    Observer->StopRecording(); Bridge->Destroy();
     GEngine->DestroyWorldContext(World); World->DestroyWorld(false);
     return true;
 }

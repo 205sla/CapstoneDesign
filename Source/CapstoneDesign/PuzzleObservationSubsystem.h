@@ -51,6 +51,7 @@ private:
     friend class FPuzzleTemporalTest;
     friend class FPuzzleVolumeOnlyTest;
     friend class FPuzzleLabAIBridgeTest;
+    friend class FPuzzleLabPlayerLocationTest;
     friend class FPuzzleObservationContractTest;
     friend class FPuzzleAgentMemoryTest;
     friend class FPuzzleStageTestRunnerTest;

@@ -7,8 +7,9 @@ const internalState = new Set(['approach_position_cm', 'acceptance_radius_cm', '
 const labStateNames = { 'property.bDoorOpen': 'door_open', 'property.bAIOnPlate': 'ai_on_plate',
   'property.bPlayerOnPlate': 'player_on_plate', 'component.Condition.property.bIsSatisfied': 'condition_satisfied' };
 function publicState(state, lab) {
-  return Object.fromEntries(Object.entries(state).filter(([key]) => !internalState.has(key) &&
-    (!lab || key in labStateNames || !/^(?:component\.|property\.|observation_scope$)/.test(key)))
+  return Object.fromEntries(Object.entries(state).filter(([key, value]) => !internalState.has(key) &&
+    (!lab || key in labStateNames || (key === 'observation_scope' && value === 'player_location_exception') ||
+      !/^(?:component\.|property\.|observation_scope$)/.test(key)))
     .map(([key, value]) => [labStateNames[key] && lab ? labStateNames[key] : key,
       lab && /^(?:True|False)$/.test(String(value)) ? value === 'True' :
         typeof value === 'number' && key.endsWith('_m') ? rounded(value) : value]));
@@ -31,7 +32,8 @@ export function dialogueGameFacts(observation, initialScene = null) {
     map: observation.map_id,
     coordinate_frame: observation.coordinate_frame,
     execution_idle: observation.execution_idle,
-    ...(lab ? { observation_source: 'filter_volumes_not_camera' } : {}),
+    ...(lab ? { observation_source: observation.known_objects.some(o => o.state.observation_scope === 'player_location_exception')
+      ? 'filter_volumes_with_player_location_exception' : 'filter_volumes_not_camera' } : {}),
     objects: ordered(observation.known_objects.map((object) => ({
       id: alias(object.id), label: object.label, kind: object.kind, visibility: object.visibility,
       position: object.position.map(rounded),
