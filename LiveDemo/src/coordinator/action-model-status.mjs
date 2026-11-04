@@ -12,11 +12,14 @@ export class ActionModelStatus {
     this.value = { state, label, tone, model, checked_at: new Date().toISOString() };
     if (changed) this.onChange(this.snapshot());
   }
-  configure({ kind, url, model = null }) {
+  configure({ kind, url, model = null, probe = null }) {
     this.close();
     if (kind === 'off') return this.update('off', '사용 안 함', 'pending', model);
     if (kind === 'mock' || kind === 'injected') return this.update('mock', '시험용 모델 · 연결 확인 제외', 'pending', model);
     if (kind === 'unconfigured') return this.update('unconfigured', '모델 설정 대기', 'pending', model);
+    if(kind==='openai'&&typeof probe==='function'){
+      this.target={probe,model};this.update('checking','API 연결 확인 중','pending',model);void this.poll(this.generation);return;
+    }
     let parsed;
     try { parsed = new URL(url); } catch { /* unsupported configuration */ }
     if (kind !== 'chat_completions' || !parsed || !['http:', 'https:'].includes(parsed.protocol) ||
@@ -53,6 +56,8 @@ export class ActionModelStatus {
     timeout.unref?.();
     let result;
     try {
+      if(target.probe){result=await target.probe(controller.signal)?['connected','API 연결됨 · 모델 사용 가능','good']:['model_missing','API 모델을 찾을 수 없음','bad'];}
+      else {
       const body = await this.json(target.models, controller.signal);
       if (!Array.isArray(body.data)) throw new Error('invalid_response');
       if (!body.data.some(item => item?.id === target.model))
@@ -69,6 +74,7 @@ export class ActionModelStatus {
             ? ['connected', '연결됨 · 모델 준비됨', 'good']
             : ['model_unloaded', '서버 연결됨 · 모델 로드 필요', 'pending'];
         } catch { /* A compatible server may not implement LM Studio metadata. */ }
+      }
       }
     } catch (error) {
       result = controller.signal.aborted ? ['timeout', '응답 없음 · AI 서버 확인', 'bad'] :

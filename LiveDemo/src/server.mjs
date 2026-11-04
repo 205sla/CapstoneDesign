@@ -105,8 +105,11 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
     }
     if (typeof req.body?.sdp !== 'string' || !req.body.sdp.trim()) return res.status(400).json({ error: 'missing_sdp' });
     if (live && ['connecting', 'connected', 'closing'].includes(live.state)) return res.status(409).json({ error: 'session_already_active' });
+    let voiceContext;
+    try { voiceContext=game.preflightVoice(); }
+    catch(error){apiKey='';return res.status(409).json({error:diagnosticCode(error)});}
     const session = sessionFactory({ broker, onChange: publish, env: configuration,
-      dialogueFactory: (options) => game.createDialogue(options) });
+      dialogueFactory: (options) => game.createDialogue({...options,expectedContext:voiceContext}) });
     live = session;
     try {
       session.creation = session.create(req.body.sdp, apiKey);
@@ -140,6 +143,9 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
     // a browser's WebSocket API cannot set it. This is not authentication of other local apps.
     const native = req.url === '/native' && req.headers['x-gptlive-native'] === '1' && nativeClients.size === 0;
     const executor = req.url === '/unreal' && req.headers['x-gptlive-bridge'] === '1' && !broker.connected;
+    const allowedHost=allowedHosts().has(req.headers.host),loopback=req.socket.remoteAddress==='127.0.0.1';
+    diagnose('connection.upgrade',{route:['/native','/unreal'].includes(req.url)?req.url:'other',native,executor,
+      allowed_host:allowedHost,loopback,broker_connected:broker.connected,native_clients:nativeClients.size});
     if ((!native && !executor) || !allowedHosts().has(req.headers.host) || req.socket.remoteAddress !== '127.0.0.1') {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return;
     }
@@ -155,14 +161,15 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
         publish();
         return;
       }
-      const helloTimeout = setTimeout(() => ws.close(1008, 'hello required'), 3000);
+      const helloTimeout = setTimeout(() => {diagnose('connection.hello_timeout');ws.close(1008, 'hello required');}, 3000);
       ws.once('close', () => clearTimeout(helloTimeout));
       ws.once('message', (data) => {
         clearTimeout(helloTimeout);
         let hello;
-        try { hello = JSON.parse(data.toString()); } catch { ws.close(1008); return; }
-        if (hello.type !== 'hello' || hello.protocol !== 1 || !broker.attach(ws)) ws.close(1008, 'invalid hello');
+        try { hello = JSON.parse(data.toString()); } catch { diagnose('connection.invalid_hello',{reason:'json'});ws.close(1008); return; }
+        if (hello?.type !== 'hello' || hello.protocol !== 1 || !broker.attach(ws)) {diagnose('connection.invalid_hello',{reason:'contract_or_occupied'});ws.close(1008, 'invalid hello');}
         else {
+          diagnose('connection.hello',{attempt:Number.isSafeInteger(hello.attempt)?hello.attempt:null,map_instance_id:hello.game?.map_instance_id??null});
           try { game.attachUnreal(ws, hello); }
           catch (error) { diagnose('game.attach_rejected', { code: diagnosticCode(error) }); ws.close(1013, 'game session cannot start'); }
         }
@@ -175,7 +182,10 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
       live_session_id: current.live.id ?? null, input_bytes: current.live.input_bytes,
       output_bytes: current.live.output_bytes, output_timing: current.live.output_timing,
       task_id: current.game?.state?.task?.task_id ?? null,
-      task_state: current.game?.state?.task?.state ?? null, draft_id: current.game?.dialogue?.draft?.draft_id ?? null });
+      task_state: current.game?.state?.task?.state ?? null, draft_id: current.game?.dialogue?.draft?.draft_id ?? null,
+      cooperative_queue: game.coordinator?.cooperation?.diagnosticState()??null,
+      admission: current.game?.state?.proposed_request?{task_id:current.game.state.proposed_request.task_id,state:current.game.state.proposed_request.state}:null,
+      diagnostics: diagnostics?.snapshot()??null });
     for (const ws of wss.clients) {
       if (!ws.alive) { ws.terminate(); continue; }
       ws.alive = false;
@@ -217,7 +227,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (!Number.isInteger(port) || port < 1024 || port > 65535 || !Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000)
     throw new Error('Invalid PORT or UNREAL_TIMEOUT_MS');
   const diagnostics = new GameplayDiagnostics({ enabled: process.env.COORD_DIAGNOSTICS !== '0',
-    metadata: { source_sha256: diagnosticSourceHashes() } });
+    metadata: { source_sha256: diagnosticSourceHashes(), diagnostic_profile:'cooperation_trace_v2',parent_pid:process.ppid,
+      test_session_id:/^[A-Za-z0-9_-]{1,120}$/.test(process.env.COORD_DIAGNOSTIC_SESSION_ID??'')?process.env.COORD_DIAGNOSTIC_SESSION_ID:null,
+      launch_seed:/^[0-9]{1,10}$/.test(process.env.COORD_DIAGNOSTIC_SEED??'')?Number(process.env.COORD_DIAGNOSTIC_SEED):null,
+      selected_action_model:process.env.ACTION_MODEL_ID??null,selected_action_backend:process.env.COORD_ACTION_BACKEND??null } });
   // A game adapter explicitly opts its owned relay into real-engine mode, even
   // when the project was opened normally and the template .env still says off.
   const env = process.argv.includes('--coordinator-unreal')

@@ -21,6 +21,30 @@ function fixture(t, options = {}) {
 }
 const response = async (input) => new MockActionModel().decide(input);
 
+test('persistent hold requires holding contact and physical release; passage proof cannot complete it', async (t) => {
+  const f = fixture(t, {
+    observationProvider: { getObservation: context => {
+      const obs = mockObservation(context);
+      obs.available_actions = [{ candidate_id: 'persistent', action: 'hold_plate', target_id: 'fixture_plate',
+        arguments: { until: 'cancelled' }, guard_token: 'persistent_guard', depends_on: ['fixture_plate'] }];
+      return obs;
+    } },
+    actionModel: { decide: input => ({
+      ...Object.fromEntries(['schema_version', 'session_id', 'map_instance_id', 'request_id', 'task_id', 'task_epoch', 'observation_revision'].map(k => [k, input[k]])),
+      kind: 'action', candidate_id: 'persistent', action: { action: 'hold_plate', target_id: 'fixture_plate', arguments: { until: 'cancelled' } },
+    }) },
+  });
+  f.submit('내가 반대편 장치를 조작하는 동안 유지해'); await until(() => f.c.task.state === 'accepted');
+  f.world.report('running', 'holding', { confirmed: true, plate_held: true, detail: 'Actual contact' });
+  assert.equal(f.c.operation.phase, 'holding');
+  f.world.report('completed', null, { confirmed: true, player_passed: true, held_until_passage: true, detail: 'Passage' });
+  assert.equal(f.c.operation.status, 'running');
+  f.world.report('cancelled', null, { confirmed: true, stopped: true, released: false, detail: 'Still on plate' });
+  assert.equal(f.c.operation.status, 'running');
+  f.world.report('cancelled', null, { confirmed: true, stopped: true, released: true, detail: 'Real release' });
+  assert.equal(f.c.operation.status, 'cancelled');
+});
+
 test('per-agent observations cannot be augmented by an authored whole-level initial scene', async (t) => {
   const context = { agent_id: 'entity-' + 'a'.repeat(32), observation_session: '11111111-2222-3333-4444-555555555555',
     active_scope_ids: ['room_a'], experience_sequence: 0, entity_samples_omitted: 0,
@@ -183,7 +207,8 @@ test('identical progress heartbeats preserve history and dialogue while maintain
   }
   const changed = { ...f.c.operation.result, detail: '유지 상태 추가 확인' };
   f.world.report('running', 'waiting_for_player', changed);
-  assert.equal(f.c.task.result.detail, changed.detail); assert.equal(sent.length, appendCount + 1);
+  assert.equal(f.c.task.result.detail, changed.detail); assert.equal(sent.length, appendCount,
+    'diagnostic detail alone does not change the companion fact or prompt another utterance');
   await until(() => f.c.task.state === 'unknown'); assert.equal(f.c.task.error, 'execution_timeout');
 });
 

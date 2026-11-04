@@ -10,6 +10,7 @@
 #include "PuzzleObservationPolicy.h"
 #include "PuzzleObservationMetadata.h"
 #include "PuzzleAgentMemoryComponent.h"
+#include "ProceduralCoop.h"
 #include "Dom/JsonObject.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
@@ -111,6 +112,9 @@ void UPuzzleLabAIComponent::BeginPlay()
 }
 void UPuzzleLabAIComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
+    // Do not start a new release path while the world is tearing down. The map
+    // instance ends; unresolved physical release must never be reported as success.
+    if (!ActiveOperation.IsEmpty()) Finish(TEXT("failed"),TEXT("Map ended; movement stopped, release is not inferred"),TEXT("map_ended"));
     Super::EndPlay(Reason); // Base cancels active operations while their ledger still exists.
     if (BoundCommands.IsValid() && BoundCommands->CommandInterceptor.IsBoundToObject(this))
         BoundCommands->CommandInterceptor.Unbind();
@@ -383,6 +387,7 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         C->SetStringField(TEXT("candidate_id"), CandidateId); C->SetStringField(TEXT("action"), Name);
         if (Id.IsEmpty()) { C->SetField(TEXT("target_id"), MakeShared<FJsonValueNull>()); Args->SetNumberField(TEXT("duration_ms"), 1000); }
         else C->SetStringField(TEXT("target_id"), Id);
+        if (Name == TEXT("hold_plate")) Args->SetStringField(TEXT("until"), TEXT("cancelled"));
         C->SetObjectField(TEXT("arguments"), Args);
         TArray<TSharedPtr<FJsonValue>> Depends;
         const bool bPlayerMove = PlayerTarget && Id == PlayerId && Name == TEXT("move_to");
@@ -409,13 +414,15 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         {
             if (PlayerTarget && Id == PlayerId) { Add(TEXT("move_to"), Id); continue; }
             auto* Actor = Resolve(Id); auto* D = PuzzleLabAI::Device(Actor);
+            if (Actor && PuzzleObservationMetadata::Read(*Actor).bNavigationTarget) { Add(TEXT("move_to"), Id); continue; }
             const auto* Pawn = Cast<APawn>(Actor);
             if (Actor == Companion() || (!D && !(Pawn && Pawn->IsPlayerControlled()))) continue;
             // A Hold device's destination is its trigger center: even a plain
             // move physically occupies it. Publish one entry action so the
             // model cannot omit the real-contact check by choosing move_to.
             if (!D || D->Mode != EPuzzleDeviceMode::Hold) Add(TEXT("move_to"), Id);
-            if (D && PuzzleLabAI::AllowsAI(Actor)) Add(D->Mode == EPuzzleDeviceMode::Hold ? TEXT("occupy_plate") : TEXT("interact"), Id);
+            if (D && PuzzleLabAI::AllowsAI(Actor)) Add(D->Mode == EPuzzleDeviceMode::Hold ?
+                (Actor->IsA<AProceduralCoopDevice>() ? TEXT("hold_plate") : TEXT("occupy_plate")) : TEXT("interact"), Id);
         }
     }
     for (auto It = Tokens.CreateIterator(); It; ++It) if (!Current.Contains(It.Key()))
@@ -481,6 +488,8 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
     ActivePawn = Companion(); ActiveController = Controller(); ActiveTarget = Resolve(ActiveEntityId);
     bPlayerLocationMove = ActiveAction == TEXT("move_to") && ActiveTarget.IsValid() && ActiveTarget.Get() == PlayerPawn();
     MoveRequest = FAIRequestID::InvalidRequest; bAwaitingContact = false;
+    bPersistentHold = ActiveAction == TEXT("hold_plate") && A->GetObjectField(TEXT("arguments"))->GetStringField(TEXT("until")) == TEXT("cancelled") && ActiveTarget.IsValid() && ActiveTarget->IsA<AProceduralCoopDevice>();
+    bHolding = bReleasing = false;
     Deadline = FPlatformTime::Seconds() + 60; NextHeartbeat = FPlatformTime::Seconds() + 1;
     if (ActiveAction == TEXT("wait"))
     {
@@ -525,6 +534,11 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
 void UPuzzleLabAIComponent::MoveCompleted(FAIRequestID RequestId, EPathFollowingResult::Type Result)
 {
     if (ActiveOperation.IsEmpty() || !MoveRequest.IsValid() || RequestId != MoveRequest) return;
+    if (bReleasing)
+    {
+        if (Result != EPathFollowingResult::Success) Finish(TEXT("failed"), TEXT("Safe release movement failed; contact may remain"), TEXT("release_failed"));
+        return; // Tick checks real contact after physics, never path completion alone.
+    }
     if (Result != EPathFollowingResult::Success)
     { Finish(TEXT("failed"), TEXT("Movement interrupted or blocked"), TEXT("movement_failed")); return; }
     Arrived();
@@ -564,7 +578,7 @@ void UPuzzleLabAIComponent::Arrived()
     if (static_cast<int32>(D->Mode) != DeviceModeAtDispatch ||
         (ActiveAction == TEXT("interact") && D->bDeviceActive != bDeviceActiveAtDispatch))
     { Finish(TEXT("failed"), TEXT("Device changed during approach; request a fresh decision"), TEXT("device_changed")); return; }
-    if (ActiveAction == TEXT("occupy_plate"))
+    if (ActiveAction == TEXT("occupy_plate") || bPersistentHold)
     {
         if (D->Mode != EPuzzleDeviceMode::Hold) { Finish(TEXT("failed"), TEXT("Device no longer supports occupancy"), TEXT("device_changed")); return; }
         // Give genuine capsule overlap a few frames. Never fake occupancy with SetOccupant.
@@ -584,9 +598,11 @@ void UPuzzleLabAIComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
     Super::TickComponent(DeltaTime, TickType, Function);
     BindCommands();
     const auto* Bridge = Cast<AGPTLivePrintBridge>(GetOwner());
-    if (!Bridge || !Bridge->IsGameConnected())
+    if ((!Bridge || !Bridge->IsGameConnected()) && !bReleasing)
     {
         InputContext.Reset(); PendingInput.Reset();
+        if (bPersistentHold && !ActiveOperation.IsEmpty())
+        { ReleaseHold(TEXT("failed"), TEXT("Connection lost; releasing physical contact"), TEXT("game_disconnected")); return; }
         if (!ActiveOperation.IsEmpty()) Finish(TEXT("failed"), TEXT("Game connection lost; owned movement stopped"), TEXT("game_disconnected"));
         return;
     }
@@ -596,6 +612,14 @@ void UPuzzleLabAIComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
         !BoundCommands->CommandInterceptor.IsBoundToObject(this))
     { Finish(TEXT("failed"), TEXT("Companion executor changed"), TEXT("executor_changed")); return; }
     const double Now = FPlatformTime::Seconds();
+    if (bReleasing)
+    {
+        auto* D = PuzzleLabAI::Device(ActiveTarget.Get());
+        if (D && !D->IsOccupiedBy(ActivePawn.Get()) && !ActiveTarget->IsOverlappingActor(ActivePawn.Get()))
+        { Finish(ReleaseStatus, ReleaseDetail, ReleaseError); return; }
+        if (Now >= ContactDeadline) Finish(TEXT("failed"), TEXT("Physical release not confirmed"), TEXT("release_timeout"));
+        return;
+    }
     if (ActiveAction == TEXT("wait"))
     {
         if (ActiveController->GetMoveStatus() != EPathFollowingStatus::Idle || !ActivePawn->GetVelocity().IsNearlyZero())
@@ -613,9 +637,24 @@ void UPuzzleLabAIComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
         if (ActiveController->GetMoveStatus() != EPathFollowingStatus::Idle)
         { Finish(TEXT("failed"), TEXT("External movement replaced plate entry"), TEXT("external_movement")); return; }
         if (D && D->IsOccupiedBy(ActivePawn.Get()) && ActiveTarget->IsOverlappingActor(ActivePawn.Get()))
-        { Finish(TEXT("completed"), TEXT("AI occupancy confirmed now; remains here until another movement. Passage not verified")); return; }
-        if (Now >= ContactDeadline)
+        {
+            if (bPersistentHold) { bAwaitingContact=false; bHolding=true; NextHeartbeat=0; }
+            else { Finish(TEXT("completed"), TEXT("AI occupancy confirmed now; remains here until another movement. Passage not verified")); return; }
+        }
+        if (bAwaitingContact && Now >= ContactDeadline)
         { Finish(TEXT("failed"), TEXT("Arrived but actual AI capsule occupancy was not confirmed"), TEXT("plate_contact_missing")); return; }
+    }
+    if (bHolding)
+    {
+        auto* D=PuzzleLabAI::Device(ActiveTarget.Get());
+        if (!D || !D->IsOccupiedBy(ActivePawn.Get()) || !ActiveTarget->IsOverlappingActor(ActivePawn.Get()) || !PuzzleLabAI::AllowsAI(ActiveTarget.Get()))
+        { ReleaseHold(TEXT("failed"), TEXT("Hold contact or permission lost"), TEXT("hold_interrupted")); return; }
+        if (Now>=NextHeartbeat)
+        {
+            ReportGameAction(ActiveOperation,TEXT("running"),TEXT("holding"),TEXT("{\"confirmed\":true,\"plate_held\":true,\"detail\":\"Actual capsule contact maintained until cancellation\"}"),TEXT(""));
+            NextHeartbeat=Now+1;
+        }
+        return;
     }
     if (Now >= Deadline) { Finish(TEXT("failed"), TEXT("Movement deadline exceeded"), TEXT("movement_timeout")); return; }
     if (Now >= NextHeartbeat)
@@ -636,6 +675,12 @@ void UPuzzleLabAIComponent::Finish(const FString& Status, const FString& Detail,
     if (ActivePawn.IsValid())
         if (auto* NPC = ActivePawn->FindComponentByClass<UNPCCommandComponent>()) NPC->CancelCoordinatedMove(MoveRequest);
     auto Result = MakeShared<FJsonObject>(); Result->SetBoolField(TEXT("confirmed"), true); Result->SetStringField(TEXT("detail"), Detail);
+    if (bPersistentHold)
+    {
+        const auto* D=PuzzleLabAI::Device(ActiveTarget.Get());
+        Result->SetBoolField(TEXT("released"), D && ActivePawn.IsValid() && !D->IsOccupiedBy(ActivePawn.Get()) && !ActiveTarget->IsOverlappingActor(ActivePawn.Get()));
+        Result->SetBoolField(TEXT("stopped"), ActiveController.IsValid() && ActiveController->GetMoveStatus()==EPathFollowingStatus::Idle);
+    }
     if (bArrived) Result->SetBoolField(TEXT("arrived"), true);
     if (bOccupied) Result->SetBoolField(TEXT("plate_held"), true);
     if (bInteracted) Result->SetBoolField(TEXT("interaction_applied"), true);
@@ -643,9 +688,33 @@ void UPuzzleLabAIComponent::Finish(const FString& Status, const FString& Detail,
     ActiveAction.Reset(); ActiveEntityId.Reset(); ActiveTarget.Reset(); ActiveController.Reset(); ActivePawn.Reset();
     if (IsValid(MoveTarget)) MoveTarget->DestroyComponent();
     MoveTarget = nullptr; MoveRequest = FAIRequestID::InvalidRequest; bAwaitingContact = false; bPlayerLocationMove = false;
+    bPersistentHold=bHolding=bReleasing=false;
     if (auto* Observer = GetWorld()->GetSubsystem<UPuzzleObservationSubsystem>()) Observer->SampleNow();
 }
 void UPuzzleLabAIComponent::CancelGameAction_Implementation(const FString& OperationId)
 {
+    if (OperationId == ActiveOperation && bPersistentHold)
+    { if (!bReleasing) ReleaseHold(TEXT("cancelled"), TEXT("Movement stopped and actual plate contact released")); return; }
     if (OperationId == ActiveOperation) Finish(TEXT("cancelled"), TEXT("Owned movement cancelled; physical occupancy and applied device state are not undone"));
+}
+
+void UPuzzleLabAIComponent::ReleaseHold(const FString& Status,const FString& Detail,const FString& Error)
+{
+    auto* Target=Cast<AProceduralCoopDevice>(ActiveTarget.Get());
+    if (!Target || !ActiveController.IsValid() || !ActivePawn.IsValid() || !BoundCommands.IsValid())
+    { Finish(TEXT("failed"),TEXT("Release executor unavailable"),TEXT("release_unavailable")); return; }
+    bReleasing=true; bAwaitingContact=false; bHolding=false;
+    ReleaseStatus=Status; ReleaseDetail=Detail; ReleaseError=Error; ContactDeadline=FPlatformTime::Seconds()+5;
+    const auto Previous=MoveRequest; MoveRequest=FAIRequestID::InvalidRequest;
+    BoundCommands->CancelCoordinatedMove(Previous);
+    if (!Target->Device->IsOccupiedBy(ActivePawn.Get()) && !Target->IsOverlappingActor(ActivePawn.Get()))
+    { Finish(Status,Detail,Error); return; }
+    if (IsValid(MoveTarget)) MoveTarget->DestroyComponent();
+    MoveTarget=NewObject<UCommandTargetComponent>(Target,NAME_None,RF_Transient); Target->RemoveOwnedComponent(MoveTarget);
+    MoveTarget->LocalApproachOffset=Target->GetActorTransform().InverseTransformPosition(Target->ReleasePoint());
+    MoveTarget->AcceptanceRadius=5; MoveTarget->bRequireOverlap=false;
+    ActiveController->ReceiveMoveCompleted.AddUniqueDynamic(this,&ThisClass::MoveCompleted);
+    const auto Result=BoundCommands->StartCoordinatedMove(MoveTarget); MoveRequest=Result.MoveId;
+    if (Result.Code==EPathFollowingRequestResult::Failed)
+        Finish(TEXT("failed"),TEXT("Safe release path unavailable; contact not assumed released"),TEXT("release_path_failed"));
 }

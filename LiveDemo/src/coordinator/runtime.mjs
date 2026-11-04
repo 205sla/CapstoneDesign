@@ -10,6 +10,7 @@ import { ChatActionModel, discoveredChatModel } from './chat-action-model.mjs';
 import { diagnosticEmitter, diagnosticCode } from '../diagnostics.mjs';
 
 import { ActionModelStatus } from './action-model-status.mjs';
+import {OpenAIActionModel} from './openai-action-model.mjs';
 
 /** Composition root; session/model/world changes never change coordinator logic. */
 export class CoordinatorRuntime {
@@ -37,13 +38,15 @@ export class CoordinatorRuntime {
     if (this.coordinator?.modelUnsettled) fail('previous_model_work_unresolved');
     this.coordinator?.close();
     this.observationProvider = observationProvider; this.actionExecutor = actionExecutor; this.worldContext = worldContext;
-    const actionModel = this.injectedModel ?? (this.config.modelUrl ? this.config.modelProtocol === 'chat_completions' ?
+    const actionModel = this.injectedModel ?? (this.config.actionBackend==='openai'?new OpenAIActionModel({keyFile:this.config.actionApiKeyFile,
+      model:this.config.modelId??'gpt-6.1-sol',reasoningEffort:this.config.modelReasoningEffort??'low',timeoutMs:this.config.modelTimeoutMs+10000,
+      onDiagnostic:diagnosticEmitter(this.diagnostics)}):this.config.modelUrl ? this.config.modelProtocol === 'chat_completions' ?
       new ChatActionModel({ url: this.config.modelUrl, model: this.config.modelId, maxBytes: this.config.maxInputBytes, timeoutMs: this.config.modelTimeoutMs + 10000,
         onDiagnostic: diagnosticEmitter(this.diagnostics), reasoningEffort: this.config.modelReasoningEffort, maxOutputTokens: this.config.modelMaxOutputTokens, profile: this.config.modelProfile }) :
       new HttpActionModel({ url: this.config.modelUrl, maxBytes: this.config.maxInputBytes, timeoutMs: this.config.modelTimeoutMs + 10000 }) : this.bridgeModel ??
       (this.config.mode === 'mock' ? new MockActionModel() : { decide: async () => fail('action_model_not_configured') }));
-    this.modelKind = actionModel instanceof ChatActionModel ? 'chat_completions' : this.injectedModel ? 'injected' : this.config.modelUrl ? 'contract_http' : this.config.mode === 'mock' ? 'mock' : 'unconfigured';
-    this.modelStatusTarget = { kind: this.modelKind, url: actionModel.url, model: actionModel.model ?? null };
+    this.modelKind = actionModel.backend==='openai'?'openai':actionModel instanceof ChatActionModel ? 'chat_completions' : this.injectedModel ? 'injected' : this.config.modelUrl ? 'contract_http' : this.config.mode === 'mock' ? 'mock' : 'unconfigured';
+    this.modelStatusTarget = { kind: this.modelKind, url: actionModel.url, model: actionModel.model ?? null,probe:actionModel.probe };
     if (this.modelStatusEnabled) this.modelStatus.configure(this.modelStatusTarget);
     this.coordinator = new Coordinator({ context: { session_id: randomUUID(), ...worldContext }, observationProvider,
       actionModel, actionExecutor, config: this.config, onDiagnostic: diagnosticEmitter(this.diagnostics),
@@ -130,8 +133,17 @@ export class CoordinatorRuntime {
     if (!this.coordinator || this.coordinator.closed) fail('game_not_connected');
     return this.coordinator;
   }
-  createDialogue({ send, onChange, onInvalidated, liveSessionId = null, timelineNow, clock, audioNow, outputAudioAvailable }) {
+  preflightVoice() {
+    // The standalone print demo intentionally has no game coordinator.
+    if(this.config.mode==='off')return null;
+    if(this.config.mode==='unreal'&&this.transport?.socket.readyState!==1)fail('game_not_connected');
+    const coordinator=this.requireCoordinator();
+    return {...coordinator.context};
+  }
+  createDialogue({ send, onChange, onInvalidated, liveSessionId = null, timelineNow, clock, audioNow, outputAudioAvailable,expectedContext }) {
     if (this.config.mode === 'off') return null;
+    const currentContext=this.preflightVoice();
+    if(expectedContext&&Object.keys(currentContext).some(k=>currentContext[k]!==expectedContext[k]))fail('game_session_changed');
     this.dialogue?.dispose();
     if (!this.coordinator || this.coordinator.closed) {
       if (!this.observationProvider) fail('game_not_connected');

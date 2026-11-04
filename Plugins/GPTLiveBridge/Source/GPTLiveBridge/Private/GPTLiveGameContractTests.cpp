@@ -38,6 +38,13 @@ bool FGPTLiveGameContractTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("400 Unicode code points accepted"), Report(Json));
     TestTrue(TEXT("Valid report commits terminal state"), Component->Operations[TEXT("test")].bTerminal);
     TestFalse(TEXT("Terminal replay rejected"), Report(Valid));
+    Action->SetStringField(TEXT("action"),TEXT("hold_plate"));
+    auto Args=MakeShared<FJsonObject>(); Args->SetStringField(TEXT("until"),TEXT("cancelled")); Action->SetObjectField(TEXT("arguments"),Args);
+    Component->Operations.Add(TEXT("test"),Operation);
+    TestFalse(TEXT("Persistent hold cannot complete on passage"),Report(TEXT("{\"confirmed\":true,\"detail\":\"passage\",\"player_passed\":true,\"held_until_passage\":true}")));
+    TestFalse(TEXT("Stop alone is not physical release"),Component->ReportGameAction(TEXT("test"),TEXT("cancelled"),TEXT(""),TEXT("{\"confirmed\":true,\"detail\":\"stopped\",\"stopped\":true,\"released\":false}"),TEXT("")));
+    TestTrue(TEXT("Real contact may remain running"),Component->ReportGameAction(TEXT("test"),TEXT("running"),TEXT("holding"),TEXT("{\"confirmed\":true,\"detail\":\"contact\",\"plate_held\":true}"),TEXT("")));
+    TestTrue(TEXT("Confirmed physical release cancels hold"),Component->ReportGameAction(TEXT("test"),TEXT("cancelled"),TEXT(""),TEXT("{\"confirmed\":true,\"detail\":\"released\",\"stopped\":true,\"released\":true}"),TEXT("")));
     return true;
 }
 #endif

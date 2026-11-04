@@ -3,6 +3,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "TimerManager.h"
+#include "ProceduralCoop.h"
 
 UPuzzleDeviceComponent::UPuzzleDeviceComponent() { PrimaryComponentTick.bCanEverTick = false; }
 bool UPuzzleDeviceComponent::IsOccupiedBy(AActor* Occupant) const
@@ -49,6 +50,8 @@ bool UPuzzleDeviceComponent::Interact(AActor* InstigatorActor)
     };
     if (!IsValid(InstigatorActor) || InstigatorActor->GetWorld() != GetWorld())
         return Report(false, TEXT("invalid_instigator"));
+    if (const auto* Device = Cast<AProceduralCoopDevice>(GetOwner()); Device && !Device->CanUse(InstigatorActor))
+        return Report(false, TEXT("interaction_not_allowed"));
     if (Mode == EPuzzleDeviceMode::Hold) return Report(false, TEXT("requires_occupancy"));
     if (Mode == EPuzzleDeviceMode::TimedPulse && (!FMath::IsFinite(PulseSeconds) || PulseSeconds < 0.1f))
         return Report(false, TEXT("invalid_pulse_duration"));
@@ -65,6 +68,8 @@ bool UPuzzleDeviceComponent::Interact(AActor* InstigatorActor)
 bool UPuzzleDeviceComponent::SetOccupant(AActor* Occupant, bool bPresent)
 {
     if (Mode != EPuzzleDeviceMode::Hold || !IsValid(Occupant) || Occupant->GetWorld() != GetWorld()) return false;
+    if (bPresent)
+        if (const auto* Device = Cast<AProceduralCoopDevice>(GetOwner()); Device && !Device->CanUse(Occupant)) return false;
     const TWeakObjectPtr<AActor> Key(Occupant);
     if (Occupants.Contains(Key) == bPresent) return false;
     const FString ActionId = Notify(bPresent ? TEXT("Enter") : TEXT("Leave"), Occupant, TEXT("interaction"));

@@ -392,3 +392,20 @@ test('voice close drains pending context ACKs while rejecting new speech and wit
   assert.equal((await closing).finalized, true);
   assert.equal(runtime.coordinator.closed, false);
 });
+
+test('initial context waits for complete microphone speech and a settled Live input rather than its first fragment',async t=>{
+ const f=fixture(t,{COORD_DEFER_INITIAL_CONTEXT:'1'}),d=f.dialogue;d.useCompletedTranscription();
+ d.transcriptionStarted({id:'first'});
+ d.handle({type:'session.input_transcript.delta',event_id:'live-first',delta:'안녕',start_ms:0,end_ms:200});
+ assert.equal(f.feed.started,undefined);await pause(20);assert.equal(snapshots(f.events).length,0);
+ d.completedTranscript({id:'first',item_id:'first',text:'안녕',start_ms:0,end_ms:400,audio_end_ms:400,latest:true});
+ assert.equal(f.feed.started,undefined);await pause(1050);await until(()=>f.feed.status==='accepted');
+ assert.equal(snapshots(f.events).length,1);
+});
+
+test('dialogue identifies only publicly observed self and human participants, with no inferred self from labels',()=>{
+ const o=mockObservation({session_id:'s',map_instance_id:'m',observer_id:'npc'});
+ o.agent_context={agent_id:o.known_objects[0].id};o.known_objects[1].state.role='player';
+ let facts=dialogueGameFacts(o);assert.equal(facts.participants.assistant,o.known_objects[0].id);assert.deepEqual(facts.participants.human_players,[o.known_objects[1].id]);
+ o.agent_context.agent_id='not-observed';facts=dialogueGameFacts(o);assert.equal(facts.participants.assistant,null);
+});

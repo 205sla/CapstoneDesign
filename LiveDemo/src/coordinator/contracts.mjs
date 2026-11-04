@@ -23,7 +23,8 @@ const args = {
   // Puzzle Lab: one physical interaction, or verified entry (not passage-long hold).
   interact: object({}),
   occupy_plate: object({}),
-  hold_plate: object({ until: { const: 'player_passed' }, exit_id: id }),
+  hold_plate: { anyOf: [object({ until: { const: 'player_passed' }, exit_id: id }),
+    object({ until: { const: 'cancelled' } })] },
   wait: object({ duration_ms: integer(1, 60000) }),
 };
 const actionShape = (name) => ({ action: { const: name }, target_id: name === 'wait' ? { type: 'null' } : id,
@@ -45,8 +46,9 @@ export function validatePendingUserTurns(turns, text, ids) {
 }
 const resultSchema = object({ confirmed: { const: true }, detail: str(400),
   arrived: { type: 'boolean' }, plate_held: { type: 'boolean' }, player_passed: { type: 'boolean' },
-  held_until_passage: { type: 'boolean' }, interaction_applied: { type: 'boolean' } },
-  ['arrived', 'plate_held', 'player_passed', 'held_until_passage', 'interaction_applied']);
+  held_until_passage: { type: 'boolean' }, interaction_applied: { type: 'boolean' },
+  stopped: { type: 'boolean' }, released: { type: 'boolean' } },
+  ['arrived', 'plate_held', 'player_passed', 'held_until_passage', 'interaction_applied', 'stopped', 'released']);
 const operationSummary = object({ operation_id: id, task_id: id, task_epoch: integer(1),
   status: str(40), action: actionSchema, result: nullable(resultSchema) });
 
@@ -165,6 +167,12 @@ export function validate(name, value, maxBytes = 65536) {
   if (value?.schema_version !== 1) fail('unsupported_schema_version');
   matches(value, schemas[name], name);
   return value;
+}
+// Internal typed contracts share the same strict validator, without pretending
+// that a cooperative-memory patch is a v1 engine execution command.
+export function validateShape(schema, value, name = 'structured', maxBytes = 65536) {
+  if (Buffer.byteLength(JSON.stringify(value) ?? '') > maxBytes) fail('payload_too_large');
+  matches(value, schema, name); return value;
 }
 export function validateInitialScene(value, maxBytes = 1048576) {
   if (Buffer.byteLength(JSON.stringify(value) ?? '') > maxBytes) fail('initial_scene_too_large');

@@ -48,6 +48,7 @@ private:
     AActor* Resolve(const FString& Id) const;
     bool ActiveTargetValid() const;
     void Arrived();
+    void ReleaseHold(const FString& Status, const FString& Detail, const FString& Error = TEXT(""));
     void Finish(const FString& Status, const FString& Detail, const FString& Error = TEXT(""));
     bool CanReachInteraction(AActor* Target) const;
     UFUNCTION() void MoveCompleted(FAIRequestID RequestId, EPathFollowingResult::Type Result);
@@ -66,6 +67,8 @@ private:
     double Deadline = 0, ContactDeadline = 0, NextHeartbeat = 0;
     int64 Revision = 0;
     bool bAwaitingContact = false;
+    bool bPersistentHold = false, bHolding = false, bReleasing = false;
+    FString ReleaseStatus, ReleaseDetail, ReleaseError;
     bool bPlayerLocationMove = false;
     bool bDeviceActiveAtDispatch = false;
     int32 DeviceModeAtDispatch = -1;

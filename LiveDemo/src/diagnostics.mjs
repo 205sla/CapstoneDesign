@@ -1,4 +1,4 @@
-import { mkdirSync, openSync, writeSync, closeSync, fsyncSync, readFileSync } from 'node:fs';
+import { mkdirSync, openSync, writeSync, closeSync, fsyncSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,9 +41,11 @@ export function diagnosticSourceHashes() {
     'src/native-live-session.mjs', 'src/microphone-utterances.mjs', 'src/realtime-transcription.mjs', 'src/coordinator/voice-continuation.mjs',
     'src/coordinator/runtime.mjs', 'src/coordinator/action-model-status.mjs', 'src/coordinator/dialogue-adapter.mjs', 'src/coordinator/voice-turn-buffer.mjs',
     'src/coordinator/execution-speech.mjs', 'src/coordinator/speech-notice.mjs',
+    'src/coordinator/cooperative-memory.mjs', 'src/coordinator/cooperative-model.mjs', 'src/coordinator/cooperative-controller.mjs',
+    'src/coordinator/openai-action-model.mjs', 'src/coordinator/model-http.mjs',
     'src/coordinator/dialogue-game-context.mjs', 'src/coordinator/config.mjs', 'src/coordinator/contracts.mjs',
     'src/coordinator/coordinator.mjs', 'src/coordinator/chat-action-model.mjs', 'src/coordinator/voice-model-profile.mjs', 'src/coordinator/adapters.mjs',
-    'prompts/game-live.ko.txt', 'package-lock.json'];
+    'prompts/game-live.ko.txt', 'prompts/game-delegation.ko.txt', 'prompts/game-transcription.ko.txt', 'package-lock.json'];
   return Object.fromEntries(paths.map((path) => {
     try { return [path, createHash('sha256').update(readFileSync(new URL(`../${path}`, import.meta.url))).digest('hex')]; }
     catch { return [path, null]; }
@@ -53,7 +55,7 @@ export function diagnosticSourceHashes() {
 /** Append each bounded event immediately; never wait until PIE/session shutdown. */
 export class GameplayDiagnostics {
   constructor({ directory = diagnosticsDirectory, enabled = true, maxFileBytes = 5 * 1024 * 1024,
-    maxFiles = 4, maxRecordBytes = 128 * 1024, metadata = {} } = {}) {
+    maxFiles = 32, maxRecordBytes = 512 * 1024, metadata = {} } = {}) {
     Object.assign(this, { enabled, maxFileBytes, maxFiles, maxRecordBytes });
     this.runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${process.pid}-${randomUUID().slice(0, 8)}`;
     this.directory = join(directory, this.runId);
@@ -68,7 +70,8 @@ export class GameplayDiagnostics {
       this.record('diagnostics.started', { node: process.version, platform: process.platform, pid: process.pid,
         timestamps: 'at=UTC; at_kst=Asia/Seoul; elapsed_ms=relay process run',
         policy: 'dialogue text and selected game/model payloads; no credentials, headers, SDP, or recorded audio',
-        max_file_bytes: maxFileBytes, max_files: maxFiles, ...metadata });
+        retention: 'append-only parts; never overwrite; stop with explicit cap; summary.json on normal close',
+        max_file_bytes: maxFileBytes, max_files: maxFiles, max_record_bytes:maxRecordBytes, ...metadata });
     } catch (error) { this.failure(error); }
   }
   rotate() {
@@ -126,5 +129,9 @@ export class GameplayDiagnostics {
     try { if (this.fd !== undefined) { fsyncSync(this.fd); closeSync(this.fd); this.fd = undefined; } }
     catch (error) { this.failure(error); }
     this.closed = true;
+    // The JSONL cap must not hide that later events were dropped. This small
+    // terminal summary is outside the cap; it never replaces earlier evidence.
+    if(this.enabled)try{writeFileSync(join(this.directory,'summary.json'),JSON.stringify(sanitize(this.snapshot()),null,2),{flag:'wx'});}
+    catch { /* shutdown remains independent of diagnostics */ }
   }
 }

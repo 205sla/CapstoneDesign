@@ -90,6 +90,7 @@ diagnostics.record = (event, data) => {
 };
 const demo = createDemoServer({ port: 0, diagnostics,
   env: { COORDINATOR_MODE: 'unreal', ACTION_MODEL_ID: report.action_model.id, ACTION_MODEL_PROFILE: report.action_model.profile,
+    COORD_DEFER_INITIAL_CONTEXT: process.argv.includes('--defer-initial-context')?'1':'0',
     ACTION_MODEL_REASONING_EFFORT: report.action_model.reasoning || '', ACTION_MODEL_MAX_OUTPUT_TOKENS: String(report.action_model.max_tokens),
     COORD_PREFLIGHT_REPLANS: String(report.preflight_replans), COORD_MODEL_TIMEOUT_MS: '120000' },
   nativeSessionFactory: options => {
@@ -369,6 +370,8 @@ try {
         const heard = live.speech ? report.transcribed_inputs.slice(entry.input_start).map(e => e.text).join(' ') :
               entry.transcripts.filter(e => e.type === 'session.input_transcript.delta').map(e => e.delta).join('');
         assert.match(heard, /안녕|말.*들리/, 'greeting speech must be recognized, not just answered');
+        const liveHeard = entry.transcripts.filter(e=>e.type==='session.input_transcript.delta').map(e=>e.delta).join('');
+        assert.match(liveHeard,/안녕|말.*들리/,'Live itself must receive the first utterance; unrelated map narration is not a greeting pass');
         await until(() => report.map_events.some(e => e.event === 'game_context.accepted'), 30000, 'first_speech_map_ack');
       });
       await trial('voice_map_delivery_and_response', async entry => {

@@ -120,7 +120,7 @@ bool UPuzzleAgentMemoryComponent::CanCurrentlyObserve(const AActor* Actor) const
     if (!CurrentIds.Contains(Id)) return false;
     // Recheck geometry at execution time, even between periodic samples.
     for (TActorIterator<APuzzleContextVolume> It(GetWorld()); It; ++It)
-        if (It->bAutomaticObservation && It->ContainsPoint(GetOwner()->GetActorLocation()) &&
+        if (It->bAutomaticObservation && It->ContainsObserverPoint(GetOwner()->GetActorLocation()) &&
             It->ContainsPoint(Actor->GetActorLocation()) && !It->IgnoredActors.Contains(const_cast<AActor*>(Actor))) return true;
     return false;
 }
@@ -190,7 +190,7 @@ void UPuzzleAgentMemoryComponent::CaptureView()
     TArray<FString> Scopes;
     for (TActorIterator<APuzzleContextVolume> It(GetWorld()); It; ++It)
     {
-        if (!It->bAutomaticObservation || !It->ContainsPoint(GetOwner()->GetActorLocation())) continue;
+        if (!It->bAutomaticObservation || !It->ContainsObserverPoint(GetOwner()->GetActorLocation())) continue;
         Volumes.Add(*It);
         Scopes.Add(It->PuzzleId.IsNone() || It->PuzzleId == TEXT("DefaultPuzzle")
             ? PuzzleObservationPolicy::AutomaticId(**It, TEXT("zone-")) : It->PuzzleId.ToString());

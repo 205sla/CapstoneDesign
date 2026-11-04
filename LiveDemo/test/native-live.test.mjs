@@ -4,10 +4,30 @@ import { EventEmitter, once } from 'node:events';
 import { createServer } from 'node:http';
 import WebSocket from 'ws';
 import { NativeLiveSession, decodePCM, nativeSessionConfig } from '../src/native-live-session.mjs';
+import { sessionConfig } from '../src/live-session.mjs';
 import { createDemoServer } from '../src/server.mjs';
+import {CoordinatorRuntime} from '../src/coordinator/runtime.mjs';
 
 const next = () => new Promise((resolve) => setImmediate(resolve));
 const key = 'synthetic-native-test-key';
+
+test('native start rejects missing game before creating either external voice service',async t=>{
+ let created=0;const demo=createDemoServer({port:0,env:{COORDINATOR_MODE:'unreal'},nativeSessionFactory:()=>{created++;throw Error('must_not_create');}});
+ const port=await demo.listen(),ws=new WebSocket(`ws://127.0.0.1:${port}/native`,{headers:{'X-GPTLive-Native':'1'}});
+ t.after(async()=>{ws.terminate();await demo.close();});const messages=[];ws.on('message',b=>messages.push(JSON.parse(b)));await once(ws,'open');
+ ws.send(JSON.stringify({type:'voice.start',api_key:key}));await until(()=>messages.some(e=>e.type==='error'));
+ assert.equal(messages.find(e=>e.type==='error').code,'game_not_connected');assert.equal(created,0);
+ assert.equal(JSON.stringify(messages).includes(key),false);
+});
+
+test('voice preflight rejects dead transport and binds a start to its original game identity',t=>{
+ const runtime=new CoordinatorRuntime({env:{COORDINATOR_MODE:'mock'}});t.after(()=>runtime.close());
+ const ticket=runtime.preflightVoice();runtime.coordinator.context.map_instance_id='new-world';
+ assert.throws(()=>runtime.createDialogue({send:()=>{},expectedContext:ticket}),{code:'game_session_changed'});
+ runtime.config.mode='unreal';runtime.transport={socket:{readyState:3},close:()=>{}};
+ assert.throws(()=>runtime.preflightVoice(),{code:'game_not_connected'});
+ assert.throws(()=>runtime.createDialogue({send:()=>{}}),{code:'game_not_connected'});
+});
 class Upstream extends EventEmitter {
   readyState = 0;
   bufferedAmount = 0;
@@ -191,4 +211,13 @@ test('native control transport: header guard, key secrecy, manual ACK/dedup, no 
     await until(() => demo.snapshot().live.finalized);
     assert.equal(upstream.sent.at(-1).type, 'session.close');
   } finally { native?.terminate(); unreal?.terminate(); await demo.close(); }
+});
+
+test('native ASR authority and browser delegation have distinct dialogue policies', () => {
+ const native=nativeSessionConfig({COORDINATOR_MODE:'unreal'}),browser=sessionConfig({COORDINATOR_MODE:'unreal'});
+ assert.match(native.instructions,/완성된 발화를 별도로 인식해/);
+ assert.doesNotMatch(native.instructions,/Generate <\|SpawnThinking\|>/);
+ assert.match(browser.instructions,/Generate <\|SpawnThinking\|>/);
+ assert.doesNotMatch(browser.instructions,/입력 경로: 이 네이티브/);
+ assert.deepEqual(native.delegation,{type:'client'});
 });

@@ -9,6 +9,8 @@ export function coordinatorConfig(env = {}) {
   const mode = env.COORDINATOR_MODE || 'off';
   if (!['off', 'mock', 'unreal'].includes(mode)) fail('invalid_coordinator_mode');
   const modelProtocol = env.ACTION_MODEL_PROTOCOL || 'auto';
+  const actionBackend=env.COORD_ACTION_BACKEND||'local';
+  if(!['local','openai'].includes(actionBackend))fail('invalid_action_backend');
   if (!['auto', 'contract', 'chat_completions'].includes(modelProtocol)) fail('invalid_model_protocol');
   const modelReasoningEffort = env.ACTION_MODEL_REASONING_EFFORT || null;
   const modelProfile = env.ACTION_MODEL_PROFILE || 'default';
@@ -25,11 +27,16 @@ export function coordinatorConfig(env = {}) {
     initialScene = { path: env.COORD_INITIAL_SCENE_PATH, sha256: env.COORD_INITIAL_SCENE_SHA256, puzzleIds };
   }
   return {
-    mode, modelUrl: env.ACTION_MODEL_URL || null, modelProtocol, modelId: env.ACTION_MODEL_ID || null, initialScene, modelReasoningEffort, modelProfile,
-    modelMaxOutputTokens: number('ACTION_MODEL_MAX_OUTPUT_TOKENS', 256, 128, 4096),
+    mode, actionBackend, actionApiKeyFile:env.COORD_ACTION_API_KEY_FILE||null, modelUrl: env.ACTION_MODEL_URL || null, modelProtocol, modelId: env.ACTION_MODEL_ID || null, initialScene, modelReasoningEffort, modelProfile,
+    cooperativePlay: env.COORD_COOPERATIVE_PLAY === '1',
+    deferInitialContext: (env.COORD_DEFER_INITIAL_CONTEXT ?? (env.COORD_COOPERATIVE_PLAY === '1' ? '1' : '0')) === '1',
+    // API completion budgets include hidden reasoning. The local model's
+    // visible-output limit remains separate from the selected API allowance.
+    modelMaxOutputTokens: number('ACTION_MODEL_MAX_OUTPUT_TOKENS', 256, 128, actionBackend === 'openai' ? 8192 : 4096),
     preflightReplans: number('COORD_PREFLIGHT_REPLANS', 0, 0, 2),
     observationTimeoutMs: number('COORD_OBSERVATION_TIMEOUT_MS', 5000, 10, 60000),
     modelTimeoutMs: number('COORD_MODEL_TIMEOUT_MS', 120000, 10, 300000),
+    assistantModelTimeoutMs: number('COORD_ASSISTANT_MODEL_TIMEOUT_MS', 15000, 10, 120000),
     executionTimeoutMs: number('COORD_EXECUTION_TIMEOUT_MS', 120000, 10, 3600000),
     cancelTimeoutMs: number('COORD_CANCEL_TIMEOUT_MS', 5000, 10, 60000),
     observationMaxAgeMs: number('COORD_OBSERVATION_MAX_AGE_MS', 5000, 10, 60000),

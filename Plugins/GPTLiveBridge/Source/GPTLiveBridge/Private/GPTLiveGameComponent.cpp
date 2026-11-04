@@ -34,7 +34,7 @@ namespace
             if (Detail[I] >= 0xD800 && Detail[I] <= 0xDBFF && I + 1 < Detail.Len() && Detail[I + 1] >= 0xDC00 && Detail[I + 1] <= 0xDFFF) ++I;
         }
         if (Points > 400) return false;
-        static const TSet<FString> Flags { TEXT("confirmed"), TEXT("arrived"), TEXT("plate_held"), TEXT("player_passed"), TEXT("held_until_passage"), TEXT("interaction_applied") };
+        static const TSet<FString> Flags { TEXT("confirmed"), TEXT("arrived"), TEXT("plate_held"), TEXT("player_passed"), TEXT("held_until_passage"), TEXT("interaction_applied"), TEXT("stopped"), TEXT("released") };
         for (const auto& Pair : Result->Values)
         {
             const FString Key(*Pair.Key);
@@ -127,8 +127,9 @@ void UGPTLiveGameComponent::HandleMessage(const TSharedPtr<FJsonObject>& Message
     bool bValid = false;
     if (Name == TEXT("move_to") || Name == TEXT("interact") || Name == TEXT("occupy_plate"))
         bValid = ValidId(Field(*Action, TEXT("target_id"))) && (*Args)->Values.IsEmpty();
-    else if (Name == TEXT("hold_plate")) bValid = ValidId(Field(*Action, TEXT("target_id"))) && (*Args)->Values.Num() == 2 &&
-        Field(*Args, TEXT("until")) == TEXT("player_passed") && ValidId(Field(*Args, TEXT("exit_id")));
+    else if (Name == TEXT("hold_plate")) bValid = ValidId(Field(*Action, TEXT("target_id"))) &&
+        (((*Args)->Values.Num() == 2 && Field(*Args, TEXT("until")) == TEXT("player_passed") && ValidId(Field(*Args, TEXT("exit_id")))) ||
+         ((*Args)->Values.Num() == 1 && Field(*Args, TEXT("until")) == TEXT("cancelled")));
     else if (Name == TEXT("wait"))
     {
         double Duration = 0;
@@ -169,6 +170,12 @@ bool UGPTLiveGameComponent::ReportGameAction(const FString& OperationId, const F
     if ((Phase == TEXT("holding") || Phase == TEXT("waiting_for_player")) && !Flag(Result, TEXT("plate_held"))) return false;
     const TSharedPtr<FJsonObject>* Action = nullptr;
     Op->Command->TryGetObjectField(TEXT("action"), Action);
+    if (Action && Field(*Action,TEXT("action"))==TEXT("hold_plate") && bTerminal)
+    {
+        const TSharedPtr<FJsonObject>* Arguments=nullptr;
+        if ((*Action)->TryGetObjectField(TEXT("arguments"),Arguments) && Field(*Arguments,TEXT("until"))==TEXT("cancelled") &&
+            (Status==TEXT("completed") || !Flag(Result,TEXT("released")) || !Flag(Result,TEXT("stopped")))) return false;
+    }
     if (Status == TEXT("completed") && Action && Field(*Action, TEXT("action")) == TEXT("hold_plate") &&
         (!Flag(Result, TEXT("player_passed")) || !Flag(Result, TEXT("held_until_passage")))) return false;
     if (Status == TEXT("completed") && Action && Field(*Action, TEXT("action")) == TEXT("occupy_plate") && !Flag(Result, TEXT("plate_held"))) return false;

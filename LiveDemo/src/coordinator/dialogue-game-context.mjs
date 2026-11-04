@@ -4,7 +4,7 @@ import { diagnosticCode } from '../diagnostics.mjs';
 // Keep executable guards and engine plumbing out of conversational facts.
 const internalState = new Set(['approach_position_cm', 'acceptance_radius_cm', 'require_overlap',
   'command_target_enabled', 'command_role', 'passage_source', 'blueprint_ai_state', 'observation_session', 'omitted_state_fields']);
-const labStateNames = { 'property.bDoorOpen': 'door_open', 'property.bAIOnPlate': 'ai_on_plate',
+const labStateNames = { 'property.bDoorOpen': 'door_open', 'property.bPermanentlyUnlocked': 'permanently_unlocked', 'property.bAIOnPlate': 'ai_on_plate',
   'property.bPlayerOnPlate': 'player_on_plate', 'component.Condition.property.bIsSatisfied': 'condition_satisfied' };
 function publicState(state, lab) {
   return Object.fromEntries(Object.entries(state).filter(([key, value]) => !internalState.has(key) &&
@@ -32,11 +32,15 @@ export function dialogueGameFacts(observation, initialScene = null) {
     map: observation.map_id,
     coordinate_frame: observation.coordinate_frame,
     execution_idle: observation.execution_idle,
+    ...(observation.agent_context ? {participants:{
+      assistant:known.has(observation.agent_context.agent_id)?alias(observation.agent_context.agent_id):null,
+      human_players:observation.known_objects.filter(o=>o.state.role==='player').map(o=>alias(o.id))}} : {}),
     ...(lab ? { observation_source: observation.known_objects.some(o => o.state.observation_scope === 'player_location_exception')
       ? 'filter_volumes_with_player_location_exception' : 'filter_volumes_not_camera' } : {}),
     objects: ordered(observation.known_objects.map((object) => ({
       id: alias(object.id), label: object.label,
-      kind: lab ? publicLabKind(object.label, object.kind) : object.kind, visibility: object.visibility,
+      kind: object.state?.kind && object.state.kind !== 'unknown' ? object.state.kind :
+        lab ? publicLabKind(object.label, object.kind) : object.kind, visibility: object.visibility,
       position: object.position.map(rounded),
       state: publicState(object.state, lab),
       ...(object.view_context ? { view_context: Object.fromEntries(Object.entries(object.view_context)

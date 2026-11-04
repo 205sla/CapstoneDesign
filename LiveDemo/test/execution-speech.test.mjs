@@ -159,3 +159,31 @@ test('answer generated during local ASR is recognized without duplicate notifica
   f.n.announce(executionSpeech(f.c, 'arrival'), { sinceAudioMs: 2000, audioNowMs: 4000, reason: 'status_query' });
   assert.equal(f.n.snapshot().state, 'speech_observed'); assert.equal(f.sends.length, 0);
 });
+
+test('ASR finishing inside an answer preserves every prefix and in-flight delta, without phrase-specific recovery', async () => {
+  // Development reproduction: arrival answer split at the ASR completion.
+  // Separate contrasts: other target, operation and word boundaries, fixed
+  // before running. This exercises timing, not extra semantic regex patterns.
+  for (const [action, text] of [['move_to','응, 레버 앞에 와 있어.'], ['move_to','응, 목적지에 서 있어.'], ['interact','장치를 한 번 조작했어.']]) {
+    for (let split=1; split<text.length; split++) {
+      const f=noticeFixture();f.c.operation.action.action=action;
+      if(action==='interact') f.c.operation.result.interaction_applied=true;
+      f.n.observeAudio();f.n.observeTranscript({delta:text.slice(0,split),end_ms:3000});
+      f.n.announce(executionSpeech(f.c, action==='move_to'?'arrival':'completion'),{sinceAudioMs:2000,audioNowMs:5000,reason:'status_query'});
+      // Below the playback clock at announcement but after the retained prefix.
+      f.n.observeTranscript({delta:text.slice(split),end_ms:4000});f.n.observeAudio();
+      await f.clock.advance(2000);
+      assert.equal(f.n.snapshot().state,'speech_observed',`${text} split ${split}`);
+      assert.equal(f.sends.length,0,`${text} split ${split}`);
+    }
+  }
+});
+
+test('a retained answer prefix is not positive evidence when its continuation negates completion',async()=>{
+  const f=noticeFixture();f.n.observeAudio();f.n.observeTranscript({delta:'도착했다고 ',end_ms:3000});
+  f.n.announce(executionSpeech(f.c,'arrival'),{sinceAudioMs:2000,audioNowMs:5000,reason:'status_query'});
+  f.n.observeTranscript({delta:'말할 수 없어.',end_ms:4000});f.n.observeAudio();await f.clock.advance(700);
+  assert.equal(f.n.snapshot().state,'pending');assert.equal(f.sends.length,0);
+  f.c.operation.map_instance_id='new-map';await f.clock.advance(6000);
+  assert.equal(f.n.snapshot().state,'cancelled');assert.equal(f.sends.length,0);
+});

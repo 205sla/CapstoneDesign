@@ -91,6 +91,12 @@
             },
             "interaction_applied": {
               "type": "boolean"
+            },
+            "stopped": {
+              "type": "boolean"
+            },
+            "released": {
+              "type": "boolean"
             }
           },
           "required": [

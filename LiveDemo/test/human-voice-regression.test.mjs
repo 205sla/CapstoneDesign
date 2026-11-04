@@ -35,7 +35,7 @@ test('recorded clipped command asks through the same admission model; false arri
   assert.equal(f.calls[0].user_request.text,'레버 좀 닫');
   assert.equal(f.r.world.executions.length,0);
   assert.ok(f.diagnostics.some(e => e.event === 'speech.ungrounded_claim'));
-  assert.ok(f.sent.some(e => e.type === 'session.commentary.append' && e.content.startsWith('정정합니다.')));
+  assert.ok(f.sent.some(e => e.type === 'session.commentary.append' && /잘못 말했어|앞서 말했어/.test(e.content)));
   assert.equal(f.sent.some(e => e.type === 'session.instructions.append'),false);
 });
 

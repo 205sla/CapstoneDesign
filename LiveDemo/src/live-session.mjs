@@ -17,9 +17,12 @@ export function validateApiKey(value) {
   return value.trim();
 }
 
-export function sessionConfig(env = process.env) {
+const gameDelegationPrompt = await readFile(new URL('../prompts/game-delegation.ko.txt', import.meta.url), 'utf8');
+const gameTranscriptionPrompt = await readFile(new URL('../prompts/game-transcription.ko.txt', import.meta.url), 'utf8');
+
+export function sessionConfig(env = process.env, { completedTranscription = false } = {}) {
   if (env.COORDINATOR_MODE && env.COORDINATOR_MODE !== 'off') return {
-    model: env.LIVE_MODEL || 'gpt-live-1', instructions: gamePrompt, store: false,
+    model: env.LIVE_MODEL || 'gpt-live-1', instructions: gamePrompt + '\n' + (completedTranscription ? gameTranscriptionPrompt : gameDelegationPrompt), store: false,
     client: { data_channel: { allowed_client_events: ['session.close'], allowed_server_events: 'all' } },
     delegation: { type: 'client' },
   };

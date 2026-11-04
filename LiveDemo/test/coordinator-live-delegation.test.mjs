@@ -250,7 +250,7 @@ test('an explicit spoken request with neither reply nor delegation is recovered 
   await until(() => f.r.world.executions.length === 1);
   assert.equal(f.d.lastRequest.source, 'voice_recovered'); assert.equal(f.d.lastRequest.delegation_id, null);
   assert.deepEqual(f.r.coordinator.actionModel.inputs.map(i => i.request_phase), ['admission', 'selection']);
-  assert.ok(f.sent.some(e => e.content === '새 요청의 뜻을 확인 중입니다. 아직 실행하지 않았습니다.'));
+  assert.ok(f.sent.some(e => e.content.includes('아직 시작하지 않았어')));
 });
 
 test('Puzzle Lab polite device and wait requests reach the same admission model even with no Live reply', async t => {

@@ -132,7 +132,10 @@ test('automatic submission errors are visible and do not retry or escape the tim
   transcript('파란 발판을 밟고 있어', 0, 300); delegate(200);
   await until(() => d.error);
   assert.equal(d.error, 'execution_outcome_unknown');
-  assert.ok(sent.some((event) => event.type === 'session.commentary.append' && event.content.includes('처리하지 못했습니다')));
+  const failure = sent.filter(event => event.type === 'session.commentary.append');
+  assert.equal(failure.length, 1, 'failure is surfaced once');
+  assert.match(failure[0].content, /못|않/);
+  assert.doesNotMatch(failure[0].content, /execution_outcome_unknown|접수|전달/);
   await pause(130); assert.equal(calls, 1); assert.equal(d.lastRequest, null);
 });
 

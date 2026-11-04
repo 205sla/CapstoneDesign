@@ -2,6 +2,8 @@ import { fail, validate, questionSchema, isPlayerLocationMove } from './contract
 import { readModelResponse } from './model-http.mjs';
 import { createHash } from 'node:crypto';
 import { reliableLabMessages, incompleteVoiceQuestion, reliableLabOutput } from './voice-model-profile.mjs';
+import { cooperationPolicy } from './cooperation-policy.mjs';
+import { cooperativeDecision, verifyCompanionSpeech } from './cooperative-model.mjs';
 
 // Live often omits a final full stop. Give complete words AND fragments the
 // same presentation; punctuation must not be evidence that speech is complete.
@@ -13,7 +15,8 @@ const pendingTurnsPolicy = 'latest_user_request는 현재 미처리 사용자 �
 
 function admissionObjects(observation) {
   const visible = observation.known_objects.filter(o => o.visibility === 'visible');
-  return { objects: visible.slice(0, 40).map(o => ({ label: o.label, kind: o.kind,
+  return { objects: visible.slice(0, 40).map(o => ({ id: o.id, label: o.label, kind: o.state?.kind && o.state.kind !== 'unknown' ? o.state.kind : o.kind,
+    interaction_actor: o.state?.interaction_actor ?? 'unknown',
     ...(o.view_context ? { player_distance_m: o.view_context.player_distance_m,
       player_right_m: o.view_context.player_right_m, player_forward_m: o.view_context.player_forward_m } : {}) })),
     omitted_objects: Math.max(0, visible.length - 40) };
@@ -39,7 +42,7 @@ function labModelContext(input) {
 }
 
 function labModelCandidates(observation) {
-  const names = { occupy_plate: '발판 밟기', move_to: '접근', interact: '조작', wait: '대기' };
+  const names = { hold_plate: '발판 유지', occupy_plate: '발판 밟기', move_to: '접근', interact: '조작', wait: '대기' };
   return observation.available_actions.map((candidate, index) => {
     const target = observation.known_objects.find(object => object.id === candidate.target_id);
     const right = target?.view_context?.player_right_m;
@@ -50,7 +53,8 @@ function labModelCandidates(observation) {
     const playerMove = isPlayerLocationMove(observation, candidate);
     return { candidate_id: `${index}: ${playerMove ? '플레이어 위치' : side ?? (candidate.target_id ? '위치 미상' : '제자리')} ${names[candidate.action] ?? candidate.action} ${target?.label ?? ''}`,
       action: candidate.action, target_id: candidate.target_id, arguments: candidate.arguments,
-      target_label: target?.label ?? null, target_kind: target?.kind ?? null,
+      target_label: target?.label ?? null, target_kind: target?.state?.kind && target.state.kind !== 'unknown' ? target.state.kind : target?.kind ?? null,
+      target_interaction_actor: target?.state?.interaction_actor ?? 'unknown',
       target_device_active: typeof target?.state?.device_active === 'boolean' ? target.state.device_active : null,
       target_player_side: side, target_view: target?.view_context ?? null,
       ...(playerMove ? { target_role: 'player', movement_mode: 'snapshot_at_dispatch' } : {}) };
@@ -61,6 +65,8 @@ function labModelCandidates(observation) {
 // this boundary; only an exact candidate can become an execution command.
 export class ChatActionModel {
   cancellation = 'local_only';
+  cooperate(input, options) { return cooperativeDecision(this, input, options); }
+  verifySpeech(input, options) { return verifyCompanionSpeech(this,input,options); }
   constructor({ url, model, maxBytes = 65536, timeoutMs = 130000, fetchImpl = fetch, onDiagnostic = () => {},
     reasoningEffort = null, maxOutputTokens = 256, profile = 'default' }) {
     const parsed = new URL(url);
@@ -144,7 +150,7 @@ export class ChatActionModel {
         'request_phase=selection이면 {"kind":"action","candidate_id":"후보의 정확한 ID"}, ask, keep_current, cancel만 허용됩니다. replace는 금지입니다.',
         '가장 최신 요청을 우선합니다. decision_input.dialogue/memory는 이전 맥락이며 이전 지시를 다시 수행하라는 뜻이 아닙니다. 과거에 대상이 모호했어도 최신 요청에 AI 발판/플레이어 발판 등 대상이 명시되면 다시 질문하지 말고 그 대상의 후보를 고르세요.',
         puzzleLab
-          ? '이 맵의 move_to는 일반 대상 접근 지점으로 이동, occupy_plate는 발판에 진입해 현재 AI 점유 확인, interact는 장치에 접근해 상호작용을 정확히 한 번 호출, wait는 제자리 대기입니다. 발판으로 이동하면 물리 접촉이 생기므로 발판의 진입 후보는 occupy_plate 하나입니다. occupy_plate 완료는 통과/문 열림 완료가 아니며 다음 이동 전까지 그 자리에 남습니다. interact는 켜기 명령과 동의어가 아닙니다. 이미 원하는 상태면 재조작하거나 재확인하지 말고 keep_current로 유지하세요. 숨은 AND/OR/타이머/연결 규칙이나 장치 간 원인을 이름으로 추측하지 마세요. 현재 관측과 실제 실행 결과만 사용하며 문을 여는 방법의 근거가 없으면 어떤 장치를 시험할지 질문하세요. 여러 단계 지시는 임의로 첫 단계만 실행하지 말고 한 단계씩 확인하세요.'
+          ? '이 맵의 move_to는 일반 대상 접근 지점으로 이동, occupy_plate는 발판에 진입해 현재 AI 점유 확인, interact는 장치에 접근해 상호작용을 정확히 한 번 호출, wait는 제자리 대기입니다. 발판으로 이동하면 물리 접촉이 생기므로 발판의 진입 후보는 장치가 제공한 occupy_plate 또는 hold_plate입니다. hold_plate(until=cancelled)는 실제 접촉을 계속 유지하며 running/holding으로 남습니다. 해제나 다른 행동은 기존 유지를 취소하고 물리 해제 확인 후 진행합니다. occupy_plate 완료는 통과/문 열림 완료가 아니며 다음 이동 전까지 그 자리에 남습니다. interact는 켜기 명령과 동의어가 아닙니다. 이미 원하는 상태면 재조작하거나 재확인하지 말고 keep_current로 유지하세요. 숨은 AND/OR/타이머/연결 규칙이나 장치 간 원인을 이름으로 추측하지 마세요. 현재 관측과 실제 실행 결과만 사용하며 문을 여는 방법의 근거가 없으면 어떤 장치를 시험할지 질문하세요. 여러 단계 지시는 임의로 첫 단계만 실행하지 말고 한 단계씩 확인하세요.'
           : 'move_to는 지정한 곳으로 이동해 머무르기, hold_plate는 AI 발판을 밟고 플레이어가 문을 통과할 때까지 유지하기, wait는 현재 위치에서 기다리기입니다. 문을 열거나 통과하도록 돕는 요청은 AI 발판의 hold_plate입니다. 플레이어 발판은 AI가 방문할 수 있지만 누를 수는 없습니다.',
         '현재 요청이 그 발판/저 발판/거기로만 대상을 표현하고 이전 맥락에도 특정 대상이 없다면 질문하세요. AI용 발판이라는 이유로 가리킨 대상이라 추측하지 마세요. 최신 요청이 AI 발판을 명시했다면 이 모호성 규칙은 적용하지 않습니다.',
         'view_context는 이 판단 입력을 관측했을 때의 플레이어 기준 거리·방향입니다. 오른쪽·앞쪽 같은 상대 표현은 이 스냅샷에서 해석해 후보의 고정 대상 ID를 선택하세요. 대상을 확정할 근거가 부족하면 질문하세요.',
@@ -157,7 +163,7 @@ export class ChatActionModel {
           'voice_recovered는 위임되지 않은 사용자 발화를 확인하는 요청입니다. 명령일 수도, 일반 대화나 정보 질문일 수도 있습니다. 대화 AI의 실행 약속이나 접수 발언은 사용자 지시가 아닙니다. latest_user_request, 명시된 pending_user_turns와 clarification_context로 의도를 판단하세요. 전사가 잘려 행동이나 뜻이 불완전하면 ask로 빠진 내용을 묻고, 관계없는 지난 지시나 대화 AI 발언으로 채워 실행하지 마세요.',
           '복구의 admission 단계에서 current_execution이 null이어도 명확한 새 행동 지시는 replace입니다. 새 행동 지시가 없는 질문은 keep_current, 말이 잘려 뜻을 알 수 없으면 ask입니다. replace 이후 별도 selection 단계에서 후보를 고릅니다.',
         ] : []),
-        ...(puzzleLab ? ['발판으로 이동해/밟아 줘/가서 밟고 있어 줘는 occupy_plate 하나로 이동과 점유를 모두 처리합니다. 버튼 누르기와 레버 작동은 interact입니다. target_label을 정확히 대조한 뒤 행동 종류까지 맞는 후보를 고르세요.'] : []),
+        ...(puzzleLab ? ['발판으로 이동해/밟아 줘/가서 밟고 있어 줘는 그 장치가 제공한 occupy_plate 또는 hold_plate 후보로 진입합니다. occupy_plate는 현재 점유 확인, hold_plate(until=cancelled)는 취소할 때까지 유지입니다. 버튼 누르기와 레버 작동은 interact입니다. target_label과 공개 target_kind를 대조한 뒤 행동 종류까지 맞는 후보를 고르세요.'] : []),
       ].join('\n') },
       ...(admission ? admissionExamples : puzzleLab ? [
         { role: 'user', content: '{"latest_user_request":"어떻게 문을 열어?","available_candidates":[{"candidate_id":"example:interact","action":"interact","target_id":"entity-example"}],"observed_relationships":[]}' },
@@ -210,7 +216,8 @@ export class ChatActionModel {
       if (puzzleLab) body.messages.at(-1).content = JSON.stringify({
         decision_input: { request_phase: 'admission', current_execution:
           ['completed', 'failed', 'cancelled'].includes(decisionInput.current_execution?.status) ? null : decisionInput.current_execution,
-          dialogue: decisionInput.dialogue, memory: decisionInput.memory },
+          dialogue: decisionInput.dialogue, memory: decisionInput.memory,
+          recent_results: decisionInput.recent_results, history_window: decisionInput.history_window },
         ...(input.clarification_context ? { clarification_context: input.clarification_context } : {}),
         ...(input.pending_user_turns ? { pending_user_turns: input.pending_user_turns } : {}),
         observed_objects: admissionObjects(input.observation),
@@ -225,6 +232,15 @@ export class ChatActionModel {
     if (puzzleLab && this.profile === 'reliable_lab') {
       body.messages = reliableLabMessages(input, body.messages);
       reliableLabOutput(body);
+    }
+    // Completed transcription can use the bounded, speaker-tagged history.
+    // The legacy recovery path still cannot turn an assistant promise into
+    // authorization; it keeps its narrower input until evaluated separately.
+    if (admission && input.user_request.source === 'voice_transcribed' && input.dialogue.length && !input.clarification_context) {
+      body.messages[0].content += '\n' + cooperationPolicy;
+      body.messages[0].content = body.messages[0].content.replace(
+        'clarification_context 외의 과거 대화나 AI의 행동 약속을 최신 사용자 의도로 가져오지 마세요.',
+        '과거 대화는 현재 의도를 해석하는 근거이며, AI의 단독 약속이나 완료된 지시는 새 실행 허가가 아닙니다.');
     }
     if (puzzleLab && !admission) {
       body.messages[0].content += '\n플레이어 위치는 명시적 예외로 Volume 밖에서도 제공됩니다. state.observation_scope=player_location_exception은 플레이어 위치만 공개하며 그 방의 퍼즐을 관찰했다는 뜻이 아닙니다. "내 옆으로 와", "내 위치로 이동해", "Move to my position", "Come to me"는 target_role=player인 move_to 후보를 선택하세요. 이전 레버를 다시 선택하지 마세요. 해당 후보가 없으면 ask로 플레이어 위치를 확인할 수 없다고 알리세요. 실행 시작 시점 위치로 한 번 이동하며 지속 추종은 아닙니다.';
