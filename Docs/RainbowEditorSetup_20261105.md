@@ -2,7 +2,7 @@
 
 2026-11-05. **이번 작업에서는 빌드·UHT·Unreal 실행·BP/맵 수정·커밋을 하지 않았다.** 아래 클래스는 사용자가 C++ 빌드 후 에디터를 다시 열어 사용한다. 스테이지별 담당자·동선은 [15개 스테이지 제작안](RainbowStagePlan_20261105.md)에 있다.
 
-**같은 날 기존 BP 연결 후속:** 기존 `BP_LabLever`를 유지할 때는 [기존 레버로 노란 문 연결](RainbowExistingLeverStage01_20261105.md)을 먼저 따른다. 기믹의 Control/Partner Lever를 일반 Actor 참조로 확장했으며, Actor Tags와 단일 Toggle PuzzleDevice로 검증한다. 아래 새 `RainbowPuzzleLever` 생성 경로는 선택 사항이다. 기존 BP에 `Color/Allowed User` 항목이 새로 생기는 것은 아니며 기존 BP는 Actor Tags로 설정한다. 후속 소스 변경 반영을 위한 사용자 재빌드가 필요하다.
+**같은 날 기존 BP 연결 후속:** 기존 `BP_LabLever`와 `BP_LabDoor`를 모두 유지할 때는 [기존 문에 Rainbow Coop Door 연결](RainbowExistingLeverStage01_20261105.md)을 먼저 따른다. 새 컴포넌트가 오늘의 노란 규칙을 공유하고 기존 문의 Open/Close를 이벤트로 호출하도록 연결한다. 기존 Condition의 Evaluation Enabled는 끈다. 아래 새 Rainbow BP 생성 경로는 선택 사항이다. 기존 레버는 Actor Tags와 단일 Toggle PuzzleDevice를 사용하며 Color/Allowed User 필드가 새로 생기는 것은 아니다. 사용자 재빌드가 필요하다.
 
 ## 1. 추가한 클래스와 기존 코드 연결
 
@@ -11,6 +11,7 @@
 | `ARainbowPuzzleLever` / `RainbowPuzzleLever.h·cpp` | 색·사용 권한·거리·가림 검사, 태그 자동 부여, Toggle 장치, 플레이어 `TryInteract` |
 | `URainbowLeverDeviceComponent` / 같은 파일 | 기존 AI 브리지가 호출하는 `PuzzleDeviceComponent.Interact`에서도 동일 검사를 적용 |
 | `ARainbowPuzzleMechanism` / `RainbowPuzzleMechanism.h·cpp` | 같은 색 레버 참조에 따라 7종 실제 효과, 전원, 상태, 이동·안전 처리 |
+| `URainbowCoopDoorComponent` / `RainbowCoopDoorComponent.h·cpp` | 기존 문 BP에 붙이는 노란 협동 판정, 기존 Open/Close로 연결할 이벤트 |
 | `RainbowPuzzleTests.cpp` | 다음 빌드 후 실행할 네이티브 회귀 시험 `Capstone.Puzzle.Rainbow.Gameplay` |
 
 모든 소스는 `Source/CapstoneDesign/`에 있다. 기존 `BP_LabLever`, `PuzzleBridgePlatform`, 고정 시험 실행기와 조정기 v1을 자동 교체하지 않는다. 새 BP를 만들어 새 스테이지에서 사용한다.

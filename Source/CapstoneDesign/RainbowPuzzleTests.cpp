@@ -1,5 +1,7 @@
 #include "RainbowPuzzleLever.h"
 #include "RainbowPuzzleMechanism.h"
+#include "RainbowCoopDoorComponent.h"
+#include "PuzzleConditionComponent.h"
 #include "PuzzleObservationMetadata.h"
 #include "PuzzleObservationPolicy.h"
 #include "AIController.h"
@@ -117,6 +119,46 @@ bool FRainbowPuzzleGameplayTest::RunTest(const FString& Parameters)
     LegacyAI->AddInstanceComponent(Duplicate); Duplicate->RegisterComponent();
     TestFalse(TEXT("Duplicate legacy Device rejected"), LegacyDoor->ValidateConfiguration(Error));
     Duplicate->DestroyComponent();
+
+    // An existing animated BP can keep ownership of its meshes and receive door commands.
+    // No BP asset is loaded here; animation/event wiring still needs the user's PIE check.
+    LegacyPlayerDevice->ResetDevice(); LegacyAIDevice->ResetDevice();
+    auto* ExistingDoor = World->SpawnActor<AActor>();
+    auto* OldCondition = NewObject<UPuzzleConditionComponent>(ExistingDoor);
+    ExistingDoor->AddInstanceComponent(OldCondition); OldCondition->RegisterComponent();
+    OldCondition->Inputs = { LegacyPlayer, LegacyAI };
+    auto* CoopDoor = NewObject<URainbowCoopDoorComponent>(ExistingDoor);
+    ExistingDoor->AddInstanceComponent(CoopDoor); CoopDoor->RegisterComponent();
+    CoopDoor->PlayerLever = LegacyPlayer; CoopDoor->AILever = LegacyAI;
+    TestFalse(TEXT("Enabled legacy condition prevents competing door controllers"), CoopDoor->ValidateConfiguration(Error));
+    OldCondition->SetEvaluationEnabled(false);
+    TestTrue(TEXT("Existing door accepts new controller when legacy evaluation is disabled"), CoopDoor->ValidateConfiguration(Error));
+    CoopDoor->RefreshDoorState();
+    TestFalse(TEXT("Existing door starts with no open request"), CoopDoor->bOpenRequested);
+    LegacyPlayerDevice->Interact(Player); LegacyAIDevice->Interact(Player);
+    TestFalse(TEXT("Attached controller rejects two human interactions despite AI tag"), CoopDoor->bOpenRequested);
+    OldCondition->EvaluateCondition();
+    TestFalse(TEXT("Disabled legacy condition ignores active devices"), OldCondition->bIsSatisfied);
+    OldCondition->SetEvaluationEnabled(true); OldCondition->EvaluateCondition();
+    TestTrue(TEXT("Reenabled legacy evaluator still supports its original All rule"), OldCondition->bIsSatisfied);
+    OldCondition->SetEvaluationEnabled(false);
+    LegacyPlayerDevice->ResetDevice(); LegacyAIDevice->ResetDevice();
+    OldCondition->EvaluateCondition(); OldCondition->ResetCondition();
+    TestTrue(TEXT("Disabled evaluation and reset preserve state without issuing close"), OldCondition->bIsSatisfied);
+    LegacyAIDevice->Interact(Agent);
+    TestFalse(TEXT("AI-first interaction alone keeps existing door closed"), CoopDoor->bOpenRequested);
+    LegacyPlayerDevice->Interact(Player);
+    TestTrue(TEXT("AI then player also opens attached controller via device callbacks"), CoopDoor->bOpenRequested);
+    LegacyPlayerDevice->ResetDevice(); LegacyAIDevice->ResetDevice();
+    TestTrue(TEXT("Attached controller latches open after lever reset"), CoopDoor->bOpenRequested);
+    CoopDoor->AILever = nullptr; CoopDoor->RefreshDoorState();
+    TestFalse(TEXT("Missing runtime reference is reported"), CoopDoor->bConfigurationValid);
+    TestTrue(TEXT("Invalid runtime wiring does not close an opened door"), CoopDoor->bOpenRequested);
+    for (const FName Name : { FName(TEXT("PlayerLever")), FName(TEXT("AILever")) })
+    {
+        const FProperty* Property = FindFProperty<FProperty>(URainbowCoopDoorComponent::StaticClass(), Name);
+        TestTrue(TEXT("Attached door wiring is not automatically observed"), Property && !PuzzleObservationPolicy::IsAutomaticProperty(*Property));
+    }
 
     auto* OrangeLever = NewLever(ERainbowPuzzleColor::Orange, ERainbowLeverUser::AI);
     auto* Bridge = NewMechanism(ERainbowPuzzleColor::Orange, OrangeLever);

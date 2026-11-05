@@ -14,6 +14,11 @@ class CAPSTONEDESIGN_API UPuzzleConditionComponent : public UActorComponent
     GENERATED_BODY()
 public:
     UPuzzleConditionComponent();
+    /** Disable when another controller owns the door. Suppresses evaluation and notifications. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Puzzle|Condition")
+    bool bEvaluationEnabled = true;
+    UFUNCTION(BlueprintCallable, Category="Puzzle|Condition")
+    void SetEvaluationEnabled(bool bEnabled);
     /** Each actor must have exactly one PuzzleDeviceComponent. Empty/invalid inputs fail closed. */
     UPROPERTY(EditInstanceOnly, Category="Puzzle|Condition")
     TArray<TObjectPtr<AActor>> Inputs;

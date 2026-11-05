@@ -1,5 +1,5 @@
 #include "RainbowPuzzleMechanism.h"
-#include "AIController.h"
+#include "RainbowCoopDoorComponent.h"
 #include "PuzzleObservationMetadata.h"
 #include "Components/BoxComponent.h"
 #include "Components/SceneComponent.h"
@@ -37,18 +37,6 @@ namespace RainbowMechanism
         case ERainbowPuzzleColor::Purple: return TEXT("purple");
         default: return TEXT("unknown");
         }
-    }
-
-    bool IsPlayerInteractor(AActor* Actor)
-    {
-        const APawn* Pawn = Cast<APawn>(Actor);
-        return IsValid(Pawn) && Pawn->GetController() && Pawn->GetController()->IsPlayerController() && Pawn->IsPlayerControlled();
-    }
-
-    bool IsAIInteractor(AActor* Actor)
-    {
-        const APawn* Pawn = Cast<APawn>(Actor);
-        return IsValid(Pawn) && Cast<AAIController>(Pawn->GetController()) != nullptr;
     }
 }
 
@@ -104,10 +92,7 @@ bool ARainbowPuzzleMechanism::ValidateConfiguration(FString& Error) const
     if (!ValidLever(ControlLever)) return Fail(TEXT("ControlLever needs one Toggle PuzzleDevice and valid Actor Tags: Observation.Kind.Lever, matching Observation.Color, Observation.Use.Player/AI/Both."));
     if (EffectColor == ERainbowPuzzleColor::Yellow)
     {
-        if (!ValidLever(PartnerLever) || ControlLever == PartnerLever
-            || PuzzleObservationMetadata::Read(*ControlLever).InteractionActor != TEXT("player")
-            || PuzzleObservationMetadata::Read(*PartnerLever).InteractionActor != TEXT("ai"))
-            return Fail(TEXT("Yellow requires two different Yellow levers: ControlLever=Player, PartnerLever=AI."));
+        if (!URainbowCoopDoorComponent::ValidateLeverPair(GetWorld(), ControlLever, PartnerLever, Error)) return false;
     }
     else if (PartnerLever != nullptr) return Fail(TEXT("Only Yellow takes PartnerLever; all other colors take one control lever."));
     if (PowerSource != nullptr)
@@ -366,16 +351,7 @@ void ARainbowPuzzleMechanism::Advance(float DeltaSeconds)
             break;
         case ERainbowPuzzleColor::Yellow:
         {
-            const auto* PartnerDevice = RainbowMechanism::FindDevice(PartnerLever);
-            if (bPowered && bOn && PartnerDevice->bDeviceActive)
-            {
-                AActor* First = ControlDevice->GetLastInteractor();
-                AActor* Second = PartnerDevice->GetLastInteractor();
-                // Existing BP devices do not use the Rainbow subclass permission gate. Verify the
-                // actual accepted actors too, rather than treating role tags as execution evidence.
-                if (First != Second && RainbowMechanism::IsPlayerInteractor(First) && RainbowMechanism::IsAIInteractor(Second))
-                    bDoorLatched = true;
-            }
+            if (bPowered && URainbowCoopDoorComponent::IsLeverPairSatisfied(GetWorld(), ControlLever, PartnerLever)) bDoorLatched = true;
             bEffectActive = bDoorLatched;
             SetSolid(!bEffectActive);
             break;

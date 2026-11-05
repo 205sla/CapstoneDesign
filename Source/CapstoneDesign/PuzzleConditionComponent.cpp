@@ -11,7 +11,19 @@ void UPuzzleConditionComponent::BeginPlay()
             if (auto* Device = Input->FindComponentByClass<UPuzzleDeviceComponent>())
                 Device->OnStateChanged.AddUniqueDynamic(this, &ThisClass::HandleDeviceChanged);
     GetWorld()->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]() { EvaluateCondition(); }));
-    GetWorld()->GetTimerManager().SetTimer(ValidationTimer, this, &ThisClass::EvaluateCondition, 0.1f, true);
+    if (bEvaluationEnabled)
+        GetWorld()->GetTimerManager().SetTimer(ValidationTimer, this, &ThisClass::EvaluateCondition, 0.1f, true);
+}
+void UPuzzleConditionComponent::SetEvaluationEnabled(bool bEnabled)
+{
+    bEvaluationEnabled = bEnabled;
+    if (!GetWorld()) return;
+    GetWorld()->GetTimerManager().ClearTimer(ValidationTimer);
+    if (bEvaluationEnabled && HasBegunPlay())
+    {
+        GetWorld()->GetTimerManager().SetTimer(ValidationTimer, this, &ThisClass::EvaluateCondition, 0.1f, true);
+        EvaluateCondition();
+    }
 }
 void UPuzzleConditionComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
@@ -24,6 +36,7 @@ void UPuzzleConditionComponent::EndPlay(const EEndPlayReason::Type Reason)
 void UPuzzleConditionComponent::HandleDeviceChanged(bool bActive) { EvaluateCondition(); }
 void UPuzzleConditionComponent::EvaluateCondition()
 {
+    if (!bEvaluationEnabled) return;
     bool Value = Mode == EPuzzleConditionMode::All;
     bool bValidInputs = !Inputs.IsEmpty();
     if (Inputs.IsEmpty()) Value = false;
@@ -42,6 +55,7 @@ void UPuzzleConditionComponent::EvaluateCondition()
 }
 void UPuzzleConditionComponent::ResetCondition()
 {
+    if (!bEvaluationEnabled) return;
     if (bIsSatisfied) { bIsSatisfied = false; OnConditionChanged.Broadcast(false); }
     EvaluateCondition();
 }

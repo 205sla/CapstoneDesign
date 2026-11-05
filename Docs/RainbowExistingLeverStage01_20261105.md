@@ -1,84 +1,103 @@
-# 기존 BP_LabLever로 새 노란 협동 문 연결
+# 기존 레버·문 BP에 오늘 만든 노란 협동 규칙 연결
 
-2026-11-05. 레버를 새로 만들지 않고 기존 BP의 메시·권한 함수·E 입력을 사용하는 경로다. 오늘 추가한 기믹 쪽만 기존 Actor 기반 레버를 받을 수 있도록 확장했다. 빌드·에셋 변경·PIE는 실행하지 않았다.
+2026-11-05 후속. **BP_LabLever와 BP_LabDoor를 모두 유지**하고, 오늘 만든 노란 협동 판정을 `Rainbow Coop Door` 컴포넌트로 기존 문에 붙인다. 앞선 이 문서의 “새 문 BP 생성” 안내를 대체한다. 새로운 문 BP 생성 경로는 `RainbowEditorSetup_20261105.md`의 선택 사항이다.
 
-## 확인 범위
+## 1. 사용자 빌드 및 기존 BP 확인
 
-- 저장된 `Content/Kyungmin/BP/BP_LabLever.uasset`의 부모 클래스 메타데이터는 `/Script/Engine.Actor`다. 저장 식별자에서 `Device/PuzzleDeviceComponent`, `BaseMesh`, `HandleMesh`, `HandleMesh1`, `CanUse`, `TryInteract`, `LogRejectedAttempt`, `GetDistanceTo`, 사용 권한 태그와 `OnStateChanged`를 확인했다.
-- 이름 테이블은 지워진 이름을 포함할 수 있으므로 HandleMesh와 HandleMesh1이 모두 현재 활성 컴포넌트라고 단정하지 않는다. 현재 노드의 핀 연결은 확인하지 못했다. 에디터 화면 접근이 도구에서 허용되지 않았으며, 과거 첨부 그래프의 역할은 `LevelObservationBlueprintSteps.md`와 대조했다. 저장되지 않은 에디터 변경은 이번 확인에 포함되지 않는다.
-- `BP_LabDoor.uasset`에는 기존 `Condition/PuzzleConditionComponent`, `bDoorOpen`, `OnConditionChanged` 식별자가 있다. 새 문은 그 Condition을 경유하지 않고 레버 Device에 직접 연결한다.
-- 최초 Rainbow 소스는 레버를 `ARainbowPuzzleLever`로 제한했다. 현재는 `AActor` 참조 + 단일 Toggle Device + 유효한 Kind/Color/Use 태그 검사로 확장했으므로 기존 BP와 새 Rainbow 레버 모두 연결할 수 있다.
+에디터를 닫고 사용자가 C++ 빌드 후 다시 연다. 새 UCLASS가 추가돼 있으므로 기존 실행 파일만으로는 컴포넌트가 나타나지 않는다. 이번 작업에서 빌드·UHT·PIE는 실행하지 않았다.
 
-## 1. 소스 반영
+- 레버: `Content/Kyungmin/BP/BP_LabLever`의 부모, 메시, CanUse, TryInteract, E 입력을 유지한다.
+- 문: `Content/Kyungmin/BP/BP_LabDoor`의 부모 BP_PuzzleDoubleDoor, DoorLeft/Right, TL_Door, 기존 Open/Close를 유지한다.
+- 저장 에셋의 이름/부모 참조 및 과거 그래프 자료를 확인했다. 현재 에디터의 핀 연결은 도구 접근이 허용되지 않아 확인하지 못했다. 아래는 사용자가 연결할 절차이며 현재 BP가 이미 이대로 연결됐다는 뜻은 아니다.
 
-사용자가 에디터를 닫고 CapstoneDesignEditor를 다시 빌드한 뒤 연다. 이번 호환 변경은 참조 타입을 바꾸므로 재시작한 에디터로 확인한다. BP_LabLever의 부모 클래스는 Actor 그대로 유지한다.
+## 2. 기존 레버 두 개 설정
 
-## 2. 기존 레버 유지
+기존 Device는 하나만 유지하고 Mode=Toggle로 설정한다. 성공 경로는 `Device.Interact(InstigatorActor=실제 조작 Pawn)`를 한 번 호출해야 한다. bool만 직접 변경하면 실제 조작자 정보가 남지 않는다.
 
-1. 콘텐츠 브라우저 `Content/Kyungmin/BP/BP_LabLever`를 연다.
-2. Components에서 기존 Device를 선택하고 Mode=Toggle인지 확인한다. Device를 추가로 넣지 않는다.
-3. 기존 CanUse, TryInteract, LogRejectedAttempt와 손잡이 시각 반응은 유지한다. 성공 경로가 `Device.Interact(InstigatorActor=실제 조작자)`를 한 번 호출해야 한다. 상태 bool만 수동 변경해서는 새 문의 조작자 증거가 생기지 않는다.
-4. 기존 E 입력의 `Cast To BP_LabLever → TryInteract(Interactor=플레이어 Pawn)`를 유지한다. 앞선 새 Rainbow 레버용 Cast로 바꿨다면 이 기존 BP 경로를 사용한다.
-5. 새 레벨에 BP_LabLever를 2개 배치한다. 추천 라벨: `S01_Yellow_Player`, `S01_Yellow_AI`.
+레벨에 기존 BP_LabLever 두 개를 배치하고 Actor Tags를 지정한다. Component Tags가 아니다. Color와 Use는 각각 하나만 유지한다.
 
-## 3. 배치 인스턴스의 Actor Tags
-
-레버 Actor 자체를 선택해 Details의 Actor Tags 배열을 설정한다. Component Tags가 아니다. 각 레버는 Color 하나, Use 하나만 가져야 한다. 이전 Use.Both/다른 Color 태그를 중복으로 남기지 않는다. 퍼즐과 무관한 일반 태그는 유지한다.
-
-| S01_Yellow_Player | S01_Yellow_AI |
+| 레버 라벨 예시 | Actor Tags |
 |---|---|
-| Observation.Kind.Lever | Observation.Kind.Lever |
-| Observation.Color.Yellow | Observation.Color.Yellow |
-| Observation.Use.Player | Observation.Use.AI |
+| S01_Yellow_Player | Observation.Kind.Lever / Observation.Color.Yellow / Observation.Use.Player |
+| S01_Yellow_AI | Observation.Kind.Lever / Observation.Color.Yellow / Observation.Use.AI |
 
-두 레버의 실제 노란 재질은 기존 Mesh에 설정한다. 기존 BP에는 새 Color/Allowed User 프로퍼티가 없으며 이 경로는 태그가 기준이다.
+실제 노란 재질은 기존 Mesh에 설정한다. 기존 BP에는 새 Rainbow 레버의 Color/Allowed User 필드가 없으므로 이 경로에서는 태그를 사용한다.
 
-## 4. 새 문 BP만 생성
+기존 E 입력의 `Cast To BP_LabLever → TryInteract(Interactor=플레이어 Pawn)`를 유지한다. AI가 조작할 때는 실제 AI Pawn이 전달돼야 한다. 기존 거리·권한 검사를 제거하지 않는다.
 
-1. Blueprint Class → All Classes → RainbowPuzzleMechanism → `BP_YellowCoopDoor` 생성. 이미 만들었다면 그 BP 사용.
-2. Class Defaults → Rainbow/Wiring → Effect Color=Yellow.
-3. Components의 MechanismMesh가 문 본체다. 기본 Cube 기준 Location=(0,0,200), Scale=(0.3,3,4), Rotation=(0,0,0)으로 두면 두께30×너비300×높이400cm다.
-4. MechanismMesh는 Movable, Simulate Physics OFF, Pawn=Block, Simple Collision 있는 메시로 설정한다.
-5. SafetyVolume은 Location=(0,0,200), Box Extent=(100,180,220)부터 시작해 문 공간을 감싼다. 문 개방용 Overlap 이벤트는 연결하지 않는다.
-6. Compile/Save. 레벨에 배치하고 `S01_Door`로 라벨을 지정한다. 이번 통로를 기존 BP_LabDoor의 별도 문 메시가 동시에 막고 있지 않게 구성한다.
+## 3. 기존 문에 컴포넌트 추가
 
-## 5. 새 문의 배치 인스턴스에서 연결
+1. BP_LabDoor를 연다.
+2. Components → Add → `Rainbow Coop Door` 검색 → 하나만 추가한다.
+3. 이름을 `RainbowDoor`로 지정한다.
+4. 기존 `Condition` 등 PuzzleConditionComponent를 각각 선택한다. 상속된 `PuzzleCondition`도 있다면 포함한다.
+5. Details에서 `Evaluation Enabled`를 검색해 **해제**한다. BP Class Defaults만이 아니라 맵 인스턴스에서 따로 덮어쓴 값도 확인한다.
+
+이 설정은 기존 Condition의 판정·이벤트·Reset 통지를 멈춘다. 컴포넌트 삭제는 필요 없다. `Auto Activate`나 Tick만 끄는 것으로 대체하지 않는다. 기본값은 true이므로 다른 문의 기존 동작은 자동 변경되지 않는다.
+
+상속 컴포넌트가 수정 불가능한 경우, BP_LabDoor의 BeginPlay에서 해당 Condition 참조 → `Set Evaluation Enabled(false)`를 호출한다. 기존 부모 BeginPlay와 문의 닫힌 위치 초기화는 보존한다. 새 컴포넌트의 첫 판정은 다음 틱에 실행된다. 이 대안에서는 에디터 Check Setup이 아직 활성으로 경고할 수 있으므로 PIE에서 Configuration Valid가 true가 되는지 확인한다.
+
+## 4. 기존 Open/Close에 이벤트 연결
+
+1. Components에서 `RainbowDoor`를 선택한다.
+2. Details → Events → `On Door Command`의 `+`를 누른다.
+3. Event Graph에 생긴 이벤트의 흰 실행 핀을 기존 변수 `Set bDoorOpen`에 연결한다.
+4. 이벤트의 빨간 `Open` bool 핀을 Set bDoorOpen의 값 핀에 연결한다.
+5. Set bDoorOpen 실행 출력 → Branch.
+6. 같은 이벤트의 Open bool 핀 → Branch의 Condition.
+7. Branch True → 기존 `Open` 호출(Target=Self).
+8. Branch False → 기존 `Close` 호출(Target=Self).
+
+```text
+On Door Command (RainbowDoor)
+    실행 → Set bDoorOpen → Branch
+    Open ──→ 값            ├ True  → Open (Self)
+         └→ Condition      └ False → Close (Self)
+```
+
+문 BP의 우클릭 검색에서 기존 함수/이벤트 호출 Open과 Close를 선택한다. 새 이름의 Custom Event를 중복 생성하지 않는다. 부모의 함수가 검색되지 않으면 My Blueprint의 상속 항목 표시를 켜고 기존 호출 노드를 확인한다.
+
+기존 `EvalueateDoorState`는 발판 bool을 읽는 과거 경로일 수 있으므로 이 이벤트와 연결하지 않는다. 기존 Condition의 OnConditionChanged는 평가가 꺼져 있어 실행되지 않는다. 별도 Tick/Overlap/레벨 BP가 직접 Open/Close를 반복 호출하는 배선이 있다면 이번 문에서는 그 호출을 해제해 RainbowDoor만 상태를 결정하게 한다. 부모 BeginPlay, 문 위치 초기화, TL_Door 애니메이션은 보존한다.
+
+처음에는 Close 요청을 한 번 전달하고, 협동 조건 달성 시 Open 요청을 한 번 전달한다. 매 0.1초마다 Open을 재호출해 애니메이션을 재시작하지 않는다. Compile → Save.
+
+## 5. 레벨의 기존 문에 레버 지정
+
+레벨의 BP_LabDoor 인스턴스를 선택한 뒤 Details의 컴포넌트 목록에서 RainbowDoor를 선택한다.
 
 | 항목 | 지정 |
 |---|---|
-| Effect Color | Yellow |
-| Control Lever | S01_Yellow_Player (기존 BP_LabLever 인스턴스) |
-| Partner Lever | S01_Yellow_AI (기존 BP_LabLever 인스턴스) |
-| Power Source | None |
+| Player Lever | S01_Yellow_Player 인스턴스 |
+| AI Lever | S01_Yellow_AI 인스턴스 |
 
-스포이트로 맵 인스턴스를 선택한다. Class Defaults에서는 지정하지 않는다. Check Setup을 눌러 Output Log의 `[RainbowPuzzle]` 결과를 확인한다. 목록에서 기존 레버를 선택할 수 없으면 이번 참조 타입 변경을 반영한 빌드/에디터가 아닌지 확인한다.
+스포이트로 실제 맵의 레버를 선택한다. Class Defaults에서는 인스턴스를 지정하지 않는다. 이 컴포넌트는 노란 문 전용이므로 Effect Color, Control Lever, Partner Lever 설정은 없다. 기존 Condition의 Inputs도 새 판정에 사용하지 않는다.
 
-Event Graph나 Level Blueprint에 별도 AND/문 열기 노드를 만들 필요 없다. 새 문은 BeginPlay에서 두 레버의 Device.OnStateChanged를 구독한다.
+`Check Setup`을 실행해 Output Log의 `[RainbowCoopDoor]`를 확인한다. 두 레버·태그·단일 Toggle Device·기존 Condition 비활성 상태를 검사한다. 성공은 참조 설정 검사이며 BP 이벤트 핀/문 애니메이션/충돌까지 보증하지 않는다. 컴포넌트 버튼이 보이지 않으면 PIE에서 Configuration Valid와 Configuration Error를 확인한다.
+
+## 6. 판정과 시험
 
 ```text
-기존 E 입력 → BP_LabLever.TryInteract(플레이어 Pawn)
-               → 기존 권한/거리 검사 → Device.Interact
-                                                 │
-                                                 ├→ 새 문이 상태 확인
-AI 기존 실행 경로 → AI 레버 Device.Interact(AI Pawn)│
-                                                 ▼
-                       둘 다 ON + 실제 P/AI 조작자 확인
-                                                 ▼
-                         MechanismMesh 숨김 + 충돌 제거
+기존 BP_LabLever → Device.Interact(실제 Pawn)
+                           ↓
+RainbowDoor: 두 노란 레버 ON + 실제 Player/AI 역할 확인
+                           ↓ OnDoorCommand(true)
+기존 BP_LabDoor.Open → 기존 TL_Door → 문 이동
 ```
 
-기존 레버의 시각 반응은 기존 Device 이벤트로 계속 동작한다. 새 문은 개방 후 유지한다. 정확히 같은 순간에 조작할 필요는 없다.
+- 플레이어만 자기 레버 조작 → 문은 닫혀 있어야 한다.
+- AI가 자기 레버 조작 → 둘 다 ON이면 기존 애니메이션으로 문이 열려야 한다.
+- AI가 먼저, 플레이어가 나중에 조작해도 결과는 같다. **정확히 동시에 누르는 규칙이 아니라 두 레버가 함께 ON인 조건**이다.
+- 한 플레이어가 두 레버의 실제 조작자로 기록되면 태그만 맞아도 열리지 않는다. 반대 역할의 조작은 기존 CanUse에서도 거절돼야 한다.
+- 열린 후 레버를 다시 꺼도 문은 열린 상태를 유지한다. 이 컴포넌트의 새 시험은 PIE를 종료하고 재시작한다.
+- Open Requested=true는 열기 요청이다. 실제 문 이동·통로 충돌·두 캐릭터의 통과는 별도로 확인한다. 요청 상태만으로 스테이지 완료를 통지하지 않는다.
 
-## 6. 시험
+AI Pawn에 AIController가 실제 Possess돼 있어야 한다. 처음에는 기존 레버의 상호작용 거리 안에서 기믹 배선을 시험한다. 이후 모델 시험에는 같은 PuzzleContextVolume에 AI·레버·문을 포함하고 NavMesh 경로를 연결한다. 기믹 배선 성공과 AI의 판단 성공을 구분한다.
 
-1. AI를 자기 레버의 기존 TryInteract 거리 제한 안에 배치하고 실제 AIController가 Possess하도록 한다. 기존 BP 거리 제한은 새 Rainbow 레버의 250 설정과 별개다.
-2. 플레이어가 자기 레버에 E → 레버만 ON, 문은 닫힘.
-3. 조정기로 AI 레버 조작을 요청하거나, 충돌하지 않는 임시 키에서 AI 레버의 **기존 TryInteract**를 호출한다. Interactor에는 레벨의 AI 캐릭터 참조를 넣는다. Get Player Pawn을 넣지 않는다.
-4. 두 레버 모두 ON → 문이 숨겨지고 실제 통과 가능해야 한다. 반대 역할의 레버를 E로 조작하면 기존 CanUse가 거절해야 한다.
-5. 다시 시험하려면 Play를 종료하고 재시작한다. 문이 열렸다는 사실만으로 스테이지 완료를 통지하지 않는다.
+## 변경 및 검증 기록
 
-모델 시험에는 같은 PuzzleContextVolume에 AI·레버·문이 포함되고 레버까지 NavMesh가 연결돼 있어야 한다. 기믹 배선 시험과 AI의 자율 판단 성공은 구분한다.
-
-## 변경 및 검증
-
-수정: RainbowPuzzleMechanism.h/cpp의 참조 타입·Device 검색·태그 검증, 노란 문의 실제 조작자 역할 검증, RainbowPuzzleTests.cpp의 기존 Actor+Device 호환 회귀. 기존 uasset 및 맵은 수정하지 않았다. `git diff --check` 및 `npm run test:interface` 31/31 통과. C++ 빌드와 네이티브/PIE 검증은 사용자 진행 대기다. 이번 실제 Unreal JSON/trace는 수집하지 않았으며 인터페이스 검사 통과가 BP 연결 성공을 뜻하지 않는다.
+- 새 `RainbowCoopDoorComponent.h/cpp`: 기존 문에 붙이는 판정/이벤트 컴포넌트. ARainbowPuzzleMechanism의 노란 규칙도 동일한 함수를 공유한다.
+- `PuzzleConditionComponent.h/cpp`: 기본값 true인 Evaluation Enabled 추가. false에서 Evaluate/Reset/통지를 멈춰 두 제어기의 충돌을 방지한다.
+- `RainbowPuzzleTests.cpp`: 기존 Actor+Device, 실제 역할, AI 먼저 조작, 열린 상태 유지, 기존 Condition 비활성 및 복구, 참조 정보 비공개 회귀를 추가했다. 네이티브 테스트는 작성만 했으며 미실행이다.
+- 기존 BP/맵 파일과 사용자의 미커밋 변경은 편집하지 않았다. 빌드·실제 BP 핀·애니메이션·PIE·이번 Unreal JSON/trace는 사용자 검증 대기다.
+- 이번 변경 후 `npm run test:interface` 31/31 통과, `git diff --check -- Source Docs README.md` 통과. 이는 C++ 컴파일이나 실제 BP 실행 성공을 뜻하지 않는다. 설치된 UE 5.8 헤더에서 사용한 다음 틱 타이머와 컴포넌트 BeginPlay 조회 API를 확인했다.
+- 형제 학기 문서 폴더가 현재 경로에 없어 이 저장소의 본 실행 안내와 README에 기록한다. 학기 문서 폴더를 대체 생성하지 않는다.
