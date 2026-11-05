@@ -37,6 +37,14 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Puzzle")
     TObjectPtr<UBoxComponent> Bounds;
 
+    /** Optional observer entry region. Bounds still controls which objects are disclosed. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Puzzle|Observation")
+    TObjectPtr<UBoxComponent> ObserverBounds;
+
+    /** Off preserves existing maps: the observer and objects both use Bounds. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Observation")
+    bool bUseSeparateObserverBounds = false;
+
     /** Default: placing this volume starts temporal recording and discovers actors without BP wiring.
      * Disable only for the legacy opt-in/controlled-experiment observation path.
      */
@@ -83,6 +91,7 @@ public:
     bool ContainsActor(const AActor& Actor) const;
     // Spatial membership only; AdditionalActors must not grant an observer remote knowledge.
     bool ContainsPoint(const FVector& WorldPoint) const;
+    bool ContainsObserverPoint(const FVector& WorldPoint) const;
     bool MatchesAutoIncludeClass(const AActor& Actor) const;
 
 protected:

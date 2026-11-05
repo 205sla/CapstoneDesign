@@ -113,7 +113,10 @@ bool AGPTLivePrintBridge::CanPrintToScreen() const
 void AGPTLivePrintBridge::Connect()
 {
     ResetSocket();
-    NextConnectAt = FPlatformTime::Seconds() + 3;
+    const int32 Attempt = ++ConnectAttempt;
+    bConnecting = true;
+    ConnectDeadline = FPlatformTime::Seconds() + 15;
+    UE_LOG(LogGPTLiveBridge, Display, TEXT("Local bridge attempt %d (port %d, deadline 15s)"), Attempt, ServerPort);
     TMap<FString, FString> Headers;
     Headers.Add(TEXT("X-GPTLive-Bridge"), TEXT("1"));
     Socket = FWebSocketsModule::Get().CreateWebSocket(
@@ -121,24 +124,21 @@ void AGPTLivePrintBridge::Connect()
     Socket->SetTextMessageMemoryLimit(131072);
     const TWeakObjectPtr<AGPTLivePrintBridge> WeakThis(this);
     const TWeakPtr<IWebSocket> WeakSocket(Socket);
-    Socket->OnConnected().AddWeakLambda(this, [this, WeakSocket]()
+    Socket->OnConnected().AddLambda([WeakThis, WeakSocket, Attempt]()
     {
-        const TSharedPtr<FJsonObject> Hello = MakeShared<FJsonObject>();
-        Hello->SetStringField(TEXT("type"), TEXT("hello"));
-        Hello->SetNumberField(TEXT("protocol"), 1);
-        Hello->SetStringField(TEXT("engine"), TEXT("Unreal"));
-        if (const auto* Game = FindComponentByClass<UGPTLiveGameComponent>())
-            if (const auto GameHello = Game->Hello()) Hello->SetObjectField(TEXT("game"), GameHello);
-        SendJson(WeakSocket.Pin(), Hello);
-        UE_LOG(LogGPTLiveBridge, Display, TEXT("Local bridge connected (port %d)"), ServerPort);
+        AsyncTask(ENamedThreads::GameThread, [WeakThis, WeakSocket, Attempt]()
+        { if (WeakThis.IsValid()) WeakThis->Connected(WeakSocket, Attempt); });
     });
-    Socket->OnConnectionError().AddWeakLambda(this, [this](const FString&)
+    Socket->OnConnectionError().AddLambda([WeakThis, WeakSocket, Attempt](const FString& Error)
     {
-        NextConnectAt = FPlatformTime::Seconds() + 2;
+        AsyncTask(ENamedThreads::GameThread, [WeakThis, WeakSocket, Attempt, Error]()
+        { if (WeakThis.IsValid()) WeakThis->ConnectionFailed(WeakSocket, Attempt, TEXT("error: ")+Error); });
     });
-    Socket->OnClosed().AddWeakLambda(this, [this](int32, const FString&, bool)
+    Socket->OnClosed().AddLambda([WeakThis, WeakSocket, Attempt](int32 Code, const FString& Reason, bool bClean)
     {
-        NextConnectAt = FPlatformTime::Seconds() + 2;
+        AsyncTask(ENamedThreads::GameThread, [WeakThis, WeakSocket, Attempt, Code, Reason, bClean]()
+        { if (WeakThis.IsValid()) WeakThis->ConnectionFailed(WeakSocket, Attempt,
+            FString::Printf(TEXT("closed code=%d clean=%d reason=%s"), Code, bClean, *Reason.Left(200))); });
     });
     Socket->OnMessage().AddLambda([WeakThis, WeakSocket](const FString& Message)
     {
@@ -149,6 +149,38 @@ void AGPTLivePrintBridge::Connect()
         });
     });
     Socket->Connect();
+}
+
+void AGPTLivePrintBridge::Connected(TWeakPtr<IWebSocket> Source, int32 Attempt)
+{
+    check(IsInGameThread());
+    const auto Connection = Source.Pin();
+    if (!Connection.IsValid() || Connection != Socket || Attempt != ConnectAttempt || !bConnecting) return;
+    bConnecting = false;
+    ConnectFailures = 0;
+    const auto Hello = MakeShared<FJsonObject>();
+    Hello->SetStringField(TEXT("type"), TEXT("hello"));
+    Hello->SetNumberField(TEXT("protocol"), 1);
+    Hello->SetNumberField(TEXT("attempt"), Attempt);
+    Hello->SetStringField(TEXT("engine"), TEXT("Unreal"));
+    if (const auto* Game = FindComponentByClass<UGPTLiveGameComponent>())
+        if (const auto GameHello = Game->Hello()) Hello->SetObjectField(TEXT("game"), GameHello);
+    SendJson(Connection, Hello);
+    UE_LOG(LogGPTLiveBridge, Display, TEXT("Local bridge connected (port %d, attempt %d)"), ServerPort, Attempt);
+}
+
+void AGPTLivePrintBridge::ConnectionFailed(TWeakPtr<IWebSocket> Source, int32 Attempt, const FString& Reason)
+{
+    check(IsInGameThread());
+    const auto Connection = Source.Pin();
+    if (!Connection.IsValid() || Connection != Socket || Attempt != ConnectAttempt) return;
+    // A connecting socket owns its full deadline. A late callback from a
+    // replaced socket cannot reset the active connection or retry clock.
+    const double Delay = FMath::Min(8.0, 2.0 * (1 << FMath::Min(ConnectFailures++, 2)));
+    NextConnectAt = FPlatformTime::Seconds() + Delay;
+    UE_LOG(LogGPTLiveBridge, Warning, TEXT("Local bridge attempt %d failed (%s), retry %.1fs"),
+        Attempt, *Reason.Left(200).Replace(TEXT("\n"), TEXT(" ")).Replace(TEXT("\r"), TEXT(" ")), Delay);
+    ResetSocket();
 }
 
 void AGPTLivePrintBridge::HandleMessage(const FString& Message, TWeakPtr<IWebSocket> Source)
@@ -240,7 +272,8 @@ void AGPTLivePrintBridge::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     const double Now = FPlatformTime::Seconds();
-    if ((!Socket.IsValid() || !Socket->IsConnected()) && Now >= NextConnectAt) Connect();
+    if (bConnecting && Now >= ConnectDeadline) ConnectionFailed(Socket, ConnectAttempt, TEXT("connect_timeout"));
+    if (!bConnecting && (!Socket.IsValid() || !Socket->IsConnected()) && Now >= NextConnectAt) Connect();
     if (VisibleLines.RemoveAll([Now](const FVisibleLine& Line)
         {
             if (Line.ExpiresAt > Now) return false;
@@ -265,6 +298,7 @@ void AGPTLivePrintBridge::SendGameMessage(const FString& Message)
 
 void AGPTLivePrintBridge::ResetSocket()
 {
+    bConnecting = false;
     if (!Socket.IsValid()) return;
     Socket->OnConnected().Clear();
     Socket->OnConnectionError().Clear();

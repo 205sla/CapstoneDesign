@@ -4,7 +4,7 @@ import { RealtimeTranscription, transcriptionConfig } from './realtime-transcrip
 
 // GPT-Live primary WebSocket, NOT the Realtime API and NOT a WebRTC sideband.
 export function nativeSessionConfig(env) {
-  const { client: _browserOnly, ...session } = sessionConfig(env);
+  const { client: _browserOnly, ...session } = sessionConfig(env, { completedTranscription: env?.COORDINATOR_MODE === 'unreal' });
   return { ...session, audio: { format: { type: 'audio/pcm', rate: 24000 }, output: { voice: 'marin' } } };
 }
 
@@ -146,9 +146,12 @@ export class NativeLiveSession extends LiveSession {
       return this.snapshot();
     } catch (error) {
       this.speech?.close();
-      this.error = /^[a-z0-9_]+$/i.test(error.message) ? error.message : 'live_connection_failed';
-      this.update('error');
-      this.socket?.terminate();
+      const startupError=/^[a-z0-9_]+$/i.test(error.message) ? error.message : 'live_connection_failed';
+      // A world change after preflight can reject executor creation AFTER the
+      // remote session started. Close that owned session and collect its ACK.
+      if(this.id&&this.socket?.readyState===WebSocket.OPEN)await this.close();
+      else this.socket?.terminate();
+      this.error=startupError;this.update('error');
       throw new Error(this.error);
     } finally {
       clearTimeout(this.startTimer);
@@ -179,7 +182,7 @@ export class NativeLiveSession extends LiveSession {
         this.userHasSpoken = true;
         this.executor?.diagnose?.('speech.first_user_onset', { id, startup_suppressed: { ...this.startupSuppressed } });
       }
-      this.executor?.transcriptionStarted({ id });
+      this.executor?.transcriptionStarted({ id, start_ms: Number.isFinite(event.start_ms)?event.start_ms+(this.speechBaseMs??0):null });
     }
     else if (event.type === 'transcript') {
       this.executor?.completedTranscript({ ...event, id, audio_end_ms: event.end_ms,

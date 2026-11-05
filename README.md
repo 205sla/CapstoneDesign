@@ -4,6 +4,14 @@
 
 **같은 날 기존 레버 호환:** 기믹 참조를 Actor+단일 Toggle Device+태그 검증으로 확장해 기존 `BP_LabLever`를 그대로 연결할 수 있도록 했다. [기존 레버 두 개로 새 노란 문 연결](Docs/RainbowExistingLeverStage01_20261105.md). 소스 변경 반영을 위한 사용자 재빌드가 필요하며 기존 BP·맵은 수정하지 않았다.
 
+**2026-11-05 자동 시험 재현 정리:** 협동 신뢰성 수정과 고정 입력·합성 음성·공통 실행기를 포함한다. [다른 PC 준비·실행](LiveDemo/docs/coordinator/AUTOMATED_TEST_REPRODUCTION.md), [이번 검증과 남은 실패](LiveDemo/docs/coordinator/PORTABLE_COOP_PUBLICATION_20261105.md)를 먼저 확인한다. 아래 미커밋/미검증 표기는 각각 작성 당시 상태다.
+
+<!-- S-185 begin -->
+**2026-11-04 협동 장부·사람 시험 준비:** 제안/합의/역할을 별도로 기억하고 공개 조건과 실제 접촉·해제·완료에 따라 이어 행동한다. 기본 사람 시험 프로필은 Live + GPT-6.1 Sol(low) 행동 AI 하나다. [실행·시험 순서·최종 결과](Docs/ProceduralCoop/HUMAN_TEST_READY.md), [원인·구현·실패 포함 범위](LiveDemo/docs/coordinator/COOPERATIVE_READINESS_20261104.md). 사람의 자유 대화 경험은 아직 미검증이며 아래 이전 수치는 각 작성 당시 기록이다. 커밋·병합·푸시 없음.
+<!-- S-185 end -->
+
+**2026-11-03 생성 협동 시제품:** `Start-ProceduralCoop.cmd`로 추가 에셋을 적용한 `LV_ProceduralCoop` 세 방을 실행한다. 시드별 위치·역할·조합, 지속 발판 유지/실제 해제, 건너편 릴레이와 공동 탈출을 구현했다. [실행·생성 범위](Docs/ProceduralCoop/README.md), [검증·실패·남은 사람 시험](Docs/ProceduralCoop/VALIDATION.md). 별도 개발 브랜치의 결과이며 사람 음성 협동·학습 효과는 아직 검증하지 않았다.
+
 **2026-10-30 통합 기준:** 최신 GitHub·Azure 팀원 작업과 두 개인 작업 트리를 통합하고 하네스 F1–F6를 수정했다. 제품의 로컬 Whisper 실행을 온라인 `gpt-live-transcribe` 확정 전사로 교체했다. [현재 구조·적용·검증·남은 범위](LiveDemo/docs/coordinator/MAIN_INTEGRATION_AND_TRANSCRIPTION_20261030.md). 아래 기록은 작성 시점의 이력이다.
 
 **2026-10-30 통합 검토 주의:** 아래 10/29 예비실험 수치는 당시 하네스의 결과다. 후속 독립 검토에서 취소 경합·판정·실행 기록 결함 F1–F6가 확인되어 유효 성과로 재사용하지 않는다. 수정 후 재측정 결과를 별도로 기록한다.

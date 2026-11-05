@@ -110,7 +110,9 @@ test('R3: empty, answered and greeting-only delegations expire without disturbin
     assert.equal(f.d.pendingDelegation, null, kind); assert.equal(f.d.error, 'voice_transcript_incomplete', kind);
     assert.equal(f.d.draft, null); assert.equal(f.r.world.executions.length, 1); assert.equal(f.r.world.cancellations.length, 0);
     assert.equal(f.r.coordinator.task.phase, 'holding');
-    assert.equal(f.sent.filter(e => /다시 말씀/.test(e.content)).length, 1);
+    const repair = f.sent.filter(e => e.type === 'session.commentary.append' && e.content.includes('말끝'));
+    assert.equal(repair.length, 1);
+    assert.match(repair[0].content, /다시.*[?？]/);
     f.transcript('파란 발판으로 이동해.', 2000, 2400); f.delegate(2300);
     await until(() => f.r.world.executions.length === 2); assert.equal(f.d.error, null);
   }
@@ -122,7 +124,9 @@ test('R3: fragments and delegation retries do not renew the same transcript dead
   f.transcript('파란 발판', 0, 100); f.delegate(500, 'same-delegation'); f.delegate(500, 'same-offset-new-id');
   await pause(550);
   assert.equal(f.d.pendingDelegation, null); assert.equal(f.d.error, 'voice_transcript_incomplete');
-  assert.equal(f.sent.filter(e => /다시 말씀/.test(e.content)).length, 1);
+  const repair = f.sent.filter(e => e.type === 'session.commentary.append' && e.content.includes('말끝'));
+  assert.equal(repair.length, 1);
+  assert.match(repair[0].content, /다시.*[?？]/);
   assert.equal(f.r.world.executions.length, 0);
 });
 
@@ -154,7 +158,7 @@ test('R6: a late admission cancel preserves confirmed terminal task, result and 
     assert.deepEqual(f.r.coordinator.task, terminalTask, outcome);
     assert.deepEqual(f.r.coordinator.results, results); assert.equal(f.r.world.cancellations.length, 0);
     assert.equal(f.r.coordinator.admission.state, 'unchanged');
-    assert.match(f.sent.at(-1).content, /이미 종료/);
+    assert.match(f.sent.at(-1).content, /이미 끝난/);
     assert.equal(f.sent.some(e => /실행 전 요청을 취소/.test(e.content)), false);
     // The explicit button/API has the same terminal-result protection.
     f.r.cancel(); assert.deepEqual(f.r.coordinator.task, terminalTask); assert.deepEqual(f.r.coordinator.results, results);

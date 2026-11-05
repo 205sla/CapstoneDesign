@@ -16,6 +16,12 @@ APuzzleContextVolume::APuzzleContextVolume()
     Bounds->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Bounds->SetGenerateOverlapEvents(false);
     Bounds->ShapeColor = FColor(40, 180, 255);
+    ObserverBounds = CreateDefaultSubobject<UBoxComponent>(TEXT("ObserverBounds"));
+    ObserverBounds->SetupAttachment(Bounds);
+    ObserverBounds->SetBoxExtent(FVector(500.0, 500.0, 300.0));
+    ObserverBounds->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    ObserverBounds->SetGenerateOverlapEvents(false);
+    ObserverBounds->ShapeColor = FColor(255, 170, 40);
 }
 
 void APuzzleContextVolume::BeginPlay()
@@ -69,18 +75,31 @@ bool APuzzleContextVolume::ContainsActor(const AActor& Actor) const
     return ContainsPoint(Actor.GetActorLocation());
 }
 
-bool APuzzleContextVolume::ContainsPoint(const FVector& WorldPoint) const
+namespace
 {
-    if (!Bounds)
+bool ContainsBoxPoint(const UBoxComponent* Box, const FVector& WorldPoint)
+{
+    if (!Box)
     {
         return false;
     }
 
-    const FVector LocalPoint = Bounds->GetComponentTransform().InverseTransformPosition(WorldPoint);
-    const FVector Extent = Bounds->GetUnscaledBoxExtent();
+    const FVector LocalPoint = Box->GetComponentTransform().InverseTransformPosition(WorldPoint);
+    const FVector Extent = Box->GetUnscaledBoxExtent();
     return FMath::Abs(LocalPoint.X) <= Extent.X
         && FMath::Abs(LocalPoint.Y) <= Extent.Y
         && FMath::Abs(LocalPoint.Z) <= Extent.Z;
+}
+}
+
+bool APuzzleContextVolume::ContainsPoint(const FVector& WorldPoint) const
+{
+    return ContainsBoxPoint(Bounds, WorldPoint);
+}
+
+bool APuzzleContextVolume::ContainsObserverPoint(const FVector& WorldPoint) const
+{
+    return ContainsBoxPoint(bUseSeparateObserverBounds ? ObserverBounds.Get() : Bounds.Get(), WorldPoint);
 }
 
 bool APuzzleContextVolume::MatchesAutoIncludeClass(const AActor& Actor) const

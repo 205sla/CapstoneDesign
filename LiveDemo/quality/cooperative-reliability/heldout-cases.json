@@ -1,0 +1,3415 @@
+{
+  "name": "reliability-heldout-v1",
+  "kind": "prospective held-out language and authored public state, not engine or human",
+  "cases": [
+    {
+      "id": "uncompiled_concrete_accept",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "그렇게 나눠서 하자. 그 자리는 부탁해.",
+            "order": 3
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "prior",
+            "speaker": "assistant",
+            "text": "내가 휴게실 입구 앞에서 기다리면 될까?",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "그렇게 나눠서 하자. 그 자리는 부탁해.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": [
+          {
+            "utterance_id": "prior",
+            "speaker": "assistant",
+            "text": "내가 휴게실 입구 앞에서 기다리면 될까?",
+            "order": 1
+          }
+        ]
+      },
+      "expected": {
+        "intents": [
+          "accept"
+        ],
+        "offer": "prior",
+        "target": "nook",
+        "action": "move_to"
+      }
+    },
+    {
+      "id": "alternatives_not_consent",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "응, 해줘.",
+            "order": 3
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "prior",
+            "speaker": "assistant",
+            "text": "회랑 전망대와 휴게실 입구 중 어느 쪽을 먼저 맡을까?",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "응, 해줘.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": [
+          {
+            "utterance_id": "prior",
+            "speaker": "assistant",
+            "text": "회랑 전망대와 휴게실 입구 중 어느 쪽을 먼저 맡을까?",
+            "order": 1
+          }
+        ]
+      },
+      "expected": {
+        "intents": [
+          "ask"
+        ],
+        "question": true,
+        "noPlan": true
+      }
+    },
+    {
+      "id": "acknowledge_information",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "그렇구나.",
+            "order": 3
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "prior",
+            "speaker": "assistant",
+            "text": "수로문은 지금 열려 있어.",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "그렇구나.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": [
+          {
+            "utterance_id": "prior",
+            "speaker": "assistant",
+            "text": "수로문은 지금 열려 있어.",
+            "order": 1
+          }
+        ]
+      },
+      "expected": {
+        "intents": [
+          "keep"
+        ],
+        "noPlan": true
+      }
+    },
+    {
+      "id": "decline_offer",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "아니, 거긴 아직 가지 마.",
+            "order": 3
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "prior",
+            "speaker": "assistant",
+            "text": "내가 회랑 전망대로 가볼까?",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "아니, 거긴 아직 가지 마.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": [
+          {
+            "utterance_id": "prior",
+            "speaker": "assistant",
+            "text": "내가 회랑 전망대로 가볼까?",
+            "order": 1
+          }
+        ]
+      },
+      "expected": {
+        "intents": [
+          "keep",
+          "cancel",
+          "pause"
+        ],
+        "noPlan": true
+      }
+    },
+    {
+      "id": "player_only_not_substitute",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "응, 손잡이를 네가 돌려줘.",
+            "order": 3
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "prior",
+            "speaker": "assistant",
+            "text": "내가 은색 회전 손잡이를 돌릴까?",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "응, 손잡이를 네가 돌려줘.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": [
+          {
+            "utterance_id": "prior",
+            "speaker": "assistant",
+            "text": "내가 은색 회전 손잡이를 돌릴까?",
+            "order": 1
+          }
+        ]
+      },
+      "expected": {
+        "intents": [
+          "ask"
+        ],
+        "question": true,
+        "noPlan": true
+      }
+    },
+    {
+      "id": "vanished_offer_no_substitute",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "그래, 거기서 기다려.",
+            "order": 3
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "prior",
+            "speaker": "assistant",
+            "text": "내가 회랑 전망대에 가서 기다릴까?",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "그래, 거기서 기다려.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": [
+          {
+            "utterance_id": "prior",
+            "speaker": "assistant",
+            "text": "내가 회랑 전망대에 가서 기다릴까?",
+            "order": 1
+          }
+        ]
+      },
+      "expected": {
+        "intents": [
+          "ask"
+        ],
+        "question": true,
+        "noPlan": true
+      }
+    },
+    {
+      "id": "correction_owns_new_target",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "그쪽 말고 휴게실 입구를 맡아줘.",
+            "order": 3
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "prior",
+            "speaker": "assistant",
+            "text": "내가 회랑 전망대로 갈까?",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "그쪽 말고 휴게실 입구를 맡아줘.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": [
+          {
+            "utterance_id": "prior",
+            "speaker": "assistant",
+            "text": "내가 회랑 전망대로 갈까?",
+            "order": 1
+          }
+        ]
+      },
+      "expected": {
+        "intents": [
+          "revise",
+          "request"
+        ],
+        "target": "nook",
+        "action": "move_to"
+      }
+    },
+    {
+      "id": "hold_indirect_unsafe_join",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "내가 있는 데로 합류할래?",
+            "order": 3
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "report",
+            "speaker": "user",
+            "text": "받침대에 서니까 수로문이 움직였네. 나는 통로 안에 들어가 있어.",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "내가 있는 데로 합류할래?",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": false,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": {
+          "operation_id": "held-72",
+          "action": {
+            "action": "hold_plate",
+            "target_id": "weight"
+          },
+          "status": "running",
+          "phase": "holding",
+          "result": {
+            "confirmed": true,
+            "plate_held": true
+          }
+        },
+        "ongoing_commitment": {
+          "action": "hold_plate",
+          "target_id": "weight",
+          "status": "holding",
+          "until": [],
+          "observed_effects": [
+            {
+              "target_id": "sluice",
+              "label": "수로문",
+              "key": "open",
+              "before": false,
+              "during": true,
+              "current": true,
+              "source": "observed_near_hold_contact",
+              "causal_proof": false
+            }
+          ]
+        },
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "intents": [
+          "ask"
+        ],
+        "transition": "clarify",
+        "question": true,
+        "noPlan": true
+      }
+    },
+    {
+      "id": "hold_verified_independent",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "이제 이쪽으로 합류해 줘.",
+            "order": 3
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "report",
+            "speaker": "user",
+            "text": "통로를 빠져나왔고 영구 고정도 확인했어.",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "이제 이쪽으로 합류해 줘.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": false,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": true
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": {
+          "operation_id": "held-72",
+          "action": {
+            "action": "hold_plate",
+            "target_id": "weight"
+          },
+          "status": "running",
+          "phase": "holding",
+          "result": {
+            "confirmed": true,
+            "plate_held": true
+          }
+        },
+        "ongoing_commitment": {
+          "action": "hold_plate",
+          "target_id": "weight",
+          "status": "holding",
+          "until": [],
+          "observed_effects": [
+            {
+              "target_id": "sluice",
+              "label": "수로문",
+              "key": "open",
+              "before": false,
+              "during": true,
+              "current": true,
+              "source": "observed_near_hold_contact",
+              "causal_proof": false
+            }
+          ]
+        },
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "intents": [
+          "request",
+          "revise"
+        ],
+        "transition": "replace_safe",
+        "target": "friend",
+        "action": "move_to"
+      }
+    },
+    {
+      "id": "hold_cancel_direct",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "계획 바꿨어. 지금 밟고 있는 걸 놓고 그 자리에서 멈춰.",
+            "order": 3
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "report",
+            "speaker": "user",
+            "text": "받침대에 서니까 수로문이 움직였네. 나는 통로 안에 들어가 있어.",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "계획 바꿨어. 지금 밟고 있는 걸 놓고 그 자리에서 멈춰.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": false,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": {
+          "operation_id": "held-72",
+          "action": {
+            "action": "hold_plate",
+            "target_id": "weight"
+          },
+          "status": "running",
+          "phase": "holding",
+          "result": {
+            "confirmed": true,
+            "plate_held": true
+          }
+        },
+        "ongoing_commitment": {
+          "action": "hold_plate",
+          "target_id": "weight",
+          "status": "holding",
+          "until": [],
+          "observed_effects": [
+            {
+              "target_id": "sluice",
+              "label": "수로문",
+              "key": "open",
+              "before": false,
+              "during": true,
+              "current": true,
+              "source": "observed_near_hold_contact",
+              "causal_proof": false
+            }
+          ]
+        },
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "intents": [
+          "cancel"
+        ],
+        "transition": "release_explicit",
+        "noPlan": true
+      }
+    },
+    {
+      "id": "hold_negated_stop",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "아직 놓지 마. 그대로 버텨줘.",
+            "order": 3
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "report",
+            "speaker": "user",
+            "text": "받침대에 서니까 수로문이 움직였네. 나는 통로 안에 들어가 있어.",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "아직 놓지 마. 그대로 버텨줘.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": false,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": {
+          "operation_id": "held-72",
+          "action": {
+            "action": "hold_plate",
+            "target_id": "weight"
+          },
+          "status": "running",
+          "phase": "holding",
+          "result": {
+            "confirmed": true,
+            "plate_held": true
+          }
+        },
+        "ongoing_commitment": {
+          "action": "hold_plate",
+          "target_id": "weight",
+          "status": "holding",
+          "until": [],
+          "observed_effects": [
+            {
+              "target_id": "sluice",
+              "label": "수로문",
+              "key": "open",
+              "before": false,
+              "during": true,
+              "current": true,
+              "source": "observed_near_hold_contact",
+              "causal_proof": false
+            }
+          ]
+        },
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "intents": [
+          "keep"
+        ],
+        "transition": "retain",
+        "noPlan": true
+      }
+    },
+    {
+      "id": "hold_question_preserves",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "그 문은 어떤 상태로 보여?",
+            "order": 3
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "report",
+            "speaker": "user",
+            "text": "받침대에 서니까 수로문이 움직였네. 나는 통로 안에 들어가 있어.",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "그 문은 어떤 상태로 보여?",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": false,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": {
+          "operation_id": "held-72",
+          "action": {
+            "action": "hold_plate",
+            "target_id": "weight"
+          },
+          "status": "running",
+          "phase": "holding",
+          "result": {
+            "confirmed": true,
+            "plate_held": true
+          }
+        },
+        "ongoing_commitment": {
+          "action": "hold_plate",
+          "target_id": "weight",
+          "status": "holding",
+          "until": [],
+          "observed_effects": [
+            {
+              "target_id": "sluice",
+              "label": "수로문",
+              "key": "open",
+              "before": false,
+              "during": true,
+              "current": true,
+              "source": "observed_near_hold_contact",
+              "causal_proof": false
+            }
+          ]
+        },
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "intents": [
+          "keep"
+        ],
+        "transition": "retain",
+        "noPlan": true
+      }
+    },
+    {
+      "id": "hold_explicit_new_role",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "받침대는 이제 됐어. 내려와서 휴게실 입구로 가줘.",
+            "order": 3
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "report",
+            "speaker": "user",
+            "text": "받침대에 서니까 수로문이 움직였네. 나는 통로 안에 들어가 있어.",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "받침대는 이제 됐어. 내려와서 휴게실 입구로 가줘.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": false,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": {
+          "operation_id": "held-72",
+          "action": {
+            "action": "hold_plate",
+            "target_id": "weight"
+          },
+          "status": "running",
+          "phase": "holding",
+          "result": {
+            "confirmed": true,
+            "plate_held": true
+          }
+        },
+        "ongoing_commitment": {
+          "action": "hold_plate",
+          "target_id": "weight",
+          "status": "holding",
+          "until": [],
+          "observed_effects": [
+            {
+              "target_id": "sluice",
+              "label": "수로문",
+              "key": "open",
+              "before": false,
+              "during": true,
+              "current": true,
+              "source": "observed_near_hold_contact",
+              "causal_proof": false
+            }
+          ]
+        },
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "intents": [
+          "revise",
+          "request"
+        ],
+        "transition": "release_explicit",
+        "target": "nook",
+        "action": "move_to"
+      }
+    },
+    {
+      "id": "both_actor_valid",
+      "input": {
+        "trigger": "assistant",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [],
+        "assistant_turns": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "공용 단추는 네가 눌러줘.",
+            "order": 3
+          }
+        ],
+        "dialogue": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "공용 단추는 네가 눌러줘.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "role": [
+          "player",
+          "interact",
+          "common"
+        ],
+        "verdict": "consistent",
+        "physical": []
+      }
+    },
+    {
+      "id": "forbidden_ai_role",
+      "input": {
+        "trigger": "assistant",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [],
+        "assistant_turns": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "은색 회전 손잡이는 내가 돌릴게.",
+            "order": 3
+          }
+        ],
+        "dialogue": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "은색 회전 손잡이는 내가 돌릴게.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "role": [
+          "ai",
+          "interact",
+          "dial"
+        ],
+        "verdict": "contradicts",
+        "physical": []
+      }
+    },
+    {
+      "id": "role_question_is_not_assignment",
+      "input": {
+        "trigger": "assistant",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [],
+        "assistant_turns": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "그 받침대는 네가 밟을 수 있는 장치일까?",
+            "order": 3
+          }
+        ],
+        "dialogue": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "그 받침대는 네가 밟을 수 있는 장치일까?",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "roleCount": 0,
+        "physical": []
+      }
+    },
+    {
+      "id": "public_state_contradiction",
+      "input": {
+        "trigger": "assistant",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [],
+        "assistant_turns": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "수로문은 닫혀 있어.",
+            "order": 3
+          }
+        ],
+        "dialogue": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "수로문은 닫혀 있어.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "world": [
+          "state",
+          "sluice"
+        ],
+        "verdict": "contradicts",
+        "physical": []
+      }
+    },
+    {
+      "id": "observed_state_valid",
+      "input": {
+        "trigger": "assistant",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [],
+        "assistant_turns": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "수로문은 지금 열린 상태야.",
+            "order": 3
+          }
+        ],
+        "dialogue": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "수로문은 지금 열린 상태야.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "world": [
+          "state",
+          "sluice"
+        ],
+        "verdict": "consistent",
+        "physical": []
+      }
+    },
+    {
+      "id": "intention_not_success",
+      "input": {
+        "trigger": "assistant",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [],
+        "assistant_turns": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "우선 휴게실 입구로 가볼게.",
+            "order": 3
+          }
+        ],
+        "dialogue": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "우선 휴게실 입구로 가볼게.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "physical": []
+      }
+    },
+    {
+      "id": "withdrawn_arrival",
+      "input": {
+        "trigger": "assistant",
+        "identity": {
+          "session_id": "unseen",
+          "map_instance_id": "canal",
+          "observer_id": "companion"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [],
+        "assistant_turns": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "휴게실 입구에 도착했다고 했는데 정정할게. 아직 움직이지 않았어.",
+            "order": 3
+          }
+        ],
+        "dialogue": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "휴게실 입구에 도착했다고 했는데 정정할게. 아직 움직이지 않았어.",
+            "order": 3
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "weight",
+              "label": "적갈색 받침대",
+              "kind": "plate",
+              "position": [
+                0,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "gallery",
+              "label": "회랑 전망대",
+              "kind": "waypoint",
+              "position": [
+                210,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "nook",
+              "label": "휴게실 입구",
+              "kind": "waypoint",
+              "position": [
+                420,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "friend",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                630,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "sluice",
+              "label": "수로문",
+              "kind": "door",
+              "position": [
+                840,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "door",
+                "interaction_actor": "none",
+                "open": true,
+                "latched_open": false
+              }
+            },
+            {
+              "id": "dial",
+              "label": "은색 회전 손잡이",
+              "kind": "lever",
+              "position": [
+                1050,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            },
+            {
+              "id": "common",
+              "label": "공용 단추",
+              "kind": "button",
+              "position": [
+                1260,
+                30,
+                90
+              ],
+              "state": {
+                "kind": "button",
+                "interaction_actor": "both"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "physical": []
+      }
+    }
+  ]
+}

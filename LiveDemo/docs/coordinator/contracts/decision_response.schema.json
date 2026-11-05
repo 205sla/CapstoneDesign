@@ -144,23 +144,39 @@
                   "pattern": "^[A-Za-z0-9_.:-]+$"
                 },
                 "arguments": {
-                  "type": "object",
-                  "properties": {
-                    "until": {
-                      "const": "player_passed"
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "until": {
+                          "const": "player_passed"
+                        },
+                        "exit_id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "pattern": "^[A-Za-z0-9_.:-]+$"
+                        }
+                      },
+                      "required": [
+                        "until",
+                        "exit_id"
+                      ],
+                      "additionalProperties": false
                     },
-                    "exit_id": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 100,
-                      "pattern": "^[A-Za-z0-9_.:-]+$"
+                    {
+                      "type": "object",
+                      "properties": {
+                        "until": {
+                          "const": "cancelled"
+                        }
+                      },
+                      "required": [
+                        "until"
+                      ],
+                      "additionalProperties": false
                     }
-                  },
-                  "required": [
-                    "until",
-                    "exit_id"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               },
               "required": [

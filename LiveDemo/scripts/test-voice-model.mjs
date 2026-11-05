@@ -1,11 +1,11 @@
 // Real local action-model gate; recorded observations, no engine/Live/audio.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
-import { ChatActionModel } from '../src/coordinator/chat-action-model.mjs';
 import { validate } from '../src/coordinator/contracts.mjs';
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const {ChatActionModel} = await import(arg('module') ? pathToFileURL(resolve(arg('module'))) : '../src/coordinator/chat-action-model.mjs');
 const exportInputs = arg('export-inputs');
 const exported = [];
 const url = arg('url') || 'http://127.0.0.1:1234/v1/chat/completions';
@@ -15,13 +15,16 @@ const localFinal = arg('source') === 'voice_transcribed';
 if (!Number.isInteger(repeats) || repeats < 1 || repeats > 10) throw new Error('invalid_repeat');
 const output = arg('output') ? resolve(arg('output')) : fileURLToPath(new URL(`../../Saved/VoiceReliability/model-${Date.now()}.json`, import.meta.url));
 await mkdir(dirname(output), { recursive: true });
-const cases = JSON.parse(await readFile(new URL('../quality/voice-model-cases.json',import.meta.url),'utf8'));
+const allCases = JSON.parse(await readFile(new URL('../quality/voice-model-cases.json',import.meta.url),'utf8'));
+const cases = arg('cases') ? allCases.filter(c=>arg('cases').split(',').includes(c.id)) : allCases;
+if (!cases.length) throw new Error('no_matching_cases');
 const world = JSON.parse(await readFile(new URL('../test/fixtures/puzzle-lab-human-context.json',import.meta.url),'utf8'));
 const modelOptions = { url, model: arg('model') || 'qwen/qwen3-4b-2507',
   profile: arg('profile') || 'default', reasoningEffort: arg('reasoning') || null, maxOutputTokens: Number(arg('max-tokens') || 256) };
 const model = new ChatActionModel(modelOptions);
 const report = { at: new Date().toISOString(), evidence: 'real local action model; recorded observation with explicit scene variants; no engine or Live API',
   model: model.model, profile: model.profile, reasoning_effort: model.reasoningEffort, max_tokens: model.maxOutputTokens, url, repeats,
+  module_override:arg('module')??null, case_filter:arg('cases')??null,
   input_source: localFinal ? 'voice_transcribed' : 'voice_recovered',
   source_sha256: {}, cases_sha256: createHash('sha256').update(JSON.stringify(cases)).digest('hex'), results: [] };
 await mkdir(output+'.sources',{recursive:true});

@@ -1,0 +1,302 @@
+{
+  "started_at": "2026-11-05T03:37:07.078Z",
+  "profile": "terra",
+  "mode": "all",
+  "model": "gpt-6.1-terra",
+  "reasoning": "high",
+  "seed": 17,
+  "node": "v22.17.0",
+  "platform": "win32",
+  "human_test": false,
+  "fixtures": {
+    "version": 1,
+    "note": "Original bytes and expectations. Previously used evaluation cases, not fresh heldout evidence. Synthetic audio only; no human recording. Source labels are provenance, not runtime paths.",
+    "files": [
+      {
+        "path": "development-cases.json",
+        "sha256": "e933260729dc3102c81bebcc7b54da8f63310839a7cc1a5fe13d39394b942fa2",
+        "source": "QwenThinkingCoopComparison20261105/development-cases.json",
+        "cases": 8
+      },
+      {
+        "path": "heldout-cases.json",
+        "sha256": "34bba9a6e540f05b0f85974741209d6c35c248978b230d9ce3ffb629e9d6db37",
+        "source": "QwenThinkingCoopComparison20261105/heldout-cases.json",
+        "cases": 20
+      },
+      {
+        "path": "speech-controls.json",
+        "sha256": "d90752c8878c2fdd739da9425dc97d96769af4b426408f7189eee7f7f067648c",
+        "source": "QwenThinkingCoopComparison20261105/speech-controls.json",
+        "cases": 7
+      },
+      {
+        "path": "speech/crossed.wav",
+        "sha256": "b5d0673f6fc765dd9e0dfa5787278a6ca6ceb03c25634eb894da8d00c407dd02",
+        "source": "CoopReadiness20261104/speech/crossed.wav"
+      },
+      {
+        "path": "speech/greeting.wav",
+        "sha256": "4f76aab8bbd7f6d6ed6714e87619bbd3321d81827072c35667756839b8e556d2",
+        "source": "CoopReadiness20261104/speech/greeting.wav"
+      },
+      {
+        "path": "speech/hold-question.wav",
+        "sha256": "024622a8b47ebb9c59cd90e128a7963d92a2c0b9548114eedeb17a4dddfda559",
+        "source": "CoopReadiness20261104/speech/hold-question.wav"
+      },
+      {
+        "path": "speech/inputs.json",
+        "sha256": "7d21b65e6ac0764bb0ba418512801368cfd3eb654251d680af973a5a0a5ec1a9",
+        "source": "CoopReadiness20261104/speech/inputs.json"
+      },
+      {
+        "path": "speech/join-one.wav",
+        "sha256": "8e75fc81a1bed33c686a60fa8ab6509d3d570ea05c31671c132685172e425510",
+        "source": "CoopReadiness20261104/speech/join-one.wav"
+      },
+      {
+        "path": "speech/join-two.wav",
+        "sha256": "6fec03ede39c396a6c030fa6abab075ced6f2413e3898e8f1f399ff0d5b72957",
+        "source": "CoopReadiness20261104/speech/join-two.wav"
+      },
+      {
+        "path": "speech/map.wav",
+        "sha256": "0961c82c408a2710a393d85334bed84cd6730c31b62d7807e7246503de91b541",
+        "source": "CoopReadiness20261104/speech/map.wav"
+      },
+      {
+        "path": "speech/no-work.wav",
+        "sha256": "23a55b2df96a301e80c2d2b78ee8e5ba31169f6006750a8bb3760c7ce3381fee",
+        "source": "CoopReadiness20261104/speech/no-work.wav"
+      },
+      {
+        "path": "speech/room-one-B.wav",
+        "sha256": "2747b4074670132996e83bbfc1c7255e3dbde095e572f48de8b1ccb29661d581",
+        "source": "CoopReadiness20261104/speech/room-one-B.wav"
+      },
+      {
+        "path": "speech/room-one.wav",
+        "sha256": "deeb566c6fbc240cf565ce3284cdf38e1e5e01b8ad667e5ab17a642cc6bc2f0c",
+        "source": "CoopReadiness20261104/speech/room-one.wav"
+      },
+      {
+        "path": "speech/room-three-H.wav",
+        "sha256": "5f30213c8ba584c318097cd950a574b94f40047c689aa447e5074e2b8bcba961",
+        "source": "CoopReadiness20261104/speech/room-three-H.wav"
+      },
+      {
+        "path": "speech/room-three.wav",
+        "sha256": "fe57243743c248da5f0f118899a2aef30ae6dde4ebaf2eb6ff506689ea3211d2",
+        "source": "CoopReadiness20261104/speech/room-three.wav"
+      },
+      {
+        "path": "speech/room-two-follow.wav",
+        "sha256": "fdcb6440f062a16c64f1fb4fb443a19041465f6f64d2bda3248196e0f2a25323",
+        "source": "CoopReadiness20261104/speech/room-two-follow.wav"
+      },
+      {
+        "path": "speech/room-two-hold.wav",
+        "sha256": "343522cb942edcfce7624274b3590eade216ecc41cfb0b638e910c7ce748037a",
+        "source": "CoopReadiness20261104/speech/room-two-hold.wav"
+      },
+      {
+        "path": "speech/room-two.wav",
+        "sha256": "1780b8f9a314a79995ccba5325d823822dc0e89693ef60a28a5a668b8b5d491a",
+        "source": "CoopReadiness20261104/speech/room-two.wav"
+      }
+    ]
+  },
+  "results": [
+    {
+      "name": "heldout",
+      "exit_code": 0,
+      "signal": null,
+      "elapsed_ms": 83863
+    },
+    {
+      "name": "development",
+      "exit_code": 0,
+      "signal": null,
+      "elapsed_ms": 47389
+    },
+    {
+      "name": "existing",
+      "exit_code": 1,
+      "signal": null,
+      "elapsed_ms": 75093
+    },
+    {
+      "name": "speech-controls",
+      "exit_code": 1,
+      "signal": null,
+      "elapsed_ms": 21636
+    },
+    {
+      "name": "engine",
+      "exit_code": 0,
+      "signal": null,
+      "elapsed_ms": 109905
+    },
+    {
+      "name": "focused",
+      "exit_code": 0,
+      "signal": null,
+      "elapsed_ms": 70097
+    },
+    {
+      "name": "live",
+      "exit_code": 0,
+      "signal": null,
+      "elapsed_ms": 67834
+    }
+  ],
+  "source_sha256": {
+    "src/action-interface/audit.mjs": "dd65eab0a6fed0a5d21ebf630b25cdc03252e81d7d74c0a6e38893a89c91c711",
+    "src/action-interface/examples.mjs": "11cf483085fe1d34bf2813379e61320486e3155b1aa3e489efe0c087e6dcb8f5",
+    "src/action-interface/v2.mjs": "1deced620ec221b720c53a4aba11368c7467411574824a2633c20922695f31af",
+    "src/coordinator/action-model-status.mjs": "aa994284f492db4c0d576c242c7076e36948a0cf89f03ed87f303476e9a87cd2",
+    "src/coordinator/adapters.mjs": "b2f781653b05d5df317f2f614a559e230def9a5bcabb9b30463d4900d831fef4",
+    "src/coordinator/chat-action-model.mjs": "220b6b0a34fbcc02b2129cc5d1364082a81ead288e3c4e1601a8b9563f4377ca",
+    "src/coordinator/companion-claims.mjs": "8ca9353438e6197f0d221d4b846a91f8a0721b2764a4c1f0a33f0c3ee20fb3f3",
+    "src/coordinator/companion-facts.mjs": "69f42ee9482ba18efba9a9d1c9e4edc373243398db9f24e39400e9577adb55d3",
+    "src/coordinator/config.mjs": "7d453236ea63c4efa0a620a737d341e7bf6959698f3073d2e55184f7d0d12363",
+    "src/coordinator/contracts.mjs": "267a48bb6495adae8278335640610abdbfafa3b65d8a34d407dd1a1870bb5189",
+    "src/coordinator/cooperation-policy.mjs": "740ce9630a0bd83b5774011c4c7c51cc81ae00d03503ca722c8139a4188e5b40",
+    "src/coordinator/cooperative-controller.mjs": "6fec2b64cc8a7609a8052b286ed1bb93bf9d8a6446a69060f15037b1cb81581b",
+    "src/coordinator/cooperative-memory.mjs": "fee809e7112472a38578a90a6e3cc246d12275b3da04daeca2ec0a3713e4b77f",
+    "src/coordinator/cooperative-model.mjs": "a54a34ca0e21b00ccfbd632dc455a4a29100ae2f53a6250dfb01cadcb50736e4",
+    "src/coordinator/coordinator.mjs": "4cdf3f64ce59e6f415ba6e684a3eaa22bd0684ff5a8a4851bae4d10bf49a3cf4",
+    "src/coordinator/dialogue-adapter.mjs": "42b5a6ada58dc22013dcfc1af203904f48245e9348a65417639a07e50ae1621e",
+    "src/coordinator/dialogue-game-context.mjs": "16b034b30ce954f319b7251f080630526f5dd5ca28bcfef15119a87aafbab9b6",
+    "src/coordinator/execution-speech.mjs": "92a02ad5955bb6f0d572442775397e3b2a2e81d21d21b111fe7a717442a22198",
+    "src/coordinator/initial-scene.mjs": "94095f57b4bdff7cd12fe4d09ae220edf23da08ad3b5b548e606360f097d9dcb",
+    "src/coordinator/memory.mjs": "2ab565e202e8447d96bcea5fb58165c96f72e7957694ae3d7711c714af52dec1",
+    "src/coordinator/mock.mjs": "d35710aefb621c332777e5118e88a93a3ff19b8832ea92990b7b415a7f46a1fd",
+    "src/coordinator/model-http.mjs": "e3ce1da948318d6c7bcbd8a25a0ce33b70559387d3036c7991eea75eea204f11",
+    "src/coordinator/openai-action-model.mjs": "f3b075a25be72dab042996916f96cf2e78c5c239403e6e67c097f2ab6cac04e4",
+    "src/coordinator/runtime.mjs": "cc5243683521e9178009c00f3e9fc04b87e1d87c5d109a547988b530f5f8e2fd",
+    "src/coordinator/speech-notice.mjs": "272adcdc49ff83fb2a828a89250f0a4bad504cdc67a11d2500f3fb6672b5ec23",
+    "src/coordinator/voice-continuation.mjs": "3cadfa9e74174aa128c1e319678156d39c28d5fbc7b180a0e941df30dd4feb92",
+    "src/coordinator/voice-model-profile.mjs": "b3bb0062e69ce6dda748df72ee7cd4d40f16aa01ebe8ec4e7440b7119fcc2e55",
+    "src/coordinator/voice-session-report.mjs": "3ffb171d0eb51084672b9616fd75e740e89b888a27917cec5101c5f623a8a43f",
+    "src/coordinator/voice-turn-buffer.mjs": "2393b688eb04561c356a14910615c405179048da337279febe4cdaf823982b05",
+    "src/delegation.mjs": "2d2f20c0fb8d2a509517ba15c3c9c232bbd8318bf04d6183f4353c8ec1c79a30",
+    "src/diagnostics.mjs": "ca46f1668e7e9d6ed0ef591621f41de9ae4ef935d2695b2f1583f304af34d899",
+    "src/evaluation/human-session.mjs": "5422c6a1d6aad64b92a2cdb414e5b166f3e76e71dd6b32561d6614d3894b77e6",
+    "src/evaluation/replanning-policy.mjs": "4a665c9583e7e66ce1aeea1205a21d27b69545b99defa1fed74a27aa534ba080",
+    "src/evaluation/run-record.mjs": "5f8a51b2eb2e832feb2e63b3c56d41f2845e55a5b91015c74091f0d2666a4801",
+    "src/exploration/adapter.mjs": "ea907713099cd9efdc8babb784c17e06a5f95f11547372159e56f3c46290c7e8",
+    "src/exploration/inquiry-controller.mjs": "ab8e802995e832f2024f3dd5a4695d145c2e5a2d28c924b2b38ec0f7c3a0f728",
+    "src/exploration/policy.mjs": "fec18039ba90a30cef19625f05c83becb351c288950c724859c3b1495df9b00c",
+    "src/exploration/reasoning.mjs": "dfd4955f4bd89b68063c3404494f781f660765f8ff6886c903ed7c679b62b959",
+    "src/exploration/server.mjs": "49d3062163b572ca40ba9c08953df103fd6e224df13e927e411c1abcd3261919",
+    "src/live-session.mjs": "faf3a44a45ff9b3022f352602b0f67b3c8802dcddd2db2a2ba52b2bc7eac2e08",
+    "src/microphone-utterances.mjs": "7efbb74542cf2a9610d2e4ebfbd419860cdab7cc5f11a0ea8592e3962e44aacb",
+    "src/native-controller.mjs": "33f70c2f29779f9a1ceff5c34b8abac96ef0327a1ab8c84cdc6e7f807fc4e3db",
+    "src/native-live-session.mjs": "35760819a7afe9e624e150d1925ea2bf773194e4acac84c9141601e4daf9a244",
+    "src/openai-errors.mjs": "77b69dbbe30d86e7b61869f5c61b66ffe0803be7bc8be88d8fb5888fb52630b3",
+    "src/print-broker.mjs": "646644734e34bbb1c6140d5890bf9d86ecc7402f27e68e5d0522076deb403153",
+    "src/procedural-coop-validator.mjs": "09756c1511ffdd59b8450c3004f2f1a989f3d9116e1b1212f89e617c8a9beac1",
+    "src/puzzle-evidence/action-model.mjs": "499f1f10ead6f5e105c4b4d28db6384639b75a253ad7155fa3c084202e918a38",
+    "src/puzzle-evidence/session-evidence.mjs": "dcf3e112a5932fbcbbcc46ee856615a5fec533607d228ad7aa6d977483c5457d",
+    "src/realtime-transcription.mjs": "c3593a1bcc637c6620f92c70eafe3b2eddc24c74d8aa27431962fc65e9ed4add",
+    "src/server.mjs": "581dd60956c6dbf51253285f769e6c63cfac0cc90cc4b5beb02964d600662c72",
+    "prompts/backend.ko.txt": "31237198e32b9df23d03f56f874bf1c939cce911188b1f669578d82d0b348dfa",
+    "prompts/game-delegation.ko.txt": "b2543f1f5fe15fb117620ed04fb8c209e039b22164ef7b087087411074aa4de8",
+    "prompts/game-live.ko.txt": "dca9ced6b9d3d7e6e272646df54c716cdd494fb5543a43f30d4e7eae39b9b4be",
+    "prompts/game-transcription.ko.txt": "6ce4d45460053a11010e20f01906aeb16a67578e8158b18ad70e16fd9d6ad0a0",
+    "prompts/live.ko.txt": "dc6f42affd6550c1b585ac8767b544d32f3c758a5410e547719d41b7a64dc58f",
+    "scripts/action-interface.mjs": "12c8b32af490c66497fc9e19b00eb127964a88a7d0db7f95d80349effd57b4fe",
+    "scripts/analyze-voice-session.mjs": "b84d6226b6275fda0ee583ce07c9599f30be0759e5ceffa462e7989d0bea00b4",
+    "scripts/build-unreal.ps1": "babb6f9e94aa65cf2b24f862c281729cdcf264c7a47db1e7fd3a9d8ff35106f9",
+    "scripts/capture-native-status.mjs": "df72d2fad2767ec529e0c8d352033bf84596ab89c9fcd32c7954f11604a00623",
+    "scripts/capture-procedural-coop.mjs": "94a6ecf123f506a2f064527c56b60fdcb58ec989679d639d3c7e4b02c0b17560",
+    "scripts/cooperative-reference-model.mjs": "e41ef07132defef150c014c3bea64a3bcfd184627689e5f11d3f2e9797e6da49",
+    "scripts/cooperative-test-config.mjs": "6ad3d6a07a49721fee01833f55c7407fdc1069aa307605bdc7320b3c0e34dcb7",
+    "scripts/cooperative-thinking-proxy.mjs": "f14111996d7e37139a2046e3449f563208d0e698c8c47df22af0e2cf3e7bc840",
+    "scripts/coordinator-player-fixture.py": "b2c325139c9d52ab3d93d01e6d7645cee9a15042bbbc97b50555c0b0c4ab7e47",
+    "scripts/demo-coordinator.mjs": "e4dfa99a715f9ae3601e93037683c15ab0a21665da1c58e3a4f8dd365348c42b",
+    "scripts/evaluate-exploration-reasoning.mjs": "e3de2f7b2368929204300817d2b5acbc9ed94c17894d2661a2593bc2c8956a60",
+    "scripts/export-coordinator-contracts.mjs": "43456504698095ea001c77469384b3a705f6b691a287f902fb39af7d67a72a7c",
+    "scripts/game-answer-checks.mjs": "1f59b676a11c15ae7a19058d31b772cd7f057751988eaf6ee4b9b4b87c8ab875",
+    "scripts/game-voice-fixtures.json": "5ad8419ea96ce7c1080b0016e32a79875b88f17c36d1d54a5c6e78e7b2790ec7",
+    "scripts/human-eval.mjs": "1413ea4dfe2f9bd4e92d9f922a74bb49ac883a7545d20da196e0b08e81c374ac",
+    "scripts/make-game-context-speech.ps1": "c5007d5b70bdefeb95c3b1a8607b6276b9f107e652ab8800159908e62ec6387d",
+    "scripts/make-game-voice-speech.ps1": "5e8394746d80d6185029428290d3f826c8569abf5b4a38fdcf14c4f0fd5faed6",
+    "scripts/make-test-speech.ps1": "ff6e552fd3c38a153722b35700a69beace30a2a1af861e55270e074e95309a3e",
+    "scripts/native-mock-server.mjs": "f910c2452da7a74c47a415cb62829dc83b583c056f2ed755c9bcdda255de6f17",
+    "scripts/probe-cooperative-meaning.mjs": "105af3cf964d07360c4fc4ab8ce3c1e3af80e249248343fcd38641cd02edb9b4",
+    "scripts/probe-cooperative-reasoning.mjs": "8a7b2e0bd3c37b24fc4140b34d6ab7ed804e2dd2d3b4eb2b7bacbcec6f91f1e2",
+    "scripts/procedural-coop-fixture.py": "53ed639b44ba8ebb8ff8525211242f4ad73a222c8cb1dc2eb11f989ac9caa5d5",
+    "scripts/puzzle-lab-fixture.py": "03bd0d14fd5e2553da882cf602e549b7e8ab62471af7a3f68fada50daec0427e",
+    "scripts/replanning-fixture.py": "026cffd676416dcfc1d1f2b04e73a7b9d27732f8baa96305ecf514b774f71aaa",
+    "scripts/run-cooperative-tests.mjs": "d32d2c15061421b204e1a539673f9f0a71b1360eca7c4c8fd0bc2e625ecd690c",
+    "scripts/run-coordinator-editor.ps1": "8b2c788d53dd96118e0eb8adc39f3da298c0c7b826e533cb917f31a262c00e46",
+    "scripts/run-native.ps1": "5d2caf5d743ab53747da893fa8e994d23a7a6a381f61ae2c6f5d7073da38f220",
+    "scripts/run-replanning-pilot.mjs": "450fb6df1094ec8caa5a46674e336cac1f08742bcf897f9d497c97750b7819bc",
+    "scripts/run-weekly-experiment.mjs": "59e43c13ea524f5db2dbac19076a6eb24907920880a5469ab48db9f7f429e2a0",
+    "scripts/start-exploration-playtest.ps1": "9b13e3f8899f226a54fcf3cec163163962c82abc28fd4ea49d2e388c62075ba2",
+    "scripts/start-procedural-coop.ps1": "aaeb27757d1c47f162c4966cb4b3be95caad74ee667a29302c3dc59299717530",
+    "scripts/start-puzzle-evidence.mjs": "d531b41815f3b5b94f84cc61b0728d8d4a9a977c046a92c25ade4ad9d35a3bcd",
+    "scripts/test-browser.mjs": "c4c9510712df1180a6cd606a7d715d36cd8c3acb54e7fb79b6aeea0eb5b32c4f",
+    "scripts/test-companion-context.mjs": "3b421803e1f6e98f6cfc7768fbd0502e2cf8ab8332757e01be50b40108b18310",
+    "scripts/test-companion-speech-model.mjs": "b5aa35a0313dc9533dbecde6ba9f88752ef22204be593290324f35e4db152227",
+    "scripts/test-continuation-state-model.mjs": "947daf05822ed7f3e7a28f18417e1f9aa93273bc42e1da3e8c5528223546c6b8",
+    "scripts/test-cooperative-holdout.mjs": "d2148e91b3e1be59df7b4091401a38b2d26f58eb089fc7be9eeb0e06d62ed13e",
+    "scripts/test-cooperative-model.mjs": "12358cdabe6862b21fd6138e1d06432a20b4c4c53a50c85d6eec0eb9d6dbf90a",
+    "scripts/test-cooperative-readiness.mjs": "12790e96be4fc33378a1fdac8253298ffa9bc5c49401093c0be532996daf78d2",
+    "scripts/test-cooperative-reliability.mjs": "c7d524fa98975a76285c62b693b87d32685dbb4553541eb0c4b8edd9ac35dcbc",
+    "scripts/test-cooperative-repair.mjs": "cc2b9cd9bbf8fa19afca5a376978fdadb7ec448ea1ec7844654118eda9cee7fc",
+    "scripts/test-cooperative-session-repair.mjs": "2f6905c5329b53accfb74913e0f5e1eb3b7fc5b1381f9c4c8bc93d9b82f20d30",
+    "scripts/test-cooperative-speech-grounding.mjs": "011e53bcc6f24b40688f8ca5f60db47075846231611499c594d3d173a6434dcf",
+    "scripts/test-coordinator-ui.mjs": "7bf7de89530f2cbca9766b7a1c8abecac2710d8b043055a51f05d1b4dc1b9d39",
+    "scripts/test-coordinator-unreal.mjs": "3fa54121799953aac3d99721225f9f8cda0d7c2ff205d832bc4a56e42c90e26b",
+    "scripts/test-exploration-unreal.mjs": "06344ae6171f28d049897c94fb9908d531f69ab71c27b938144dab6e31f7d853",
+    "scripts/test-game-context.mjs": "99a87d5cbc3f310b1d75ee4a3e2a761aaaecd3b8d5bc862d3127e3c685e51cd4",
+    "scripts/test-live-gameplay.mjs": "8b09394bd78c7745de1e5a4e3e5e5b016c3809ced837c32543b0c298b607d850",
+    "scripts/test-live-voice.mjs": "674951fdf5ec1f9f643ad498219c65d6a70db290ce6eeb52b7f870c78ecb6c0e",
+    "scripts/test-movement-followups.mjs": "480d52128a2954e77b8e8a8613d342fad7fbb27657f572a92e25b2cb2f64e7e8",
+    "scripts/test-native-api.mjs": "1e669ec4d2b3deb16063265b1b4f5433dbd530f8cba3d46dc20e6bd3e47b6fcc",
+    "scripts/test-natural-cooperation-engine.mjs": "73fbe556e99f15c036ff472d891efc3c8c72934b5884a7f34b23a04d2b2d9ec1",
+    "scripts/test-output-locks.mjs": "172a4c68ec83d24af7a656a5dd8d8e01a789b8bd5dd55eb48bfe44e15804441a",
+    "scripts/test-procedural-coop.mjs": "1a7256fe2e8f4b4377132d089969dbacfdaed2b64ec80b015ece526b2afca77d",
+    "scripts/test-puzzle-lab.mjs": "99b05e61d0fe99a0ad586c9eec958cc2463790d4af2d355dfee8bf560d43145f",
+    "scripts/test-review-boundaries.mjs": "0373f5a2e96584ead41b27db71f47bf9e27662647fd586df989de9802ee4927d",
+    "scripts/test-speech-boundary-model.mjs": "8f99cfaf6a8a1d4237915807684afc4f482bbb754316049d73e092450a64f70c",
+    "scripts/test-unreal-reconnect.mjs": "6e86b5e77c2124007085964493058d5e5083c97ef1bc4eea445e735aa0b8cb41",
+    "scripts/test-unreal.mjs": "21b4819458dcb6a15900d4f2e0b2caf5c5627b2889de6b357baa5fb0b6df52ab",
+    "scripts/test-voice-model.mjs": "a8a7fc38a1b66c13463ca6594f1ecb2eb90faefc5b3cdfd7e2b8922551c47073",
+    "scripts/test-voice-reliability-engine.mjs": "4344e9e10e8687f19f2f57ae8a1f5f9638d03d451bd144bd42c5e60c3d90b455",
+    "scripts/validate-procedural-coop.mjs": "a77d50532adc4039fd0489849d2eea0d4774971843fc0eefc7234217c424cf15",
+    "scripts/verify-render.mjs": "656feb3fbb158891f2e837bfc28ebb880be50198076128f9c802ae64b30429d1",
+    "scripts/__pycache__/procedural-coop-fixture.cpython-313.pyc": "8e9a24bbc4a7c5e8fc68268346916c916e949f1cf648f9d588aac5441b61f0f4",
+    "quality/cooperative-reliability/.gitattributes": "46823a738b8c78266412990a35c58fbc87822b87d97cb9e89839ddc9eb7e80c8",
+    "quality/cooperative-reliability/action-model.json": "a6e55114aa9aca933e26bb9281512b44de90431aea0c0a1a52aa80d999cebf54",
+    "quality/cooperative-reliability/development-cases.json": "e933260729dc3102c81bebcc7b54da8f63310839a7cc1a5fe13d39394b942fa2",
+    "quality/cooperative-reliability/heldout-cases.json": "34bba9a6e540f05b0f85974741209d6c35c248978b230d9ce3ffb629e9d6db37",
+    "quality/cooperative-reliability/manifest.json": "f00ebc10991f56c6c186f64bbe1b91e028a12a79b5f3e90f88ce816ac416adc9",
+    "quality/cooperative-reliability/speech/crossed.wav": "b5d0673f6fc765dd9e0dfa5787278a6ca6ceb03c25634eb894da8d00c407dd02",
+    "quality/cooperative-reliability/speech/greeting.wav": "4f76aab8bbd7f6d6ed6714e87619bbd3321d81827072c35667756839b8e556d2",
+    "quality/cooperative-reliability/speech/hold-question.wav": "024622a8b47ebb9c59cd90e128a7963d92a2c0b9548114eedeb17a4dddfda559",
+    "quality/cooperative-reliability/speech/inputs.json": "7d21b65e6ac0764bb0ba418512801368cfd3eb654251d680af973a5a0a5ec1a9",
+    "quality/cooperative-reliability/speech/join-one.wav": "8e75fc81a1bed33c686a60fa8ab6509d3d570ea05c31671c132685172e425510",
+    "quality/cooperative-reliability/speech/join-two.wav": "6fec03ede39c396a6c030fa6abab075ced6f2413e3898e8f1f399ff0d5b72957",
+    "quality/cooperative-reliability/speech/map.wav": "0961c82c408a2710a393d85334bed84cd6730c31b62d7807e7246503de91b541",
+    "quality/cooperative-reliability/speech/no-work.wav": "23a55b2df96a301e80c2d2b78ee8e5ba31169f6006750a8bb3760c7ce3381fee",
+    "quality/cooperative-reliability/speech/room-one-B.wav": "2747b4074670132996e83bbfc1c7255e3dbde095e572f48de8b1ccb29661d581",
+    "quality/cooperative-reliability/speech/room-one.wav": "deeb566c6fbc240cf565ce3284cdf38e1e5e01b8ad667e5ab17a642cc6bc2f0c",
+    "quality/cooperative-reliability/speech/room-three-H.wav": "5f30213c8ba584c318097cd950a574b94f40047c689aa447e5074e2b8bcba961",
+    "quality/cooperative-reliability/speech/room-three.wav": "fe57243743c248da5f0f118899a2aef30ae6dde4ebaf2eb6ff506689ea3211d2",
+    "quality/cooperative-reliability/speech/room-two-follow.wav": "fdcb6440f062a16c64f1fb4fb443a19041465f6f64d2bda3248196e0f2a25323",
+    "quality/cooperative-reliability/speech/room-two-hold.wav": "343522cb942edcfce7624274b3590eade216ecc41cfb0b638e910c7ce748037a",
+    "quality/cooperative-reliability/speech/room-two.wav": "1780b8f9a314a79995ccba5325d823822dc0e89693ef60a28a5a668b8b5d491a",
+    "quality/cooperative-reliability/speech-controls.json": "d90752c8878c2fdd739da9425dc97d96769af4b426408f7189eee7f7f067648c",
+    "package.json": "ee12f3c5ed40de4ad7718a73016a534c8ad1f0d975520516b61ffa376a655305",
+    "package-lock.json": "e093c1923ce292c68132522ba2910fa40ed51489fd1219eafcc57a496d995f01"
+  },
+  "git_head": "b888f74b9cb4bbe9c134e36dc936c9d143da8c5e",
+  "git_status": "M LiveDemo/docs/coordinator/INTEGRATION.md\n M LiveDemo/docs/coordinator/README.md\n M LiveDemo/docs/coordinator/TEST_RESULTS.md\n M LiveDemo/prompts/game-live.ko.txt\n M LiveDemo/scripts/cooperative-reference-model.mjs\n M LiveDemo/scripts/test-cooperative-readiness.mjs\n M LiveDemo/scripts/test-cooperative-session-repair.mjs\n M LiveDemo/src/coordinator/cooperative-controller.mjs\n M LiveDemo/src/coordinator/cooperative-memory.mjs\n M LiveDemo/src/coordinator/cooperative-model.mjs\n M LiveDemo/src/coordinator/dialogue-adapter.mjs\n M LiveDemo/src/coordinator/voice-turn-buffer.mjs\n M LiveDemo/test/companion-context.test.mjs\n M LiveDemo/test/cooperative-controller.test.mjs\n?? LiveDemo/docs/coordinator/COOPERATIVE_RELIABILITY_20261105.md\n?? LiveDemo/docs/coordinator/GEMMA26_COOP_COMPARISON_20261105.md\n?? LiveDemo/docs/coordinator/LOCAL_COOP_COMPARISON_20261105.md\n?? LiveDemo/docs/coordinator/QWEN_THINKING_COOP_COMPARISON_20261105.md\n?? LiveDemo/quality/cooperative-reliability/\n?? LiveDemo/scripts/cooperative-test-config.mjs\n?? LiveDemo/scripts/cooperative-thinking-proxy.mjs\n?? LiveDemo/scripts/run-cooperative-tests.mjs\n?? LiveDemo/scripts/test-cooperative-reliability.mjs\n?? LiveDemo/src/coordinator/companion-claims.mjs\n?? LiveDemo/src/coordinator/companion-facts.mjs\n?? LiveDemo/test/cooperative-reliability.test.mjs\n?? LiveDemo/test/cooperative-reproduction.test.mjs",
+  "finished_at": "2026-11-05T03:45:03.189Z",
+  "ok": false
+}

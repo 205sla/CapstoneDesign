@@ -87,6 +87,21 @@ bool FPuzzleAgentMemoryTest::RunTest(const FString& Parameters)
     RoomB->Bounds->SetBoxExtent(FVector(2300, 500, 300)); Memory->RefreshObservation();
     TestTrue(TEXT("Overlapping scopes disclose B"), Memory->CanCurrentlyObserve(LeverB));
     TestEqual(TEXT("Both actual scopes active"), Memory->GetView()->GetArrayField(TEXT("active_scope_ids")).Num(), 2);
+    // A wide disclosure box must not activate itself: entering the smaller
+    // observer region is required, including between observation samples.
+    RoomB->bUseSeparateObserverBounds = true;
+    RoomB->ObserverBounds->SetRelativeLocation(FVector::ZeroVector);
+    RoomB->ObserverBounds->SetBoxExtent(FVector(500, 500, 300));
+    TestFalse(TEXT("Observer outside entry box closes live access immediately"), Memory->CanCurrentlyObserve(LeverB));
+    Memory->RefreshObservation();
+    TestFalse(TEXT("Wide object box alone does not disclose B"), Memory->CanCurrentlyObserve(LeverB));
+    TestEqual(TEXT("Only entered observation scope remains active"), Memory->GetView()->GetArrayField(TEXT("active_scope_ids")).Num(), 1);
+    Pawn->SetActorLocation(FVector(2000, 0, 0)); Memory->RefreshObservation();
+    TestTrue(TEXT("Entering observer box discloses B"), Memory->CanCurrentlyObserve(LeverB));
+    Pawn->SetActorLocation(FVector(0, 0, 0));
+    TestFalse(TEXT("Leaving observer box revokes B before sample"), Memory->CanCurrentlyObserve(LeverB));
+    Memory->RefreshObservation();
+    TestTrue(TEXT("B stays a last-seen memory after leaving"), Memory->GetView()->GetObjectField(TEXT("remembered_entities"))->HasField(B));
     Observer->StopRecording();
     TestFalse(TEXT("Stopped sample unusable"), Memory->GetView()->GetBoolField(TEXT("sample_valid")));
     TestEqual(TEXT("Stopped snapshot has no current entities"), Memory->GetView()->GetObjectField(TEXT("entities"))->Values.Num(), 0);

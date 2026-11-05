@@ -1,0 +1,1846 @@
+{
+  "at": "2026-11-05T03:43:55.709Z",
+  "seed": 42,
+  "first": "greeting",
+  "split_role": false,
+  "synthetic_voice": true,
+  "human_test": false,
+  "join_two_variant": null,
+  "evidence": "actual asset-applied LV_ProceduralCoop, real gpt-6.1-terra, actual NPC navigation/overlap/release; player teleports and uses devices via fixture; optional actual OpenAI Live+ASR synthetic PCM",
+  "trials": [
+    {
+      "name": "live connection and silent startup",
+      "start": 1793850244115,
+      "task_start": 0,
+      "execution_start": 0,
+      "input_start": 0,
+      "live_start": 0,
+      "speech_start": 0,
+      "physical_ok": true,
+      "ok": true,
+      "end": 1793850267077,
+      "cooperation": {
+        "revision": 0,
+        "proposal": null,
+        "agreement": null,
+        "roles": null,
+        "archive": [],
+        "generation": 0,
+        "busy": false,
+        "pending_user_count": 0
+      },
+      "engine": {
+        "id": "e8b08c6a-c0bf-4c2c-8f62-d4d969bdc18b",
+        "npc": {
+          "position": [
+            240,
+            220,
+            90.14999961853027
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "devices": [
+          {
+            "label": "A",
+            "position": [
+              540,
+              -340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.lever",
+              "Observation.Use.player"
+            ]
+          },
+          {
+            "label": "B",
+            "position": [
+              850,
+              340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.lever",
+              "Observation.Use.ai"
+            ]
+          },
+          {
+            "label": "D",
+            "position": [
+              2870,
+              340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.plate",
+              "Observation.Use.ai"
+            ]
+          },
+          {
+            "label": "E",
+            "position": [
+              4200,
+              -340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.lever",
+              "Observation.Use.player"
+            ]
+          },
+          {
+            "label": "G",
+            "position": [
+              5270,
+              340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.lever",
+              "Observation.Use.ai"
+            ]
+          },
+          {
+            "label": "H",
+            "position": [
+              5650,
+              -340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.lever",
+              "Observation.Use.player"
+            ]
+          }
+        ],
+        "gates": [
+          {
+            "open": false,
+            "latched": false
+          },
+          {
+            "open": false,
+            "latched": false
+          },
+          {
+            "open": false,
+            "latched": false
+          }
+        ],
+        "both_finished": false,
+        "seed": 42,
+        "ok": true
+      }
+    },
+    {
+      "name": "first speech recognized and relevant voiced response",
+      "start": 1793850267183,
+      "task_start": 0,
+      "execution_start": 0,
+      "input_start": 0,
+      "live_start": 0,
+      "speech_start": 0,
+      "live_input": "안녕. 내 말 잘 들려",
+      "live_output": "안녕!응, 잘 들려. 같이 천천히 해보자.맵 정보 왔어, 일단 너랑 나 레버 두 개가 보이는데, 네 쪽엔 플레이어용 파란 레버 A가 있고, 내 쪽엔 AI용 B가 좀 떨어져 있어.",
+      "physical_ok": true,
+      "ok": true,
+      "end": 1793850284989,
+      "cooperation": {
+        "revision": 0,
+        "proposal": null,
+        "agreement": null,
+        "roles": null,
+        "archive": [],
+        "generation": 1,
+        "busy": true,
+        "pending_user_count": 0
+      },
+      "engine": {
+        "id": "f6b48753-c4e5-4592-ad09-8e19646ade7a",
+        "npc": {
+          "position": [
+            240,
+            220,
+            90.14999961853027
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "devices": [
+          {
+            "label": "A",
+            "position": [
+              540,
+              -340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.lever",
+              "Observation.Use.player"
+            ]
+          },
+          {
+            "label": "B",
+            "position": [
+              850,
+              340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.lever",
+              "Observation.Use.ai"
+            ]
+          },
+          {
+            "label": "D",
+            "position": [
+              2870,
+              340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.plate",
+              "Observation.Use.ai"
+            ]
+          },
+          {
+            "label": "E",
+            "position": [
+              4200,
+              -340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.lever",
+              "Observation.Use.player"
+            ]
+          },
+          {
+            "label": "G",
+            "position": [
+              5270,
+              340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.lever",
+              "Observation.Use.ai"
+            ]
+          },
+          {
+            "label": "H",
+            "position": [
+              5650,
+              -340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.lever",
+              "Observation.Use.player"
+            ]
+          }
+        ],
+        "gates": [
+          {
+            "open": false,
+            "latched": false
+          },
+          {
+            "open": false,
+            "latched": false
+          },
+          {
+            "open": false,
+            "latched": false
+          }
+        ],
+        "both_finished": false,
+        "seed": 42,
+        "ok": true
+      }
+    },
+    {
+      "name": "idle status reply is verified without inventing an operation or repeating it",
+      "start": 1793850285091,
+      "task_start": 0,
+      "execution_start": 0,
+      "input_start": 1,
+      "live_start": 77,
+      "speech_start": 0,
+      "physical_ok": true,
+      "ok": true,
+      "end": 1793850300356,
+      "cooperation": {
+        "revision": 0,
+        "proposal": null,
+        "agreement": null,
+        "roles": null,
+        "archive": [],
+        "generation": 1,
+        "busy": false,
+        "pending_user_count": 0
+      },
+      "engine": {
+        "id": "265c8c32-b754-4ab7-b984-4cd55467864d",
+        "npc": {
+          "position": [
+            240,
+            220,
+            90.14999961853027
+          ],
+          "velocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "devices": [
+          {
+            "label": "A",
+            "position": [
+              540,
+              -340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.lever",
+              "Observation.Use.player"
+            ]
+          },
+          {
+            "label": "B",
+            "position": [
+              850,
+              340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.lever",
+              "Observation.Use.ai"
+            ]
+          },
+          {
+            "label": "D",
+            "position": [
+              2870,
+              340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.plate",
+              "Observation.Use.ai"
+            ]
+          },
+          {
+            "label": "E",
+            "position": [
+              4200,
+              -340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.lever",
+              "Observation.Use.player"
+            ]
+          },
+          {
+            "label": "G",
+            "position": [
+              5270,
+              340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.lever",
+              "Observation.Use.ai"
+            ]
+          },
+          {
+            "label": "H",
+            "position": [
+              5650,
+              -340,
+              0
+            ],
+            "active": false,
+            "tags": [
+              "Observation.Color.blue",
+              "Observation.Kind.lever",
+              "Observation.Use.player"
+            ]
+          }
+        ],
+        "gates": [
+          {
+            "open": false,
+            "latched": false
+          },
+          {
+            "open": false,
+            "latched": false
+          },
+          {
+            "open": false,
+            "latched": false
+          }
+        ],
+        "both_finished": false,
+        "seed": 42,
+        "ok": true
+      }
+    }
+  ],
+  "speech_failures": [],
+  "execution": [],
+  "requests": [
+    {
+      "at": 1793850271726,
+      "schema_version": 1,
+      "session_id": "3be66143-ea5b-4bb8-84a3-ce475b227eef",
+      "map_instance_id": "3d3dbb8f-41b2-a85c-cab2-65a05193d0de",
+      "observer_id": "companion",
+      "task_id": "bd96cbd3-7084-4caf-961b-8d29b1713401",
+      "task_epoch": 1,
+      "command_id": "3d1a0e12-6f94-4857-868e-c99a5c4e9fab",
+      "text": "안녕. 내 말 잘 들려?",
+      "source": "voice_transcribed",
+      "utterance_ids": [
+        "5248a135-d46c-411f-a1ba-1b2a426e3e2e"
+      ],
+      "state": "assessing",
+      "received_at_ms": 36341.2099
+    },
+    {
+      "at": 1793850273946,
+      "schema_version": 1,
+      "session_id": "3be66143-ea5b-4bb8-84a3-ce475b227eef",
+      "map_instance_id": "3d3dbb8f-41b2-a85c-cab2-65a05193d0de",
+      "observer_id": "companion",
+      "task_id": "bd96cbd3-7084-4caf-961b-8d29b1713401",
+      "task_epoch": 1,
+      "command_id": "3d1a0e12-6f94-4857-868e-c99a5c4e9fab",
+      "text": "안녕. 내 말 잘 들려?",
+      "source": "voice_transcribed",
+      "utterance_ids": [
+        "5248a135-d46c-411f-a1ba-1b2a426e3e2e"
+      ],
+      "state": "unchanged",
+      "received_at_ms": 36341.2099
+    }
+  ],
+  "tasks": [],
+  "live_events": [
+    {
+      "at": 1793850268616,
+      "type": "session.input_transcript.delta",
+      "start_ms": 20800,
+      "end_ms": 21000,
+      "delta": "안",
+      "event_id": "event_EgignyfIOREgj5SbwQflL"
+    },
+    {
+      "at": 1793850268813,
+      "type": "session.input_transcript.delta",
+      "start_ms": 21000,
+      "end_ms": 21200,
+      "delta": "녕",
+      "event_id": "event_EgignlbjmOFADyU0SJn41"
+    },
+    {
+      "at": 1793850268814,
+      "type": "session.output_transcript.delta",
+      "start_ms": 21000,
+      "end_ms": 21200,
+      "delta": "안녕",
+      "event_id": "event_EgignXhF9bPlIuFngqgOm"
+    },
+    {
+      "at": 1793850268985,
+      "type": "session.output_transcript.delta",
+      "start_ms": 21200,
+      "end_ms": 21400,
+      "delta": "!",
+      "event_id": "event_EgignaLql6ct0oPyx23sn"
+    },
+    {
+      "at": 1793850269588,
+      "type": "session.input_transcript.delta",
+      "start_ms": 21800,
+      "end_ms": 22000,
+      "delta": ". 내",
+      "event_id": "event_Egigo9CF64PyM22SbXpG4"
+    },
+    {
+      "at": 1793850269757,
+      "type": "session.input_transcript.delta",
+      "start_ms": 22000,
+      "end_ms": 22200,
+      "delta": " 말",
+      "event_id": "event_EgigoOeq597OLbtRTDSWA"
+    },
+    {
+      "at": 1793850270014,
+      "type": "session.input_transcript.delta",
+      "start_ms": 22200,
+      "end_ms": 22400,
+      "delta": " 잘",
+      "event_id": "event_EgigoxxlGGEVtMpgouo0b"
+    },
+    {
+      "at": 1793850270206,
+      "type": "session.output_transcript.delta",
+      "start_ms": 22400,
+      "end_ms": 22600,
+      "delta": "응,",
+      "event_id": "event_EgigoCDpQfJGzFgbwYGsk"
+    },
+    {
+      "at": 1793850270404,
+      "type": "session.input_transcript.delta",
+      "start_ms": 22600,
+      "end_ms": 22800,
+      "delta": " 들려",
+      "event_id": "event_Egigpa1dL8AAYYGeyhCeh"
+    },
+    {
+      "at": 1793850270405,
+      "type": "session.output_transcript.delta",
+      "start_ms": 22600,
+      "end_ms": 22800,
+      "delta": " 잘 들",
+      "event_id": "event_Egigp9f21ZD0sfiBlHF73"
+    },
+    {
+      "at": 1793850270621,
+      "type": "session.output_transcript.delta",
+      "start_ms": 22800,
+      "end_ms": 23000,
+      "delta": "려",
+      "event_id": "event_EgigpBy9Kj9cuAY55JK4C"
+    },
+    {
+      "at": 1793850270820,
+      "type": "session.output_transcript.delta",
+      "start_ms": 23000,
+      "end_ms": 23200,
+      "delta": ".",
+      "event_id": "event_EgigpOoG9mKzfFTkxjWP7"
+    },
+    {
+      "at": 1793850271013,
+      "type": "session.output_transcript.delta",
+      "start_ms": 23200,
+      "end_ms": 23400,
+      "delta": " 같이",
+      "event_id": "event_EgigpOYStUALQQFuncv2Z"
+    },
+    {
+      "at": 1793850271205,
+      "type": "session.output_transcript.delta",
+      "start_ms": 23400,
+      "end_ms": 23600,
+      "delta": " 천",
+      "event_id": "event_EgigpQxEbJrFbwKsq6g5b"
+    },
+    {
+      "at": 1793850271412,
+      "type": "session.output_transcript.delta",
+      "start_ms": 23600,
+      "end_ms": 23800,
+      "delta": "천",
+      "event_id": "event_Egigq6arhk5GO9qBzPTQK"
+    },
+    {
+      "at": 1793850271642,
+      "type": "session.output_transcript.delta",
+      "start_ms": 23800,
+      "end_ms": 24000,
+      "delta": "히",
+      "event_id": "event_Egigq1Gxztr5IImPzr6nt"
+    },
+    {
+      "at": 1793850271829,
+      "type": "session.output_transcript.delta",
+      "start_ms": 24000,
+      "end_ms": 24200,
+      "delta": " 해보",
+      "event_id": "event_EgigqkFObvJRDWG2FCp7N"
+    },
+    {
+      "at": 1793850272616,
+      "type": "session.output_transcript.delta",
+      "start_ms": 24200,
+      "end_ms": 24400,
+      "delta": "자",
+      "event_id": "event_EgigrTdGgdhkiXRfmDhMO"
+    },
+    {
+      "at": 1793850272724,
+      "type": "session.output_transcript.delta",
+      "start_ms": 24400,
+      "end_ms": 24600,
+      "delta": ".",
+      "event_id": "event_Egigr99ZBmIBbuNkGLgN9"
+    },
+    {
+      "at": 1793850272781,
+      "type": "session.thinking.appended",
+      "start_ms": 24600,
+      "end_ms": 24800,
+      "event_id": "event_Egigr3ZS5gATlpfBVoMn7",
+      "client_event_id": "0ba2d5eb-da82-429f-92dc-b02bb4dc56f6"
+    },
+    {
+      "at": 1793850272785,
+      "type": "session.thinking.appended",
+      "start_ms": 24600,
+      "end_ms": 24800,
+      "event_id": "event_Egigr9Z8R146oM5xNFTiK",
+      "client_event_id": "aaa66827-6cdc-4194-9792-181a63f67e31"
+    },
+    {
+      "at": 1793850272821,
+      "type": "session.thinking.appended",
+      "start_ms": 24600,
+      "end_ms": 25000,
+      "event_id": "event_EgigrpW8P7xY35pocsyko",
+      "client_event_id": "295f668c-3a5c-4a10-9098-440e2059cc1b"
+    },
+    {
+      "at": 1793850272833,
+      "type": "session.output_transcript.delta",
+      "start_ms": 25000,
+      "end_ms": 25200,
+      "delta": "맵",
+      "event_id": "event_EgigrxT20SwXhEUfLNmfZ"
+    },
+    {
+      "at": 1793850272834,
+      "type": "session.thinking.appended",
+      "start_ms": 24800,
+      "end_ms": 25200,
+      "event_id": "event_EgigrW9PXcNac0r0Aq0iz",
+      "client_event_id": "929c722a-6ea0-4efa-8034-37b43e5659c9"
+    },
+    {
+      "at": 1793850273035,
+      "type": "session.output_transcript.delta",
+      "start_ms": 25200,
+      "end_ms": 25400,
+      "delta": " 정보",
+      "event_id": "event_Egigr12MMl8X6CxLNXSmF"
+    },
+    {
+      "at": 1793850273037,
+      "type": "session.thinking.appended",
+      "start_ms": 25000,
+      "end_ms": 25400,
+      "event_id": "event_EgigrCfLnkrKoxeefeCT8",
+      "client_event_id": "856afae1-1f83-45d6-b775-0e0fa0d8dd6d"
+    },
+    {
+      "at": 1793850273232,
+      "type": "session.output_transcript.delta",
+      "start_ms": 25400,
+      "end_ms": 25600,
+      "delta": " 왔",
+      "event_id": "event_EgigsvaD70sSQqO29tlZq"
+    },
+    {
+      "at": 1793850273412,
+      "type": "session.output_transcript.delta",
+      "start_ms": 25600,
+      "end_ms": 25800,
+      "delta": "어,",
+      "event_id": "event_EgigsFQ1EsjslWrSVTqRj"
+    },
+    {
+      "at": 1793850273413,
+      "type": "session.thinking.appended",
+      "start_ms": 25200,
+      "end_ms": 25800,
+      "event_id": "event_EgigstrucHovQv1CcUJij",
+      "client_event_id": "5e654c94-c0ea-4bc1-a487-e7857b7f27a2"
+    },
+    {
+      "at": 1793850273622,
+      "type": "session.output_transcript.delta",
+      "start_ms": 25800,
+      "end_ms": 26000,
+      "delta": " 일단",
+      "event_id": "event_EgigsWBmSf6QOvWJO8Sdc"
+    },
+    {
+      "at": 1793850273623,
+      "type": "session.thinking.appended",
+      "start_ms": 25600,
+      "end_ms": 26000,
+      "event_id": "event_Egigs9yN02TmapFb1D2WI",
+      "client_event_id": "b7173805-bdcb-4854-9545-6c288524fdd5"
+    },
+    {
+      "at": 1793850273953,
+      "type": "session.output_transcript.delta",
+      "start_ms": 26000,
+      "end_ms": 26200,
+      "delta": " 너",
+      "event_id": "event_Egigs21QMgOoHIQx2s0mQ"
+    },
+    {
+      "at": 1793850273956,
+      "type": "session.thinking.appended",
+      "start_ms": 25800,
+      "end_ms": 26200,
+      "event_id": "event_EgigshdOp8QaLiuHGb3Vu",
+      "client_event_id": "cc661bf6-083a-4ae5-a149-4f6f63630b13"
+    },
+    {
+      "at": 1793850274067,
+      "type": "session.output_transcript.delta",
+      "start_ms": 26200,
+      "end_ms": 26400,
+      "delta": "랑",
+      "event_id": "event_EgigsNjM0nQtyQRQIY7bN"
+    },
+    {
+      "at": 1793850274068,
+      "type": "session.thinking.appended",
+      "start_ms": 26000,
+      "end_ms": 26400,
+      "event_id": "event_EgigsEDFUujoOYdfFP7qG",
+      "client_event_id": "ea805499-949c-4e97-9362-221f37b418cf"
+    },
+    {
+      "at": 1793850274267,
+      "type": "session.output_transcript.delta",
+      "start_ms": 26400,
+      "end_ms": 26600,
+      "delta": " 나 레",
+      "event_id": "event_EgigtXlWXujMqISQibdoU"
+    },
+    {
+      "at": 1793850274267,
+      "type": "session.thinking.appended",
+      "start_ms": 26200,
+      "end_ms": 26600,
+      "event_id": "event_EgigtlHX2hLlTnsuIjpW4",
+      "client_event_id": "7cac3006-568e-4737-9586-6754376ef12f"
+    },
+    {
+      "at": 1793850274444,
+      "type": "session.output_transcript.delta",
+      "start_ms": 26600,
+      "end_ms": 26800,
+      "delta": "버",
+      "event_id": "event_Egigt5kaa35lV3yp8iB8J"
+    },
+    {
+      "at": 1793850274445,
+      "type": "session.thinking.appended",
+      "start_ms": 26400,
+      "end_ms": 26800,
+      "event_id": "event_EgigtPJYb8F448itxMPnA",
+      "client_event_id": "9e19ec51-71e3-44a9-9c88-dc1af9939022"
+    },
+    {
+      "at": 1793850274673,
+      "type": "session.output_transcript.delta",
+      "start_ms": 26800,
+      "end_ms": 27000,
+      "delta": " 두",
+      "event_id": "event_Egigtc2pp3DMN6nZnY8JF"
+    },
+    {
+      "at": 1793850274674,
+      "type": "session.thinking.appended",
+      "start_ms": 26800,
+      "end_ms": 27000,
+      "event_id": "event_EgigtzxtAYEmfEdB4fk5D",
+      "client_event_id": "39b3977d-ff96-4fec-8637-c3b38816d27d"
+    },
+    {
+      "at": 1793850274808,
+      "type": "session.output_transcript.delta",
+      "start_ms": 27000,
+      "end_ms": 27200,
+      "delta": " 개",
+      "event_id": "event_EgigtDHpE6aoR9WW2B3hS"
+    },
+    {
+      "at": 1793850274997,
+      "type": "session.output_transcript.delta",
+      "start_ms": 27200,
+      "end_ms": 27400,
+      "delta": "가",
+      "event_id": "event_EgigtcNSNpEiV1bd1RlZV"
+    },
+    {
+      "at": 1793850274998,
+      "type": "session.thinking.appended",
+      "start_ms": 27200,
+      "end_ms": 27400,
+      "event_id": "event_Egigtu14zATiFXgBAopJF",
+      "client_event_id": "1ba52fb4-2b15-471c-86cf-810805eeb1fa"
+    },
+    {
+      "at": 1793850275229,
+      "type": "session.output_transcript.delta",
+      "start_ms": 27400,
+      "end_ms": 27600,
+      "delta": " 보",
+      "event_id": "event_EgigtNcJ9MaWY7DM8Qj9g"
+    },
+    {
+      "at": 1793850275419,
+      "type": "session.output_transcript.delta",
+      "start_ms": 27600,
+      "end_ms": 27800,
+      "delta": "이는데",
+      "event_id": "event_EgigurPa0IP0ukjLNFlvS"
+    },
+    {
+      "at": 1793850275594,
+      "type": "session.output_transcript.delta",
+      "start_ms": 27800,
+      "end_ms": 28000,
+      "delta": ",",
+      "event_id": "event_Egigu73VQg4J9FnQT4TYg"
+    },
+    {
+      "at": 1793850275596,
+      "type": "session.thinking.appended",
+      "start_ms": 27800,
+      "end_ms": 28000,
+      "event_id": "event_Egigucp1ltCPbMBnTeYYI",
+      "client_event_id": "cab8715b-0c3b-49cc-af1c-4231b2117c2f"
+    },
+    {
+      "at": 1793850276415,
+      "type": "session.output_transcript.delta",
+      "start_ms": 28600,
+      "end_ms": 28800,
+      "delta": " 네",
+      "event_id": "event_Egigv7Sn4bmL2LAUp3BfB"
+    },
+    {
+      "at": 1793850276416,
+      "type": "session.thinking.appended",
+      "start_ms": 28600,
+      "end_ms": 28800,
+      "event_id": "event_EgigvuPl8umdaSVX4Ri7U",
+      "client_event_id": "279af312-0818-4e2b-bc7d-2814f3d90713"
+    },
+    {
+      "at": 1793850276608,
+      "type": "session.output_transcript.delta",
+      "start_ms": 28800,
+      "end_ms": 29000,
+      "delta": " 쪽",
+      "event_id": "event_EgigveRIEhrUC9TT6eCEX"
+    },
+    {
+      "at": 1793850276816,
+      "type": "session.output_transcript.delta",
+      "start_ms": 29000,
+      "end_ms": 29200,
+      "delta": "엔",
+      "event_id": "event_EgigvYvaGxp6HbJNu17on"
+    },
+    {
+      "at": 1793850277024,
+      "type": "session.output_transcript.delta",
+      "start_ms": 29200,
+      "end_ms": 29400,
+      "delta": " 플레이",
+      "event_id": "event_EgigvxGVWPg1bYW2UYZai"
+    },
+    {
+      "at": 1793850277199,
+      "type": "session.output_transcript.delta",
+      "start_ms": 29400,
+      "end_ms": 29600,
+      "delta": "어",
+      "event_id": "event_EgigvKBGEn0YmKn253hzX"
+    },
+    {
+      "at": 1793850277393,
+      "type": "session.output_transcript.delta",
+      "start_ms": 29600,
+      "end_ms": 29800,
+      "delta": "용",
+      "event_id": "event_EgigwSqO46bPCk7HAPU5X"
+    },
+    {
+      "at": 1793850277813,
+      "type": "session.output_transcript.delta",
+      "start_ms": 30000,
+      "end_ms": 30200,
+      "delta": " 파",
+      "event_id": "event_EgigwS5CZyeR2MgTzIeIk"
+    },
+    {
+      "at": 1793850278009,
+      "type": "session.output_transcript.delta",
+      "start_ms": 30200,
+      "end_ms": 30400,
+      "delta": "란",
+      "event_id": "event_EgigwixQVWQThrQcCRHPI"
+    },
+    {
+      "at": 1793850278245,
+      "type": "session.output_transcript.delta",
+      "start_ms": 30400,
+      "end_ms": 30600,
+      "delta": " 레",
+      "event_id": "event_EgigxgBGq1qkPrdbewEZY"
+    },
+    {
+      "at": 1793850278504,
+      "type": "session.output_transcript.delta",
+      "start_ms": 30600,
+      "end_ms": 30800,
+      "delta": "버 A",
+      "event_id": "event_EgigxmrOEmldOCWgs0lie"
+    },
+    {
+      "at": 1793850278505,
+      "type": "session.thinking.appended",
+      "start_ms": 30600,
+      "end_ms": 30800,
+      "event_id": "event_EgigxBVBPFDKTJZwIznoc",
+      "client_event_id": "d6e1d55f-78dc-475e-be91-5f144fb45ef2"
+    },
+    {
+      "at": 1793850278667,
+      "type": "session.output_transcript.delta",
+      "start_ms": 30800,
+      "end_ms": 31000,
+      "delta": "가",
+      "event_id": "event_EgigxMRngOW2BrpkSz3CG"
+    },
+    {
+      "at": 1793850278791,
+      "type": "session.output_transcript.delta",
+      "start_ms": 31000,
+      "end_ms": 31200,
+      "delta": " 있고",
+      "event_id": "event_EgigxjsNZ8nMwF1sqKRPC"
+    },
+    {
+      "at": 1793850279027,
+      "type": "session.output_transcript.delta",
+      "start_ms": 31200,
+      "end_ms": 31400,
+      "delta": ",",
+      "event_id": "event_EgigxzAGwDgYiQmSQcXO0"
+    },
+    {
+      "at": 1793850279217,
+      "type": "session.output_transcript.delta",
+      "start_ms": 31400,
+      "end_ms": 31600,
+      "delta": " 내",
+      "event_id": "event_Egigx98psG3CzqhFyjMLe"
+    },
+    {
+      "at": 1793850279403,
+      "type": "session.output_transcript.delta",
+      "start_ms": 31600,
+      "end_ms": 31800,
+      "delta": " 쪽",
+      "event_id": "event_EgigyIPw3gYAQyQXQMw8V"
+    },
+    {
+      "at": 1793850279611,
+      "type": "session.output_transcript.delta",
+      "start_ms": 31800,
+      "end_ms": 32000,
+      "delta": "엔",
+      "event_id": "event_EgigyOkkPlEroJklDwMN1"
+    },
+    {
+      "at": 1793850279813,
+      "type": "session.output_transcript.delta",
+      "start_ms": 32000,
+      "end_ms": 32200,
+      "delta": " AI",
+      "event_id": "event_EgigyB3BTEJtcAv82k1KW"
+    },
+    {
+      "at": 1793850280186,
+      "type": "session.output_transcript.delta",
+      "start_ms": 32400,
+      "end_ms": 32600,
+      "delta": "용",
+      "event_id": "event_EgigymILlX4zhaB6NBCwZ"
+    },
+    {
+      "at": 1793850280417,
+      "type": "session.thinking.appended",
+      "start_ms": 32600,
+      "end_ms": 32800,
+      "event_id": "event_Egigzy3VWYc4LvPttww4K",
+      "client_event_id": "8d83861c-dc41-49ba-91e1-0bfbd1bbd1b6"
+    },
+    {
+      "at": 1793850280597,
+      "type": "session.output_transcript.delta",
+      "start_ms": 32800,
+      "end_ms": 33000,
+      "delta": " B가",
+      "event_id": "event_Egigz1eq9WWLIp7p3mq5N"
+    },
+    {
+      "at": 1793850281285,
+      "type": "session.output_transcript.delta",
+      "start_ms": 33400,
+      "end_ms": 33600,
+      "delta": " 좀",
+      "event_id": "event_Egih0pw116QOlki2mFNHr"
+    },
+    {
+      "at": 1793850281406,
+      "type": "session.output_transcript.delta",
+      "start_ms": 33600,
+      "end_ms": 33800,
+      "delta": " 떨어",
+      "event_id": "event_Egih0N5vJHUmtfTMKd0go"
+    },
+    {
+      "at": 1793850281537,
+      "type": "session.output_transcript.delta",
+      "start_ms": 33800,
+      "end_ms": 34000,
+      "delta": "져",
+      "event_id": "event_Egih0AhIv79PVjvE1uECo"
+    },
+    {
+      "at": 1793850281752,
+      "type": "session.output_transcript.delta",
+      "start_ms": 34000,
+      "end_ms": 34200,
+      "delta": " 있어",
+      "event_id": "event_Egih00rDMhvsAAHgFKe9R"
+    },
+    {
+      "at": 1793850281968,
+      "type": "session.output_transcript.delta",
+      "start_ms": 34200,
+      "end_ms": 34400,
+      "delta": ".",
+      "event_id": "event_Egih07momLYYQl659bGO5"
+    },
+    {
+      "at": 1793850282236,
+      "type": "session.thinking.appended",
+      "start_ms": 34600,
+      "end_ms": 34800,
+      "event_id": "event_Egih11QR6ruLPgKBluqr4",
+      "client_event_id": "0a57e008-1476-41d5-973e-87af63e428b0"
+    },
+    {
+      "at": 1793850284406,
+      "type": "session.thinking.appended",
+      "start_ms": 36800,
+      "end_ms": 37000,
+      "event_id": "event_Egih3b2xP48g6iFCGbBHN",
+      "client_event_id": "83bc59c2-47aa-4022-8039-9af11433c1c3"
+    },
+    {
+      "at": 1793850286403,
+      "type": "session.thinking.appended",
+      "start_ms": 38800,
+      "end_ms": 39000,
+      "event_id": "event_Egih5KhQW3PF7oQZkHyYy",
+      "client_event_id": "25520dc2-2f82-4cf8-befa-89d22b1b8595"
+    },
+    {
+      "at": 1793850288418,
+      "type": "session.thinking.appended",
+      "start_ms": 40800,
+      "end_ms": 41000,
+      "event_id": "event_Egih7N2u6ZJMaOyhgWEEz",
+      "client_event_id": "25fd00fe-3561-4fb8-b1b2-38b4d1e87b06"
+    },
+    {
+      "at": 1793850290406,
+      "type": "session.thinking.appended",
+      "start_ms": 42800,
+      "end_ms": 43000,
+      "event_id": "event_Egih9R6Bn5Y7vzbdx2RXu",
+      "client_event_id": "1debd4c4-33e3-458a-a111-d99c991320bb"
+    },
+    {
+      "at": 1793850292387,
+      "type": "session.thinking.appended",
+      "start_ms": 44800,
+      "end_ms": 45000,
+      "event_id": "event_EgihBvl9NNjVOh2Db0AP3",
+      "client_event_id": "700aca00-522b-49f8-886b-7449297cd81d"
+    },
+    {
+      "at": 1793850294360,
+      "type": "session.thinking.appended",
+      "start_ms": 46800,
+      "end_ms": 47000,
+      "event_id": "event_EgihDcg4sRBRhnP1Ic0sF",
+      "client_event_id": "223c5b60-1d85-4ead-8004-e9cf968f4951"
+    },
+    {
+      "at": 1793850296006,
+      "type": "session.input_transcript.delta",
+      "start_ms": 48400,
+      "end_ms": 48600,
+      "delta": "지",
+      "event_id": "event_EgihEnDbXWQFCqckSYIQT"
+    },
+    {
+      "at": 1793850296248,
+      "type": "session.input_transcript.delta",
+      "start_ms": 48600,
+      "end_ms": 48800,
+      "delta": "금",
+      "event_id": "event_EgihFjw5jzSmCf0wLL64w"
+    },
+    {
+      "at": 1793850296355,
+      "type": "session.input_transcript.delta",
+      "start_ms": 48800,
+      "end_ms": 49000,
+      "delta": " 뭐 하고",
+      "event_id": "event_EgihFGb6XT1Hidg2CKYlu"
+    },
+    {
+      "at": 1793850296356,
+      "type": "session.thinking.appended",
+      "start_ms": 48800,
+      "end_ms": 49000,
+      "event_id": "event_EgihFbQigOGstaGyKoq3E",
+      "client_event_id": "340ac646-be4d-4b53-9c01-a558d3729f02"
+    },
+    {
+      "at": 1793850297088,
+      "type": "session.input_transcript.delta",
+      "start_ms": 49400,
+      "end_ms": 49600,
+      "delta": " 있어",
+      "event_id": "event_EgihFVPjDN79WM9j7x9WA"
+    },
+    {
+      "at": 1793850297089,
+      "type": "session.output_transcript.delta",
+      "start_ms": 49400,
+      "end_ms": 49600,
+      "delta": "지금",
+      "event_id": "event_EgihFjDTu1TYxMbO21ncw"
+    },
+    {
+      "at": 1793850297287,
+      "type": "session.output_transcript.delta",
+      "start_ms": 49600,
+      "end_ms": 49800,
+      "delta": "은 가",
+      "event_id": "event_EgihGiiJ2BHZp2nd3Z6G5"
+    },
+    {
+      "at": 1793850297483,
+      "type": "session.output_transcript.delta",
+      "start_ms": 49800,
+      "end_ms": 50000,
+      "delta": "만히",
+      "event_id": "event_EgihGSc3G5cl4RFnkPs5q"
+    },
+    {
+      "at": 1793850297668,
+      "type": "session.output_transcript.delta",
+      "start_ms": 50000,
+      "end_ms": 50200,
+      "delta": " 대기",
+      "event_id": "event_EgihGp6RelBVsnmHedaCA"
+    },
+    {
+      "at": 1793850297891,
+      "type": "session.output_transcript.delta",
+      "start_ms": 50200,
+      "end_ms": 50400,
+      "delta": " 중",
+      "event_id": "event_EgihGhsGqRbX9PeWYKNtX"
+    },
+    {
+      "at": 1793850298127,
+      "type": "session.output_transcript.delta",
+      "start_ms": 50400,
+      "end_ms": 50600,
+      "delta": "이야",
+      "event_id": "event_EgihG1YJAXQTmSmEusx59"
+    },
+    {
+      "at": 1793850298233,
+      "type": "session.output_transcript.delta",
+      "start_ms": 50600,
+      "end_ms": 50800,
+      "delta": ".",
+      "event_id": "event_EgihHk3aTEupKSeT9P8KZ"
+    },
+    {
+      "at": 1793850298393,
+      "type": "session.thinking.appended",
+      "start_ms": 50800,
+      "end_ms": 51000,
+      "event_id": "event_EgihHd0jWyblUxxaJuLBc",
+      "client_event_id": "3253e23d-c17a-46d6-a6d7-1b1a99e39a13"
+    },
+    {
+      "at": 1793850300372,
+      "type": "session.thinking.appended",
+      "start_ms": 52800,
+      "end_ms": 53000,
+      "event_id": "event_EgihJKfLdMC7lFEQhuPXm",
+      "client_event_id": "f99b24b5-1844-430b-b6b7-4de7423f6ba0"
+    }
+  ],
+  "transcribed": [
+    {
+      "at": 1793850271728,
+      "text": "안녕. 내 말 잘 들려?"
+    },
+    {
+      "at": 1793850298224,
+      "text": "지금 뭐 하고 있어?"
+    }
+  ],
+  "delivered": [
+    {
+      "at": 1793850268814,
+      "text": "안녕"
+    },
+    {
+      "at": 1793850268985,
+      "text": "!"
+    },
+    {
+      "at": 1793850270206,
+      "text": "응,"
+    },
+    {
+      "at": 1793850270405,
+      "text": " 잘 들"
+    },
+    {
+      "at": 1793850270621,
+      "text": "려"
+    },
+    {
+      "at": 1793850270820,
+      "text": "."
+    },
+    {
+      "at": 1793850271013,
+      "text": " 같이"
+    },
+    {
+      "at": 1793850271205,
+      "text": " 천"
+    },
+    {
+      "at": 1793850271412,
+      "text": "천"
+    },
+    {
+      "at": 1793850271642,
+      "text": "히"
+    },
+    {
+      "at": 1793850271829,
+      "text": " 해보"
+    },
+    {
+      "at": 1793850272616,
+      "text": "자"
+    },
+    {
+      "at": 1793850272724,
+      "text": "."
+    },
+    {
+      "at": 1793850272833,
+      "text": "맵"
+    },
+    {
+      "at": 1793850273035,
+      "text": " 정보"
+    },
+    {
+      "at": 1793850273232,
+      "text": " 왔"
+    },
+    {
+      "at": 1793850273412,
+      "text": "어,"
+    },
+    {
+      "at": 1793850273622,
+      "text": " 일단"
+    },
+    {
+      "at": 1793850273953,
+      "text": " 너"
+    },
+    {
+      "at": 1793850274067,
+      "text": "랑"
+    },
+    {
+      "at": 1793850274267,
+      "text": " 나 레"
+    },
+    {
+      "at": 1793850274444,
+      "text": "버"
+    },
+    {
+      "at": 1793850274673,
+      "text": " 두"
+    },
+    {
+      "at": 1793850274808,
+      "text": " 개"
+    },
+    {
+      "at": 1793850274997,
+      "text": "가"
+    },
+    {
+      "at": 1793850275229,
+      "text": " 보"
+    },
+    {
+      "at": 1793850275419,
+      "text": "이는데"
+    },
+    {
+      "at": 1793850275594,
+      "text": ","
+    },
+    {
+      "at": 1793850276415,
+      "text": " 네"
+    },
+    {
+      "at": 1793850276608,
+      "text": " 쪽"
+    },
+    {
+      "at": 1793850276816,
+      "text": "엔"
+    },
+    {
+      "at": 1793850277024,
+      "text": " 플레이"
+    },
+    {
+      "at": 1793850277199,
+      "text": "어"
+    },
+    {
+      "at": 1793850277393,
+      "text": "용"
+    },
+    {
+      "at": 1793850277813,
+      "text": " 파"
+    },
+    {
+      "at": 1793850278009,
+      "text": "란"
+    },
+    {
+      "at": 1793850278245,
+      "text": " 레"
+    },
+    {
+      "at": 1793850278504,
+      "text": "버 A"
+    },
+    {
+      "at": 1793850278667,
+      "text": "가"
+    },
+    {
+      "at": 1793850278791,
+      "text": " 있고"
+    },
+    {
+      "at": 1793850279027,
+      "text": ","
+    },
+    {
+      "at": 1793850279217,
+      "text": " 내"
+    },
+    {
+      "at": 1793850279403,
+      "text": " 쪽"
+    },
+    {
+      "at": 1793850279611,
+      "text": "엔"
+    },
+    {
+      "at": 1793850279813,
+      "text": " AI"
+    },
+    {
+      "at": 1793850280186,
+      "text": "용"
+    },
+    {
+      "at": 1793850280597,
+      "text": " B가"
+    },
+    {
+      "at": 1793850281285,
+      "text": " 좀"
+    },
+    {
+      "at": 1793850281406,
+      "text": " 떨어"
+    },
+    {
+      "at": 1793850281537,
+      "text": "져"
+    },
+    {
+      "at": 1793850281752,
+      "text": " 있어"
+    },
+    {
+      "at": 1793850281968,
+      "text": "."
+    },
+    {
+      "at": 1793850297089,
+      "text": "지금"
+    },
+    {
+      "at": 1793850297287,
+      "text": "은 가"
+    },
+    {
+      "at": 1793850297483,
+      "text": "만히"
+    },
+    {
+      "at": 1793850297668,
+      "text": " 대기"
+    },
+    {
+      "at": 1793850297891,
+      "text": " 중"
+    },
+    {
+      "at": 1793850298127,
+      "text": "이야"
+    },
+    {
+      "at": 1793850298233,
+      "text": "."
+    }
+  ],
+  "errors": [],
+  "sources": {
+    "src/coordinator/cooperative-model.mjs": "a54a34ca0e21b00ccfbd632dc455a4a29100ae2f53a6250dfb01cadcb50736e4",
+    "src/coordinator/cooperative-memory.mjs": "fee809e7112472a38578a90a6e3cc246d12275b3da04daeca2ec0a3713e4b77f",
+    "src/coordinator/cooperative-controller.mjs": "6fec2b64cc8a7609a8052b286ed1bb93bf9d8a6446a69060f15037b1cb81581b",
+    "src/coordinator/coordinator.mjs": "4cdf3f64ce59e6f415ba6e684a3eaa22bd0684ff5a8a4851bae4d10bf49a3cf4",
+    "src/coordinator/dialogue-adapter.mjs": "42b5a6ada58dc22013dcfc1af203904f48245e9348a65417639a07e50ae1621e",
+    "src/coordinator/speech-notice.mjs": "272adcdc49ff83fb2a828a89250f0a4bad504cdc67a11d2500f3fb6672b5ec23",
+    "src/coordinator/openai-action-model.mjs": "f3b075a25be72dab042996916f96cf2e78c5c239403e6e67c097f2ab6cac04e4",
+    "src/coordinator/runtime.mjs": "cc5243683521e9178009c00f3e9fc04b87e1d87c5d109a547988b530f5f8e2fd",
+    "prompts/game-live.ko.txt": "dca9ced6b9d3d7e6e272646df54c716cdd494fb5543a43f30d4e7eae39b9b4be",
+    "prompts/game-delegation.ko.txt": "b2543f1f5fe15fb117620ed04fb8c209e039b22164ef7b087087411074aa4de8",
+    "prompts/game-transcription.ko.txt": "6ce4d45460053a11010e20f01906aeb16a67578e8158b18ad70e16fd9d6ad0a0",
+    "src/live-session.mjs": "faf3a44a45ff9b3022f352602b0f67b3c8802dcddd2db2a2ba52b2bc7eac2e08",
+    "src/native-live-session.mjs": "35760819a7afe9e624e150d1925ea2bf773194e4acac84c9141601e4daf9a244",
+    "scripts/test-cooperative-readiness.mjs": "12790e96be4fc33378a1fdac8253298ffa9bc5c49401093c0be532996daf78d2"
+  },
+  "action_model": {
+    "model": "gpt-6.1-terra",
+    "reasoning": "high",
+    "endpoint": "https://api.openai.com/v1/chat/completions",
+    "production_composition": true
+  },
+  "pid": 44096,
+  "initial_observation": {
+    "schema_version": 1,
+    "session_id": "3be66143-ea5b-4bb8-84a3-ce475b227eef",
+    "map_instance_id": "3d3dbb8f-41b2-a85c-cab2-65a05193d0de",
+    "observer_id": "companion",
+    "observation_revision": 1,
+    "observed_at": "2026-11-05T03:44:03.995Z",
+    "map_id": "puzzle_lab",
+    "coordinate_frame": {
+      "kind": "world",
+      "unit": "cm",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "handedness": "left",
+      "axes": {
+        "x": "forward",
+        "y": "right",
+        "z": "up"
+      }
+    },
+    "agent_context": {
+      "agent_id": "entity-c0ecf9c9390cd97e7d1f3536d3852e66",
+      "observation_session": "CE1206C4-46AB-C023-56D5-14A3BEE7C0C4",
+      "active_scope_ids": [
+        "Room_1"
+      ],
+      "experience_sequence": 12,
+      "entity_samples_omitted": 0,
+      "omitted_experiences": 5,
+      "recent_experiences": [
+        {
+          "event_id": "experience:1",
+          "type": "scope_changed",
+          "game_time_seconds": 0.0005000000237487257,
+          "detail": "{\"previous_scopes\":[],\"current_scopes\":[\"Room_1\"]}"
+        },
+        {
+          "event_id": "experience:2",
+          "type": "entity_observed",
+          "game_time_seconds": 0.0005000000237487257,
+          "detail": "{\"entity_id\":\"entity-0550fb03e66c9938537d0997b6d5ffa7\",\"after\":{\"device_active\":false,\"metadata\":{\"color\":\"blue\",\"kind\":\"lever\",\"interaction_actor\":\"player\",\"navigation_target\":false,\"valid\":true,\"provenance\":\"authored_actor_tags_not_visual_recognition_or_permission_enforcement\",\"issues\":[]},\"actor.hidden\":\"false\",\"actor.location\":\"540.000,-340.000,0.000\",\"component.Device.property.bDeviceActive\":\"False\"}}"
+        },
+        {
+          "event_id": "experience:3",
+          "type": "entity_observed",
+          "game_time_seconds": 0.0005000000237487257,
+          "detail": "{\"entity_id\":\"entity-26a98b8aac7996c1b2667c1781441fcb\",\"after\":{\"metadata\":{\"color\":\"unknown\",\"kind\":\"waypoint\",\"interaction_actor\":\"none\",\"navigation_target\":true,\"valid\":true,\"provenance\":\"authored_actor_tags_not_visual_recognition_or_permission_enforcement\",\"issues\":[]},\"actor.hidden\":\"false\",\"actor.location\":\"2100.000,0.000,100.000\"}}"
+        },
+        {
+          "event_id": "experience:6",
+          "type": "entity_observed",
+          "game_time_seconds": 0.0005000000237487257,
+          "detail": "{\"entity_id\":\"entity-64db4cf1f515982f5a85fd4fed12b3c7\",\"after\":{\"device_active\":false,\"metadata\":{\"color\":\"blue\",\"kind\":\"lever\",\"interaction_actor\":\"ai\",\"navigation_target\":false,\"valid\":true,\"provenance\":\"authored_actor_tags_not_visual_recognition_or_permission_enforcement\",\"issues\":[]},\"actor.hidden\":\"false\",\"actor.location\":\"850.000,340.000,0.000\",\"component.Device.property.bDeviceActive\":\"False\"}}"
+        },
+        {
+          "event_id": "experience:7",
+          "type": "entity_observed",
+          "game_time_seconds": 0.0005000000237487257,
+          "detail": "{\"entity_id\":\"entity-82e90d660829e3e0ce4ad7d1e8190cec\",\"after\":{\"metadata\":{\"color\":\"unknown\",\"kind\":\"unknown\",\"interaction_actor\":\"unknown\",\"navigation_target\":false,\"valid\":true,\"provenance\":\"authored_actor_tags_not_visual_recognition_or_permission_enforcement\",\"issues\":[]},\"actor.hidden\":\"false\",\"actor.location\":\"0.000,0.000,0.000\",\"component.PuzzleLabAI.property.bEnabled\":\"True\",\"property.bConsoleOutputLocked\":\"False\",\"property.bScreenOutputLocked\":\"False\"}}"
+        },
+        {
+          "event_id": "experience:8",
+          "type": "entity_observed",
+          "game_time_seconds": 0.0005000000237487257,
+          "detail": "{\"entity_id\":\"entity-8a6b1618cff02953778da74307f443c7\",\"after\":{\"metadata\":{\"color\":\"unknown\",\"kind\":\"door\",\"interaction_actor\":\"none\",\"navigation_target\":false,\"valid\":true,\"provenance\":\"authored_actor_tags_not_visual_recognition_or_permission_enforcement\",\"issues\":[]},\"actor.hidden\":\"false\",\"actor.location\":\"1400.000,0.000,0.000\",\"property.bDoorOpen\":\"False\",\"property.bPermanentlyUnlocked\":\"False\"}}"
+        },
+        {
+          "event_id": "experience:9",
+          "type": "entity_observed",
+          "game_time_seconds": 0.0005000000237487257,
+          "detail": "{\"entity_id\":\"entity-9afb46663aa3429aa4470d58e6632660\",\"after\":{\"metadata\":{\"color\":\"unknown\",\"kind\":\"unknown\",\"interaction_actor\":\"unknown\",\"navigation_target\":false,\"valid\":true,\"provenance\":\"authored_actor_tags_not_visual_recognition_or_permission_enforcement\",\"issues\":[]},\"actor.hidden\":\"true\",\"actor.location\":\"0.000,0.000,0.000\"}}"
+        }
+      ],
+      "related_episodes": [],
+      "omitted_episodes": 0,
+      "omitted_remembered_objects": 0
+    },
+    "known_objects": [
+      {
+        "id": "entity-0550fb03e66c9938537d0997b6d5ffa7",
+        "kind": "interactable",
+        "label": "A",
+        "visibility": "visible",
+        "position": [
+          540,
+          -340,
+          0
+        ],
+        "state": {
+          "observation_scope": "volume_disclosed_not_camera_visibility",
+          "observation_session": "CE1206C4-46AB-C023-56D5-14A3BEE7C0C4",
+          "last_seen_scope": "Room_1",
+          "color": "blue",
+          "kind": "lever",
+          "interaction_actor": "player",
+          "component.Device.property.bDeviceActive": "False",
+          "omitted_state_fields": 0,
+          "device_active": false
+        },
+        "view_context": {
+          "player_distance_m": 3.444227379706819,
+          "player_right_m": -1.2,
+          "player_forward_m": 3.1
+        }
+      },
+      {
+        "id": "entity-26a98b8aac7996c1b2667c1781441fcb",
+        "kind": "observed_object",
+        "label": "Meeting point 1",
+        "visibility": "visible",
+        "position": [
+          2100,
+          0,
+          100
+        ],
+        "state": {
+          "observation_scope": "volume_disclosed_not_camera_visibility",
+          "observation_session": "CE1206C4-46AB-C023-56D5-14A3BEE7C0C4",
+          "last_seen_scope": "Room_1",
+          "color": "unknown",
+          "kind": "waypoint",
+          "interaction_actor": "none",
+          "omitted_state_fields": 0
+        },
+        "view_context": {
+          "player_distance_m": 18.829224685332942,
+          "player_right_m": 2.2,
+          "player_forward_m": 18.7
+        }
+      },
+      {
+        "id": "entity-64db4cf1f515982f5a85fd4fed12b3c7",
+        "kind": "interactable",
+        "label": "B",
+        "visibility": "visible",
+        "position": [
+          850,
+          340,
+          0
+        ],
+        "state": {
+          "observation_scope": "volume_disclosed_not_camera_visibility",
+          "observation_session": "CE1206C4-46AB-C023-56D5-14A3BEE7C0C4",
+          "last_seen_scope": "Room_1",
+          "color": "blue",
+          "kind": "lever",
+          "interaction_actor": "ai",
+          "component.Device.property.bDeviceActive": "False",
+          "omitted_state_fields": 0,
+          "device_active": false
+        },
+        "view_context": {
+          "player_distance_m": 8.40313645272538,
+          "player_right_m": 5.6,
+          "player_forward_m": 6.2
+        }
+      },
+      {
+        "id": "entity-8a6b1618cff02953778da74307f443c7",
+        "kind": "observed_object",
+        "label": "Door 1",
+        "visibility": "visible",
+        "position": [
+          1400,
+          0,
+          0
+        ],
+        "state": {
+          "observation_scope": "volume_disclosed_not_camera_visibility",
+          "observation_session": "CE1206C4-46AB-C023-56D5-14A3BEE7C0C4",
+          "last_seen_scope": "Room_1",
+          "color": "unknown",
+          "kind": "door",
+          "interaction_actor": "none",
+          "property.bDoorOpen": "False",
+          "property.bPermanentlyUnlocked": "False",
+          "omitted_state_fields": 0
+        },
+        "view_context": {
+          "player_distance_m": 11.939124852480694,
+          "player_right_m": 2.2,
+          "player_forward_m": 11.7
+        }
+      },
+      {
+        "id": "entity-c0ecf9c9390cd97e7d1f3536d3852e66",
+        "kind": "agent",
+        "label": "BP_AICharacter_C_0",
+        "visibility": "visible",
+        "position": [
+          240,
+          220,
+          90.14999961853027
+        ],
+        "state": {
+          "observation_scope": "volume_disclosed_not_camera_visibility",
+          "observation_session": "CE1206C4-46AB-C023-56D5-14A3BEE7C0C4",
+          "last_seen_scope": "Room_1",
+          "color": "unknown",
+          "kind": "unknown",
+          "interaction_actor": "unknown",
+          "omitted_state_fields": 0
+        },
+        "view_context": {
+          "player_distance_m": 4.401136216933077,
+          "player_right_m": 4.4,
+          "player_forward_m": 0.1
+        }
+      },
+      {
+        "id": "entity-292e59e52d277388557c55cd75da8fd9",
+        "kind": "character",
+        "label": "ProceduralCoopPlayer_0",
+        "visibility": "visible",
+        "position": [
+          230,
+          -220,
+          90.14999961853027
+        ],
+        "state": {
+          "role": "player",
+          "observation_scope": "player_location_exception",
+          "movement_mode": "snapshot_at_dispatch"
+        }
+      }
+    ],
+    "execution_idle": true,
+    "available_actions": [
+      {
+        "candidate_id": "wait:1s",
+        "action": "wait",
+        "target_id": null,
+        "arguments": {
+          "duration_ms": 1000
+        },
+        "depends_on": [],
+        "guard_token": "946F3AAD43E15FA461F39A9710DEC18D"
+      },
+      {
+        "candidate_id": "move_to:entity-0550fb03e66c9938537d0997b6d5ffa7",
+        "action": "move_to",
+        "target_id": "entity-0550fb03e66c9938537d0997b6d5ffa7",
+        "arguments": {},
+        "depends_on": [
+          "entity-0550fb03e66c9938537d0997b6d5ffa7"
+        ],
+        "guard_token": "158642F24844421D69B9A08960728995"
+      },
+      {
+        "candidate_id": "move_to:entity-26a98b8aac7996c1b2667c1781441fcb",
+        "action": "move_to",
+        "target_id": "entity-26a98b8aac7996c1b2667c1781441fcb",
+        "arguments": {},
+        "depends_on": [
+          "entity-26a98b8aac7996c1b2667c1781441fcb"
+        ],
+        "guard_token": "6544FC5F475C324D4DF009BF92BC861E"
+      },
+      {
+        "candidate_id": "move_to:entity-292e59e52d277388557c55cd75da8fd9",
+        "action": "move_to",
+        "target_id": "entity-292e59e52d277388557c55cd75da8fd9",
+        "arguments": {},
+        "depends_on": [
+          "entity-292e59e52d277388557c55cd75da8fd9"
+        ],
+        "guard_token": "A0EF192D40BA136087E9AC9F2583271D"
+      },
+      {
+        "candidate_id": "move_to:entity-64db4cf1f515982f5a85fd4fed12b3c7",
+        "action": "move_to",
+        "target_id": "entity-64db4cf1f515982f5a85fd4fed12b3c7",
+        "arguments": {},
+        "depends_on": [
+          "entity-64db4cf1f515982f5a85fd4fed12b3c7"
+        ],
+        "guard_token": "4F54E2E34DA749214680369E0B71FED4"
+      },
+      {
+        "candidate_id": "interact:entity-64db4cf1f515982f5a85fd4fed12b3c7",
+        "action": "interact",
+        "target_id": "entity-64db4cf1f515982f5a85fd4fed12b3c7",
+        "arguments": {},
+        "depends_on": [
+          "entity-64db4cf1f515982f5a85fd4fed12b3c7"
+        ],
+        "guard_token": "997D283D43A2CAC685DF61A4140D8A48"
+      }
+    ]
+  },
+  "ok": true,
+  "physical_ok": true,
+  "audio_bytes": 2481600,
+  "final": {
+    "schema_version": 1,
+    "session_id": "3be66143-ea5b-4bb8-84a3-ce475b227eef",
+    "map_instance_id": "3d3dbb8f-41b2-a85c-cab2-65a05193d0de",
+    "observer_id": "companion",
+    "closed": false,
+    "task_epoch": 0,
+    "task": null,
+    "current_execution": null,
+    "recent_results": [],
+    "history": [],
+    "model_unsettled": false,
+    "proposed_request": {
+      "task_id": "bd96cbd3-7084-4caf-961b-8d29b1713401",
+      "task_epoch": 1,
+      "command_id": "3d1a0e12-6f94-4857-868e-c99a5c4e9fab",
+      "text": "안녕. 내 말 잘 들려?",
+      "source": "voice_transcribed",
+      "utterance_ids": [
+        "5248a135-d46c-411f-a1ba-1b2a426e3e2e"
+      ],
+      "state": "unchanged",
+      "received_at_ms": 36341.2099
+    },
+    "cooperation": {
+      "revision": 0,
+      "proposal": null,
+      "agreement": null,
+      "roles": null,
+      "archive": [],
+      "generation": 1,
+      "busy": false,
+      "pending_user_count": 0
+    }
+  }
+}

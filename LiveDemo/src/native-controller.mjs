@@ -28,8 +28,9 @@ export function attachNativeController(ws, { broker, snapshot, publish, getLive,
           try { key = validateApiKey(request.api_key); } finally { delete request.api_key; }
           const current = getLive();
           if (current && ['connecting', 'connected', 'closing'].includes(current.state)) throw new Error('session_already_active');
+          const voiceContext=game.preflightVoice();
           ownedSession = sessionFactory({ broker, onChange: publish, onEvent: send, env,
-            dialogueFactory: (options) => game.createDialogue(options) });
+            dialogueFactory: (options) => game.createDialogue({...options,expectedContext:voiceContext}) });
           const session = ownedSession;
           setLive(session);
           try {

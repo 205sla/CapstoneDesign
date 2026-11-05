@@ -4,6 +4,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { ContractError, fail, validate, validateObservation, validatePendingUserTurns, sameIdentity, allowedCandidate, revalidateDecision } from './contracts.mjs';
 import { DialogueMemory } from './memory.mjs';
 import { isVoiceContinuation } from './voice-continuation.mjs';
+import { CooperativeController } from './cooperative-controller.mjs';
+import { executionSpeech } from './execution-speech.mjs';
 
 const terminal = new Set(['completed', 'failed', 'cancelled']);
 const codeOf = (error, stage) => error instanceof ContractError ? error.code : `${stage}_failed`;
@@ -21,17 +23,20 @@ export class Coordinator extends EventEmitter {
     this.commands = new Map(); this.commandSubmissions = new Map(); this.voiceInputs = new Set();
     this.results = []; this.history = []; this.timers = new Set();
     this.pending = false; this.pumping = false; this.modelUnsettled = false;
+    if (config.cooperativePlay && typeof actionModel.cooperate === 'function') this.cooperation = new CooperativeController(this);
     this.unsubscribe = actionExecutor.subscribe((event) => this.executionEvent(event));
     this.unsubscribeObservation = observationProvider.subscribe?.((event) => {
       // Notifications never trigger speculative planning. A new map needs a fresh coordinator.
       if (event.type === 'disconnected' || (event.map_instance_id && event.map_instance_id !== this.context.map_instance_id)) this.disconnect();
+      else this.cooperation?.changed();
     });
   }
 
   snapshot() {
     return structuredClone({ ...this.context, closed: this.closed, task_epoch: this.epoch,
       task: this.task, current_execution: summary(this.operation), recent_results: this.results,
-      history: this.history, model_unsettled: this.modelUnsettled, proposed_request: this.admission ?? null });
+      history: this.history, model_unsettled: this.modelUnsettled, proposed_request: this.admission ?? null,
+      cooperation: this.cooperation?.snapshot() ?? null });
   }
   notice(state, extra = {}, task = this.task) {
     if (!task || this.closed) return;
@@ -61,6 +66,7 @@ export class Coordinator extends EventEmitter {
     if (this.commands.size >= this.config.maxCommands) fail('session_command_capacity');
     // Repeated transport submissions cannot turn an uncertain outcome into a second execution.
     if (this.operation?.status === 'unknown') fail('execution_outcome_unknown');
+    if (this.cooperation) return this.cooperation.submit({ command_id, text, source, utterance_ids, pending_user_turns });
     // New external intent takes priority even while replacement admission is pending.
     this.intentGeneration++;
     const voice = value => ['voice_recovered', 'voice_delegated', 'voice_transcribed'].includes(value);
@@ -161,8 +167,18 @@ export class Coordinator extends EventEmitter {
     if (this.admission?.state === 'assessing') this.admissionNotice('cancelled', { reason }, this.admission);
     this.admission = null; this.admissionPending = false;
   }
-  holdVoiceInput(id) { if (!this.voiceInputs.has(id)) this.intentGeneration++; this.voiceInputs.add(id); }
-  releaseVoiceInput(id) { this.voiceInputs.delete(id); this.emit('voice_input_settled'); }
+  holdVoiceInput(id) {
+    if (!this.voiceInputs.has(id)) this.intentGeneration++; this.voiceInputs.add(id);
+    this.cooperation?.beginVoice(id);this.cooperation?.parkUndispatched();
+    this.diagnose('voice.input_pending',{input_id:id,pending_ids:[...this.voiceInputs],intent_generation:this.intentGeneration,
+      cooperative_generation:this.cooperation?.generation??null,evaluation_id:this.cooperation?.currentEvaluationId??null});
+  }
+  releaseVoiceInput(id) {
+    this.voiceInputs.delete(id);this.cooperation?.endVoice(id);
+    this.diagnose('voice.input_settled',{input_id:id,pending_ids:[...this.voiceInputs],intent_generation:this.intentGeneration,
+      cooperative_generation:this.cooperation?.generation??null,evaluation_id:this.cooperation?.currentEvaluationId??null});
+    this.emit('voice_input_settled');
+  }
   async waitForVoiceInput(signal) {
     while (this.voiceInputs.size && !signal.aborted && !this.closed) await new Promise(resolve => {
       const done = () => { this.off('voice_input_settled', done); signal.removeEventListener('abort', done); resolve(); };
@@ -183,6 +199,8 @@ export class Coordinator extends EventEmitter {
     this.pendingClarification = null;
   }
   withdraw(commandId) {
+    const withdrawn=this.cooperation?.withdraw(commandId);
+    if(withdrawn){if(this.admission===withdrawn)this.admission=null;this.admissionNotice('cancelled',{reason:'withdrawn'},withdrawn);return;}
     if (this.pendingClarification?.command_id === commandId) this.pendingClarification = null;
     if (this.admission?.command_id === commandId) {
       this.clearAdmission('withdrawn');
@@ -272,6 +290,7 @@ export class Coordinator extends EventEmitter {
     this.emit('decision_response', structuredClone(decision));
   }
   cancel() {
+    this.cooperation?.cancel();
     this.intentGeneration++;
     return this.stopOwnedTask();
   }
@@ -297,6 +316,17 @@ export class Coordinator extends EventEmitter {
     return this.snapshot();
   }
   current(task) { return !this.closed && this.task === task && task.task_epoch === this.epoch; }
+  startCooperativeStep(authorization, userTask) {
+    if (this.closed || (this.operation && !terminal.has(this.operation.status))) fail('previous_execution_unresolved');
+    this.invalidate(userTask);
+    const task = { task_id: randomUUID(), task_epoch: this.epoch, command_id: userTask?.command_id ?? `agreement-${randomUUID()}`,
+      text: this.cooperation.memory.agreement.goal, source: userTask?.source ?? 'text', utterance_ids: userTask?.utterance_ids ?? [],
+      state:'received', received_at_ms:performance.now(), cooperative:authorization };
+    this.task=task;this.pending=true;
+    if(userTask)this.commands.set(userTask.command_id,task);
+    this.memory.bind(task.utterance_ids,task.task_id);
+    this.notice('received');this.kick();
+  }
   kick() {
     if (!this.pumping && !this.closed) {
       this.pumping = true;
@@ -307,6 +337,7 @@ export class Coordinator extends EventEmitter {
         // or bypassing an unresolved engine/model operation.
         if (!this.modelUnsettled && (this.admissionPending ||
             (this.pending && (!this.operation || terminal.has(this.operation.status))))) this.kick();
+        this.cooperation?.kick();
       });
     }
   }
@@ -346,10 +377,13 @@ export class Coordinator extends EventEmitter {
         // established) takes precedence over a concurrent local cancellation.
         const unconfirmed = typeof error?.remoteWorkUnconfirmed === 'boolean' ? error.remoteWorkUnconfirmed :
           local.signal.aborted && this.actionModel.cancellation !== 'acknowledged';
-        if (unconfirmed) {
+        if (unconfirmed && !this.actionModel.isolatedStatelessRequests) {
           this.modelUnsettled = true;
           this.modelRemoteUnconfirmed = true;
-        } else this.modelSettled();
+        } else {
+          if(unconfirmed)this.diagnose('model.remote_compute_isolated',{reason:'stateless_api_request_settled_without_usable_response'});
+          this.modelSettled();
+        }
       });
     }
     try {
@@ -369,6 +403,43 @@ export class Coordinator extends EventEmitter {
     // The current pump consumes normal completions. This wakes a queued request
     // after an uncooperative model finally settles following a local timeout.
     if (!this.pumping) this.kick();
+    if (!this.pumping) this.cooperation?.kick();
+  }
+  async verifySpeech(notice,transcript) {
+    // Reserve the next idle model slot for an already spoken completion before optional assistant analysis.
+    this.speechVerificationUntil=performance.now()+2000;
+    if(typeof this.actionModel.verifySpeech!=='function' || this.closed || this.speechVerificationActive || this.modelUnsettled || this.pumping ||
+        this.voiceInputs.size || this.cooperation?.busy || this.cooperation?.users.length || this.admission?.state==='assessing')return {verdict:'unavailable'};
+    const generation=this.intentGeneration,retained=this.operation,task=this.task;
+    const currentFact=executionSpeech(this,notice.query);
+    if(notice.key&&notice.key!==currentFact.key)return {verdict:'unverifiable'};
+    const taskFact=notice.evidence_scope==='task'||(!retained&&notice.operation_id===null&&
+      ['idle','assessing','asking','cancelled','failed','unknown'].includes(notice.kind));
+    if(notice.evidence_scope&&((notice.task_id??null)!==(task?.task_id??null)||
+      (notice.task_epoch??null)!==(task?.task_epoch??null)||notice.operation_id!==currentFact.operation_id))return {verdict:'unverifiable'};
+    const op=taskFact?null:retained;
+    if(!taskFact&&(!op||op.operation_id!==notice.operation_id))return {verdict:'unverifiable'};
+    this.speechVerificationActive=true;
+    try {
+      const observation=await this.observe();
+      if(this.closed || generation!==this.intentGeneration || this.modelUnsettled || this.cooperation?.busy || this.pumping || this.voiceInputs.size)return {verdict:'unavailable'};
+      const input={fact:{kind:notice.kind,query:notice.query,reason:notice.reason,text:notice.text},transcript,
+        speech_boundary:{pre_confirmation_transcript:notice.pre_completion_transcript??null},
+        evidence:{actor:'ai',action:op?.action??null,target_label:op?.target_label??null,status:op?.status??this.task?.state??'idle',phase:op?.phase??null,result:op?.result??null},
+        related_results:op?(this.cooperation?.memory.priorExecutionEvidence(op.operation_id,observation)??[]):[],
+        observer_entity_id:observation.agent_context?.agent_id??null,coordinate_frame:observation.coordinate_frame,
+        observation:observation.known_objects.filter(o=>o.visibility==='visible').map(({id,label,state,position,view_context})=>({id,label,state,position,view_context}))};
+      const verdict=await this.bounded('model',signal=>this.actionModel.verifySpeech(input,{signal}),this.config.modelTimeoutMs);
+      if(generation!==this.intentGeneration || this.operation!==retained || this.task!==task ||
+        (notice.key&&notice.key!==executionSpeech(this,notice.query).key))return {verdict:'unverifiable'};
+      return verdict;
+    }catch(error){this.diagnose('speech.verification_error',{code:codeOf(error,'speech')});return {verdict:'unavailable'};}
+    finally {
+      // modelSettled wakes cooperation before this promise reaches SpeechNotice.
+      // Keep the slot reserved through that wake and any suffix recheck.
+      this.speechVerificationUntil=performance.now()+2000;
+      this.speechVerificationActive=false;
+    }
   }
   async observe(signal) {
     const obs = await this.bounded('observation', (s) => this.observationProvider.getObservation(this.context, { signal: s }), this.config.observationTimeoutMs, signal);
@@ -398,7 +469,15 @@ export class Coordinator extends EventEmitter {
       validate('decision_input', input, this.config.maxInputBytes);
       this.emit('decision_input', structuredClone(input));
       stage = 'model'; this.notice('deciding');
-      const decision = await this.decide(input, signal, () => this.current(task));
+      let decision;
+      if (task.cooperative) {
+        const candidate = task.cooperative.candidate;
+        decision = { ...Object.fromEntries(['schema_version','session_id','map_instance_id','request_id','task_id','task_epoch','observation_revision'].map(k=>[k,input[k]])),
+          kind:'action',candidate_id:candidate.candidate_id,action:{action:candidate.action,target_id:candidate.target_id,arguments:candidate.arguments} };
+        // The semantic choice is already from the same action AI. It remains
+        // bound to its original candidate/public preconditions through dispatch.
+        revalidateDecision(decision,task.cooperative.observation,observation);
+      } else decision = await this.decide(input, signal, () => this.current(task));
       await this.waitForVoiceInput(signal);
       if (!this.current(task)) return;
       this.validateDecision(decision, input);
@@ -433,8 +512,10 @@ export class Coordinator extends EventEmitter {
         deadline_unix_ms: Date.now() + this.config.observationTimeoutMs };
       validate('execution_command', command);
       stage = 'execution';
-      const op = { ...command, sequence: 0, status: 'dispatching', result: null,
-        target_label: fresh.known_objects.find(o => o.id === decision.action.target_id)?.label ?? null };
+      const op = { ...command, observer_id:this.context.observer_id, sequence: 0, status: 'dispatching', result: null,
+        target_label: fresh.known_objects.find(o => o.id === decision.action.target_id)?.label ?? null,
+        target_kind: fresh.known_objects.find(o => o.id === decision.action.target_id)?.state?.kind ?? null };
+      if (task.cooperative) this.cooperation.authorizeDispatch(task,fresh,op.operation_id);
       this.operation = op; this.armOperation(op, this.config.executionTimeoutMs, 'execution_timeout');
       this.notice('dispatching'); this.emit('execution_command', structuredClone(command));
       // Resolving execute means dispatched, never completed. Status comes ONLY from subscribe().
@@ -453,6 +534,7 @@ export class Coordinator extends EventEmitter {
         return this.run(task, signal);
       }
       if (stage === 'execution' && this.operation && !terminal.has(this.operation.status)) this.unknown(this.operation, code);
+      else if(code==='cooperation_stale_authority')this.notice('cancelled',{reason:'superseded_before_dispatch',execution_confirmed:false});
       else this.notice('failed', { stage, error: code });
     }
   }
@@ -487,6 +569,8 @@ export class Coordinator extends EventEmitter {
       if (terminal.has(op.status) || event.sequence <= op.sequence) return;
       if (event.status === 'accepted' && !['dispatching', 'unknown'].includes(op.status)) fail('execution_state_regressed');
       if (terminal.has(event.status) && !event.result?.confirmed) fail('unconfirmed_execution_result');
+      if (op.action.action === 'hold_plate' && op.action.arguments.until === 'cancelled' && terminal.has(event.status) &&
+          (event.status === 'completed' || event.result?.released !== true || event.result?.stopped !== true)) fail('hold_release_not_confirmed');
       if (event.status === 'completed' && op.action.action === 'hold_plate' &&
           (event.result.player_passed !== true || event.result.held_until_passage !== true)) fail('hold_not_completed');
       if (event.status === 'completed' && op.action.action === 'occupy_plate' && event.result.plate_held !== true) fail('occupancy_not_confirmed');
@@ -518,6 +602,7 @@ export class Coordinator extends EventEmitter {
   }
   disconnect() {
     if (this.closed) return;
+    this.cooperation?.cancel('disconnected');
     this.invalidate(); this.pending = false;
     if (this.operation && !terminal.has(this.operation.status)) this.unknown(this.operation, 'executor_disconnected');
     else if (this.task && !terminal.has(this.task.state) && this.task.state !== 'unchanged')
@@ -525,6 +610,7 @@ export class Coordinator extends EventEmitter {
   }
   close() {
     if (this.closed) return;
+    this.cooperation?.close();
     this.invalidate(); this.closed = true; this.pending = false; this.shutdown.abort();
     if (this.operation && !terminal.has(this.operation.status) && !this.operation.cancelRequested) {
       // Best effort only. Neither aborting nor closing proves an engine action stopped.

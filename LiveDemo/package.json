@@ -25,7 +25,9 @@
     "contracts:export": "node scripts/export-coordinator-contracts.mjs",
     "interface:export": "node scripts/action-interface.mjs export",
     "interface:check": "node scripts/action-interface.mjs",
-    "test:interface": "node --test test/action-interface-v2.test.mjs"
+    "test:interface": "node --test test/action-interface-v2.test.mjs",
+    "test:cooperative": "node scripts/run-cooperative-tests.mjs",
+    "test:cooperative:inputs": "node scripts/run-cooperative-tests.mjs --check"
   },
   "dependencies": {
     "express": "5.2.1",

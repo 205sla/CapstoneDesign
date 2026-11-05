@@ -1,5 +1,7 @@
 # 행동 v2 인터페이스 — 담당자 시작점
 
+2026-11-03 후속: 생성 협동 맵은 기존 v1에 `hold_plate {until:"cancelled"}`와 실제 해제 증거를 추가했다. [적용 범위와 수명](../../../Docs/ProceduralCoop/CONTRACT.md)을 참고한다. 아래 v2는 여전히 별도 계약이며 이 추가 기능만으로 v2 런타임 전환이 끝난 것은 아니다.
+
 2026-10-23 / 기준 main `62d227b`. **계약·검사 도구 구현 완료, 실제 적용 전.** 사용자 지시에 따라 각 담당자가 자신의 모듈에 연결하고 오류를 직접 검출한다. 기존 서버·모델·C++·BP·맵은 v1 그대로다.
 
 읽는 순서: 이 문서 → [통신·검사 명령](PROTOCOL.md) → [담당자 적용](MIGRATION.md) → [스키마·완전한 예제](action-interface-v2/). 원본은 [v2.mjs](../../src/action-interface/v2.mjs), 왕복 검사는 [audit.mjs](../../src/action-interface/audit.mjs)다. [기존 계획](ACTION_UNIFICATION_PLAN_20261023.md)의 제안을 다음과 같이 구체화했다.

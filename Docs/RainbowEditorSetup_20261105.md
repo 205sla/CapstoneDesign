@@ -242,3 +242,13 @@ ExitBox BeginOverlap와 EndOverlap 둘 다 CheckExit를 호출한다. 01·03·06
 ### 2026-11-05 사용자 빌드 오류 후속
 
 사용자가 실행한 빌드의 `C:/Users/kevin/AppData/Local/UnrealBuildTool/Log.txt`(11:02:01 수정)를 확인했다. UHT는 처리됐으나 `RainbowPuzzleMechanism.cpp(97,5): error C2181`로 전체 빌드는 실패했다. `CheckSetup`의 중괄호 없는 `if/else`에 `UE_LOG` 매크로를 직접 연결한 것이 원인이며, 양쪽 분기를 명시적인 `{ }` 블록으로 수정했다. 추가한 Rainbow 소스의 같은 패턴과 변경 공백을 확인했다. 요청에 따라 재빌드는 실행하지 않았으며 수정 후 빌드 성공·PIE 여부는 아직 미확인이다.
+
+### 2026-11-05 main 업데이트 통합 검증
+
+사용자 요청으로 `kyungmin`의 `f895718`에 원격 main `24592ad`(생성형 협동 맵, 협동 수명·신뢰성 처리, 재현 시험)를 병합했다. README의 양쪽 기록을 모두 유지했다. `PuzzleDeviceComponent.Interact` 충돌은 Rainbow 가상 권한 검사와 main의 `AProceduralCoopDevice.CanUse` 검사를 모두 통과해야 상태를 변경하도록 해결했다. main의 Hold 점유 권한 검사와 이번 마지막 조작자 기록/초기화도 유지했다. 들어온 시험 파일의 마지막 빈 줄 하나를 정리했다.
+
+- 통합 트리에서 `node --test --test-timeout=30000 test/*.test.mjs`: **565/565 통과**, 실패·취소·생략 0, 종료 코드 0, 약 63.9초. localhost 모의 서버 권한을 허용한 실행이며 실제 외부 모델/게임 실행 시험이 아니다.
+- `npm run test:interface`: **31/31 통과**. 전체 Node 묶음과 중복되는 별도 계약 검사다.
+- `npm run test:cooperative:inputs`: 고정 입력 18개 파일(35개 JSON 사례 + 14개 합성 WAV 및 전사 자료) 무결성 검사 통과.
+- 원본 임시 로그: `Saved/merge-main-20261105-node-tests.log`, SHA-256 `bd2c1eaa3d88644f4441ea85f08960d490c582e765608282150b81ce4b021305`. 숫자·조건·원본 식별자를 여기 선별 보존한다.
+- Unreal 빌드·네이티브/PIE·실제 모델 및 새 엔진 JSON/trace 검증은 하지 않았다. 기존 사용자 요청에 따라 빌드는 사용자 진행이며, Node 통과를 물리 기믹 통합 성공으로 해석하지 않는다.

@@ -43,11 +43,17 @@ protected:
 private:
     void Connect();
     void ResetSocket();
+    void Connected(TWeakPtr<IWebSocket> Source, int32 Attempt);
+    void ConnectionFailed(TWeakPtr<IWebSocket> Source, int32 Attempt, const FString& Reason);
     void HandleMessage(const FString& Message, TWeakPtr<IWebSocket> Source);
     bool CanPrintToScreen() const;
     TSharedPtr<IWebSocket> Socket;
     FString LastCaptureJobId;
     double NextConnectAt = 0;
+    double ConnectDeadline = 0;
+    int32 ConnectAttempt = 0;
+    int32 ConnectFailures = 0;
+    bool bConnecting = false;
     struct FVisibleLine { int32 ScreenKey; double ExpiresAt; };
     TArray<FVisibleLine> VisibleLines;
 };

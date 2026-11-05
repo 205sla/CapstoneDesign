@@ -111,7 +111,8 @@ test('terminal completion survives PIE disconnect and feedback keeps actual targ
     f.d.open.delete('assistant');f.d.groundingNotices.clear();
     f.d.handle({type:'session.output_transcript.delta',event_id:randomUUID(),delta:text,start_ms:4000,end_ms:5000});
     assert.ok(f.events.some(e=>e.event==='speech.ungrounded_claim'&&(e.data.target_mismatch||e.data.action_mismatch)));
-    assert.match(f.sent.at(-1).content,/확인된 대상은 레버.*접근 이동/);
+    assert.match(f.sent.at(-1).content,/확인된 대상은 레버.*도착했어/);
+    assert.doesNotMatch(f.sent.at(-1).content,/조작했|completed|요청|접수/);
   }
   f.c.disconnect();assert.equal(f.c.task.state,'completed');
 });

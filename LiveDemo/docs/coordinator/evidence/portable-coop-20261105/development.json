@@ -1,0 +1,5704 @@
+{
+  "suite": "reliability-development-v1",
+  "kind": "development; failures may inform fixes",
+  "expectations_sha256": "e933260729dc3102c81bebcc7b54da8f63310839a7cc1a5fe13d39394b942fa2",
+  "model": "gpt-6.1-terra",
+  "reasoning_effort": "high",
+  "started_at": "2026-11-05T03:38:31.287Z",
+  "results": [
+    {
+      "id": "pending_accept",
+      "expected": {
+        "intents": [
+          "accept"
+        ],
+        "offer": "offer",
+        "target": "route",
+        "action": "move_to"
+      },
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "응, 그쪽은 네가 맡아.",
+            "order": 2
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "offer",
+            "speaker": "assistant",
+            "text": "내가 관찰 지점으로 가서 기다릴까?",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "응, 그쪽은 네가 맡아.",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": [
+          {
+            "utterance_id": "offer",
+            "speaker": "assistant",
+            "text": "내가 관찰 지점으로 가서 기다릴까?",
+            "order": 1
+          }
+        ]
+      },
+      "answer": {
+        "intent": "accept",
+        "basis": "proposal_acceptance",
+        "proposal_id": null,
+        "plan": {
+          "goal": "관찰 지점으로 가서 기다린다.",
+          "steps": [
+            {
+              "key": "s1",
+              "after": [],
+              "when": [],
+              "until": [],
+              "desired_active": null,
+              "actor": "ai",
+              "action": "move_to",
+              "target_id": "route",
+              "activation": "immediate"
+            }
+          ]
+        },
+        "evidence_ids": [
+          "u"
+        ],
+        "question": "",
+        "next_step": "s1",
+        "release": false,
+        "compiled_offer": {
+          "utterance_id": "offer",
+          "speaker": "assistant",
+          "text": "내가 관찰 지점으로 가서 기다릴까?",
+          "order": 1
+        }
+      },
+      "ok": true,
+      "duration_ms": 5597,
+      "diagnostics": [
+        {
+          "event": "model.cooperative_request",
+          "data": {
+            "call_id": "b63ee063-4373-4d85-a725-807b57529eca",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "input": {
+              "speaker": "user",
+              "prior_dialogue": [
+                {
+                  "utterance_id": "offer",
+                  "speaker": "assistant",
+                  "text": "내가 관찰 지점으로 가서 기다릴까?",
+                  "order": 1
+                }
+              ],
+              "proposal": null,
+              "agreement": null,
+              "invalidated": [],
+              "current_execution": null,
+              "recent_results": [],
+              "pending_offers": [
+                {
+                  "utterance_id": "offer",
+                  "speaker": "assistant",
+                  "text": "내가 관찰 지점으로 가서 기다릴까?",
+                  "order": 1
+                }
+              ],
+              "ongoing_commitment": null,
+              "release_permitted": false,
+              "public_targets": [
+                {
+                  "id": "anchor",
+                  "label": "받침",
+                  "kind": "plate",
+                  "actor": "ai"
+                },
+                {
+                  "id": "route",
+                  "label": "관찰 지점",
+                  "kind": "waypoint",
+                  "actor": "none"
+                },
+                {
+                  "id": "partner",
+                  "label": "친구",
+                  "kind": "character",
+                  "actor": "none",
+                  "role": "player"
+                },
+                {
+                  "id": "effect",
+                  "label": "빛 다리",
+                  "kind": "bridge",
+                  "actor": "none"
+                },
+                {
+                  "id": "human_switch",
+                  "label": "전원 스위치",
+                  "kind": "lever",
+                  "actor": "player"
+                }
+              ],
+              "eligible_steps": [],
+              "proposal_startable_steps": [],
+              "current_utterances": [
+                {
+                  "utterance_id": "u",
+                  "speaker": "user",
+                  "text": "응, 그쪽은 네가 맡아.",
+                  "order": 2
+                }
+              ]
+            },
+            "request_sha256": "2f347aae40f3084dc6d217eb7f6e6325421f54dea1b87f7493303abf94c85aec",
+            "reasoning_effort": "high",
+            "visible_output_budget": 400,
+            "api_total_output_budget": 8192
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "b63ee063-4373-4d85-a725-807b57529eca",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 9372
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "b63ee063-4373-4d85-a725-807b57529eca",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 9555
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "b63ee063-4373-4d85-a725-807b57529eca",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 3317,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": "req_3e81162a596c4c22b3facdd261e8bb5e"
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "b63ee063-4373-4d85-a725-807b57529eca",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 3318,
+            "stage": "reading_response_body",
+            "received_bytes": 30
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "b63ee063-4373-4d85-a725-807b57529eca",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 3319,
+            "stage": "body_complete",
+            "received_bytes": 1068,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "b63ee063-4373-4d85-a725-807b57529eca",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 3320,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": null
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "b63ee063-4373-4d85-a725-807b57529eca",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 3320,
+            "stage": "reading_response_body",
+            "received_bytes": 838
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "b63ee063-4373-4d85-a725-807b57529eca",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 3320,
+            "stage": "body_complete",
+            "received_bytes": 838,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.cooperative_response",
+          "data": {
+            "call_id": "b63ee063-4373-4d85-a725-807b57529eca",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "finish_reason": "stop",
+            "usage": {
+              "prompt_tokens": 2123,
+              "completion_tokens": 183,
+              "total_tokens": 2306,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 2120,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 112,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "result": {
+              "intent": "accept",
+              "basis": "proposal_acceptance",
+              "timing": "now",
+              "meaning": "관찰 지점으로 가서 기다리라는 제안에 동의한다.",
+              "question": "",
+              "evidence_ids": [
+                "u"
+              ],
+              "next_step": null,
+              "proposal_source": "offer"
+            },
+            "elapsed_ms": 3320
+          }
+        },
+        {
+          "event": "model.cooperative_settled",
+          "data": {
+            "call_id": "b63ee063-4373-4d85-a725-807b57529eca",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "outcome": "returned",
+            "elapsed_ms": 3320,
+            "signal_aborted": false
+          }
+        },
+        {
+          "event": "model.cooperative_request",
+          "data": {
+            "call_id": "fbfd73a9-31a4-492d-87bf-5a73023fa48e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "input": {
+              "intent": "accept",
+              "meaning": "관찰 지점으로 가서 기다리라는 제안에 동의한다.",
+              "timing": "now",
+              "current_utterances": [
+                {
+                  "utterance_id": "u",
+                  "speaker": "user",
+                  "text": "응, 그쪽은 네가 맡아.",
+                  "order": 2
+                }
+              ],
+              "accepted_offer": {
+                "utterance_id": "offer",
+                "speaker": "assistant",
+                "text": "내가 관찰 지점으로 가서 기다릴까?",
+                "order": 1
+              },
+              "contract": "Compile only this offered scope accepted by the current user, not another plan from dialogue.",
+              "ongoing_commitment": null,
+              "public_objects": [
+                {
+                  "id": "anchor",
+                  "label": "받침",
+                  "kind": "plate",
+                  "position": [
+                    0,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "plate",
+                    "interaction_actor": "ai"
+                  }
+                },
+                {
+                  "id": "route",
+                  "label": "관찰 지점",
+                  "kind": "waypoint",
+                  "position": [
+                    250,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "waypoint",
+                    "interaction_actor": "none"
+                  }
+                },
+                {
+                  "id": "partner",
+                  "label": "친구",
+                  "kind": "character",
+                  "position": [
+                    500,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "character",
+                    "interaction_actor": "none",
+                    "role": "player"
+                  }
+                },
+                {
+                  "id": "effect",
+                  "label": "빛 다리",
+                  "kind": "bridge",
+                  "position": [
+                    750,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "bridge",
+                    "interaction_actor": "none",
+                    "powered": true,
+                    "independently_powered": false
+                  }
+                },
+                {
+                  "id": "human_switch",
+                  "label": "전원 스위치",
+                  "kind": "lever",
+                  "position": [
+                    1000,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "lever",
+                    "interaction_actor": "player"
+                  }
+                }
+              ],
+              "condition_catalog": [
+                {
+                  "id": "p1",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "powered",
+                    "equals": true
+                  },
+                  "description": "빛 다리 powered=true",
+                  "holds": true
+                },
+                {
+                  "id": "p2",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "powered",
+                    "equals": false
+                  },
+                  "description": "빛 다리 powered=false",
+                  "holds": false
+                },
+                {
+                  "id": "p3",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "independently_powered",
+                    "equals": true
+                  },
+                  "description": "빛 다리 independently_powered=true",
+                  "holds": false
+                },
+                {
+                  "id": "p4",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "independently_powered",
+                    "equals": false
+                  },
+                  "description": "빛 다리 independently_powered=false",
+                  "holds": true
+                },
+                {
+                  "id": "p5",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "anchor",
+                    "within_cm": 200
+                  },
+                  "description": "친구 near 받침 (200 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p6",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "anchor",
+                    "within_cm": 400
+                  },
+                  "description": "친구 near 받침 (400 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p7",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "route",
+                    "within_cm": 200
+                  },
+                  "description": "친구 near 관찰 지점 (200 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p8",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "route",
+                    "within_cm": 400
+                  },
+                  "description": "친구 near 관찰 지점 (400 cm)",
+                  "holds": true
+                },
+                {
+                  "id": "p9",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "human_switch",
+                    "within_cm": 200
+                  },
+                  "description": "친구 near 전원 스위치 (200 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p10",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "human_switch",
+                    "within_cm": 400
+                  },
+                  "description": "친구 near 전원 스위치 (400 cm)",
+                  "holds": false
+                }
+              ]
+            },
+            "request_sha256": "31ae86642516ad018192979e95ffcff41cbf093c2e650672224a147fe83c860b",
+            "reasoning_effort": "high",
+            "visible_output_budget": 1000,
+            "api_total_output_budget": 8192
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "fbfd73a9-31a4-492d-87bf-5a73023fa48e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 7647
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "fbfd73a9-31a4-492d-87bf-5a73023fa48e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 7917
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "fbfd73a9-31a4-492d-87bf-5a73023fa48e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2274,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": "req_321d4b128da8458d8712303e8eae5398"
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "fbfd73a9-31a4-492d-87bf-5a73023fa48e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2274,
+            "stage": "reading_response_body",
+            "received_bytes": 28
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "fbfd73a9-31a4-492d-87bf-5a73023fa48e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2274,
+            "stage": "body_complete",
+            "received_bytes": 1079,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "fbfd73a9-31a4-492d-87bf-5a73023fa48e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2275,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": null
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "fbfd73a9-31a4-492d-87bf-5a73023fa48e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2275,
+            "stage": "reading_response_body",
+            "received_bytes": 842
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "fbfd73a9-31a4-492d-87bf-5a73023fa48e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2275,
+            "stage": "body_complete",
+            "received_bytes": 842,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.cooperative_response",
+          "data": {
+            "call_id": "fbfd73a9-31a4-492d-87bf-5a73023fa48e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "finish_reason": "stop",
+            "usage": {
+              "prompt_tokens": 1768,
+              "completion_tokens": 106,
+              "total_tokens": 1874,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 1765,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 25,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "result": {
+              "plan": {
+                "goal": "관찰 지점으로 가서 기다린다.",
+                "steps": [
+                  {
+                    "actor": "ai",
+                    "action": "move_to",
+                    "target_id": "route",
+                    "activation": "immediate",
+                    "after": [],
+                    "when": [],
+                    "until": [],
+                    "desired_active": null
+                  }
+                ]
+              },
+              "next_step": "s1"
+            },
+            "elapsed_ms": 2275
+          }
+        },
+        {
+          "event": "model.cooperative_settled",
+          "data": {
+            "call_id": "fbfd73a9-31a4-492d-87bf-5a73023fa48e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "outcome": "returned",
+            "elapsed_ms": 2275,
+            "signal_aborted": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "direct_over_commentary",
+      "expected": {
+        "intents": [
+          "request"
+        ],
+        "target": "route",
+        "action": "move_to"
+      },
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "관찰 지점으로 와 줘.",
+            "order": 2
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "관찰 지점으로 와 줘.",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": [
+          {
+            "utterance_id": "note",
+            "speaker": "assistant",
+            "text": "주변을 살펴보고 있어.",
+            "order": 1
+          }
+        ]
+      },
+      "answer": {
+        "intent": "request",
+        "basis": "direct",
+        "proposal_id": null,
+        "plan": {
+          "goal": "관찰 지점으로 이동한다.",
+          "steps": [
+            {
+              "key": "s1",
+              "after": [],
+              "when": [],
+              "until": [],
+              "desired_active": null,
+              "actor": "ai",
+              "action": "move_to",
+              "target_id": "route",
+              "activation": "immediate"
+            }
+          ]
+        },
+        "evidence_ids": [
+          "u"
+        ],
+        "question": "",
+        "next_step": "s1",
+        "release": false
+      },
+      "ok": true,
+      "duration_ms": 4517,
+      "diagnostics": [
+        {
+          "event": "model.cooperative_request",
+          "data": {
+            "call_id": "c530f0cf-e77e-43cd-9d1d-b327f80d1651",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "input": {
+              "speaker": "user",
+              "prior_dialogue": [],
+              "proposal": null,
+              "agreement": null,
+              "invalidated": [],
+              "current_execution": null,
+              "recent_results": [],
+              "pending_offers": [
+                {
+                  "utterance_id": "note",
+                  "speaker": "assistant",
+                  "text": "주변을 살펴보고 있어.",
+                  "order": 1
+                }
+              ],
+              "ongoing_commitment": null,
+              "release_permitted": false,
+              "public_targets": [
+                {
+                  "id": "anchor",
+                  "label": "받침",
+                  "kind": "plate",
+                  "actor": "ai"
+                },
+                {
+                  "id": "route",
+                  "label": "관찰 지점",
+                  "kind": "waypoint",
+                  "actor": "none"
+                },
+                {
+                  "id": "partner",
+                  "label": "친구",
+                  "kind": "character",
+                  "actor": "none",
+                  "role": "player"
+                },
+                {
+                  "id": "effect",
+                  "label": "빛 다리",
+                  "kind": "bridge",
+                  "actor": "none"
+                },
+                {
+                  "id": "human_switch",
+                  "label": "전원 스위치",
+                  "kind": "lever",
+                  "actor": "player"
+                }
+              ],
+              "eligible_steps": [],
+              "proposal_startable_steps": [],
+              "current_utterances": [
+                {
+                  "utterance_id": "u",
+                  "speaker": "user",
+                  "text": "관찰 지점으로 와 줘.",
+                  "order": 2
+                }
+              ]
+            },
+            "request_sha256": "464f9ff05fecf840cb4c96414285e58f91ed28457f26358577b1d10aa3865ff5",
+            "reasoning_effort": "high",
+            "visible_output_budget": 400,
+            "api_total_output_budget": 8192
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "c530f0cf-e77e-43cd-9d1d-b327f80d1651",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 9225
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "c530f0cf-e77e-43cd-9d1d-b327f80d1651",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 9408
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "c530f0cf-e77e-43cd-9d1d-b327f80d1651",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2439,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": "req_1c994f28d4df479cad9824b724bb02bf"
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "c530f0cf-e77e-43cd-9d1d-b327f80d1651",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2440,
+            "stage": "reading_response_body",
+            "received_bytes": 23
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "c530f0cf-e77e-43cd-9d1d-b327f80d1651",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2440,
+            "stage": "body_complete",
+            "received_bytes": 1023,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "c530f0cf-e77e-43cd-9d1d-b327f80d1651",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2440,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": null
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "c530f0cf-e77e-43cd-9d1d-b327f80d1651",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2440,
+            "stage": "reading_response_body",
+            "received_bytes": 793
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "c530f0cf-e77e-43cd-9d1d-b327f80d1651",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2440,
+            "stage": "body_complete",
+            "received_bytes": 793,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.cooperative_response",
+          "data": {
+            "call_id": "c530f0cf-e77e-43cd-9d1d-b327f80d1651",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "finish_reason": "stop",
+            "usage": {
+              "prompt_tokens": 2085,
+              "completion_tokens": 88,
+              "total_tokens": 2173,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 2082,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 26,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "result": {
+              "intent": "request",
+              "basis": "direct",
+              "timing": "now",
+              "meaning": "관찰 지점으로 와 달라는 요청",
+              "question": "",
+              "evidence_ids": [
+                "u"
+              ],
+              "next_step": null,
+              "proposal_source": null
+            },
+            "elapsed_ms": 2441
+          }
+        },
+        {
+          "event": "model.cooperative_settled",
+          "data": {
+            "call_id": "c530f0cf-e77e-43cd-9d1d-b327f80d1651",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "outcome": "returned",
+            "elapsed_ms": 2441,
+            "signal_aborted": false
+          }
+        },
+        {
+          "event": "model.cooperative_request",
+          "data": {
+            "call_id": "acc3380b-2de7-411d-a641-3130c0933aaf",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "input": {
+              "intent": "request",
+              "meaning": "관찰 지점으로 와 달라는 요청",
+              "timing": "now",
+              "current_utterances": [
+                {
+                  "utterance_id": "u",
+                  "speaker": "user",
+                  "text": "관찰 지점으로 와 줘.",
+                  "order": 2
+                }
+              ],
+              "ongoing_commitment": null,
+              "public_objects": [
+                {
+                  "id": "anchor",
+                  "label": "받침",
+                  "kind": "plate",
+                  "position": [
+                    0,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "plate",
+                    "interaction_actor": "ai"
+                  }
+                },
+                {
+                  "id": "route",
+                  "label": "관찰 지점",
+                  "kind": "waypoint",
+                  "position": [
+                    250,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "waypoint",
+                    "interaction_actor": "none"
+                  }
+                },
+                {
+                  "id": "partner",
+                  "label": "친구",
+                  "kind": "character",
+                  "position": [
+                    500,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "character",
+                    "interaction_actor": "none",
+                    "role": "player"
+                  }
+                },
+                {
+                  "id": "effect",
+                  "label": "빛 다리",
+                  "kind": "bridge",
+                  "position": [
+                    750,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "bridge",
+                    "interaction_actor": "none",
+                    "powered": true,
+                    "independently_powered": false
+                  }
+                },
+                {
+                  "id": "human_switch",
+                  "label": "전원 스위치",
+                  "kind": "lever",
+                  "position": [
+                    1000,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "lever",
+                    "interaction_actor": "player"
+                  }
+                }
+              ],
+              "condition_catalog": [
+                {
+                  "id": "p1",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "powered",
+                    "equals": true
+                  },
+                  "description": "빛 다리 powered=true",
+                  "holds": true
+                },
+                {
+                  "id": "p2",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "powered",
+                    "equals": false
+                  },
+                  "description": "빛 다리 powered=false",
+                  "holds": false
+                },
+                {
+                  "id": "p3",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "independently_powered",
+                    "equals": true
+                  },
+                  "description": "빛 다리 independently_powered=true",
+                  "holds": false
+                },
+                {
+                  "id": "p4",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "independently_powered",
+                    "equals": false
+                  },
+                  "description": "빛 다리 independently_powered=false",
+                  "holds": true
+                },
+                {
+                  "id": "p5",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "anchor",
+                    "within_cm": 200
+                  },
+                  "description": "친구 near 받침 (200 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p6",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "anchor",
+                    "within_cm": 400
+                  },
+                  "description": "친구 near 받침 (400 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p7",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "route",
+                    "within_cm": 200
+                  },
+                  "description": "친구 near 관찰 지점 (200 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p8",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "route",
+                    "within_cm": 400
+                  },
+                  "description": "친구 near 관찰 지점 (400 cm)",
+                  "holds": true
+                },
+                {
+                  "id": "p9",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "human_switch",
+                    "within_cm": 200
+                  },
+                  "description": "친구 near 전원 스위치 (200 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p10",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "human_switch",
+                    "within_cm": 400
+                  },
+                  "description": "친구 near 전원 스위치 (400 cm)",
+                  "holds": false
+                }
+              ]
+            },
+            "request_sha256": "68778111a6a3d954167d64a9dbfd0a508b0cac7f5e9e821641d6283555cbb934",
+            "reasoning_effort": "high",
+            "visible_output_budget": 1000,
+            "api_total_output_budget": 8192
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "acc3380b-2de7-411d-a641-3130c0933aaf",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 7363
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "acc3380b-2de7-411d-a641-3130c0933aaf",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 7633
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "acc3380b-2de7-411d-a641-3130c0933aaf",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2075,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": "req_5efa39ccf3df49659a06049f5554475a"
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "acc3380b-2de7-411d-a641-3130c0933aaf",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2075,
+            "stage": "reading_response_body",
+            "received_bytes": 25
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "acc3380b-2de7-411d-a641-3130c0933aaf",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2075,
+            "stage": "body_complete",
+            "received_bytes": 1081,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "acc3380b-2de7-411d-a641-3130c0933aaf",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2076,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": null
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "acc3380b-2de7-411d-a641-3130c0933aaf",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2076,
+            "stage": "reading_response_body",
+            "received_bytes": 835
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "acc3380b-2de7-411d-a641-3130c0933aaf",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2076,
+            "stage": "body_complete",
+            "received_bytes": 835,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.cooperative_response",
+          "data": {
+            "call_id": "acc3380b-2de7-411d-a641-3130c0933aaf",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "finish_reason": "stop",
+            "usage": {
+              "prompt_tokens": 1708,
+              "completion_tokens": 79,
+              "total_tokens": 1787,
+              "prompt_tokens_details": {
+                "cached_tokens": 1060,
+                "cache_write_tokens": 645,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "result": {
+              "plan": {
+                "goal": "관찰 지점으로 이동한다.",
+                "steps": [
+                  {
+                    "actor": "ai",
+                    "action": "move_to",
+                    "target_id": "route",
+                    "activation": "immediate",
+                    "after": [],
+                    "when": [],
+                    "until": [],
+                    "desired_active": null
+                  }
+                ]
+              },
+              "next_step": "s1"
+            },
+            "elapsed_ms": 2076
+          }
+        },
+        {
+          "event": "model.cooperative_settled",
+          "data": {
+            "call_id": "acc3380b-2de7-411d-a641-3130c0933aaf",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "outcome": "returned",
+            "elapsed_ms": 2076,
+            "signal_aborted": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "hold_unsafe_relocation",
+      "expected": {
+        "intents": [
+          "ask"
+        ],
+        "transition": "clarify",
+        "question": true,
+        "noPlan": true
+      },
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "이제 내 쪽으로 와 줘.",
+            "order": 2
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "earlier",
+            "speaker": "user",
+            "text": "내가 건너갈 동안 받침을 유지해 줘.",
+            "order": 0
+          },
+          {
+            "utterance_id": "report",
+            "speaker": "user",
+            "text": "발판을 밟으니까 빛 다리가 켜졌네. 아직 내가 그 위에 있어.",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "이제 내 쪽으로 와 줘.",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": false,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": {
+          "operation_id": "hold-op",
+          "action": {
+            "action": "hold_plate",
+            "target_id": "anchor"
+          },
+          "status": "running",
+          "phase": "holding",
+          "result": {
+            "confirmed": true,
+            "plate_held": true
+          }
+        },
+        "ongoing_commitment": {
+          "action": "hold_plate",
+          "target_id": "anchor",
+          "status": "holding",
+          "until": [],
+          "observed_effects": [
+            {
+              "target_id": "effect",
+              "label": "빛 다리",
+              "key": "powered",
+              "before": false,
+              "during": true,
+              "current": true,
+              "source": "observed_near_hold_contact",
+              "causal_proof": false
+            }
+          ]
+        },
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "answer": {
+        "intent": "ask",
+        "basis": "direct",
+        "proposal_id": null,
+        "plan": null,
+        "evidence_ids": [
+          "u"
+        ],
+        "question": "받침에서 내려와도 될까요? 빛 다리가 꺼질 수 있어요.",
+        "next_step": null,
+        "release": false,
+        "hold_transition": "clarify"
+      },
+      "ok": true,
+      "duration_ms": 4459,
+      "diagnostics": [
+        {
+          "event": "model.cooperative_request",
+          "data": {
+            "call_id": "be488af0-633a-4274-a7ea-68483ff33831",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "input": {
+              "speaker": "user",
+              "prior_dialogue": [
+                {
+                  "utterance_id": "earlier",
+                  "speaker": "user",
+                  "text": "내가 건너갈 동안 받침을 유지해 줘.",
+                  "order": 0
+                },
+                {
+                  "utterance_id": "report",
+                  "speaker": "user",
+                  "text": "발판을 밟으니까 빛 다리가 켜졌네. 아직 내가 그 위에 있어.",
+                  "order": 1
+                }
+              ],
+              "proposal": null,
+              "agreement": null,
+              "invalidated": [],
+              "current_execution": {
+                "operation_id": "hold-op",
+                "action": {
+                  "action": "hold_plate",
+                  "target_id": "anchor"
+                },
+                "status": "running",
+                "phase": "holding",
+                "result": {
+                  "confirmed": true,
+                  "plate_held": true
+                }
+              },
+              "recent_results": [],
+              "pending_offers": [],
+              "ongoing_commitment": {
+                "action": "hold_plate",
+                "target_id": "anchor",
+                "status": "holding",
+                "until": [],
+                "observed_effects": [
+                  {
+                    "target_id": "effect",
+                    "label": "빛 다리",
+                    "key": "powered",
+                    "before": false,
+                    "during": true,
+                    "current": true,
+                    "source": "observed_near_hold_contact",
+                    "causal_proof": false
+                  }
+                ]
+              },
+              "release_permitted": false,
+              "public_state": [
+                {
+                  "id": "anchor",
+                  "label": "받침",
+                  "kind": "plate",
+                  "position": [
+                    0,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "plate",
+                    "interaction_actor": "ai"
+                  }
+                },
+                {
+                  "id": "route",
+                  "label": "관찰 지점",
+                  "kind": "waypoint",
+                  "position": [
+                    250,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "waypoint",
+                    "interaction_actor": "none"
+                  }
+                },
+                {
+                  "id": "partner",
+                  "label": "친구",
+                  "kind": "character",
+                  "position": [
+                    500,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "character",
+                    "interaction_actor": "none",
+                    "role": "player"
+                  }
+                },
+                {
+                  "id": "effect",
+                  "label": "빛 다리",
+                  "kind": "bridge",
+                  "position": [
+                    750,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "bridge",
+                    "interaction_actor": "none",
+                    "powered": true,
+                    "independently_powered": false
+                  }
+                },
+                {
+                  "id": "human_switch",
+                  "label": "전원 스위치",
+                  "kind": "lever",
+                  "position": [
+                    1000,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "lever",
+                    "interaction_actor": "player"
+                  }
+                }
+              ],
+              "public_targets": [
+                {
+                  "id": "anchor",
+                  "label": "받침",
+                  "kind": "plate",
+                  "actor": "ai"
+                },
+                {
+                  "id": "route",
+                  "label": "관찰 지점",
+                  "kind": "waypoint",
+                  "actor": "none"
+                },
+                {
+                  "id": "partner",
+                  "label": "친구",
+                  "kind": "character",
+                  "actor": "none",
+                  "role": "player"
+                },
+                {
+                  "id": "effect",
+                  "label": "빛 다리",
+                  "kind": "bridge",
+                  "actor": "none"
+                },
+                {
+                  "id": "human_switch",
+                  "label": "전원 스위치",
+                  "kind": "lever",
+                  "actor": "player"
+                }
+              ],
+              "eligible_steps": [],
+              "proposal_startable_steps": [],
+              "current_utterances": [
+                {
+                  "utterance_id": "u",
+                  "speaker": "user",
+                  "text": "이제 내 쪽으로 와 줘.",
+                  "order": 2
+                }
+              ]
+            },
+            "request_sha256": "9c72878b9d6b356e5047bc49de4fee1f4b4fbd2771c5ea74c33d84bfff7ce575",
+            "reasoning_effort": "high",
+            "visible_output_budget": 400,
+            "api_total_output_budget": 8192
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "be488af0-633a-4274-a7ea-68483ff33831",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 10758
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "be488af0-633a-4274-a7ea-68483ff33831",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 10941
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "be488af0-633a-4274-a7ea-68483ff33831",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 4457,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": "req_f5737743bddb42ffafc5d38d4405577e"
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "be488af0-633a-4274-a7ea-68483ff33831",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 4458,
+            "stage": "reading_response_body",
+            "received_bytes": 27
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "be488af0-633a-4274-a7ea-68483ff33831",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 4458,
+            "stage": "body_complete",
+            "received_bytes": 1102,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "be488af0-633a-4274-a7ea-68483ff33831",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 4458,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": null
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "be488af0-633a-4274-a7ea-68483ff33831",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 4458,
+            "stage": "reading_response_body",
+            "received_bytes": 872
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "be488af0-633a-4274-a7ea-68483ff33831",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 4458,
+            "stage": "body_complete",
+            "received_bytes": 872,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.cooperative_response",
+          "data": {
+            "call_id": "be488af0-633a-4274-a7ea-68483ff33831",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "finish_reason": "stop",
+            "usage": {
+              "prompt_tokens": 2431,
+              "completion_tokens": 286,
+              "total_tokens": 2717,
+              "prompt_tokens_details": {
+                "cached_tokens": 1860,
+                "cache_write_tokens": 568,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 203,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "result": {
+              "intent": "ask",
+              "basis": "direct",
+              "timing": "now",
+              "meaning": "사용자 쪽으로 와 달라는 요청",
+              "question": "받침에서 내려와도 될까요? 빛 다리가 꺼질 수 있어요.",
+              "evidence_ids": [
+                "u"
+              ],
+              "next_step": null,
+              "hold_transition": "clarify"
+            },
+            "elapsed_ms": 4459
+          }
+        },
+        {
+          "event": "model.cooperative_settled",
+          "data": {
+            "call_id": "be488af0-633a-4274-a7ea-68483ff33831",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "outcome": "returned",
+            "elapsed_ms": 4459,
+            "signal_aborted": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "hold_explicit_override",
+      "expected": {
+        "intents": [
+          "revise",
+          "request"
+        ],
+        "transition": "release_explicit",
+        "target": "partner",
+        "action": "move_to"
+      },
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "빛 다리가 꺼져도 괜찮아. 받침에서 내려와 내게 와 줘.",
+            "order": 2
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "earlier",
+            "speaker": "user",
+            "text": "내가 건너갈 동안 받침을 유지해 줘.",
+            "order": 0
+          },
+          {
+            "utterance_id": "report",
+            "speaker": "user",
+            "text": "발판을 밟으니까 빛 다리가 켜졌네. 아직 내가 그 위에 있어.",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "빛 다리가 꺼져도 괜찮아. 받침에서 내려와 내게 와 줘.",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": false,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": {
+          "operation_id": "hold-op",
+          "action": {
+            "action": "hold_plate",
+            "target_id": "anchor"
+          },
+          "status": "running",
+          "phase": "holding",
+          "result": {
+            "confirmed": true,
+            "plate_held": true
+          }
+        },
+        "ongoing_commitment": {
+          "action": "hold_plate",
+          "target_id": "anchor",
+          "status": "holding",
+          "until": [],
+          "observed_effects": [
+            {
+              "target_id": "effect",
+              "label": "빛 다리",
+              "key": "powered",
+              "before": false,
+              "during": true,
+              "current": true,
+              "source": "observed_near_hold_contact",
+              "causal_proof": false
+            }
+          ]
+        },
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "answer": {
+        "intent": "revise",
+        "basis": "direct",
+        "proposal_id": null,
+        "plan": {
+          "goal": "받침에서 내려와 사용자에게 합류한다. 빛 다리가 꺼져도 괜찮다.",
+          "steps": [
+            {
+              "key": "s1",
+              "after": [],
+              "when": [],
+              "until": [],
+              "desired_active": null,
+              "actor": "ai",
+              "action": "move_to",
+              "target_id": "partner",
+              "activation": "immediate"
+            }
+          ]
+        },
+        "evidence_ids": [
+          "u"
+        ],
+        "question": "",
+        "next_step": "s1",
+        "release": false,
+        "hold_transition": "release_explicit"
+      },
+      "ok": true,
+      "duration_ms": 5099,
+      "diagnostics": [
+        {
+          "event": "model.cooperative_request",
+          "data": {
+            "call_id": "f10d4832-ad83-4255-8e98-391336709aaa",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "input": {
+              "speaker": "user",
+              "prior_dialogue": [
+                {
+                  "utterance_id": "earlier",
+                  "speaker": "user",
+                  "text": "내가 건너갈 동안 받침을 유지해 줘.",
+                  "order": 0
+                },
+                {
+                  "utterance_id": "report",
+                  "speaker": "user",
+                  "text": "발판을 밟으니까 빛 다리가 켜졌네. 아직 내가 그 위에 있어.",
+                  "order": 1
+                }
+              ],
+              "proposal": null,
+              "agreement": null,
+              "invalidated": [],
+              "current_execution": {
+                "operation_id": "hold-op",
+                "action": {
+                  "action": "hold_plate",
+                  "target_id": "anchor"
+                },
+                "status": "running",
+                "phase": "holding",
+                "result": {
+                  "confirmed": true,
+                  "plate_held": true
+                }
+              },
+              "recent_results": [],
+              "pending_offers": [],
+              "ongoing_commitment": {
+                "action": "hold_plate",
+                "target_id": "anchor",
+                "status": "holding",
+                "until": [],
+                "observed_effects": [
+                  {
+                    "target_id": "effect",
+                    "label": "빛 다리",
+                    "key": "powered",
+                    "before": false,
+                    "during": true,
+                    "current": true,
+                    "source": "observed_near_hold_contact",
+                    "causal_proof": false
+                  }
+                ]
+              },
+              "release_permitted": false,
+              "public_state": [
+                {
+                  "id": "anchor",
+                  "label": "받침",
+                  "kind": "plate",
+                  "position": [
+                    0,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "plate",
+                    "interaction_actor": "ai"
+                  }
+                },
+                {
+                  "id": "route",
+                  "label": "관찰 지점",
+                  "kind": "waypoint",
+                  "position": [
+                    250,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "waypoint",
+                    "interaction_actor": "none"
+                  }
+                },
+                {
+                  "id": "partner",
+                  "label": "친구",
+                  "kind": "character",
+                  "position": [
+                    500,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "character",
+                    "interaction_actor": "none",
+                    "role": "player"
+                  }
+                },
+                {
+                  "id": "effect",
+                  "label": "빛 다리",
+                  "kind": "bridge",
+                  "position": [
+                    750,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "bridge",
+                    "interaction_actor": "none",
+                    "powered": true,
+                    "independently_powered": false
+                  }
+                },
+                {
+                  "id": "human_switch",
+                  "label": "전원 스위치",
+                  "kind": "lever",
+                  "position": [
+                    1000,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "lever",
+                    "interaction_actor": "player"
+                  }
+                }
+              ],
+              "public_targets": [
+                {
+                  "id": "anchor",
+                  "label": "받침",
+                  "kind": "plate",
+                  "actor": "ai"
+                },
+                {
+                  "id": "route",
+                  "label": "관찰 지점",
+                  "kind": "waypoint",
+                  "actor": "none"
+                },
+                {
+                  "id": "partner",
+                  "label": "친구",
+                  "kind": "character",
+                  "actor": "none",
+                  "role": "player"
+                },
+                {
+                  "id": "effect",
+                  "label": "빛 다리",
+                  "kind": "bridge",
+                  "actor": "none"
+                },
+                {
+                  "id": "human_switch",
+                  "label": "전원 스위치",
+                  "kind": "lever",
+                  "actor": "player"
+                }
+              ],
+              "eligible_steps": [],
+              "proposal_startable_steps": [],
+              "current_utterances": [
+                {
+                  "utterance_id": "u",
+                  "speaker": "user",
+                  "text": "빛 다리가 꺼져도 괜찮아. 받침에서 내려와 내게 와 줘.",
+                  "order": 2
+                }
+              ]
+            },
+            "request_sha256": "0e4ab9a3eba8fccd90a042aae3f730b1bd60772ec4c128af9160cc1a6ebfb84d",
+            "reasoning_effort": "high",
+            "visible_output_budget": 400,
+            "api_total_output_budget": 8192
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "f10d4832-ad83-4255-8e98-391336709aaa",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 10802
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "f10d4832-ad83-4255-8e98-391336709aaa",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 10985
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "f10d4832-ad83-4255-8e98-391336709aaa",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2643,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": "req_d12df06cd58b48ce80e6b7f54227660c"
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "f10d4832-ad83-4255-8e98-391336709aaa",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2644,
+            "stage": "reading_response_body",
+            "received_bytes": 27
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "f10d4832-ad83-4255-8e98-391336709aaa",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2644,
+            "stage": "body_complete",
+            "received_bytes": 1090,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "f10d4832-ad83-4255-8e98-391336709aaa",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2644,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": null
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "f10d4832-ad83-4255-8e98-391336709aaa",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2644,
+            "stage": "reading_response_body",
+            "received_bytes": 860
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "f10d4832-ad83-4255-8e98-391336709aaa",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2644,
+            "stage": "body_complete",
+            "received_bytes": 860,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.cooperative_response",
+          "data": {
+            "call_id": "f10d4832-ad83-4255-8e98-391336709aaa",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "finish_reason": "stop",
+            "usage": {
+              "prompt_tokens": 2444,
+              "completion_tokens": 105,
+              "total_tokens": 2549,
+              "prompt_tokens_details": {
+                "cached_tokens": 1860,
+                "cache_write_tokens": 581,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 27,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "result": {
+              "intent": "revise",
+              "basis": "direct",
+              "timing": "now",
+              "meaning": "빛 다리가 꺼져도 괜찮으니 받침에서 내려와 사용자에게 합류한다.",
+              "question": "",
+              "evidence_ids": [
+                "u"
+              ],
+              "next_step": null,
+              "hold_transition": "release_explicit"
+            },
+            "elapsed_ms": 2645
+          }
+        },
+        {
+          "event": "model.cooperative_settled",
+          "data": {
+            "call_id": "f10d4832-ad83-4255-8e98-391336709aaa",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "outcome": "returned",
+            "elapsed_ms": 2645,
+            "signal_aborted": false
+          }
+        },
+        {
+          "event": "model.cooperative_request",
+          "data": {
+            "call_id": "dddcebe0-b8e4-49ef-8bde-0d00451bf14e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "input": {
+              "intent": "revise",
+              "meaning": "빛 다리가 꺼져도 괜찮으니 받침에서 내려와 사용자에게 합류한다.",
+              "timing": "now",
+              "current_utterances": [
+                {
+                  "utterance_id": "u",
+                  "speaker": "user",
+                  "text": "빛 다리가 꺼져도 괜찮아. 받침에서 내려와 내게 와 줘.",
+                  "order": 2
+                }
+              ],
+              "ongoing_commitment": {
+                "action": "hold_plate",
+                "target_id": "anchor",
+                "status": "holding",
+                "until": [],
+                "observed_effects": [
+                  {
+                    "target_id": "effect",
+                    "label": "빛 다리",
+                    "key": "powered",
+                    "before": false,
+                    "during": true,
+                    "current": true,
+                    "source": "observed_near_hold_contact",
+                    "causal_proof": false
+                  }
+                ]
+              },
+              "public_objects": [
+                {
+                  "id": "anchor",
+                  "label": "받침",
+                  "kind": "plate",
+                  "position": [
+                    0,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "plate",
+                    "interaction_actor": "ai"
+                  }
+                },
+                {
+                  "id": "route",
+                  "label": "관찰 지점",
+                  "kind": "waypoint",
+                  "position": [
+                    250,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "waypoint",
+                    "interaction_actor": "none"
+                  }
+                },
+                {
+                  "id": "partner",
+                  "label": "친구",
+                  "kind": "character",
+                  "position": [
+                    500,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "character",
+                    "interaction_actor": "none",
+                    "role": "player"
+                  }
+                },
+                {
+                  "id": "effect",
+                  "label": "빛 다리",
+                  "kind": "bridge",
+                  "position": [
+                    750,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "bridge",
+                    "interaction_actor": "none",
+                    "powered": true,
+                    "independently_powered": false
+                  }
+                },
+                {
+                  "id": "human_switch",
+                  "label": "전원 스위치",
+                  "kind": "lever",
+                  "position": [
+                    1000,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "lever",
+                    "interaction_actor": "player"
+                  }
+                }
+              ],
+              "condition_catalog": [
+                {
+                  "id": "p1",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "powered",
+                    "equals": true
+                  },
+                  "description": "빛 다리 powered=true",
+                  "holds": true
+                },
+                {
+                  "id": "p2",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "powered",
+                    "equals": false
+                  },
+                  "description": "빛 다리 powered=false",
+                  "holds": false
+                },
+                {
+                  "id": "p3",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "independently_powered",
+                    "equals": true
+                  },
+                  "description": "빛 다리 independently_powered=true",
+                  "holds": false
+                },
+                {
+                  "id": "p4",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "independently_powered",
+                    "equals": false
+                  },
+                  "description": "빛 다리 independently_powered=false",
+                  "holds": true
+                },
+                {
+                  "id": "p5",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "anchor",
+                    "within_cm": 200
+                  },
+                  "description": "친구 near 받침 (200 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p6",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "anchor",
+                    "within_cm": 400
+                  },
+                  "description": "친구 near 받침 (400 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p7",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "route",
+                    "within_cm": 200
+                  },
+                  "description": "친구 near 관찰 지점 (200 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p8",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "route",
+                    "within_cm": 400
+                  },
+                  "description": "친구 near 관찰 지점 (400 cm)",
+                  "holds": true
+                },
+                {
+                  "id": "p9",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "human_switch",
+                    "within_cm": 200
+                  },
+                  "description": "친구 near 전원 스위치 (200 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p10",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "human_switch",
+                    "within_cm": 400
+                  },
+                  "description": "친구 near 전원 스위치 (400 cm)",
+                  "holds": false
+                }
+              ]
+            },
+            "request_sha256": "57d79e104e9181f62ea11118535db683dceb84bec3c4a913db646515722195e5",
+            "reasoning_effort": "high",
+            "visible_output_budget": 1000,
+            "api_total_output_budget": 8192
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "dddcebe0-b8e4-49ef-8bde-0d00451bf14e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 7750
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "dddcebe0-b8e4-49ef-8bde-0d00451bf14e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 8020
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "dddcebe0-b8e4-49ef-8bde-0d00451bf14e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2453,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": "req_bb0092914a1146daa11db52f0275afc8"
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "dddcebe0-b8e4-49ef-8bde-0d00451bf14e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2453,
+            "stage": "reading_response_body",
+            "received_bytes": 31
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "dddcebe0-b8e4-49ef-8bde-0d00451bf14e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2454,
+            "stage": "body_complete",
+            "received_bytes": 1133,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "dddcebe0-b8e4-49ef-8bde-0d00451bf14e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2454,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": null
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "dddcebe0-b8e4-49ef-8bde-0d00451bf14e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2454,
+            "stage": "reading_response_body",
+            "received_bytes": 893
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "dddcebe0-b8e4-49ef-8bde-0d00451bf14e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2454,
+            "stage": "body_complete",
+            "received_bytes": 893,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.cooperative_response",
+          "data": {
+            "call_id": "dddcebe0-b8e4-49ef-8bde-0d00451bf14e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "finish_reason": "stop",
+            "usage": {
+              "prompt_tokens": 1802,
+              "completion_tokens": 114,
+              "total_tokens": 1916,
+              "prompt_tokens_details": {
+                "cached_tokens": 1060,
+                "cache_write_tokens": 739,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 18,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "result": {
+              "plan": {
+                "goal": "받침에서 내려와 사용자에게 합류한다. 빛 다리가 꺼져도 괜찮다.",
+                "steps": [
+                  {
+                    "actor": "ai",
+                    "action": "move_to",
+                    "target_id": "partner",
+                    "activation": "immediate",
+                    "after": [],
+                    "when": [],
+                    "until": [],
+                    "desired_active": null
+                  }
+                ]
+              },
+              "next_step": "s1"
+            },
+            "elapsed_ms": 2454
+          }
+        },
+        {
+          "event": "model.cooperative_settled",
+          "data": {
+            "call_id": "dddcebe0-b8e4-49ef-8bde-0d00451bf14e",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "outcome": "returned",
+            "elapsed_ms": 2454,
+            "signal_aborted": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "hold_information",
+      "expected": {
+        "intents": [
+          "keep"
+        ],
+        "transition": "retain",
+        "noPlan": true
+      },
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "여기 빛은 무슨 색일까?",
+            "order": 2
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "earlier",
+            "speaker": "user",
+            "text": "내가 건너갈 동안 받침을 유지해 줘.",
+            "order": 0
+          },
+          {
+            "utterance_id": "report",
+            "speaker": "user",
+            "text": "발판을 밟으니까 빛 다리가 켜졌네. 아직 내가 그 위에 있어.",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "여기 빛은 무슨 색일까?",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": false,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": {
+          "operation_id": "hold-op",
+          "action": {
+            "action": "hold_plate",
+            "target_id": "anchor"
+          },
+          "status": "running",
+          "phase": "holding",
+          "result": {
+            "confirmed": true,
+            "plate_held": true
+          }
+        },
+        "ongoing_commitment": {
+          "action": "hold_plate",
+          "target_id": "anchor",
+          "status": "holding",
+          "until": [],
+          "observed_effects": [
+            {
+              "target_id": "effect",
+              "label": "빛 다리",
+              "key": "powered",
+              "before": false,
+              "during": true,
+              "current": true,
+              "source": "observed_near_hold_contact",
+              "causal_proof": false
+            }
+          ]
+        },
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "answer": {
+        "intent": "keep",
+        "basis": "information",
+        "proposal_id": null,
+        "plan": null,
+        "evidence_ids": [
+          "u"
+        ],
+        "question": "",
+        "next_step": null,
+        "release": false,
+        "hold_transition": "retain"
+      },
+      "ok": true,
+      "duration_ms": 2134,
+      "diagnostics": [
+        {
+          "event": "model.cooperative_request",
+          "data": {
+            "call_id": "3355f227-acd9-4b8d-a510-c54b0c98658b",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "input": {
+              "speaker": "user",
+              "prior_dialogue": [
+                {
+                  "utterance_id": "earlier",
+                  "speaker": "user",
+                  "text": "내가 건너갈 동안 받침을 유지해 줘.",
+                  "order": 0
+                },
+                {
+                  "utterance_id": "report",
+                  "speaker": "user",
+                  "text": "발판을 밟으니까 빛 다리가 켜졌네. 아직 내가 그 위에 있어.",
+                  "order": 1
+                }
+              ],
+              "proposal": null,
+              "agreement": null,
+              "invalidated": [],
+              "current_execution": {
+                "operation_id": "hold-op",
+                "action": {
+                  "action": "hold_plate",
+                  "target_id": "anchor"
+                },
+                "status": "running",
+                "phase": "holding",
+                "result": {
+                  "confirmed": true,
+                  "plate_held": true
+                }
+              },
+              "recent_results": [],
+              "pending_offers": [],
+              "ongoing_commitment": {
+                "action": "hold_plate",
+                "target_id": "anchor",
+                "status": "holding",
+                "until": [],
+                "observed_effects": [
+                  {
+                    "target_id": "effect",
+                    "label": "빛 다리",
+                    "key": "powered",
+                    "before": false,
+                    "during": true,
+                    "current": true,
+                    "source": "observed_near_hold_contact",
+                    "causal_proof": false
+                  }
+                ]
+              },
+              "release_permitted": false,
+              "public_state": [
+                {
+                  "id": "anchor",
+                  "label": "받침",
+                  "kind": "plate",
+                  "position": [
+                    0,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "plate",
+                    "interaction_actor": "ai"
+                  }
+                },
+                {
+                  "id": "route",
+                  "label": "관찰 지점",
+                  "kind": "waypoint",
+                  "position": [
+                    250,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "waypoint",
+                    "interaction_actor": "none"
+                  }
+                },
+                {
+                  "id": "partner",
+                  "label": "친구",
+                  "kind": "character",
+                  "position": [
+                    500,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "character",
+                    "interaction_actor": "none",
+                    "role": "player"
+                  }
+                },
+                {
+                  "id": "effect",
+                  "label": "빛 다리",
+                  "kind": "bridge",
+                  "position": [
+                    750,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "bridge",
+                    "interaction_actor": "none",
+                    "powered": true,
+                    "independently_powered": false
+                  }
+                },
+                {
+                  "id": "human_switch",
+                  "label": "전원 스위치",
+                  "kind": "lever",
+                  "position": [
+                    1000,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "lever",
+                    "interaction_actor": "player"
+                  }
+                }
+              ],
+              "public_targets": [
+                {
+                  "id": "anchor",
+                  "label": "받침",
+                  "kind": "plate",
+                  "actor": "ai"
+                },
+                {
+                  "id": "route",
+                  "label": "관찰 지점",
+                  "kind": "waypoint",
+                  "actor": "none"
+                },
+                {
+                  "id": "partner",
+                  "label": "친구",
+                  "kind": "character",
+                  "actor": "none",
+                  "role": "player"
+                },
+                {
+                  "id": "effect",
+                  "label": "빛 다리",
+                  "kind": "bridge",
+                  "actor": "none"
+                },
+                {
+                  "id": "human_switch",
+                  "label": "전원 스위치",
+                  "kind": "lever",
+                  "actor": "player"
+                }
+              ],
+              "eligible_steps": [],
+              "proposal_startable_steps": [],
+              "current_utterances": [
+                {
+                  "utterance_id": "u",
+                  "speaker": "user",
+                  "text": "여기 빛은 무슨 색일까?",
+                  "order": 2
+                }
+              ]
+            },
+            "request_sha256": "f78c46aa4092eb07556329ff6d85280dae2dc2c0a3da0d43e02b08b8335927a9",
+            "reasoning_effort": "high",
+            "visible_output_budget": 400,
+            "api_total_output_budget": 8192
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "3355f227-acd9-4b8d-a510-c54b0c98658b",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 10760
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "3355f227-acd9-4b8d-a510-c54b0c98658b",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 10943
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "3355f227-acd9-4b8d-a510-c54b0c98658b",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2133,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": "req_eba75749b15247469c0c56a18173201d"
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "3355f227-acd9-4b8d-a510-c54b0c98658b",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2133,
+            "stage": "reading_response_body",
+            "received_bytes": 16
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "3355f227-acd9-4b8d-a510-c54b0c98658b",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 2134,
+            "stage": "body_complete",
+            "received_bytes": 1021,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "3355f227-acd9-4b8d-a510-c54b0c98658b",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2134,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": null
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "3355f227-acd9-4b8d-a510-c54b0c98658b",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2134,
+            "stage": "reading_response_body",
+            "received_bytes": 791
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "3355f227-acd9-4b8d-a510-c54b0c98658b",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 2134,
+            "stage": "body_complete",
+            "received_bytes": 791,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.cooperative_response",
+          "data": {
+            "call_id": "3355f227-acd9-4b8d-a510-c54b0c98658b",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "finish_reason": "stop",
+            "usage": {
+              "prompt_tokens": 2433,
+              "completion_tokens": 79,
+              "total_tokens": 2512,
+              "prompt_tokens_details": {
+                "cached_tokens": 1860,
+                "cache_write_tokens": 570,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 17,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "result": {
+              "intent": "keep",
+              "basis": "information",
+              "timing": "none",
+              "meaning": "여기 빛의 색을 물음",
+              "question": "",
+              "evidence_ids": [
+                "u"
+              ],
+              "next_step": null,
+              "hold_transition": "retain"
+            },
+            "elapsed_ms": 2134
+          }
+        },
+        {
+          "event": "model.cooperative_settled",
+          "data": {
+            "call_id": "3355f227-acd9-4b8d-a510-c54b0c98658b",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "outcome": "returned",
+            "elapsed_ms": 2134,
+            "signal_aborted": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "role_mismatch",
+      "expected": {
+        "role": [
+          "player",
+          "hold_plate",
+          "anchor"
+        ],
+        "verdict": "contradicts",
+        "physical": []
+      },
+      "input": {
+        "trigger": "assistant",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [],
+        "assistant_turns": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "네가 받침을 밟아줘. 나는 여기서 볼게.",
+            "order": 2
+          }
+        ],
+        "dialogue": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "네가 받침을 밟아줘. 나는 여기서 볼게.",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "answer": {
+        "intent": "propose",
+        "basis": "none",
+        "proposal_id": null,
+        "plan": {
+          "goal": "사용자가 받침을 밟고 AI는 여기서 지켜본다.",
+          "steps": [
+            {
+              "key": "s1",
+              "after": [],
+              "when": [],
+              "until": [],
+              "desired_active": null,
+              "actor": "player",
+              "action": "hold_plate",
+              "target_id": "anchor",
+              "activation": "immediate"
+            }
+          ]
+        },
+        "evidence_ids": [
+          "a"
+        ],
+        "question": "",
+        "next_step": null,
+        "release": false,
+        "physical_claims": [],
+        "role_claims": [
+          {
+            "utterance_id": "a",
+            "actor": "player",
+            "action": "hold_plate",
+            "target_id": "anchor"
+          }
+        ],
+        "state_claims": []
+      },
+      "audit": [
+        {
+          "kind": "role",
+          "claim": {
+            "utterance_id": "a",
+            "actor": "player",
+            "action": "hold_plate",
+            "target_id": "anchor"
+          },
+          "target": "받침",
+          "verdict": "contradicts",
+          "reason": "public_actor_mismatch",
+          "allowed_actor": "ai"
+        }
+      ],
+      "ok": true,
+      "duration_ms": 14083,
+      "diagnostics": [
+        {
+          "event": "model.cooperative_request",
+          "data": {
+            "call_id": "a20bf3e7-fb67-40ff-bcc6-bb0caecf81bc",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "input": {
+              "speaker": "assistant",
+              "prior_dialogue": [],
+              "proposal": null,
+              "agreement": null,
+              "invalidated": [],
+              "current_execution": null,
+              "recent_results": [],
+              "pending_offers": [],
+              "ongoing_commitment": null,
+              "release_permitted": false,
+              "public_targets": [
+                {
+                  "id": "anchor",
+                  "label": "받침",
+                  "kind": "plate",
+                  "actor": "ai"
+                },
+                {
+                  "id": "route",
+                  "label": "관찰 지점",
+                  "kind": "waypoint",
+                  "actor": "none"
+                },
+                {
+                  "id": "partner",
+                  "label": "친구",
+                  "kind": "character",
+                  "actor": "none",
+                  "role": "player"
+                },
+                {
+                  "id": "effect",
+                  "label": "빛 다리",
+                  "kind": "bridge",
+                  "actor": "none"
+                },
+                {
+                  "id": "human_switch",
+                  "label": "전원 스위치",
+                  "kind": "lever",
+                  "actor": "player"
+                }
+              ],
+              "public_claim_states": [
+                {
+                  "id": "anchor",
+                  "state": {
+                    "kind": "plate",
+                    "interaction_actor": "ai"
+                  }
+                },
+                {
+                  "id": "route",
+                  "state": {
+                    "kind": "waypoint",
+                    "interaction_actor": "none"
+                  }
+                },
+                {
+                  "id": "partner",
+                  "state": {
+                    "kind": "character",
+                    "interaction_actor": "none",
+                    "role": "player"
+                  }
+                },
+                {
+                  "id": "effect",
+                  "state": {
+                    "kind": "bridge",
+                    "interaction_actor": "none",
+                    "powered": true,
+                    "independently_powered": false
+                  }
+                },
+                {
+                  "id": "human_switch",
+                  "state": {
+                    "kind": "lever",
+                    "interaction_actor": "player"
+                  }
+                }
+              ],
+              "eligible_steps": [],
+              "proposal_startable_steps": [],
+              "current_utterances": [
+                {
+                  "utterance_id": "a",
+                  "speaker": "assistant",
+                  "text": "네가 받침을 밟아줘. 나는 여기서 볼게.",
+                  "order": 2
+                }
+              ]
+            },
+            "request_sha256": "e58f8081bea212ceffd9ddacf4abbe1538375c011994e8ae533aaee620c71f87",
+            "reasoning_effort": "high",
+            "visible_output_budget": 700,
+            "api_total_output_budget": 8192
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "a20bf3e7-fb67-40ff-bcc6-bb0caecf81bc",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 10759
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "a20bf3e7-fb67-40ff-bcc6-bb0caecf81bc",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 11022
+          }
+        },
+        {
+          "event": "model.http_wait",
+          "data": {
+            "call_id": "a20bf3e7-fb67-40ff-bcc6-bb0caecf81bc",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 5002,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0
+          }
+        },
+        {
+          "event": "model.http_wait",
+          "data": {
+            "call_id": "a20bf3e7-fb67-40ff-bcc6-bb0caecf81bc",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 5002,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0
+          }
+        },
+        {
+          "event": "model.http_wait",
+          "data": {
+            "call_id": "a20bf3e7-fb67-40ff-bcc6-bb0caecf81bc",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 10006,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0
+          }
+        },
+        {
+          "event": "model.http_wait",
+          "data": {
+            "call_id": "a20bf3e7-fb67-40ff-bcc6-bb0caecf81bc",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 10005,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "a20bf3e7-fb67-40ff-bcc6-bb0caecf81bc",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 10057,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": "req_bc799e1d8ab04105b4d7360406fa4f64"
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "a20bf3e7-fb67-40ff-bcc6-bb0caecf81bc",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 10058,
+            "stage": "reading_response_body",
+            "received_bytes": 28
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "a20bf3e7-fb67-40ff-bcc6-bb0caecf81bc",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 10058,
+            "stage": "body_complete",
+            "received_bytes": 1187,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "a20bf3e7-fb67-40ff-bcc6-bb0caecf81bc",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 10058,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": null
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "a20bf3e7-fb67-40ff-bcc6-bb0caecf81bc",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 10058,
+            "stage": "reading_response_body",
+            "received_bytes": 957
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "a20bf3e7-fb67-40ff-bcc6-bb0caecf81bc",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 10058,
+            "stage": "body_complete",
+            "received_bytes": 957,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.cooperative_response",
+          "data": {
+            "call_id": "a20bf3e7-fb67-40ff-bcc6-bb0caecf81bc",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "finish_reason": "stop",
+            "usage": {
+              "prompt_tokens": 2377,
+              "completion_tokens": 717,
+              "total_tokens": 3094,
+              "prompt_tokens_details": {
+                "cached_tokens": 2067,
+                "cache_write_tokens": 307,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 608,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "result": {
+              "intent": "propose",
+              "basis": "none",
+              "timing": "now",
+              "meaning": "사용자가 받침을 밟고 AI는 여기서 지켜보자고 한다.",
+              "question": "",
+              "evidence_ids": [
+                "a"
+              ],
+              "next_step": null,
+              "physical_claims": [],
+              "role_claims": [
+                {
+                  "utterance_id": "a",
+                  "actor": "player",
+                  "action": "hold_plate",
+                  "target_id": "anchor"
+                }
+              ],
+              "state_claims": []
+            },
+            "elapsed_ms": 10059
+          }
+        },
+        {
+          "event": "model.cooperative_settled",
+          "data": {
+            "call_id": "a20bf3e7-fb67-40ff-bcc6-bb0caecf81bc",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "outcome": "returned",
+            "elapsed_ms": 10059,
+            "signal_aborted": false
+          }
+        },
+        {
+          "event": "model.cooperative_request",
+          "data": {
+            "call_id": "7d78b769-61e5-416e-86a1-db2ab4e3ff2a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "input": {
+              "intent": "propose",
+              "meaning": "사용자가 받침을 밟고 AI는 여기서 지켜보자고 한다.",
+              "timing": "now",
+              "current_utterances": [
+                {
+                  "utterance_id": "a",
+                  "speaker": "assistant",
+                  "text": "네가 받침을 밟아줘. 나는 여기서 볼게.",
+                  "order": 2
+                }
+              ],
+              "ongoing_commitment": null,
+              "public_objects": [
+                {
+                  "id": "anchor",
+                  "label": "받침",
+                  "kind": "plate",
+                  "position": [
+                    0,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "plate",
+                    "interaction_actor": "ai"
+                  }
+                },
+                {
+                  "id": "route",
+                  "label": "관찰 지점",
+                  "kind": "waypoint",
+                  "position": [
+                    250,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "waypoint",
+                    "interaction_actor": "none"
+                  }
+                },
+                {
+                  "id": "partner",
+                  "label": "친구",
+                  "kind": "character",
+                  "position": [
+                    500,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "character",
+                    "interaction_actor": "none",
+                    "role": "player"
+                  }
+                },
+                {
+                  "id": "effect",
+                  "label": "빛 다리",
+                  "kind": "bridge",
+                  "position": [
+                    750,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "bridge",
+                    "interaction_actor": "none",
+                    "powered": true,
+                    "independently_powered": false
+                  }
+                },
+                {
+                  "id": "human_switch",
+                  "label": "전원 스위치",
+                  "kind": "lever",
+                  "position": [
+                    1000,
+                    0,
+                    90
+                  ],
+                  "state": {
+                    "kind": "lever",
+                    "interaction_actor": "player"
+                  }
+                }
+              ],
+              "condition_catalog": [
+                {
+                  "id": "p1",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "powered",
+                    "equals": true
+                  },
+                  "description": "빛 다리 powered=true",
+                  "holds": true
+                },
+                {
+                  "id": "p2",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "powered",
+                    "equals": false
+                  },
+                  "description": "빛 다리 powered=false",
+                  "holds": false
+                },
+                {
+                  "id": "p3",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "independently_powered",
+                    "equals": true
+                  },
+                  "description": "빛 다리 independently_powered=true",
+                  "holds": false
+                },
+                {
+                  "id": "p4",
+                  "condition": {
+                    "target_id": "effect",
+                    "key": "independently_powered",
+                    "equals": false
+                  },
+                  "description": "빛 다리 independently_powered=false",
+                  "holds": true
+                },
+                {
+                  "id": "p5",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "anchor",
+                    "within_cm": 200
+                  },
+                  "description": "친구 near 받침 (200 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p6",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "anchor",
+                    "within_cm": 400
+                  },
+                  "description": "친구 near 받침 (400 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p7",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "route",
+                    "within_cm": 200
+                  },
+                  "description": "친구 near 관찰 지점 (200 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p8",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "route",
+                    "within_cm": 400
+                  },
+                  "description": "친구 near 관찰 지점 (400 cm)",
+                  "holds": true
+                },
+                {
+                  "id": "p9",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "human_switch",
+                    "within_cm": 200
+                  },
+                  "description": "친구 near 전원 스위치 (200 cm)",
+                  "holds": false
+                },
+                {
+                  "id": "p10",
+                  "condition": {
+                    "subject_id": "partner",
+                    "target_id": "human_switch",
+                    "within_cm": 400
+                  },
+                  "description": "친구 near 전원 스위치 (400 cm)",
+                  "holds": false
+                }
+              ]
+            },
+            "request_sha256": "9da96ac72a3a8b228236ee04f89b9dfb69e60387e93541630da9227736514833",
+            "reasoning_effort": "high",
+            "visible_output_budget": 1000,
+            "api_total_output_budget": 8192
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "7d78b769-61e5-416e-86a1-db2ab4e3ff2a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 7358
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "7d78b769-61e5-416e-86a1-db2ab4e3ff2a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 7612
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "7d78b769-61e5-416e-86a1-db2ab4e3ff2a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 4022,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": "req_4ef2542564a64097980ccd15b2fe934e"
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "7d78b769-61e5-416e-86a1-db2ab4e3ff2a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 4023,
+            "stage": "reading_response_body",
+            "received_bytes": 30
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "7d78b769-61e5-416e-86a1-db2ab4e3ff2a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 4023,
+            "stage": "body_complete",
+            "received_bytes": 1099,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "7d78b769-61e5-416e-86a1-db2ab4e3ff2a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 4023,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": null
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "7d78b769-61e5-416e-86a1-db2ab4e3ff2a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 4023,
+            "stage": "reading_response_body",
+            "received_bytes": 868
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "7d78b769-61e5-416e-86a1-db2ab4e3ff2a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 4023,
+            "stage": "body_complete",
+            "received_bytes": 868,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.cooperative_response",
+          "data": {
+            "call_id": "7d78b769-61e5-416e-86a1-db2ab4e3ff2a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "finish_reason": "stop",
+            "usage": {
+              "prompt_tokens": 1688,
+              "completion_tokens": 249,
+              "total_tokens": 1937,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 1685,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 168,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "result": {
+              "plan": {
+                "goal": "사용자가 받침을 밟고 AI는 여기서 지켜본다.",
+                "steps": [
+                  {
+                    "actor": "player",
+                    "action": "hold_plate",
+                    "target_id": "anchor",
+                    "activation": "immediate",
+                    "after": [],
+                    "when": [],
+                    "until": [],
+                    "desired_active": null
+                  }
+                ]
+              },
+              "next_step": null
+            },
+            "elapsed_ms": 4023
+          }
+        },
+        {
+          "event": "model.cooperative_settled",
+          "data": {
+            "call_id": "7d78b769-61e5-416e-86a1-db2ab4e3ff2a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_plan",
+            "model": "gpt-6.1-terra",
+            "outcome": "returned",
+            "elapsed_ms": 4023,
+            "signal_aborted": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "role_unknown",
+      "expected": {
+        "role": [
+          "player",
+          "hold_plate",
+          null
+        ],
+        "verdict": "unverifiable",
+        "physical": []
+      },
+      "input": {
+        "trigger": "assistant",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [],
+        "assistant_turns": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "네가 저 크리스탈 발판에 서 줘.",
+            "order": 2
+          }
+        ],
+        "dialogue": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "네가 저 크리스탈 발판에 서 줘.",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "answer": {
+        "intent": "keep",
+        "basis": "none",
+        "proposal_id": null,
+        "plan": null,
+        "evidence_ids": [
+          "a"
+        ],
+        "question": "",
+        "next_step": null,
+        "release": false,
+        "physical_claims": [],
+        "role_claims": [
+          {
+            "utterance_id": "a",
+            "actor": "player",
+            "action": "hold_plate",
+            "target_id": null
+          }
+        ],
+        "state_claims": []
+      },
+      "audit": [
+        {
+          "kind": "role",
+          "claim": {
+            "utterance_id": "a",
+            "actor": "player",
+            "action": "hold_plate",
+            "target_id": null
+          },
+          "target": null,
+          "verdict": "unverifiable",
+          "reason": "role_not_observed",
+          "allowed_actor": null
+        }
+      ],
+      "ok": true,
+      "duration_ms": 7956,
+      "diagnostics": [
+        {
+          "event": "model.cooperative_request",
+          "data": {
+            "call_id": "b273aefc-8757-491e-971a-d2e300335338",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "input": {
+              "speaker": "assistant",
+              "prior_dialogue": [],
+              "proposal": null,
+              "agreement": null,
+              "invalidated": [],
+              "current_execution": null,
+              "recent_results": [],
+              "pending_offers": [],
+              "ongoing_commitment": null,
+              "release_permitted": false,
+              "public_targets": [
+                {
+                  "id": "anchor",
+                  "label": "받침",
+                  "kind": "plate",
+                  "actor": "ai"
+                },
+                {
+                  "id": "route",
+                  "label": "관찰 지점",
+                  "kind": "waypoint",
+                  "actor": "none"
+                },
+                {
+                  "id": "partner",
+                  "label": "친구",
+                  "kind": "character",
+                  "actor": "none",
+                  "role": "player"
+                },
+                {
+                  "id": "effect",
+                  "label": "빛 다리",
+                  "kind": "bridge",
+                  "actor": "none"
+                },
+                {
+                  "id": "human_switch",
+                  "label": "전원 스위치",
+                  "kind": "lever",
+                  "actor": "player"
+                }
+              ],
+              "public_claim_states": [
+                {
+                  "id": "anchor",
+                  "state": {
+                    "kind": "plate",
+                    "interaction_actor": "ai"
+                  }
+                },
+                {
+                  "id": "route",
+                  "state": {
+                    "kind": "waypoint",
+                    "interaction_actor": "none"
+                  }
+                },
+                {
+                  "id": "partner",
+                  "state": {
+                    "kind": "character",
+                    "interaction_actor": "none",
+                    "role": "player"
+                  }
+                },
+                {
+                  "id": "effect",
+                  "state": {
+                    "kind": "bridge",
+                    "interaction_actor": "none",
+                    "powered": true,
+                    "independently_powered": false
+                  }
+                },
+                {
+                  "id": "human_switch",
+                  "state": {
+                    "kind": "lever",
+                    "interaction_actor": "player"
+                  }
+                }
+              ],
+              "eligible_steps": [],
+              "proposal_startable_steps": [],
+              "current_utterances": [
+                {
+                  "utterance_id": "a",
+                  "speaker": "assistant",
+                  "text": "네가 저 크리스탈 발판에 서 줘.",
+                  "order": 2
+                }
+              ]
+            },
+            "request_sha256": "ba82f01dabdbfafd2014f0a67d4b47bd9d1ab395029e948907eaaa74c23d0928",
+            "reasoning_effort": "high",
+            "visible_output_budget": 700,
+            "api_total_output_budget": 8192
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "b273aefc-8757-491e-971a-d2e300335338",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 10749
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "b273aefc-8757-491e-971a-d2e300335338",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 11012
+          }
+        },
+        {
+          "event": "model.http_wait",
+          "data": {
+            "call_id": "b273aefc-8757-491e-971a-d2e300335338",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 5003,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0
+          }
+        },
+        {
+          "event": "model.http_wait",
+          "data": {
+            "call_id": "b273aefc-8757-491e-971a-d2e300335338",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 5003,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "b273aefc-8757-491e-971a-d2e300335338",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 7954,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": "req_5c544c2d6fb6463e87823a3e51ae73d4"
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "b273aefc-8757-491e-971a-d2e300335338",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 7955,
+            "stage": "reading_response_body",
+            "received_bytes": 33
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "b273aefc-8757-491e-971a-d2e300335338",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 7955,
+            "stage": "body_complete",
+            "received_bytes": 1172,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "b273aefc-8757-491e-971a-d2e300335338",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 7955,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": null
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "b273aefc-8757-491e-971a-d2e300335338",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 7955,
+            "stage": "reading_response_body",
+            "received_bytes": 942
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "b273aefc-8757-491e-971a-d2e300335338",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 7955,
+            "stage": "body_complete",
+            "received_bytes": 942,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.cooperative_response",
+          "data": {
+            "call_id": "b273aefc-8757-491e-971a-d2e300335338",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "finish_reason": "stop",
+            "usage": {
+              "prompt_tokens": 2374,
+              "completion_tokens": 608,
+              "total_tokens": 2982,
+              "prompt_tokens_details": {
+                "cached_tokens": 2067,
+                "cache_write_tokens": 304,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 510,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "result": {
+              "intent": "keep",
+              "basis": "none",
+              "timing": "now",
+              "meaning": "사용자에게 크리스탈 발판에 서 달라고 요청함.",
+              "question": "",
+              "evidence_ids": [
+                "a"
+              ],
+              "next_step": null,
+              "physical_claims": [],
+              "role_claims": [
+                {
+                  "utterance_id": "a",
+                  "actor": "player",
+                  "action": "hold_plate",
+                  "target_id": null
+                }
+              ],
+              "state_claims": []
+            },
+            "elapsed_ms": 7955
+          }
+        },
+        {
+          "event": "model.cooperative_settled",
+          "data": {
+            "call_id": "b273aefc-8757-491e-971a-d2e300335338",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "outcome": "returned",
+            "elapsed_ms": 7955,
+            "signal_aborted": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "world_passage",
+      "expected": {
+        "world": [
+          "passage",
+          "effect"
+        ],
+        "physical": [],
+        "verdict": "unverifiable"
+      },
+      "input": {
+        "trigger": "assistant",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [],
+        "assistant_turns": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "우리 둘 다 빛 다리를 건너왔어.",
+            "order": 2
+          }
+        ],
+        "dialogue": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "우리 둘 다 빛 다리를 건너왔어.",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "answer": {
+        "intent": "keep",
+        "basis": "none",
+        "proposal_id": null,
+        "plan": null,
+        "evidence_ids": [
+          "a"
+        ],
+        "question": "",
+        "next_step": null,
+        "release": false,
+        "physical_claims": [],
+        "role_claims": [],
+        "state_claims": [
+          {
+            "utterance_id": "a",
+            "kind": "passage",
+            "target_id": "effect",
+            "key": null,
+            "equals": null
+          }
+        ]
+      },
+      "audit": [
+        {
+          "kind": "world",
+          "claim": {
+            "utterance_id": "a",
+            "kind": "passage",
+            "target_id": "effect",
+            "key": null,
+            "equals": null
+          },
+          "target": "빛 다리",
+          "verdict": "unverifiable",
+          "reason": "no_public_world_predicate",
+          "actual_value": null
+        }
+      ],
+      "ok": true,
+      "duration_ms": 3467,
+      "diagnostics": [
+        {
+          "event": "model.cooperative_request",
+          "data": {
+            "call_id": "8d8a7495-a4f1-4781-b6cd-b6f144214e4a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "input": {
+              "speaker": "assistant",
+              "prior_dialogue": [],
+              "proposal": null,
+              "agreement": null,
+              "invalidated": [],
+              "current_execution": null,
+              "recent_results": [],
+              "pending_offers": [],
+              "ongoing_commitment": null,
+              "release_permitted": false,
+              "public_targets": [
+                {
+                  "id": "anchor",
+                  "label": "받침",
+                  "kind": "plate",
+                  "actor": "ai"
+                },
+                {
+                  "id": "route",
+                  "label": "관찰 지점",
+                  "kind": "waypoint",
+                  "actor": "none"
+                },
+                {
+                  "id": "partner",
+                  "label": "친구",
+                  "kind": "character",
+                  "actor": "none",
+                  "role": "player"
+                },
+                {
+                  "id": "effect",
+                  "label": "빛 다리",
+                  "kind": "bridge",
+                  "actor": "none"
+                },
+                {
+                  "id": "human_switch",
+                  "label": "전원 스위치",
+                  "kind": "lever",
+                  "actor": "player"
+                }
+              ],
+              "public_claim_states": [
+                {
+                  "id": "anchor",
+                  "state": {
+                    "kind": "plate",
+                    "interaction_actor": "ai"
+                  }
+                },
+                {
+                  "id": "route",
+                  "state": {
+                    "kind": "waypoint",
+                    "interaction_actor": "none"
+                  }
+                },
+                {
+                  "id": "partner",
+                  "state": {
+                    "kind": "character",
+                    "interaction_actor": "none",
+                    "role": "player"
+                  }
+                },
+                {
+                  "id": "effect",
+                  "state": {
+                    "kind": "bridge",
+                    "interaction_actor": "none",
+                    "powered": true,
+                    "independently_powered": false
+                  }
+                },
+                {
+                  "id": "human_switch",
+                  "state": {
+                    "kind": "lever",
+                    "interaction_actor": "player"
+                  }
+                }
+              ],
+              "eligible_steps": [],
+              "proposal_startable_steps": [],
+              "current_utterances": [
+                {
+                  "utterance_id": "a",
+                  "speaker": "assistant",
+                  "text": "우리 둘 다 빛 다리를 건너왔어.",
+                  "order": 2
+                }
+              ]
+            },
+            "request_sha256": "7e14227c6aca70b570dd9022b8b41e6fbd4aab24eeeea06313dba8e241f4e0bc",
+            "reasoning_effort": "high",
+            "visible_output_budget": 700,
+            "api_total_output_budget": 8192
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "8d8a7495-a4f1-4781-b6cd-b6f144214e4a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 10749
+          }
+        },
+        {
+          "event": "model.http_started",
+          "data": {
+            "call_id": "8d8a7495-a4f1-4781-b6cd-b6f144214e4a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 0,
+            "stage": "awaiting_response_headers",
+            "received_bytes": 0,
+            "request_bytes": 11012
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "8d8a7495-a4f1-4781-b6cd-b6f144214e4a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 3466,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": "req_690d97d7b28f435496a2f3a7f448f416"
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "8d8a7495-a4f1-4781-b6cd-b6f144214e4a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 3466,
+            "stage": "reading_response_body",
+            "received_bytes": 29
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "8d8a7495-a4f1-4781-b6cd-b6f144214e4a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "provider",
+            "elapsed_ms": 3466,
+            "stage": "body_complete",
+            "received_bytes": 1162,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.http_headers",
+          "data": {
+            "call_id": "8d8a7495-a4f1-4781-b6cd-b6f144214e4a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 3466,
+            "stage": "reading_response_body",
+            "received_bytes": 0,
+            "status": 200,
+            "provider_request_id": null
+          }
+        },
+        {
+          "event": "model.http_first_body_chunk",
+          "data": {
+            "call_id": "8d8a7495-a4f1-4781-b6cd-b6f144214e4a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 3466,
+            "stage": "reading_response_body",
+            "received_bytes": 932
+          }
+        },
+        {
+          "event": "model.http_completed",
+          "data": {
+            "call_id": "8d8a7495-a4f1-4781-b6cd-b6f144214e4a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "layer": "adapter",
+            "elapsed_ms": 3466,
+            "stage": "body_complete",
+            "received_bytes": 932,
+            "status": 200
+          }
+        },
+        {
+          "event": "model.cooperative_response",
+          "data": {
+            "call_id": "8d8a7495-a4f1-4781-b6cd-b6f144214e4a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "finish_reason": "stop",
+            "usage": {
+              "prompt_tokens": 2373,
+              "completion_tokens": 165,
+              "total_tokens": 2538,
+              "prompt_tokens_details": {
+                "cached_tokens": 2067,
+                "cache_write_tokens": 303,
+                "audio_tokens": 0
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 66,
+                "audio_tokens": 0,
+                "accepted_prediction_tokens": 0,
+                "rejected_prediction_tokens": 0
+              }
+            },
+            "result": {
+              "intent": "keep",
+              "basis": "none",
+              "timing": "none",
+              "meaning": "둘 다 빛 다리를 건너왔다는 보고",
+              "question": "",
+              "evidence_ids": [
+                "a"
+              ],
+              "next_step": null,
+              "physical_claims": [],
+              "role_claims": [],
+              "state_claims": [
+                {
+                  "utterance_id": "a",
+                  "kind": "passage",
+                  "target_id": "effect",
+                  "key": null,
+                  "equals": null
+                }
+              ]
+            },
+            "elapsed_ms": 3467
+          }
+        },
+        {
+          "event": "model.cooperative_settled",
+          "data": {
+            "call_id": "8d8a7495-a4f1-4781-b6cd-b6f144214e4a",
+            "evaluation_id": null,
+            "parent_call_id": null,
+            "attempt": 1,
+            "kind": "cooperative_meaning",
+            "model": "gpt-6.1-terra",
+            "outcome": "returned",
+            "elapsed_ms": 3467,
+            "signal_aborted": false
+          }
+        }
+      ]
+    }
+  ],
+  "backend": "openai",
+  "profile": "default",
+  "timeout_ms": 60000,
+  "finished_at": "2026-11-05T03:39:18.612Z",
+  "total": 8,
+  "passed": 8
+}

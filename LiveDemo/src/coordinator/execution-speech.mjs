@@ -10,59 +10,71 @@ export function executionStatusQuestion(text) {
 
 export function executionSpeech(coordinator, query = 'status') {
   const c = coordinator, task = c.task, admission = c.admission;
-  const owned = c.operation && ['session_id', 'map_instance_id'].every(k => c.operation[k] === c.context[k]);
+  const owned = c.operation && ['session_id', 'map_instance_id', 'observer_id'].every(k => c.operation[k] === c.context[k]);
   const op = owned ? c.operation : null;
+  const persistent = op?.action.action === 'hold_plate' && op.action.arguments?.until === 'cancelled';
+  const releaseProved = op?.result?.confirmed === true && op.result.stopped === true && op.result.released === true;
   let kind, text;
   const set = (k, t) => { kind = k; text = t; };
-  if (c.closed) set('unknown', '지금은 작업 상태를 확인할 수 없어.');
-  else if (c.operation && !owned) set('unknown', '현재 세션의 실행 결과가 아직 확인되지 않았어.');
-  else if (admission?.state === 'assessing') set('assessing', '새 요청을 확인하고 있어.');
+  if (c.closed) set('unknown', '지금은 내 상태를 확인할 수 없어.');
+  else if (c.operation && !owned) set('unknown', '지금 내가 어디까지 했는지 확인할 수 없어.');
+  else if (admission?.state === 'assessing') set('assessing', '지금 상황을 살펴보고 있어.');
   else if (['received','observing','deciding','checking','blocked'].includes(task?.state) && op?.task_id !== task.task_id)
-    set('assessing', '요청을 확인하고 있어. 아직 새 행동은 시작하지 않았어.');
+    set('assessing', '어떻게 도울지 살펴보고 있어. 아직 시작하진 않았어.');
   else if (task?.state === 'cancelling' || (op?.cancelRequested && !['completed','cancelled','failed'].includes(op.status)))
-    set('cancelling', '멈추는 중이야. 정지가 확인되면 알려줄게.');
-  else if (task?.state === 'asking') set('asking', '아직 확인이 필요한 내용이 있어. 행동은 시작하지 않았어.');
-  else if (task?.state === 'failed' && op?.task_id !== task.task_id) set('failed', '이번 요청을 실행하지 못했어.');
-  else if (task?.state === 'cancelled' && op?.task_id !== task.task_id) set('cancelled', '요청은 취소됐어. 확인된 실행 완료 결과는 없어.');
+    set('cancelling', '멈추려고 하고 있어. 아직 멈춘 건 확인하지 못했어.');
+  else if (task?.state === 'asking') set('asking', '아직 확인할 게 있어. 새로 시작하진 않았어.');
+  else if (task?.state === 'failed' && op?.task_id !== task.task_id) set('failed', '이번엔 시작하지 못했어.');
+  else if (task?.state === 'cancelled' && op?.task_id !== task.task_id) set('cancelled', '그건 하지 않을게. 해냈다고 확인된 건 없어.');
+  else if (persistent && ['completed','cancelled','failed'].includes(op.status) && (op.status === 'completed' || !releaseProved))
+    set('unknown', '발판에서 내려왔는지는 아직 확인하지 못했어.');
   // A user cancellation advances the task epoch, while its validated stop ACK
   // still belongs to the owned operation's original epoch.
   else if (op?.task_id === task?.task_id && op?.cancelRequested && op.status === 'cancelled' && op.result?.confirmed && op.result?.stopped)
-    set('stopped', '멈춘 것을 확인했어.');
+    set('stopped', op.result.released === true ? '멈췄어. 발판에서도 내려왔어.' : '멈췄어.');
   else if (op && (op.task_id !== task?.task_id || op.task_epoch !== task?.task_epoch))
-    set('unknown', '현재 작업의 실행 결과가 아직 확인되지 않았어.');
+    set('unknown', '지금 하려던 일이 어디까지 됐는지 확인하지 못했어.');
   else if (op?.status === 'completed' && op.result?.confirmed === true) {
     const r = op.result, action = op.action.action;
     if (action === 'move_to' && r.arrived === true) set('arrived', '목표 지점에 도착했어.');
-    else if (action === 'interact' && r.interaction_applied === true) set('interacted', '요청한 대상을 한 번 조작했어.');
-    else if (action === 'occupy_plate' && r.plate_held === true) set('occupied', '요청한 지점에 들어가서 자리를 잡았어.');
-    else if (action === 'hold_plate' && r.player_passed === true && r.held_until_passage === true) set('passed', '네가 통과할 때까지 유지하는 작업을 마쳤어.');
-    else if (action === 'wait') set('waited', '요청한 대기가 끝났어.');
-    else set('unknown', '완료 보고는 받았지만 실제 결과를 확인할 근거가 부족해.');
+    else if (action === 'interact' && r.interaction_applied === true) set('interacted', '장치를 한 번 조작했어.');
+    else if (action === 'occupy_plate' && r.plate_held === true) set('occupied', '발판에 올라서 자리를 잡았어.');
+    else if (action === 'hold_plate' && op.action.arguments?.until !== 'cancelled' && r.player_passed === true && r.held_until_passage === true) set('passed', '네가 통과할 때까지 발판을 유지했어. 통과한 것도 확인했어.');
+    else if (action === 'wait') set('waited', '기다리기로 한 시간만큼 기다렸어.');
+    else set('unknown', '끝났는지는 아직 확인하지 못했어.');
     // A finished interaction does not prove a separate movement request arrived.
     if (query === 'arrival' && kind !== 'arrived' && kind !== 'unknown')
       set(kind, text + ' 따로 도착 여부가 확인된 이동 결과는 없어.');
   } else if (op?.status === 'cancelled' && op.result?.confirmed === true && op.result?.stopped === true)
-    set('stopped', '멈춘 것을 확인했어.');
+    set('stopped', op.result.released === true ? '멈췄어. 발판에서도 내려왔어.' : '멈췄어.');
   else if (op?.status === 'failed' && op.result?.confirmed === true) {
     const why = ({ move_request_failed: '가는 길을 확인하지 못해서', movement_failed: '이동이 중단돼서',
       interaction_precondition_failed: '거리나 시야 조건이 맞지 않아서', interaction_rejected: '장치가 조작을 받지 않아서',
       interaction_not_allowed: '내가 조작할 수 없는 대상이라서', target_changed: '대상이 도중에 바뀌어서',
       device_changed: '장치 상태가 도중에 바뀌어서' })[op.error];
-    set('failed', `${why ? why + ' ' : ''}요청한 행동을 완료하지 못했어.`);
+    set('failed', `${why ? why + ' ' : ''}하려던 걸 끝내지 못했어.`);
   }
-  else if (['unknown', 'completed', 'cancelled', 'failed'].includes(op?.status)) set('unknown', '실행 결과가 아직 확인되지 않았어.');
+  else if (['unknown', 'completed', 'cancelled', 'failed'].includes(op?.status)) set('unknown', '어디까지 됐는지 아직 확인하지 못했어.');
   else if (['accepted','running'].includes(op?.status)) {
     if (['holding','waiting_for_player'].includes(op.phase) && op.result?.plate_held === true)
-      set('holding', '요청한 자리를 유지하고 있어. 아직 전체 작업은 끝나지 않았어.');
-    else if (op.action.action === 'move_to') set('moving', '아직 이동 중이야. 도착하면 알려줄게.');
-    else set('running', '요청한 행동을 진행 중이야. 아직 완료되지는 않았어.');
-  } else if (op?.status === 'dispatching') set('dispatching', '행동을 요청했고 시작 확인을 기다리고 있어.');
-  else if (task?.state === 'cancelled') set('cancelled', '요청은 취소됐어. 확인된 실행 완료 결과는 없어.');
-  else if (task?.state === 'unknown') set('unknown', '실행 결과가 아직 확인되지 않았어.');
-  else set('idle', '지금 진행 중인 행동이나 확인된 완료 결과는 없어.');
+      set('holding', '발판을 계속 밟고 있어.');
+    else if (op.status === 'accepted') set('ready', '이제 시작할게. 아직 시작한 건 확인되지 않았어.');
+    else if (op.action.action === 'move_to' || op.phase === 'moving') set('moving', '아직 이동 중이야. 도착하면 알려줄게.');
+    else set('running', '하고 있어. 아직 끝나지는 않았어.');
+  } else if (op?.status === 'dispatching') set('dispatching', '이제 시작하려고 해. 아직 시작한 건 확인되지 않았어.');
+  else if (task?.state === 'cancelled') set('cancelled', '그건 하지 않을게. 해냈다고 확인된 건 없어.');
+  else if (task?.state === 'unknown') set('unknown', '어디까지 됐는지 아직 확인하지 못했어.');
+  else set('idle', '지금은 아무것도 하고 있지 않아.');
   const key = JSON.stringify([c.context.session_id, c.context.map_instance_id, c.context.observer_id,
     task?.task_id, task?.task_epoch, admission?.task_id, op?.operation_id, kind, text]);
-  return { key, kind, text, query, task_id: task?.task_id ?? null, operation_id: op?.operation_id ?? null };
+  // Task-level facts must never borrow the most recently retained operation.
+  // A confirmed stop is the one deliberate epoch transition: the engine ACK
+  // still belongs to the cancelled operation's original task epoch.
+  const sameTask=op&&task&&op.task_id===task.task_id;
+  const operationOwned=sameTask&&(op.task_epoch===task.task_epoch||
+    (op.cancelRequested&&['cancelling','stopped','unknown'].includes(kind)));
+  return { key, kind, text, query, task_id: task?.task_id ?? null, task_epoch:task?.task_epoch??null,
+    evidence_scope:operationOwned?'operation':'task', operation_id:operationOwned?op.operation_id:null };
 }
 
 // Conservative transcript evidence for a bounded notification retry, not a
@@ -90,9 +102,9 @@ export function spokenExecutionFact(kind, text, context = {}) {
       occupied: /자리.*잡았|점유했|밟고\s*있/u, passed: /통과.*(?:확인|마쳤|완료)|유지.*(?:마쳤|완료)/u,
       waited: /대기.*(?:끝났|완료|마쳤)|기다렸/u, stopped: /멈췄|정지.*확인|멈춘.*확인/u,
       moving: /이동\s*중|아직.*(?:가고|도착.*않)/u, running: /진행\s*중|아직.*(?:완료.*않|끝나지)/u,
-      holding: /유지.*있|밟고\s*있/u, assessing: /확인.*있|판단\s*중|아직.*시작.*않/u,
-      dispatching: /시작.*확인.*기다|접수.*기다/u, cancelling: /멈추는\s*중|정지.*기다/u,
-      cancelled: /취소됐|취소했/u, failed: /못\s*했|실패\s*했|안\s*됐|안\s*되었|(?:완료|처리|작동|조작)(?:가|이|는|를)?\s*되지\s*않았|하지\s*못/u, unknown: /확인.*(?:못|없|않)|근거.*부족/u,
+      holding: /유지.*있|밟고\s*있/u, assessing: /확인.*있|살펴보고\s*있|판단\s*중|아직.*시작.*않/u,
+      dispatching: /시작.*확인.*(?:기다|않)|시작하려고/u, ready: /시작할게|아직.*시작.*(?:않|못)/u, cancelling: /멈추는\s*중|멈추려고|정지.*기다/u,
+      cancelled: /취소됐|취소했|하지\s*않을게/u, failed: /못\s*했|실패\s*했|안\s*됐|안\s*되었|(?:완료|처리|작동|조작)(?:가|이|는|를)?\s*되지\s*않았|하지\s*못/u, unknown: /확인.*(?:못|없|않)|근거.*부족/u,
       idle: /진행.*없|아무.*안|작업.*없/u, asking: /확인.*필요|아직.*시작.*않/u,
     };
     return patterns[kind]?.test(s) ?? false;
