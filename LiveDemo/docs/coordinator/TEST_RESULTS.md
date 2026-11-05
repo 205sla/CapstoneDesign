@@ -1,5 +1,7 @@
 # 2026-09-30 조정기 검증 기록
 
+**2026-11-06 TTS 입력:** Node579/579·인터페이스31/31·네이티브7/7·Editor 빌드 성공. 실제 Edge→Live/전사→Terra→Unreal 레버 및 취소 확인. 원래 표현의 역할 전사 오류·AI 반복 발언·UI 대기 보고 모순은 별도 보존. [실패 포함 상세](../../../Docs/TypedVoice_20261106.md).
+
 **자동 시험 재현:** [고정 입력·다른 PC 실행·결과 해석](AUTOMATED_TEST_REPRODUCTION.md) · [2026-11-05 반영 검증](PORTABLE_COOP_PUBLICATION_20261105.md). 아래 과거 미커밋 표기는 각 실험 당시 상태다.
 
 <!-- S-207 Qwen thinking begin -->

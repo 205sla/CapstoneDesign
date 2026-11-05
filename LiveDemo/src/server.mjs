@@ -11,12 +11,13 @@ import { CoordinatorRuntime } from './coordinator/runtime.mjs';
 import { GameplayDiagnostics, diagnosticEmitter, diagnosticCode, diagnosticSourceHashes } from './diagnostics.mjs';
 
 export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.env,
-  actionModel = null, diagnostics = null,
+  actionModel = null, diagnostics = null, typedVoiceFactory = undefined,
   sessionFactory = (options) => new LiveSession(options),
   nativeSessionFactory = (options) => new NativeLiveSession(options) } = {}) {
   const configuration = { LIVE_MODEL: env.LIVE_MODEL, RESPONSES_MODEL: env.RESPONSES_MODEL,
     COORDINATOR_MODE: env.COORDINATOR_MODE, COMMAND_TRANSCRIPTION_MODEL: env.COMMAND_TRANSCRIPTION_MODEL,
-    COMMAND_TRANSCRIPTION_DELAY: env.COMMAND_TRANSCRIPTION_DELAY };
+    COMMAND_TRANSCRIPTION_DELAY: env.COMMAND_TRANSCRIPTION_DELAY,
+    TTS_PYTHON:env.TTS_PYTHON,TTS_FFMPEG:env.TTS_FFMPEG };
   const app = express();
   const server = createServer(app);
   const broker = new PrintBroker({ timeoutMs });
@@ -31,7 +32,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
   const allowedHosts = () => new Set([`localhost:${actualPort}`, `127.0.0.1:${actualPort}`]);
   const allowedOrigins = () => new Set([`http://localhost:${actualPort}`, `http://127.0.0.1:${actualPort}`]);
   const snapshot = () => ({ unreal: broker.connected ? 'connected' : 'disconnected',
-    key_mode: 'per_session_input', native_protocol: 1, native_clients: nativeClients.size,
+    key_mode: 'per_session_input', native_protocol: 1, native_clients: nativeClients.size, typed_voice_supported:true,
     live: live?.snapshot() ?? { state: 'idle' }, recent: broker.recent, game: game?.snapshot() ?? null,
     diagnostics: diagnostics?.snapshot() ?? { enabled: false } });
   const publish = () => {
@@ -154,7 +155,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
       ws.alive = true;
       ws.on('pong', () => { ws.alive = true; });
       if (native) {
-        const send = attachNativeController(ws, { broker, snapshot, publish, env: configuration, game, diagnostics,
+        const send = attachNativeController(ws, { broker, snapshot, publish, env: configuration, game, diagnostics, typedVoiceFactory,
           getLive: () => live, setLive: (session) => { live = session; }, sessionFactory: nativeSessionFactory });
         nativeClients.set(ws, send);
         ws.once('close', () => { nativeClients.delete(ws); publish(); });
