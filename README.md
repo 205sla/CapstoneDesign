@@ -1,5 +1,7 @@
 # CapstoneDesign
 
+**2026-11-05 LV_Test1016 Terra 실행:** `Start-Test1016.cmd`로 기존 레벨을 Live 대화 + Terra high 행동 AI의 협동 모드로 연다. [키 경로·실행·검증 범위](Docs/Test1016Terra_20261105.md).
+
 **2026-11-05 7색 협동 기믹 소스 추가:** 새 Rainbow 레버/기믹에 권한 검사, 협동 노란 문, 주황 다리, 빨간 위험 정지, 파란 회전, 초록 수평 발판, 보라 승강기, 남색 전원을 구현했다. [15개 스테이지 역할·동선](Docs/RainbowStagePlan_20261105.md), [BP·에디터 연결·시험 안내](Docs/RainbowEditorSetup_20261105.md). 사용자 요청으로 빌드·네이티브/PIE 시험은 하지 않았고, 맵·BP 제작은 사용자 진행이다. 기존 맵·갈색 다리와 조정기 v1은 자동 전환하지 않는다.
 
 **같은 날 기존 레버·문 유지:** Actor+단일 Toggle Device+태그로 기존 `BP_LabLever`를 연결하고, 새 `RainbowCoopDoorComponent`를 기존 `BP_LabDoor`에 붙여 오늘 만든 노란 협동 판정과 기존 Open/Close 애니메이션을 함께 사용한다. [컴포넌트 추가·기존 Condition 비활성·이벤트 연결](Docs/RainbowExistingLeverStage01_20261105.md). 사용자 재빌드·에디터 연결·PIE 확인이 필요하며 기존 BP·맵은 수정하지 않았다.

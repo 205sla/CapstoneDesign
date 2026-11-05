@@ -1,0 +1,16 @@
+param(
+    [string]$EngineRoot = 'C:\Program Files\Epic Games\UE_5.8',
+    [string]$ApiKeyFile = (Join-Path $env:USERPROFILE 'Downloads\GPTliveKey.txt'),
+    [string]$ApiActionModel = 'gpt-6.1-terra',
+    [ValidateSet('none','minimal','low','medium','high','xhigh')][string]$ApiActionReasoning = 'high',
+    [switch]$Preview
+)
+$ErrorActionPreference = 'Stop'
+Write-Output "LV_Test1016: Live dialogue + $ApiActionModel ($ApiActionReasoning) action AI, cooperative play enabled."
+# Use the same relay, cooperative memory, and model configuration as ProceduralCoop.
+# This authored map keeps its own GameMode, actors, and observation volumes; no generation seed.
+& (Join-Path $PSScriptRoot 'run-coordinator-editor.ps1') `
+    -EngineRoot $EngineRoot -Map '/Game/Maps/LV_Test1016' `
+    -CooperativePlay -ActionBackend openai `
+    -ApiKeyFile $ApiKeyFile -ApiActionModel $ApiActionModel `
+    -ApiActionReasoning $ApiActionReasoning -Preview:$Preview
