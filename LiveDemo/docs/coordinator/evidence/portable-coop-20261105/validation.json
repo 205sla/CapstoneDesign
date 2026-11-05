@@ -1,0 +1,73 @@
+{
+  "baseline_head": "b888f74b9cb4bbe9c134e36dc936c9d143da8c5e",
+  "human_test": false,
+  "actual_model": "gpt-6.1-terra/high",
+  "model_and_engine": {
+    "heldout": {
+      "passed": 20,
+      "total": 20,
+      "failed_ids": []
+    },
+    "development": {
+      "passed": 8,
+      "total": 8,
+      "failed_ids": []
+    },
+    "existing": {
+      "passed": 15,
+      "total": 17,
+      "failed_ids": [
+        "failed_truth",
+        "old_and_new"
+      ]
+    },
+    "speech-controls": {
+      "passed": 6,
+      "total": 7,
+      "failed_ids": [
+        "repro_past_success_current_failed"
+      ]
+    },
+    "engine": {
+      "passed": 4,
+      "total": 4,
+      "ok": true,
+      "speech_failures": 0
+    },
+    "focused": {
+      "passed": 2,
+      "total": 2,
+      "ok": true,
+      "speech_failures": 0
+    },
+    "live": {
+      "passed": 3,
+      "total": 3,
+      "ok": true,
+      "speech_failures": 0
+    }
+  },
+  "combined_model_run_passed": false,
+  "clean_environment": {
+    "npm_ci": true,
+    "ignored_local_config_present": false,
+    "old_saved_present": false,
+    "node_tests": {
+      "passed": 564,
+      "total": 564
+    },
+    "interface": {
+      "passed": 31,
+      "total": 31
+    }
+  },
+  "initial_clean_test_failure": "Overbroad portability path assertion matched the temporary copy parent name. Fixed test-only path predicate. Initial 562/563 and final 564/564 preserved.",
+  "sandbox_initial": "Loopback EACCES; interrupted after failures. Not a product pass.",
+  "production_src_and_prompts_match_actual_run": true,
+  "limitations": [
+    "Current truthful failure / past success with current failure speech checks remain overcautious (unverifiable); expectations unchanged.",
+    "Historical Gemma/Qwen results were not rerun. New proxy verified against controlled local HTTP, not a new Qwen benchmark.",
+    "Clean directory on this PC, not physical second-PC or human playtest.",
+    "Same three-room generation grammar; not broad puzzle generalization."
+  ]
+}

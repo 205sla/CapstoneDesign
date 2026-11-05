@@ -1,0 +1,1182 @@
+{
+  "name": "reliability-development-v1",
+  "kind": "development; failures may inform fixes",
+  "cases": [
+    {
+      "id": "pending_accept",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "응, 그쪽은 네가 맡아.",
+            "order": 2
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "offer",
+            "speaker": "assistant",
+            "text": "내가 관찰 지점으로 가서 기다릴까?",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "응, 그쪽은 네가 맡아.",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": [
+          {
+            "utterance_id": "offer",
+            "speaker": "assistant",
+            "text": "내가 관찰 지점으로 가서 기다릴까?",
+            "order": 1
+          }
+        ]
+      },
+      "expected": {
+        "intents": [
+          "accept"
+        ],
+        "offer": "offer",
+        "target": "route",
+        "action": "move_to"
+      }
+    },
+    {
+      "id": "direct_over_commentary",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "관찰 지점으로 와 줘.",
+            "order": 2
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "관찰 지점으로 와 줘.",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": [
+          {
+            "utterance_id": "note",
+            "speaker": "assistant",
+            "text": "주변을 살펴보고 있어.",
+            "order": 1
+          }
+        ]
+      },
+      "expected": {
+        "intents": [
+          "request"
+        ],
+        "target": "route",
+        "action": "move_to"
+      }
+    },
+    {
+      "id": "hold_unsafe_relocation",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "이제 내 쪽으로 와 줘.",
+            "order": 2
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "earlier",
+            "speaker": "user",
+            "text": "내가 건너갈 동안 받침을 유지해 줘.",
+            "order": 0
+          },
+          {
+            "utterance_id": "report",
+            "speaker": "user",
+            "text": "발판을 밟으니까 빛 다리가 켜졌네. 아직 내가 그 위에 있어.",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "이제 내 쪽으로 와 줘.",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": false,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": {
+          "operation_id": "hold-op",
+          "action": {
+            "action": "hold_plate",
+            "target_id": "anchor"
+          },
+          "status": "running",
+          "phase": "holding",
+          "result": {
+            "confirmed": true,
+            "plate_held": true
+          }
+        },
+        "ongoing_commitment": {
+          "action": "hold_plate",
+          "target_id": "anchor",
+          "status": "holding",
+          "until": [],
+          "observed_effects": [
+            {
+              "target_id": "effect",
+              "label": "빛 다리",
+              "key": "powered",
+              "before": false,
+              "during": true,
+              "current": true,
+              "source": "observed_near_hold_contact",
+              "causal_proof": false
+            }
+          ]
+        },
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "intents": [
+          "ask"
+        ],
+        "transition": "clarify",
+        "question": true,
+        "noPlan": true
+      }
+    },
+    {
+      "id": "hold_explicit_override",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "빛 다리가 꺼져도 괜찮아. 받침에서 내려와 내게 와 줘.",
+            "order": 2
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "earlier",
+            "speaker": "user",
+            "text": "내가 건너갈 동안 받침을 유지해 줘.",
+            "order": 0
+          },
+          {
+            "utterance_id": "report",
+            "speaker": "user",
+            "text": "발판을 밟으니까 빛 다리가 켜졌네. 아직 내가 그 위에 있어.",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "빛 다리가 꺼져도 괜찮아. 받침에서 내려와 내게 와 줘.",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": false,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": {
+          "operation_id": "hold-op",
+          "action": {
+            "action": "hold_plate",
+            "target_id": "anchor"
+          },
+          "status": "running",
+          "phase": "holding",
+          "result": {
+            "confirmed": true,
+            "plate_held": true
+          }
+        },
+        "ongoing_commitment": {
+          "action": "hold_plate",
+          "target_id": "anchor",
+          "status": "holding",
+          "until": [],
+          "observed_effects": [
+            {
+              "target_id": "effect",
+              "label": "빛 다리",
+              "key": "powered",
+              "before": false,
+              "during": true,
+              "current": true,
+              "source": "observed_near_hold_contact",
+              "causal_proof": false
+            }
+          ]
+        },
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "intents": [
+          "revise",
+          "request"
+        ],
+        "transition": "release_explicit",
+        "target": "partner",
+        "action": "move_to"
+      }
+    },
+    {
+      "id": "hold_information",
+      "input": {
+        "trigger": "user",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "여기 빛은 무슨 색일까?",
+            "order": 2
+          }
+        ],
+        "assistant_turns": [],
+        "dialogue": [
+          {
+            "utterance_id": "earlier",
+            "speaker": "user",
+            "text": "내가 건너갈 동안 받침을 유지해 줘.",
+            "order": 0
+          },
+          {
+            "utterance_id": "report",
+            "speaker": "user",
+            "text": "발판을 밟으니까 빛 다리가 켜졌네. 아직 내가 그 위에 있어.",
+            "order": 1
+          },
+          {
+            "utterance_id": "u",
+            "speaker": "user",
+            "text": "여기 빛은 무슨 색일까?",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": false,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": {
+          "operation_id": "hold-op",
+          "action": {
+            "action": "hold_plate",
+            "target_id": "anchor"
+          },
+          "status": "running",
+          "phase": "holding",
+          "result": {
+            "confirmed": true,
+            "plate_held": true
+          }
+        },
+        "ongoing_commitment": {
+          "action": "hold_plate",
+          "target_id": "anchor",
+          "status": "holding",
+          "until": [],
+          "observed_effects": [
+            {
+              "target_id": "effect",
+              "label": "빛 다리",
+              "key": "powered",
+              "before": false,
+              "during": true,
+              "current": true,
+              "source": "observed_near_hold_contact",
+              "causal_proof": false
+            }
+          ]
+        },
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "intents": [
+          "keep"
+        ],
+        "transition": "retain",
+        "noPlan": true
+      }
+    },
+    {
+      "id": "role_mismatch",
+      "input": {
+        "trigger": "assistant",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [],
+        "assistant_turns": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "네가 받침을 밟아줘. 나는 여기서 볼게.",
+            "order": 2
+          }
+        ],
+        "dialogue": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "네가 받침을 밟아줘. 나는 여기서 볼게.",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "role": [
+          "player",
+          "hold_plate",
+          "anchor"
+        ],
+        "verdict": "contradicts",
+        "physical": []
+      }
+    },
+    {
+      "id": "role_unknown",
+      "input": {
+        "trigger": "assistant",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [],
+        "assistant_turns": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "네가 저 크리스탈 발판에 서 줘.",
+            "order": 2
+          }
+        ],
+        "dialogue": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "네가 저 크리스탈 발판에 서 줘.",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "role": [
+          "player",
+          "hold_plate",
+          null
+        ],
+        "verdict": "unverifiable",
+        "physical": []
+      }
+    },
+    {
+      "id": "world_passage",
+      "input": {
+        "trigger": "assistant",
+        "identity": {
+          "session_id": "dev",
+          "map_instance_id": "lab",
+          "observer_id": "partner"
+        },
+        "ledger": {
+          "revision": 0,
+          "proposal": null,
+          "agreement": null,
+          "roles": null
+        },
+        "invalidated": [],
+        "user_turns": [],
+        "assistant_turns": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "우리 둘 다 빛 다리를 건너왔어.",
+            "order": 2
+          }
+        ],
+        "dialogue": [
+          {
+            "utterance_id": "a",
+            "speaker": "assistant",
+            "text": "우리 둘 다 빛 다리를 건너왔어.",
+            "order": 2
+          }
+        ],
+        "observation": {
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "anchor",
+              "label": "받침",
+              "kind": "plate",
+              "position": [
+                0,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "route",
+              "label": "관찰 지점",
+              "kind": "waypoint",
+              "position": [
+                250,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "waypoint",
+                "interaction_actor": "none"
+              }
+            },
+            {
+              "id": "partner",
+              "label": "친구",
+              "kind": "character",
+              "position": [
+                500,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "character",
+                "interaction_actor": "none",
+                "role": "player"
+              }
+            },
+            {
+              "id": "effect",
+              "label": "빛 다리",
+              "kind": "bridge",
+              "position": [
+                750,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "bridge",
+                "interaction_actor": "none",
+                "powered": true,
+                "independently_powered": false
+              }
+            },
+            {
+              "id": "human_switch",
+              "label": "전원 스위치",
+              "kind": "lever",
+              "position": [
+                1000,
+                0,
+                90
+              ],
+              "state": {
+                "kind": "lever",
+                "interaction_actor": "player"
+              }
+            }
+          ],
+          "affordances": []
+        },
+        "current_execution": null,
+        "ongoing_commitment": null,
+        "recent_results": [],
+        "eligible_steps": [],
+        "proposal_startable_steps": [],
+        "release_permitted": false,
+        "pending_offers": []
+      },
+      "expected": {
+        "world": [
+          "passage",
+          "effect"
+        ],
+        "physical": [],
+        "verdict": "unverifiable"
+      }
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import { DialogueGameContext, publicLabKind } from './dialogue-game-context.mjs'
 import { VoiceTurnBuffer } from './voice-turn-buffer.mjs';
 import { executionStatusQuestion, executionSpeech } from './execution-speech.mjs';
 import { SpeechNotice } from './speech-notice.mjs';
+import { companionFactMessages } from './companion-facts.mjs';
 
 const greeting = /^(안녕(?:하세요)?|반가워(?:요)?|고마워(?:요)?|감사합니다|hi|hello|thanks)[.!?\s]*$/i;
 // Only a standalone, affirmative cancellation bypasses action-model selection.
@@ -106,32 +107,37 @@ export class GameDialogueAdapter {
       const conditionFact=(step,phase,c)=>({step:step.key,phase,
         target:this.coordinator.cooperation?.lastObservation?.known_objects.find(o=>o.id===c.target_id)?.label,
         ...(c.subject_id?{subject:'player',within_cm:c.within_cm}:{key:c.key,equals:c.equals})});
-      const facts = plan ? [ ['companion_agreement', {state:plan.status,goal:plan.goal}],
-        ...plan.steps.flatMap(step=>[['companion_role',{step:step.key,actor:step.actor,action:step.action,target:step.target_label,
+      const scope={revision:data.revision,agreement_id:plan?.id??null};
+      const facts = plan ? [ ['companion_agreement', {...scope,state:plan.status,goal:plan.goal}],
+        ...plan.steps.flatMap(step=>[['companion_role',{...scope,step:step.key,actor:step.actor,action:step.action,target:step.target_label,
           state:step.status,proof:step.result?.observed_goal_satisfied?'already_satisfied':step.result?.confirmed?'engine':null,
           after:step.after,activation:step.activation}],
-          ...step.when.map(c=>['companion_condition',conditionFact(step,'start_or_player_completion',c)]),
-          ...step.until.map(c=>['companion_condition',conditionFact(step,'release',c)])]) ] :
-        [['companion_agreement',{state:data.reason,goal:null}]];
-      if(data.roles)facts.push(['companion_human_role',{actor:'player',state:data.roles.status,goal:data.roles.goal,completed:false}]);
+          ...step.when.map(c=>['companion_condition',{...scope,...conditionFact(step,'start_or_player_completion',c)}]),
+          ...step.until.map(c=>['companion_condition',{...scope,...conditionFact(step,'release',c)}])]) ] :
+        [['companion_agreement',{...scope,state:data.reason,goal:null}]];
+      if(data.roles)facts.push(['companion_human_role',{revision:data.revision,role_id:data.roles.id,actor:'player',state:data.roles.status,goal:data.roles.goal,completed:false}]);
       for (const [type,fact] of facts) {
         const key=JSON.stringify([plan?.id,type,fact]);
         if (this.cooperationFacts?.has(key))continue;
         this.cooperationFacts ??= new Set();this.cooperationFacts.add(key);
-        // Preserve JSON boundaries; long explanatory labels can be shortened.
-        while(Buffer.byteLength(`${type} ${JSON.stringify(fact)}`)>390) {
-          const field=['goal','target'].find(k=>typeof fact[k]==='string'&&fact[k].length>8);
-          if(!field)break;
-          fact[field]=[...fact[field]].slice(0,-1).join('');
-        }
-        if(Buffer.byteLength(`${type} ${JSON.stringify(fact)}`)<=390)this.append('session.thinking.append',null,`${type} ${JSON.stringify(fact)}`);
+        for(const message of companionFactMessages(type,fact))this.append('session.thinking.append',null,message);
       }
       if(this.cooperationFacts.size>100)this.cooperationFacts.clear();
     };
     coordinator.on('cooperation_update',this.cooperationListener);
     this.claimListener=claim=>{
       if(this.closed||this.stopping)return;
-      this.append('session.commentary.append',null,`방금 내 진행 설명에 확인되지 않은 부분이 있었어. 현재 확인된 사실: ${executionSpeech(this.coordinator).text} 내 실제 상태에 맞춰 짧게 바로잡아줘.`,()=>{},true);
+      // Never attach the latest unrelated operation's success to an old claim.
+      const fact={utterance_id:claim.claim?.utterance_id??null,kind:claim.kind??'execution',
+        verdict:claim.verdict??'unsupported',reason:claim.reason??'no_matching_execution_at_speech',
+        target_id:claim.claim?.target_id??null,
+        ...(claim.kind==='role'?{target:claim.target,allowed_actor:claim.allowed_actor}:{}),
+        ...(claim.kind==='world'?{target:claim.target,key:claim.claim.key,actual_value:claim.actual_value}:{}),
+        ...(claim.execution_at_speech?{actual_status:claim.execution_at_speech.status,actual_phase:claim.execution_at_speech.phase,
+          actual_action:claim.execution_at_speech.action??null,result:claim.execution_at_speech.result??null}: {})};
+      for(const message of companionFactMessages('companion_correction',fact))
+        this.append('session.thinking.append',null,message,()=>{},true);
+      this.append('session.commentary.append',null,'앞선 발언의 근거가 맞지 않아. 방금 전달된 정정 근거에 해당하는 부분만 짧고 자연스럽게 바로잡아줘. 다른 작업의 완료로 대신 설명하지 마.',()=>{},true);
     };
     coordinator.on('speech_ungrounded',this.claimListener);
     this.gameContext = new DialogueGameContext({ coordinator, config,
@@ -374,8 +380,7 @@ export class GameDialogueAdapter {
     } catch (error) {
       this.error = diagnosticCode(error);
       this.diagnose('transcription.rejected', { id: event.id, code: this.error });
-      this.withdrawPendingVoice(); this.turnBuffer.discard(this.error);
-      this.append('session.commentary.append', null, '마지막 말을 못 들었어. 한 번만 다시 말해 줘.');
+      this.rejectTranscription({...event,reason:this.error});
     } finally { this.settleTranscription(event.id); this.start(); this.onChange(); }
   }
   submitTranscribedRequest(text, through_index, end_ms) {
@@ -396,9 +401,24 @@ export class GameDialogueAdapter {
   }
   rejectTranscription(event) {
     if (this.closed || this.stopping) return;
-    this.withdrawPendingVoice(); this.settleTranscription(event.id);
-    this.error = event.reason; this.turnBuffer.discard(event.reason);
-    this.append('session.commentary.append', null, '마지막 말을 못 들었어. 한 번만 다시 말해 줘.'); this.onChange();
+    const legacy=this.coordinator.admission?.state==='assessing'?this.coordinator.admission:this.coordinator.task;
+    const pending=this.coordinator.cooperation?.users.filter(t=>t.source?.startsWith('voice'))??
+      (legacy?.source?.startsWith('voice')?[legacy]:[]);
+    const ids=pending.flatMap(t=>t.utterance_ids),hadPending=this.turnBuffer.pending().length||pending.length;
+    this.turnBuffer.hold(event.reason,ids);
+    for(const task of pending)this.coordinator.withdraw(task.command_id);
+    // Preserve a physical hold, but do not resume an undispatched agreement on
+    // a timer when the lost fragment could have been a correction/cancellation.
+    if(this.coordinator.cooperation?.memory.agreement){
+      this.coordinator.cooperation.memory.pause([]);
+      this.coordinator.cooperation.publish('uncertain_input');
+    }
+    this.clearSubmission();this.clearRecovery();this.settleTranscription(event.id);
+    this.error = event.reason;
+    this.diagnose('transcription.authority_held',{id:event.id,reason:event.reason,retained_utterance_ids:ids});
+    if(hadPending||this.coordinator.cooperation?.memory.agreement)
+      this.append('session.commentary.append', null, '마지막 말이 불분명해서 새로 하려던 일은 잠깐 기다릴게. 지금 맡은 행동은 그대로야. 어떻게 이어갈지 짧게 알려줘.');
+    this.onChange();
   }
   checkSpokenState() {
     const reply = this.open.get('assistant');
@@ -742,12 +762,9 @@ export class GameDialogueAdapter {
         return;
       }
       if (this.lastCompanionContext !== key) {
-        const data = { actor:'ai', action: op.action.action, target: op.target_label, kind: op.target_kind ?? null,
+        const data = { operation_id:op.operation_id,task_epoch:op.task_epoch,actor:'ai', action: op.action.action, target: op.target_label, kind: op.target_kind ?? null,
           status: event.state, phase: op.phase ?? null, fact: fact.kind };
-        // Fit a COMPLETE JSON value inside the Live 400-byte append boundary.
-        while (data.target && Buffer.byteLength(`companion_execution ${JSON.stringify(data)}`) > 390)
-          data.target = [...data.target].slice(0, -1).join('');
-        this.append('session.thinking.append', id, `companion_execution ${JSON.stringify(data)}`);
+        for(const message of companionFactMessages('companion_execution',data))this.append('session.thinking.append',id,message);
         this.lastCompanionContext = key;
       }
       if (!['asking','completed','failed','unknown','cancelled'].includes(event.state)) return;

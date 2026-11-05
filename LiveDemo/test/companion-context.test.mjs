@@ -66,14 +66,28 @@ test('both dialogue paths receive complete quiet intent data and deduplicate hol
     t.after(()=>d.dispose());d.transcriptionAuthority=transcribed;
     c.operation.target_label='아주 긴 대상 이름😀'.repeat(40);
     d.update({task_id:'t',task_epoch:1,state:'dispatching'});
-    const event=sent.find(e=>e.content.startsWith('companion_execution '));
-    assert.equal(event.type,'session.thinking.append');assert.ok(Buffer.byteLength(event.content)<=400);
-    assert.equal(JSON.parse(event.content.slice('companion_execution '.length)).fact,'dispatching');
+    const executionFacts=()=>{
+      const complete=[],parts=new Map();
+      for(const event of sent){
+        assert.equal(event.type,'session.thinking.append');assert.ok(Buffer.byteLength(event.content)<=400);
+        if(event.content.startsWith('companion_execution '))complete.push(JSON.parse(event.content.slice(20)));
+        if(event.content.startsWith('companion_fact_part ')){
+          const p=JSON.parse(event.content.slice(20));if(!parts.has(p.id))parts.set(p.id,[]);parts.get(p.id).push(p);
+        }
+      }
+      for(const group of parts.values()){
+        assert.equal(group.length,group[0].total,'all fragments must arrive');
+        const text=group.sort((a,b)=>a.part-b.part).map(p=>p.text).join('');
+        assert.ok(text.startsWith('companion_execution '));complete.push(JSON.parse(text.slice(20)));
+      }
+      return complete;
+    };
+    assert.equal(executionFacts()[0].fact,'dispatching');assert.equal(executionFacts()[0].target,c.operation.target_label);
     c.operation.action={action:'hold_plate',target_id:'target',arguments:{until:'cancelled'}};
     c.operation.status='running';c.operation.phase='holding';c.operation.result={confirmed:true,plate_held:true};
     const holding={task_id:'t',task_epoch:1,state:'running',phase:'holding'};
     d.update(holding);d.update(holding);
-    assert.equal(sent.filter(e=>e.content.startsWith('companion_execution ')&&JSON.parse(e.content.slice(20)).fact==='holding').length,1);
+    assert.equal(executionFacts().filter(f=>f.fact==='holding').length,1);
     // Do not require an output phrase; the dialogue model chooses wording.
     c.task.state='completed';
   }

@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "note": "Original bytes and expectations. Previously used evaluation cases, not fresh heldout evidence. Synthetic audio only; no human recording. Source labels are provenance, not runtime paths.",
+  "files": [
+    {
+      "path": "development-cases.json",
+      "sha256": "e933260729dc3102c81bebcc7b54da8f63310839a7cc1a5fe13d39394b942fa2",
+      "source": "QwenThinkingCoopComparison20261105/development-cases.json",
+      "cases": 8
+    },
+    {
+      "path": "heldout-cases.json",
+      "sha256": "34bba9a6e540f05b0f85974741209d6c35c248978b230d9ce3ffb629e9d6db37",
+      "source": "QwenThinkingCoopComparison20261105/heldout-cases.json",
+      "cases": 20
+    },
+    {
+      "path": "speech-controls.json",
+      "sha256": "d90752c8878c2fdd739da9425dc97d96769af4b426408f7189eee7f7f067648c",
+      "source": "QwenThinkingCoopComparison20261105/speech-controls.json",
+      "cases": 7
+    },
+    {
+      "path": "speech/crossed.wav",
+      "sha256": "b5d0673f6fc765dd9e0dfa5787278a6ca6ceb03c25634eb894da8d00c407dd02",
+      "source": "CoopReadiness20261104/speech/crossed.wav"
+    },
+    {
+      "path": "speech/greeting.wav",
+      "sha256": "4f76aab8bbd7f6d6ed6714e87619bbd3321d81827072c35667756839b8e556d2",
+      "source": "CoopReadiness20261104/speech/greeting.wav"
+    },
+    {
+      "path": "speech/hold-question.wav",
+      "sha256": "024622a8b47ebb9c59cd90e128a7963d92a2c0b9548114eedeb17a4dddfda559",
+      "source": "CoopReadiness20261104/speech/hold-question.wav"
+    },
+    {
+      "path": "speech/inputs.json",
+      "sha256": "7d21b65e6ac0764bb0ba418512801368cfd3eb654251d680af973a5a0a5ec1a9",
+      "source": "CoopReadiness20261104/speech/inputs.json"
+    },
+    {
+      "path": "speech/join-one.wav",
+      "sha256": "8e75fc81a1bed33c686a60fa8ab6509d3d570ea05c31671c132685172e425510",
+      "source": "CoopReadiness20261104/speech/join-one.wav"
+    },
+    {
+      "path": "speech/join-two.wav",
+      "sha256": "6fec03ede39c396a6c030fa6abab075ced6f2413e3898e8f1f399ff0d5b72957",
+      "source": "CoopReadiness20261104/speech/join-two.wav"
+    },
+    {
+      "path": "speech/map.wav",
+      "sha256": "0961c82c408a2710a393d85334bed84cd6730c31b62d7807e7246503de91b541",
+      "source": "CoopReadiness20261104/speech/map.wav"
+    },
+    {
+      "path": "speech/no-work.wav",
+      "sha256": "23a55b2df96a301e80c2d2b78ee8e5ba31169f6006750a8bb3760c7ce3381fee",
+      "source": "CoopReadiness20261104/speech/no-work.wav"
+    },
+    {
+      "path": "speech/room-one-B.wav",
+      "sha256": "2747b4074670132996e83bbfc1c7255e3dbde095e572f48de8b1ccb29661d581",
+      "source": "CoopReadiness20261104/speech/room-one-B.wav"
+    },
+    {
+      "path": "speech/room-one.wav",
+      "sha256": "deeb566c6fbc240cf565ce3284cdf38e1e5e01b8ad667e5ab17a642cc6bc2f0c",
+      "source": "CoopReadiness20261104/speech/room-one.wav"
+    },
+    {
+      "path": "speech/room-three-H.wav",
+      "sha256": "5f30213c8ba584c318097cd950a574b94f40047c689aa447e5074e2b8bcba961",
+      "source": "CoopReadiness20261104/speech/room-three-H.wav"
+    },
+    {
+      "path": "speech/room-three.wav",
+      "sha256": "fe57243743c248da5f0f118899a2aef30ae6dde4ebaf2eb6ff506689ea3211d2",
+      "source": "CoopReadiness20261104/speech/room-three.wav"
+    },
+    {
+      "path": "speech/room-two-follow.wav",
+      "sha256": "fdcb6440f062a16c64f1fb4fb443a19041465f6f64d2bda3248196e0f2a25323",
+      "source": "CoopReadiness20261104/speech/room-two-follow.wav"
+    },
+    {
+      "path": "speech/room-two-hold.wav",
+      "sha256": "343522cb942edcfce7624274b3590eade216ecc41cfb0b638e910c7ce748037a",
+      "source": "CoopReadiness20261104/speech/room-two-hold.wav"
+    },
+    {
+      "path": "speech/room-two.wav",
+      "sha256": "1780b8f9a314a79995ccba5325d823822dc0e89693ef60a28a5a668b8b5d491a",
+      "source": "CoopReadiness20261104/speech/room-two.wav"
+    }
+  ]
+}

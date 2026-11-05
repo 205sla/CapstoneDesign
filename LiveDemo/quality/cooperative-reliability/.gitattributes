@@ -1,0 +1,3 @@
+# Original expectation bytes must match the cross-platform input manifest.
+*.json -text whitespace=cr-at-eol
+speech/*.json -text whitespace=cr-at-eol

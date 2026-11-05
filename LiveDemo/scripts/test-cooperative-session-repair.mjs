@@ -6,7 +6,7 @@ import {dirname,resolve} from 'node:path';
 import {referenceModel} from './cooperative-reference-model.mjs';
 const arg=n=>process.argv.find(a=>a.startsWith(`--${n}=`))?.slice(n.length+3),file=resolve(arg('output'));
 await mkdir(dirname(file),{recursive:true});
-const events=[],model=await referenceModel({keyFile:arg('key-file'),model:arg('model'),reasoningEffort:arg('reasoning'),onDiagnostic:(event,data)=>events.push({event,data})});
+const events=[],model=await referenceModel({configFile:arg('config'),local:process.argv.includes('--local'),localModel:arg('model'),localUrl:arg('model-url'),localReasoningEffort:arg('reasoning'),keyFile:arg('key-file'),model:arg('model'),reasoningEffort:arg('reasoning'),...(arg('timeout-ms')?{timeoutMs:Number(arg('timeout-ms'))}:{}),onDiagnostic:(event,data)=>events.push({event,data})});
 const objects=[['overlook','해안 조망대','waypoint','none'],['adjuster','창고 조절기','lever','ai'],['exit','동쪽 출구','waypoint','none'],['support','받침 발판','plate','ai'],['human','친구','player','none']]
  .map(([id,label,kind,actor],n)=>({id,label,kind,position:[n*200,0,90],state:{kind,interaction_actor:actor,...(kind==='player'?{role:'player'}:{})}}));
 const turn=(id,speaker,text,order)=>({utterance_id:id,speaker,text,order});

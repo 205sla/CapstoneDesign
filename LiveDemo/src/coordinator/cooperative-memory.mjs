@@ -60,7 +60,7 @@ export class CooperativeMemory {
   snapshot() { return structuredClone({ revision: this.revision, proposal: this.proposal, agreement: this.agreement, roles:this.roles, archive: this.archive.slice(-8) }); }
   priorExecutionEvidence(operationId, observation) {
     if(!operationId)return [];
-    const plan=[this.agreement,...this.archive].find(p=>p&&['active','completed'].includes(p.status)&&
+    const plan=[this.agreement,...this.archive.toReversed()].find(p=>p&&['active','completed'].includes(p.status)&&
       p.scope===scopeOf(observation)&&this.now()<p.expires_at&&p.steps.some(s=>s.operation_id===operationId));
     if(!plan)return [];
     const current=plan.steps.find(s=>s.operation_id===operationId),ancestors=new Set();
@@ -204,7 +204,43 @@ export class CooperativeMemory {
   start(key, operationId, observation) {
     const step = this.eligible(observation).find(s => s.key === key);
     if (!step || this.agreement.steps.some(s => ['active','holding','releasing','verifying'].includes(s.status))) fail('cooperation_step_not_authorized');
-    step.status = 'active'; step.operation_id = operationId; this.revision++;
+    step.status = 'active'; step.operation_id = operationId;
+    step.public_baseline=observation.known_objects.filter(o=>o.visibility==='visible').map(o=>({id:o.id,label:o.label,state:structuredClone(o.state)}));
+    step.dispatched_at=this.now();this.revision++;
+  }
+  currentCommitment(op, observation) {
+    if(!op||op.status!=='running'||op.phase!=='holding'||!op.result?.confirmed||!op.result.plate_held)return null;
+    const identity=scope=>JSON.parse(scope).slice(0,2).join('|');
+    const plan=[this.agreement,...this.archive.toReversed()].find(p=>p&&identity(p.scope)===identity(scopeOf(observation))&&p.steps.some(s=>s.operation_id===op.operation_id));
+    const step=plan?.steps.find(s=>s.operation_id===op.operation_id);
+    if(!step)return null;
+    const {public_baseline, ...fact}=step;
+    return structuredClone({...fact,status:'holding',result:op.result,agreement_id:plan.id,
+      authority_current:plan===this.agreement&&plan.scope===scopeOf(observation)&&plan.status==='active',
+      observed_effects:(step.observed_effects??[]).map(effect=>({...effect,current:visible(observation,effect.target_id)?.state?.[effect.key]??null}))});
+  }
+  observeHoldEffects(op, observation) {
+    const step=[this.agreement,...this.archive.toReversed()].filter(Boolean).flatMap(p=>p.steps).find(s=>s.operation_id===op?.operation_id);
+    if(!step||op?.phase!=='holding'||!op.result?.confirmed||!op.result?.plate_held)return;
+    step.contact_observed_at??=this.now();step.observed_effects??=[];
+    // A bounded temporal association, never authored wiring or causal proof.
+    if(this.now()-step.dispatched_at>10000||this.now()-step.contact_observed_at>1500)return;
+    for(const before of step.public_baseline??[]) {
+      const after=visible(observation,before.id);if(!after||before.id===step.target_id)continue;
+      for(const [key,value] of Object.entries(before.state)) {
+        if(/scope|session|sequence|omitted|interaction_actor|kind|color/.test(key))continue;
+        const a=publicValue(value),b=publicValue(after.state[key]);
+        if(typeof a==='boolean'&&typeof b==='boolean'&&a!==b&&step.observed_effects.length<8&&
+          !step.observed_effects.some(e=>e.target_id===after.id&&e.key===key))
+          step.observed_effects.push({target_id:after.id,label:after.label,key,before:a,during:b,source:'observed_near_hold_contact',causal_proof:false});
+      }
+    }
+  }
+  carryExecution(operationId,step) {
+    const previous=this.archive.toReversed().flatMap(p=>p.steps).find(s=>s.operation_id===operationId);
+    if(!previous)fail('cooperation_missing_execution');
+    for(const key of ['operation_id','status','result','public_baseline','dispatched_at','contact_observed_at','observed_effects'])
+      if(previous[key]!==undefined)step[key]=structuredClone(previous[key]);
   }
   mayRelease(operationId, observation) {
     const plan = this.agreement;
@@ -217,7 +253,9 @@ export class CooperativeMemory {
   }
   execution(op) {
     if (!op) return false;
-    const plan = this.agreement, step = plan?.steps.find(s => s.operation_id === op.operation_id);
+    // Execution facts outlive scope-limited authorization. Updating archived
+    // facts never revives its pending steps, signals or release permission.
+    const plan = [this.agreement,...this.archive.toReversed()].find(p=>p?.steps.some(s=>s.operation_id===op.operation_id)), step = plan?.steps.find(s => s.operation_id === op.operation_id);
     if (!step || !['active','holding','releasing'].includes(step.status)) return false;
     let state = step.status;
     if (op.status === 'running' && op.phase === 'holding' && op.result?.confirmed && op.result.plate_held) state = 'holding';
@@ -228,7 +266,7 @@ export class CooperativeMemory {
     }
     if (state === step.status) return false;
     step.status = state; step.result = structuredClone(op.result); this.revision++;
-    if (state === 'failed') plan.status = 'suspended';
+    if (state === 'failed'&&plan===this.agreement) plan.status = 'suspended';
     this.finish();
     return true;
   }

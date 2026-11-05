@@ -1,5 +1,7 @@
 # CapstoneDesign
 
+**2026-11-05 자동 시험 재현 정리:** 협동 신뢰성 수정과 고정 입력·합성 음성·공통 실행기를 포함한다. [다른 PC 준비·실행](LiveDemo/docs/coordinator/AUTOMATED_TEST_REPRODUCTION.md), [이번 검증과 남은 실패](LiveDemo/docs/coordinator/PORTABLE_COOP_PUBLICATION_20261105.md)를 먼저 확인한다. 아래 미커밋/미검증 표기는 각각 작성 당시 상태다.
+
 <!-- S-185 begin -->
 **2026-11-04 협동 장부·사람 시험 준비:** 제안/합의/역할을 별도로 기억하고 공개 조건과 실제 접촉·해제·완료에 따라 이어 행동한다. 기본 사람 시험 프로필은 Live + GPT-6.1 Sol(low) 행동 AI 하나다. [실행·시험 순서·최종 결과](Docs/ProceduralCoop/HUMAN_TEST_READY.md), [원인·구현·실패 포함 범위](LiveDemo/docs/coordinator/COOPERATIVE_READINESS_20261104.md). 사람의 자유 대화 경험은 아직 미검증이며 아래 이전 수치는 각 작성 당시 기록이다. 커밋·병합·푸시 없음.
 <!-- S-185 end -->

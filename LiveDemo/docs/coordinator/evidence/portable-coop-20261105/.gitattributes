@@ -1,0 +1,3 @@
+# Preserve original evidence bytes, including CRLF and captured log whitespace.
+*.json -text whitespace=cr-at-eol
+*.txt -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

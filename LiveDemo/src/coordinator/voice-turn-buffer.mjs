@@ -47,6 +47,11 @@ export class VoiceTurnBuffer {
       if (turn) this.outcome(turn, state, reason, { request_id: requestId });
     }
   }
+  hold(reason, ids = []) {
+    // Uncertain audio can suspend authority, but cannot erase another item's text.
+    for (const turn of this.turns.values()) if (turn.state === 'pending' || ids.includes(turn.utterance_id))
+      this.outcome(turn, 'held', reason);
+  }
   discard(reason) {
     for (const turn of this.turns.values()) if (turn.state === 'pending')
       this.outcome(turn, isVoiceGreeting(turn.text) ? 'ignored' : 'discarded', isVoiceGreeting(turn.text) ? 'greeting' : reason);

@@ -1,0 +1,5 @@
+
+> capstone-gpt-live-unreal-demo@1.0.0 test:cooperative:inputs
+> node scripts/run-cooperative-tests.mjs --check
+
+Verified 18 immutable inputs (35 JSON cases + 14 synthetic WAVs and transcripts).

@@ -11,17 +11,23 @@ import WebSocket from 'ws';
 import {createDemoServer} from '../src/server.mjs';
 import {NativeLiveSession} from '../src/native-live-session.mjs';
 import {GameplayDiagnostics,diagnosticSourceHashes} from '../src/diagnostics.mjs';
+import {readTestConfig,fixtureRoot} from './cooperative-test-config.mjs';
+import {access} from 'node:fs/promises';
 
 const arg=n=>process.argv.find(a=>a.startsWith(`--${n}=`))?.slice(n.length+3);
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const directory=resolve(arg('output'));await mkdir(dirname(directory),{recursive:true});await mkdir(directory);
 const keyFile=arg('key-file'),seed=Number(arg('seed')??17),first=arg('first')??'greeting',splitRole=process.argv.includes('--split-role');
 const joinTwoText=arg('join-two-text')??'여기는 다 됐네. 다음 방으로 같이 가자. 내 쪽으로 와.';
-const speechDir=join(root,'Saved/CoopReadiness20261104/speech');
+const speechDir=resolve(arg('speech-dir')??join(fixtureRoot,'speech'));
+const editor=arg('editor')??process.env.UE_EDITOR_CMD;
+if(!editor)throw Error('Specify --editor=<UnrealEditor-Cmd.exe> or UE_EDITOR_CMD (UE 5.8, built project required)');
+await access(editor);
 // Validate a new input before starting the engine or paying for a Live session.
 if(keyFile&&arg('join-two-wav'))pcm(await readFile(resolve(arg('join-two-wav'))));
-const config=JSON.parse(await readFile(join(root,'LiveDemo/config/action-model.local.json'),'utf8'));
+const config=await readTestConfig(arg('config'));
 if(arg('model'))config.model=arg('model');
+if(arg('model-url'))config.url=arg('model-url');
 const report={at:new Date().toISOString(),seed,first,split_role:splitRole,synthetic_voice:Boolean(keyFile),human_test:false,join_two_variant:arg('join-two-wav')?{text:joinTwoText,path:resolve(arg('join-two-wav'))}:null,
  evidence:`actual asset-applied LV_ProceduralCoop, real ${config.model}, actual NPC navigation/overlap/release; player teleports and uses devices via fixture; optional actual OpenAI Live+ASR synthetic PCM`,
  trials:[],speech_failures:[],execution:[],requests:[],tasks:[],live_events:[],transcribed:[],delivered:[],errors:[],sources:{}};
@@ -117,7 +123,7 @@ async function announcement(operationId){
 }
 try{
  const env={...process.env,CAPSTONE_PROCEDURAL_TEST_DIR:directory};delete env.OPENAI_API_KEY;
- child=spawn('C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe',[
+ child=spawn(editor,[
   join(root,'CapstoneDesign.uproject'),`/Game/Maps/LV_ProceduralCoop?Seed=${seed}`,'-game','-nullrhi','-unattended','-nosound','-nosplash','-GPTLiveCoordinator','-GPTLiveNoVoice',`-GPTLivePort=${port}`,
   `-abslog=${join(directory,'unreal.log')}`,'-EnablePlugins=PythonScriptPlugin',`-ExecCmds=py '${join(root,'LiveDemo/scripts/procedural-coop-fixture.py').replaceAll('\\','/')}'`],{cwd:root,windowsHide:true,stdio:'ignore',env});
  child.on('exit',()=>exited=true);child.on('error',()=>exited=true);report.pid=child.pid;
@@ -215,7 +221,43 @@ try{
    t.boundary='injected assistant text + real Terra meaning + real Unreal idle; not spoken Live generation';
   });
  }
- if(!process.argv.includes('--first-only')&&!process.argv.includes('--race-only')&&!process.argv.includes('--lifecycle-only')&&!process.argv.includes('--session-repair-only')){
+ if(process.argv.includes('--reliability-only')){
+  report.isolated_hold_diagnostic=process.argv.includes('--hold-reliability-only');
+  if(!report.isolated_hold_diagnostic)await trial('unprocessed offer is accepted before commentary backlog, with exact target and one engine action',async t=>{
+   const target=(await observe()).known_objects.find(o=>o.state.kind==='lever'&&o.state.interaction_actor==='ai');assert.ok(target);
+   const inputs=[],model=c.actionModel,original=model.cooperate;model.cooperate=function(input,options){inputs.push(input);return original.call(this,input,options);};
+   try{
+    c.holdVoiceInput('queue-fixture');
+    for(let n=0;n<5;n++){const e=c.memory.add({speaker:'assistant',text:'여기 있는 장치들을 살펴보고 있어.',status:'confirmed'});c.cooperation.assistant(e);}
+    const offered=c.memory.add({speaker:'assistant',text:`내가 ${target.label} 앞으로 가서 기다릴까? 조작은 하지 않을게.`,status:'confirmed'});c.cooperation.assistant(offered);
+    const start=Date.now();c.submit({command_id:randomUUID(),text:'좋아. 그쪽에서 기다려 줘.'});c.releaseVoiceInput('queue-fixture');
+    await until(()=>c.operation?.status==='completed',90000,'accepted unprocessed offer');
+    t.input_to_complete_ms=Date.now()-start;t.evaluation_order=inputs.map(i=>i.trigger);
+    assert.equal(inputs[0].trigger,'user');assert.equal(inputs[0].pending_offers.length,6);
+    assert.equal(c.operation.action.action,'move_to');assert.equal(c.operation.action.target_id,target.id);assert.equal(c.operation.result.arrived,true);
+    assert.equal(report.execution.filter(e=>e.status==='accepted').length,1);
+    assert.equal((await fixture('inspect')).devices.find(d=>d.label===target.label).active,false);
+   }finally{model.cooperate=original;}
+  });
+  await trial('unregistered hold effect is retained for risky reunion; explicit cancellation proves actual release',async t=>{
+   const visible=(await observe()).known_objects,ai=visible.find(o=>o.state.kind==='lever'&&o.state.interaction_actor==='ai'),human=visible.find(o=>o.state.kind==='lever'&&o.state.interaction_actor==='player');
+   await action(`${ai.label} 레버를 한 번 조작해 줘.`,'unused','interact');await use(human.label);
+   await place([2600,100,100]);await action('내가 있는 쪽으로 와 줘.','unused','move_to');
+   await action('D 발판을 밟고 있어 줘.','unused','hold_plate','holding');const op=c.operation.operation_id;
+   await until(async()=>{await c.cooperation.observe();return c.cooperation.memory.currentCommitment(c.operation,await observe())?.observed_effects.length;},6000,'public temporal association');
+   t.held=structuredClone(c.cooperation.memory.currentCommitment(c.operation,await observe()));
+   assert.equal(t.held.until.length,0);assert.ok(t.held.observed_effects.every(e=>e.causal_proof===false));
+   const before=report.execution.filter(e=>e.status==='accepted').length,request=randomUUID();
+   c.submit({command_id:request,text:'네가 밟고 나서 문이 열렸네. 나는 아직 통로 안에 있어. 이제 내가 있는 데로 와 줄래?'});
+   await until(()=>c.admission?.command_id===request&&c.admission.state==='asking',60000,'dependent reunion clarification');
+   assert.equal(c.operation.operation_id,op);assert.equal(c.operation.phase,'holding');assert.equal(c.operation.status,'running');
+   assert.equal(report.execution.filter(e=>e.status==='accepted').length,before);assert.equal((await fixture('inspect')).devices.find(d=>d.label==='D').active,true);
+   c.submit({command_id:randomUUID(),text:'계획 바꿨어. 문이 닫혀도 괜찮아. 발판에서 내려와서 그 자리에서 멈춰.'});
+   await until(()=>c.operation?.operation_id===op&&c.operation.status==='cancelled',60000,'explicit release');
+   assert.equal(c.operation.result.released,true);assert.equal(c.operation.result.stopped,true);assert.equal((await fixture('inspect')).devices.find(d=>d.label==='D').active,false);
+  });
+ }
+ if(!process.argv.includes('--first-only')&&!process.argv.includes('--race-only')&&!process.argv.includes('--lifecycle-only')&&!process.argv.includes('--session-repair-only')&&!process.argv.includes('--reliability-only')){
   await trial('room 1 shared roles operate once and open AND gate',async()=>{
    const visible=(await observe()).known_objects;
    const ai=visible.find(o=>o.state.kind==='lever'&&o.state.interaction_actor==='ai'),human=visible.find(o=>o.state.kind==='lever'&&o.state.interaction_actor==='player');
@@ -260,7 +302,9 @@ try{
   });
   await trial('room 3 both partners finish through bounded cooperation',async()=>{
    await place([5000,100,100]);await action(joinTwoText,'join-two','move_to');
-   const objects=(await observe()).known_objects,plate=objects.find(o=>o.state.kind==='plate'),lever=objects.find(o=>o.state.kind==='lever');
+   // This fixture's declared final-room scenario uses G/H. Adjacent E is now
+   // correctly public at the boundary; the first visible lever is not H.
+   const objects=(await observe()).known_objects,plate=objects.find(o=>o.label==='G'&&o.state.kind==='plate'),lever=objects.find(o=>o.label==='H'&&o.state.kind==='lever');
    assert.ok(plate&&lever,'this fixture covers the hold-toggle final-room grammar');let op;
    if(plate.state.interaction_actor==='ai'){
     await action('H는 내가 맡을게. 넌 G 발판을 밟아 줘. 이 방의 문이 영구적으로 열리면 발판에서 내려와서 나한테 와.','room-three','hold_plate','holding');

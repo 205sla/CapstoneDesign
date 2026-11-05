@@ -93,7 +93,7 @@ test('premature signal does not persist authorization while an unrelated hold is
 });
 
 test('physical replacement uses the already chosen step without a second semantic decision',async t=>{
- const f=fixture(t,i=>i.trigger==='user'?request(i,i.user_turns.at(-1).text==='유지'?[hold]:[{...join,after:[]}]):base);
+ const f=fixture(t,i=>i.trigger==='user'?{...request(i,i.user_turns.at(-1).text==='유지'?[hold]:[{...join,after:[]}]),hold_transition:'release_explicit'}:base);
  const notices=[];f.c.on('request_update',e=>notices.push(e));
  f.c.submit({command_id:'old',text:'유지'});await until(()=>f.world.executions.length===1);f.world.advance('holding');
  f.c.submit({command_id:'new',text:'대신 이동'});await until(()=>f.world.executions.length===2);
@@ -175,7 +175,7 @@ test('settled stateless API failure releases only its local slot without executi
 });
 
 test('an uncertain physical release settles the replacement request as failed and cannot dispatch it',async t=>{
- const f=fixture(t,i=>request(i,i.user_turns.at(-1).text==='유지'?[hold]:[{...join,after:[]}]))
+ const f=fixture(t,i=>({...request(i,i.user_turns.at(-1).text==='유지'?[hold]:[{...join,after:[]}]),hold_transition:'release_explicit'}))
  f.c.submit({command_id:'hold',text:'유지'});await until(()=>f.world.executions.length===1);f.world.advance('holding');
  f.c.config.cancelTimeoutMs=40;f.world.cancel=async()=>{};f.c.submit({command_id:'replace',text:'대신 합류'});
  await until(()=>f.c.admission?.state==='failed');assert.equal(f.c.admission.error,'release_unconfirmed');assert.equal(f.world.executions.length,1);assert.equal(f.c.cooperation.deferred,null);
