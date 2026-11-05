@@ -101,3 +101,22 @@ AI Pawn에 AIController가 실제 Possess돼 있어야 한다. 처음에는 기�
 - 기존 BP/맵 파일과 사용자의 미커밋 변경은 편집하지 않았다. 빌드·실제 BP 핀·애니메이션·PIE·이번 Unreal JSON/trace는 사용자 검증 대기다.
 - 이번 변경 후 `npm run test:interface` 31/31 통과, `git diff --check -- Source Docs README.md` 통과. 이는 C++ 컴파일이나 실제 BP 실행 성공을 뜻하지 않는다. 설치된 UE 5.8 헤더에서 사용한 다음 틱 타이머와 컴포넌트 BeginPlay 조회 API를 확인했다.
 - 형제 학기 문서 폴더가 현재 경로에 없어 이 저장소의 본 실행 안내와 README에 기록한다. 학기 문서 폴더를 대체 생성하지 않는다.
+
+## LV_Test1016에 그대로 연결하는 경우 — 같은 날 맵 확인 후 정정
+
+저장된 `Content/Maps/LV_Test1016.umap`에는 BP_LabLever와 BP_LabBridge 외에 **BP_PuzzleDoubleDoor의 두 인스턴스 참조**가 있다. BP_LabDoor를 맵에서 사용 중이라고 단정하면 안 된다. 저장 에셋의 참조 확인이며 현재 미저장 핀 연결/실제 인스턴스 개수의 라이브 검증은 아니다. 사용자 요청은 이 맵에 이어 붙이는 것이다.
+
+기존 문 BP 전체에 영향을 주지 않으려면 맵의 해당 문 인스턴스에만 Rainbow Coop Door를 추가하고 Level Blueprint에서 연결한다. 이 경로에서는 위 3~4절의 BP_LabDoor 클래스 편집을 대신한다.
+
+1. LV_Test1016에서 첫 문을 선택하고 Details → Add Component → Rainbow Coop Door 추가. 이름 RainbowDoor. 해당 문에 있는 모든 PuzzleConditionComponent의 Evaluation Enabled를 해제한다.
+2. RainbowDoor의 Player Lever/AI Lever에 첫 방의 기존 노란 레버 인스턴스 두 개를 지정한다. Actor Tags와 Device Toggle은 위와 같다.
+3. 문을 선택한 채 Level Blueprint를 열어 Create a Reference to 선택한 문으로 참조 노드를 만든다. 문 참조 → Get Component by Class, Component Class=RainbowCoopDoorComponent.
+4. 반환 컴포넌트에서 Bind Event to On Door Command를 만든다. BeginPlay에서 기존 초기화와 함께 Sequence의 별도 Then으로 이 Bind를 한 번 실행한다. Target은 Get Component 결과.
+5. Bind의 빨간 Event 핀에서 드래그 → Add Custom Event. 이벤트 이름 S01_DoorCommand, 자동 생성된 bool Open을 Branch의 Condition에 연결한다.
+6. 이벤트 실행 → Branch, True → 문 참조의 기존 Open, False → 문 참조의 기존 Close. Target은 Level Blueprint Self가 아니라 선택한 문 참조다. 이 경로는 bDoorOpen 변수를 요구하지 않는다.
+7. 같은 문에 대한 기존 레벨 BP의 AND/발판/레버 판정 → Open/Close 호출은 해제한다. 다른 문/다리 연결, 문 자체의 BeginPlay·Timeline은 유지한다. 기존 BP_StageRouteTest 자동 실행과 레벨 BP Start Test 호출도 수동/모델 시험 시 끈다.
+8. Compile/Save, 첫 방에서 한쪽만 조작 시 닫힘, 실제 P+AI가 각각 조작 시 열림을 확인한다. 마지막 문도 전환하려면 해당 문과 해당 방 레버로 별도 Bind/Custom Event를 만든다. 첫 문 참조를 재사용하지 않는다.
+
+그 뒤 현재 마지막 출구 뒤에 새 구간을 만든다. 기존 BP_LabLever를 복제해 Observation.Color.Red/Orange/Green/Blue/Indigo/Purple 및 Use 권한을 지정하고, 새 RainbowPuzzleMechanism 기반 기믹의 Control Lever에 연결한다. 레버를 RainbowPuzzleLever로 교체하거나 기존 E 입력을 수정할 필요는 없다. 새 기믹은 현재 갈색 BP_LabBridge를 자동 전환하지 않는다.
+
+소스의 7색 효과는 작성돼 있지만 엔진 빌드/PIE 완료, 빨간 위험의 복귀 BP, 이동 발판의 자동 탑승 계획, 스테이지 배치/클리어 구성까지 완료됐다는 의미는 아니다. 이번 확인/안내에서는 소스·BP·맵 및 실행 상태를 변경하지 않았다.

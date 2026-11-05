@@ -216,7 +216,7 @@ CheckExit
         → 사용자 레벨 전환/완료 UI
 ```
 
-ExitBox BeginOverlap와 EndOverlap 둘 다 CheckExit를 호출한다. 01·03·06·15의 추가 조건은 노란 문 `bEffectActive`, 13은 남색 장치 `bEffectActive`. 나머지는 맵의 길을 실제로 통과해서 출구로 오게 배치한다. 자동 클리어 타이머를 넣지 않는다.
+ExitBox BeginOverlap와 EndOverlap 둘 다 CheckExit를 호출한다. 11/05 후속 사용자 확정으로 모든 스테이지 마지막에 노란 협동 문을 둔다. ExitBox는 실제 문 뒤에 배치해 두 Pawn의 통과를 확인한다. 새 Rainbow 문은 `bEffectActive`, 기존 문+RainbowCoopDoor는 `bOpenRequested`를 보조 조건으로 읽을 수 있지만, 후자는 열기 요청일 뿐 실제 애니메이션 완료 증거가 아니다. 13은 남색 장치 `bEffectActive`도 확인한다. 출구 안에서 전원 상태가 바뀔 수 있으면 OnMechanismChanged에서도 CheckExit를 호출한다. 자동 클리어 타이머를 넣지 않는다.
 
 ## 8. 시험 순서와 Reset
 
