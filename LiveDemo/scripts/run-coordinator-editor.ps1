@@ -4,6 +4,7 @@ param(
     [string]$ApiKeyFile = 'C:\tmp\gpt-live-api-key.txt',
     [string]$ActionModelConfig = '',
     [switch]$CooperativePlay,
+    [switch]$TypedVoice,
     [ValidateSet('local','openai')][string]$ActionBackend = 'local',
     [string]$ApiActionModel = 'gpt-6.1-sol',
     [ValidateSet('none','minimal','low','medium','high','xhigh')][string]$ApiActionReasoning = 'low',
@@ -59,6 +60,7 @@ $modelEnvironment['COORD_MODEL_TIMEOUT_MS'] = '120000'
 $modelEnvironment['COORD_DIAGNOSTIC_SESSION_ID'] = 'human-{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), ([guid]::NewGuid().ToString('N').Substring(0,8))
 if ($null -ne $ProceduralSeed) { $modelEnvironment['COORD_DIAGNOSTIC_SEED'] = [string]$ProceduralSeed }
 $launchArguments = '"{0}" {1} -GPTLiveCoordinator' -f $projectFile, $Map
+if ($TypedVoice) { $launchArguments += ' -GPTLiveTypedVoice' }
 if ($null -ne $ProceduralSeed) { $launchArguments += ' -CoopSeed={0}' -f $ProceduralSeed }
 # Pass only the existing file's path. Never read/echo its secret in the shell.
 if ($ApiKeyFile -and (Test-Path -LiteralPath $ApiKeyFile -PathType Leaf)) {

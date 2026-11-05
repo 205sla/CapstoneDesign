@@ -38,7 +38,8 @@ export function diagnosticCode(error, fallback = 'unknown_error') {
 
 export function diagnosticSourceHashes() {
   const paths = ['src/diagnostics.mjs', 'src/server.mjs', 'src/native-controller.mjs', 'src/live-session.mjs',
-    'src/native-live-session.mjs', 'src/microphone-utterances.mjs', 'src/realtime-transcription.mjs', 'src/coordinator/voice-continuation.mjs',
+    'src/native-live-session.mjs', 'src/typed-voice-input.mjs', 'src/typed-voice-provider.mjs', 'scripts/edge-tts-input.py',
+    'src/microphone-utterances.mjs', 'src/realtime-transcription.mjs', 'src/coordinator/voice-continuation.mjs',
     'src/coordinator/runtime.mjs', 'src/coordinator/action-model-status.mjs', 'src/coordinator/dialogue-adapter.mjs', 'src/coordinator/voice-turn-buffer.mjs',
     'src/coordinator/execution-speech.mjs', 'src/coordinator/speech-notice.mjs',
     'src/coordinator/cooperative-memory.mjs', 'src/coordinator/cooperative-model.mjs', 'src/coordinator/cooperative-controller.mjs',

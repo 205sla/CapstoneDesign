@@ -30,6 +30,7 @@
 #include "Styling/CoreStyle.h"
 #include "WebSocketsModule.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SBorder.h"
@@ -105,7 +106,9 @@ void UGPTLiveVoiceComponent::BeginPlay()
     if (const auto* Bridge = Cast<AGPTLivePrintBridge>(GetOwner())) Port = Bridge->ServerPort;
     FParse::Value(FCommandLine::Get(), TEXT("GPTLivePort="), Port);
     Port = FMath::Clamp(Port, 1024, 65535);
-    Notice = TEXT("연결을 누르면 기본 마이크를 사용합니다. 헤드폰을 권장합니다.");
+    bTypedVoiceAvailable = FParse::Param(FCommandLine::Get(), TEXT("GPTLiveTypedVoice"));
+    bTypedVoice = bTypedVoiceAvailable;
+    Notice = TEXT("음성 연결을 눌러 대화를 시작하세요.");
     BuildPanel();
     ConnectControl();
 }
@@ -154,6 +157,17 @@ void UGPTLiveVoiceComponent::BuildPanel()
                     return FReply::Handled();
                 }) ] ]
         + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
+        [ SNew(SCheckBox)
+            .Visibility_Lambda([this] { return bTypedVoiceAvailable ? EVisibility::Visible : EVisibility::Collapsed; })
+            .IsChecked_Lambda([this] { return bTypedVoice ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
+            .IsEnabled_Lambda([this] { return !IsVoiceBusy(); })
+            .OnCheckStateChanged_Lambda([this](ECheckBoxState State) { if (!IsVoiceBusy()) bTypedVoice = State == ECheckBoxState::Checked; })
+            [ SNew(STextBlock).Font(BodyFont).Text(Text(TEXT("글로 말하기 (TTS · 마이크 사용 안 함)"))) ] ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
+        [ SNew(STextBlock).Font(BodyFont).AutoWrapText(true)
+            .Visibility_Lambda([this] { return bTypedVoice ? EVisibility::Visible : EVisibility::Collapsed; })
+            .Text(Text(TEXT("입력 문장을 Microsoft 온라인 TTS로 합성해 음성 AI에 보냅니다."))) ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
         [ SNew(SHorizontalBox)
             + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 4, 0)
             [ SNew(SButton).TextStyle(&ButtonText).Text(Text(TEXT("음성 연결")))
@@ -164,9 +178,28 @@ void UGPTLiveVoiceComponent::BuildPanel()
                 .IsEnabled_Lambda([this] { return bStartRequested; })
                 .OnClicked_Lambda([this] { StopVoice(); return FReply::Handled(); }) ]
             + SHorizontalBox::Slot().FillWidth(1)
-            [ SNew(SButton).TextStyle(&ButtonText).Text_Lambda([this] { return Text(bMuted ? TEXT("마이크 켜기") : TEXT("음소거")); })
+            [ SNew(SButton).TextStyle(&ButtonText).Text_Lambda([this] { return Text(bMuted ? TEXT("입력 켜기") : TEXT("입력 끄기")); })
                 .IsEnabled_Lambda([this] { return bStartRequested && LiveState == TEXT("connected"); })
                 .OnClicked_Lambda([this] { ToggleMute(); return FReply::Handled(); }) ] ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 5)
+        [ SNew(SVerticalBox).Visibility_Lambda([this] { return bTypedVoice ? EVisibility::Visible : EVisibility::Collapsed; })
+            + SVerticalBox::Slot().AutoHeight()
+            [ SAssignNew(TypedInput, SEditableTextBox).Font(BodyFont)
+                .HintText(Text(TEXT("말할 내용을 입력하고 Enter (최대 300자)")))
+                .OnTextCommitted_Lambda([this](const FText&, ETextCommit::Type Commit) { if (Commit == ETextCommit::OnEnter) SendTypedVoiceDraft(); }) ]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+            [ SNew(SHorizontalBox)
+                + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 5, 0)
+                [ SNew(SButton).TextStyle(&ButtonText).Text(Text(TEXT("음성으로 보내기")))
+                    .IsEnabled_Lambda([this] { return bStartRequested && LiveState == TEXT("connected") && !bMuted && TypedPendingId.IsEmpty(); })
+                    .OnClicked_Lambda([this] { SendTypedVoiceDraft(); return FReply::Handled(); }) ]
+                + SHorizontalBox::Slot().AutoWidth()
+                [ SNew(SButton).TextStyle(&ButtonText).Text(Text(TEXT("입력 음성 중단")))
+                    .ToolTipText(Text(TEXT("아직 보내지 않은 음성을 중단합니다. 진행 중인 게임 행동은 아래 취소 버튼으로 멈춥니다.")))
+                    .IsEnabled_Lambda([this] { return !TypedPendingId.IsEmpty(); })
+                    .OnClicked_Lambda([this] { CancelTypedVoiceInput(); return FReply::Handled(); }) ] ]
+            + SVerticalBox::Slot().AutoHeight()
+            [ SNew(STextBlock).Font(BodyFont).AutoWrapText(true).Text_Lambda([this] { return FText::FromString(TypedNotice); }) ] ]
         + SVerticalBox::Slot().AutoHeight().Padding(0, 5)
         [ SNew(SHorizontalBox)
             + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)
@@ -278,9 +311,9 @@ bool UGPTLiveVoiceComponent::IsVoiceBusy() const
 FString UGPTLiveVoiceComponent::StatusText() const
 {
     const bool bCapturing = Capture && Capture->IsCapturing();
-    return FString::Printf(TEXT("서버: %s  |  Unreal: %s\nLive: %s  |  마이크: %s (%d%%)\n명령 전사: %s\n입력 %lld B / AI 음성 수신 %lld B%s"),
+    return FString::Printf(TEXT("서버: %s  |  Unreal: %s\nLive: %s  |  입력: %s (%d%%)\n명령 전사: %s\n입력 %lld B / AI 음성 수신 %lld B%s"),
         Control && Control->IsConnected() ? TEXT("connected") : TEXT("disconnected"), *UnrealState, *LiveState,
-        bCapturing ? TEXT("ON") : TEXT("OFF"), FMath::RoundToInt(MicLevel * 100), *CommandTranscription, CapturedBytes, PlayedBytes,
+        bTypedVoice ? TEXT("TTS · 마이크 OFF") : bCapturing ? TEXT("마이크 ON") : TEXT("마이크 OFF"), FMath::RoundToInt(MicLevel * 100), *CommandTranscription, CapturedBytes, PlayedBytes,
         VoiceWave && VoiceWave->GetAvailableAudioByteCount() > 0 ? TEXT(" / 재생 중") : TEXT(""));
 }
 
@@ -325,6 +358,7 @@ void UGPTLiveVoiceComponent::ConnectControl()
         {
             if (!Self.IsValid() || Self->bEnding || Self->Control != Source.Pin()) return;
             Self->StopMicrophone(); Self->StopPlayback(); Self->bStartRequested = false; Self->bAwaitingStartStatus = false;
+            Self->TypedPendingId.Empty(); Self->TypedState = TEXT("idle"); Self->TypedNotice = TEXT("연결이 끊겨 입력 음성을 중단했습니다. 다시 보내려면 재연결하세요.");
             Self->LiveState = TEXT("disconnected"); Self->UnrealState = TEXT("disconnected");
             Self->ActionModelStatus = TEXT("확인 불가 · 중계 서버 연결 끊김"); Self->ActionModelTone = TEXT("bad");
             Self->ActionModelName.Empty();
@@ -577,19 +611,23 @@ void UGPTLiveVoiceComponent::TickPlayback(double Now)
 void UGPTLiveVoiceComponent::StartVoice()
 {
     if (!KeyInput || IsVoiceBusy() || !Control || !Control->IsConnected()) return;
+    if (bTypedVoice && !bTypedVoiceSupported) { Notice = TEXT("중계 서버가 TTS 입력을 지원하지 않습니다. 에디터와 중계 서버를 종료한 뒤 다시 실행하세요."); return; }
     LocalFailure.Empty();
     FString Key = KeyInput->GetText().ToString().TrimStartAndEnd();
     if (Key.IsEmpty() || Key.Len() > 512) { Notice = TEXT("유효한 API 키를 입력하세요. 에디터 실행 중에는 다시 사용할 수 있습니다."); return; }
     for (TCHAR C : Key) if (C < 33 || C > 126) { Notice = TEXT("API 키 형식이 올바르지 않습니다."); return; }
     GetGPTLiveRuntimeKey().Set(Key);
-    if (!StartMicrophone()) return;
+    if (!bTypedVoice && !StartMicrophone()) return;
+    if (bTypedVoice) StopMicrophone();
+    TypedState = TEXT("idle"); TypedPendingId.Empty(); TypedNotice.Empty();
     StartAudioTrace();
     bStartRequested = true; bAwaitingStartStatus = true; bMuted = false;
     if (!FParse::Param(FCommandLine::Get(), TEXT("GPTLiveNoBackgroundPolicy"))) BackgroundLease.Acquire();
     CapturedBytes = PlayedBytes = 0; Transcript.Empty(); LastSpeaker.Empty();
-    Notice = TEXT("Live 연결 중… 마이크 장치: ") + DeviceName;
+    Notice = bTypedVoice ? TEXT("Live 연결 중… 글로 말하기 · 마이크 OFF") : TEXT("Live 연결 중… 마이크 장치: ") + DeviceName;
     auto Request = Command(TEXT("voice.start"));
     Request->SetStringField(TEXT("api_key"), Key);
+    Request->SetStringField(TEXT("input_mode"), bTypedVoice ? TEXT("tts") : TEXT("microphone"));
     Send(Request);
     Request->RemoveField(TEXT("api_key"));
     // Drop this send copy; the masked field and module-owned key survive voice/PIE stop.
@@ -600,18 +638,48 @@ void UGPTLiveVoiceComponent::StopVoice()
 {
     StopMicrophone(); StopPlayback();
     bStartRequested = false; bAwaitingStartStatus = false; bMuted = false;
+    TypedPendingId.Empty(); TypedState = TEXT("idle"); TypedNotice.Empty();
     SendCommand(TEXT("voice.stop"));
-    Notice = TEXT("마이크와 재생 종료. Live 최종 종료 결과를 기다리는 중…");
+    Notice = TEXT("음성 입력과 재생 종료. Live 최종 종료 결과를 기다리는 중…");
 }
 
 void UGPTLiveVoiceComponent::ToggleMute()
 {
     if (!bStartRequested || LiveState != TEXT("connected")) return;
-    if (bMuted && !StartMicrophone()) return;
+    if (bMuted && !bTypedVoice && !StartMicrophone()) return;
     bMuted = !bMuted;
     if (bMuted) StopMicrophone();
     auto Request = Command(TEXT("voice.mute")); Request->SetBoolField(TEXT("muted"), bMuted); Send(Request);
-    Notice = bMuted ? TEXT("마이크 꺼짐. AI 음성은 계속 재생됩니다.") : TEXT("마이크 켜짐.");
+    Notice = bMuted ? TEXT("음성 입력 꺼짐. AI 음성은 계속 재생됩니다.") : TEXT("음성 입력 켜짐.");
+}
+
+bool UGPTLiveVoiceComponent::StartTypedVoice()
+{
+    if (IsVoiceBusy()) return false;
+    bTypedVoiceAvailable = true; bTypedVoice = true; StartVoice(); return bStartRequested;
+}
+
+bool UGPTLiveVoiceComponent::SendTypedVoiceText(const FString& Value)
+{
+    const FString Draft = Value.TrimStartAndEnd();
+    if (!bTypedVoice || !bStartRequested || LiveState != TEXT("connected") || bMuted ||
+        !Control || !Control->IsConnected() || !TypedPendingId.IsEmpty()) return false;
+    if (Draft.IsEmpty() || Draft.Len() > 300) { TypedNotice = TEXT("1~300자로 입력하세요."); return false; }
+    TypedPendingId = FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    TypedSubmittedText = Draft; TypedState = TEXT("submitting"); TypedNotice = TEXT("입력 음성을 준비하고 있습니다…");
+    auto Request = Command(TEXT("tts.speak"));
+    Request->SetStringField(TEXT("text"), Draft); Request->SetStringField(TEXT("utterance_id"), TypedPendingId);
+    Send(Request); return true;
+}
+
+void UGPTLiveVoiceComponent::SendTypedVoiceDraft()
+{
+    if (TypedInput) SendTypedVoiceText(TypedInput->GetText().ToString());
+}
+
+void UGPTLiveVoiceComponent::CancelTypedVoiceInput()
+{
+    if (!TypedPendingId.IsEmpty()) SendCommand(TEXT("tts.cancel"));
 }
 
 void UGPTLiveVoiceComponent::PrintText()
@@ -640,6 +708,7 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
     const FString Type = StringField(Object, TEXT("type"));
     if (Type == TEXT("status"))
     {
+        bTypedVoiceSupported = false; Object->TryGetBoolField(TEXT("typed_voice_supported"), bTypedVoiceSupported);
         UnrealState = StringField(Object, TEXT("unreal"));
         ActionModelStatus = TEXT("상태 미지원 · 중계 서버를 다시 시작하세요");
         ActionModelTone = TEXT("pending"); ActionModelName.Empty();
@@ -689,12 +758,14 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
                 Transcription == TEXT("connecting") ? TEXT("전사 서비스 연결 중") :
                 Transcription == TEXT("live") ? TEXT("Live 자막 · 게임 명령 전사 아님") : TEXT("전사 준비 안 됨");
             if (LiveState == TEXT("connected") && PreviousState != LiveState)
-                Notice = bStartRequested ? TEXT("음성 연결됨. 한국어로 말씀하세요. 헤드폰을 권장합니다.") : TEXT("다른 클라이언트에서 음성을 사용 중입니다.");
+                Notice = bStartRequested ? (bTypedVoice ? TEXT("연결됨. 아래에 문장을 입력해 대화하세요. 마이크는 사용하지 않습니다.") :
+                    TEXT("음성 연결됨. 한국어로 말씀하세요. 헤드폰을 권장합니다.")) : TEXT("다른 클라이언트에서 음성을 사용 중입니다.");
             const FString Error = StringField(*Live, TEXT("error"));
             if (!Error.IsEmpty()) Notice = TEXT("Live 오류: ") + Error;
             if (LiveState == TEXT("closed") || LiveState == TEXT("error") || LiveState == TEXT("disconnected"))
             {
                 StopMicrophone(); StopPlayback(); bStartRequested = false; bMuted = false;
+                TypedPendingId.Empty(); TypedState = TEXT("idle"); TypedNotice.Empty();
                 bool bFinalized = false; (*Live)->TryGetBoolField(TEXT("finalized"), bFinalized);
                 if (LiveState == TEXT("closed")) Notice = !LocalFailure.IsEmpty() ? LocalFailure :
                     bFinalized ? TEXT("Live 정상 종료됨. 마이크 OFF.") : TEXT("종료됨 (최종 사용량 미확인).");
@@ -724,6 +795,28 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
         if (!bSmokePrinted && UnrealState == TEXT("connected") && FParse::Param(FCommandLine::Get(), TEXT("GPTLiveNativeSmoke")))
         {
             bSmokePrinted = true; PrintText();
+        }
+    }
+    else if (Type == TEXT("tts.status") && bTypedVoice && bStartRequested)
+    {
+        const FString Id = StringField(Object, TEXT("utterance_id"));
+        if (Id != TypedPendingId) return; // Late synthesis/reconnect events never finish another draft.
+        TypedState = StringField(Object, TEXT("state"));
+        if (TypedState == TEXT("synthesizing"))
+        {
+            TypedNotice = TEXT("입력 문장을 음성으로 만드는 중…");
+            if (TypedInput && TypedInput->GetText().ToString().TrimStartAndEnd() == TypedSubmittedText) TypedInput->SetText(FText::GetEmpty());
+        }
+        else if (TypedState == TEXT("speaking")) TypedNotice = TEXT("음성 AI에 말하는 중…");
+        else if (TypedState == TEXT("idle") || TypedState == TEXT("cancelled") || TypedState == TEXT("error"))
+        {
+            double SentBytes = 0; Object->TryGetNumberField(TEXT("sent_bytes"), SentBytes); CapturedBytes += FMath::Max(0., SentBytes);
+            TypedNotice = TypedState == TEXT("error") ? TEXT("음성 생성/전송 실패: ") + StringField(Object, TEXT("code")) :
+                TypedState == TEXT("cancelled") ? TEXT("남은 입력 음성을 중단했습니다.") :
+                Id.IsEmpty() ? TEXT("문장을 입력하고 Enter를 누르세요.") : TEXT("입력 음성을 보냈습니다. 계속 대화할 수 있습니다.");
+            if ((TypedState == TEXT("error") || TypedState == TEXT("cancelled")) && TypedInput && TypedInput->GetText().IsEmpty())
+                TypedInput->SetText(FText::FromString(TypedSubmittedText));
+            TypedPendingId.Empty();
         }
     }
     else if (Type == TEXT("audio.output") && bStartRequested && LiveState == TEXT("connected"))
@@ -796,6 +889,8 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
     else if (Type == TEXT("error"))
     {
         Notice = TEXT("요청 실패: ") + StringField(Object, TEXT("code"));
+        if (StringField(Object, TEXT("code")).StartsWith(TEXT("tts_")))
+        { TypedNotice = Notice; TypedPendingId.Empty(); TypedState = TEXT("error"); }
         if (LiveState != TEXT("connected") || StringField(Object, TEXT("code")) == TEXT("session_already_active"))
         { StopMicrophone(); StopPlayback(); bStartRequested = false; bAwaitingStartStatus = false; }
     }
@@ -848,7 +943,7 @@ void UGPTLiveVoiceComponent::EndPlay(const EEndPlayReason::Type Reason)
     {
         StopVoice(); ResetControl();
         if (GEngine && GEngine->GameViewport && Panel) GEngine->GameViewport->RemoveViewportWidgetContent(Panel.ToSharedRef());
-        Panel.Reset(); KeyInput.Reset(); PrintInput.Reset(); TranscriptScroll.Reset();
+        Panel.Reset(); KeyInput.Reset(); PrintInput.Reset(); TypedInput.Reset(); TranscriptScroll.Reset();
         if (LocalController.IsValid())
         {
             LocalController->bShowMouseCursor = bWasMouseVisible;

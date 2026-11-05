@@ -42,6 +42,14 @@ public:
     UPROPERTY(EditAnywhere, Category = "GPT Live")
     int32 MicrophoneDeviceIndex = -1;
 
+    /** Optional accessibility input: text is synthesized to audio, never a game task. */
+    UFUNCTION(BlueprintCallable, Category = "GPT Live")
+    bool StartTypedVoice();
+    UFUNCTION(BlueprintCallable, Category = "GPT Live")
+    bool SendTypedVoiceText(const FString& Text);
+    UFUNCTION(BlueprintCallable, Category = "GPT Live")
+    void CancelTypedVoiceInput();
+
     /** Visibility only: hiding never stops the microphone, session or game task. */
     void SetPanelVisible(bool bVisible);
     bool IsPanelVisible() const;
@@ -57,6 +65,7 @@ protected:
 
 private:
     friend class FGPTLiveVoiceStatusTest;
+    friend class FGPTLiveTypedVoiceTest;
     friend class FGPTLivePlaybackTest;
     friend class FGPTLivePlaybackDeviceCommand;
     friend class FCoordinatorPanelScenario;
@@ -71,6 +80,7 @@ private:
     void StopVoice();
     void ToggleMute();
     void PrintText();
+    void SendTypedVoiceDraft();
     void ToggleOutputLock(bool bScreen);
     bool StartMicrophone();
     void StopMicrophone();
@@ -89,7 +99,7 @@ private:
 
     TSharedPtr<IWebSocket> Control;
     TSharedPtr<SWidget> Panel;
-    TSharedPtr<SEditableTextBox> KeyInput, PrintInput;
+    TSharedPtr<SEditableTextBox> KeyInput, PrintInput, TypedInput;
     TSharedPtr<SScrollBox> TranscriptScroll;
     TSharedPtr<Audio::FAudioCapture> Capture;
     TSharedPtr<FGPTLiveCaptureState, ESPMode::ThreadSafe> CaptureState;
@@ -101,6 +111,9 @@ private:
 
     FString LiveState = TEXT("idle"), UnrealState = TEXT("disconnected"), Notice, Transcript, LastSpeaker, Recent;
     FString DeviceName;
+    FString TypedState = TEXT("idle"), TypedNotice, TypedPendingId, TypedSubmittedText;
+    // Optional developer/accessibility input; ordinary launches never expose it.
+    bool bTypedVoiceAvailable = false, bTypedVoice = false, bTypedVoiceSupported = false;
     FString GameStatus, GameDraft;
     FString CommandTranscription = TEXT("확인 중");
     FString ActionModelStatus = TEXT("확인 중"), ActionModelTone = TEXT("pending"), ActionModelName;
