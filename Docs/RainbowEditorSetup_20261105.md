@@ -112,6 +112,8 @@ E Pressed 또는 IA_Interact Started
 
 ### 4-3. 빨강 — 위험 장치 정지
 
+**2026-11-06 사용자 확정 — LV_Test1016에서는 내부 HitBox 접촉으로 복귀:** 아래 SafetyVolume/OnHazardContact 설명은 C++ 기본 동작이다. 현재 제작 방식에서는 `HitBox.BeginOverlap → Branch(bHazardRunning) → Cast To Pawn(OtherActor) → HandleHazardContact(Pawn=AsPawn)`으로 연결하고, 전달된 Pawn을 Checkpoint 위치로 이동시킨다. 사람과 AI 모두 대상이며 IsPlayerControlled 제한을 넣지 않는다. SafetyVolume 진입만으로 복귀하지 않도록 `OnHazardContact`의 복귀 바인딩은 해제하고 ContactDamage=0으로 둔다. HitBox는 Query Only, Pawn=Overlap, Generate Overlap Events를 켜며 회전 메시를 따라야 하면 MechanismMesh에 부착한다. BeginOverlap 방식은 이미 겹쳐 있는 상태에서 장치가 재가동될 때 즉시 복귀시키는 기능을 포함하지 않는다. 이는 사용자 요청과 연결 안내 기록이며 최종 저장 BP의 모든 핀 및 PIE 성공을 검증한 기록은 아니다.
+
 1. `BP_RedHazard.Control Lever`에 빨강 레버 연결.
 2. `MechanismMesh`는 회전하는 시각 장치다. 플레이 중 충돌을 끄며, **위험 판정은 SafetyVolume**으로 한다. 멈춘 시각 메시가 통로를 가로막거나 캐릭터를 밀지 않는다.
 3. SafetyVolume을 실제 위험 구역에 맞춘다. 바닥은 별도의 고정 바닥으로 만든다. 레버는 이 구역 밖에 둔다.
@@ -253,3 +255,11 @@ ExitBox BeginOverlap와 EndOverlap 둘 다 CheckExit를 호출한다. 11/05 후�
 - `npm run test:cooperative:inputs`: 고정 입력 18개 파일(35개 JSON 사례 + 14개 합성 WAV 및 전사 자료) 무결성 검사 통과.
 - 원본 임시 로그: `Saved/merge-main-20261105-node-tests.log`, SHA-256 `bd2c1eaa3d88644f4441ea85f08960d490c582e765608282150b81ce4b021305`. 숫자·조건·원본 식별자를 여기 선별 보존한다.
 - Unreal 빌드·네이티브/PIE·실제 모델 및 새 엔진 JSON/trace 검증은 하지 않았다. 기존 사용자 요청에 따라 빌드는 사용자 진행이며, Node 통과를 물리 기믹 통합 성공으로 해석하지 않는다.
+
+### 2026-11-06 에디터 작업 저장
+
+- 현재 작업 브랜치 kyungmin, 작업 전 HEAD 1415109. 레버 7종을 Content/Kyungmin/BP/Rainbow로 이동한 변경, 같은 폴더의 기믹 BP 6종, LV_Test1016 맵 변경을 커밋 대상으로 확인했다. C++ 소스는 이번 작업 트리에서 변경되지 않았다.
+- Content/Maps/_GENERATED/kevin/Box_9DBD5950.uasset은 LV_Test1016 저장 파일에서 참조를 확인했으므로 맵 의존 에셋으로 함께 보관한다. 이름에 _GENERATED가 있어도 임시 파일로 제외하지 않는다.
+- 사용자 제작 방향: LV_Test1016에서 개별 기능부터 시험하고 빨강+주황+노랑 조합을 구성한다. 모든 스테이지의 마지막 문은 노란 P/AI 레버 두 개이며 주요 기믹도 한쪽만 전담하지 않게 설계한다. 이번 맵의 실제 완성·클리어 여부는 미검증이다.
+- 별도로 수정된 Content/Platformer_8_Underworld/Maps/Demonstration.umap은 이번 기믹 작업과의 연관이 확인되지 않아 수정 상태를 보존하고 커밋에서 제외한다.
+- npm run test:interface 31/31 통과. Unreal 빌드·PIE 및 새 JSON/trace 수집은 이번 커밋 작업에서 하지 않았다. 형제 학기 문서 폴더는 현재 경로에 없어 이 실행 안내에 기록한다.
