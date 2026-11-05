@@ -49,9 +49,12 @@ bool UPuzzleDeviceComponent::Interact(AActor* InstigatorActor)
     };
     if (!IsValid(InstigatorActor) || InstigatorActor->GetWorld() != GetWorld())
         return Report(false, TEXT("invalid_instigator"));
+    const FName Denial = GetInteractionDenial(InstigatorActor);
+    if (!Denial.IsNone()) return Report(false, Denial);
     if (Mode == EPuzzleDeviceMode::Hold) return Report(false, TEXT("requires_occupancy"));
     if (Mode == EPuzzleDeviceMode::TimedPulse && (!FMath::IsFinite(PulseSeconds) || PulseSeconds < 0.1f))
         return Report(false, TEXT("invalid_pulse_duration"));
+    LastInteractor = InstigatorActor;
     if (Mode == EPuzzleDeviceMode::Toggle) SetDeviceState(!bDeviceActive);
     else
     {
@@ -93,5 +96,5 @@ void UPuzzleDeviceComponent::ResetDevice()
 {
     Notify(TEXT("Reset"), nullptr, TEXT("test_reset"));
     GetWorld()->GetTimerManager().ClearTimer(PulseTimer);
-    ActivationActionId.Reset(); Occupants.Reset(); SetDeviceState(false); FlushObservation();
+    ActivationActionId.Reset(); Occupants.Reset(); LastInteractor.Reset(); SetDeviceState(false); FlushObservation();
 }

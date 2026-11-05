@@ -49,3 +49,13 @@ test('reject unknown fields, unsupported colors and unlimited budgets',()=>{
   const p=structuredClone(policy);p.allow[0].colors=['pink'];assert.throws(()=>validatePolicy(p),/invalid_list/);
   assert.throws(()=>validatePolicy({...policy,budget:{...policy.budget,max_steps:0}}),/invalid_budget/);
 });
+test('indigo is explicit metadata, not an implicit power or interaction permission',()=>{
+  const p=structuredClone(policy);
+  p.allow=[{kinds:['lever'],colors:['indigo'],target_ids:[],intents:['observe','approach','activate_once']}];
+  p.deny=[];
+  assert.equal(validatePolicy(p),p);
+  assert.deepEqual(assessTarget(p,object('indigo')).allowed_intents,['observe','approach','activate_once']);
+  assert.deepEqual(assessTarget(p,object('indigo','lever','player')).allowed_intents,['observe','approach']);
+  assert.deepEqual(assessTarget(p,object('blue')).allowed_intents,[]);
+  assert.deepEqual(assessTarget(p,object('unknown')).allowed_intents,[]);
+});

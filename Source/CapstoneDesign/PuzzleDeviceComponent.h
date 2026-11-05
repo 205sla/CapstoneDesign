@@ -25,6 +25,9 @@ public:
     FPuzzleDeviceStateChanged OnStateChanged;
     UFUNCTION(BlueprintCallable, Category="Puzzle|Device")
     bool Interact(AActor* InstigatorActor);
+    /** Last accepted interactor, for gameplay checks; not exported as an inferred causal rule. */
+    UFUNCTION(BlueprintPure, Category="Puzzle|Device")
+    AActor* GetLastInteractor() const { return LastInteractor.Get(); }
     /** Hold mode: pair first entry/last exit per character, not per overlapping mesh component. */
     UFUNCTION(BlueprintCallable, Category="Puzzle|Device")
     bool SetOccupant(AActor* Occupant, bool bPresent);
@@ -33,9 +36,12 @@ public:
     UFUNCTION(BlueprintCallable, Category="Puzzle|Device")
     void ResetDevice();
 protected:
+    /** Opt-in subclasses can reject interaction before any state/timer mutation. Legacy devices accept as before. */
+    virtual FName GetInteractionDenial(AActor* InstigatorActor) const { return NAME_None; }
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 private:
+    TWeakObjectPtr<AActor> LastInteractor;
     TSet<TWeakObjectPtr<AActor>> Occupants;
     FTimerHandle PulseTimer, OccupantTimer;
     FString ActivationActionId;
