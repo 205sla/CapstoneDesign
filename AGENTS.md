@@ -4,6 +4,8 @@
 
 ## 작업 시작
 
+- 2026-11-08부터 영호 개발은 `LYH-CoopAgent`, 준영 개발은 `SJY-RuleBase`다. [두 트랙 운영](Docs/TwoTrackWorkflow.md)을 따른다. `main` 공통 변경만 각 트랙에 반영하고 트랙 전체를 서로 병합하지 않는다. 이 PC의 영호 개발 폴더는 `.worktrees/procedural-coop-20261103`로 유지하며 폴더 이름과 브랜치를 혼동하지 않는다. 기존 미커밋 변경은 별도 보존하고 관련 없는 작업을 함께 커밋하지 않는다.
+
 - 행동 v2는 [인터페이스·담당자 자체 검사](LiveDemo/docs/coordinator/ACTION_CONTRACT.md)를 따른다. 계약/검사 도구만 구현됐으며 실제 적용은 각 담당자가 수행한다. 기존 v1을 자동 전환하지 않는다. 변경 후 LiveDemo에서 `npm run test:interface`와 본인 JSON/trace 검사를 수행한다.
 
 - 행동 인터페이스·통신 통일 작업은 [2026-10-23 계획](LiveDemo/docs/coordinator/ACTION_UNIFICATION_PLAN_20261023.md)을 먼저 읽는다. 사용자 확정 범주와 설계 제안을 구분하고, 계획의 v2 예제를 현재 구현된 v1 API로 취급하지 않는다.
