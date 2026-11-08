@@ -69,7 +69,8 @@ export class CooperativeMemory {
     return structuredClone(plan.steps.filter(s=>ancestors.has(s.key)&&s.actor==='ai'&&
       ['completed','released'].includes(s.status)&&s.result?.confirmed===true).map(s=>({
       operation_id:s.operation_id,actor:'ai',action:{action:s.action,target_id:s.target_id},target_label:s.target_label,
-      status:s.status==='released'?'cancelled':'completed',result:s.result})));
+      status:s.status==='released'?'cancelled':'completed',result:s.result,
+      ...(s.contact_confirmed===true?{contact_confirmed:true}:{})})));
   }
   retire(slot, reason) {
     const value = this[slot]; if (!value) return;
@@ -239,7 +240,7 @@ export class CooperativeMemory {
   carryExecution(operationId,step) {
     const previous=this.archive.toReversed().flatMap(p=>p.steps).find(s=>s.operation_id===operationId);
     if(!previous)fail('cooperation_missing_execution');
-    for(const key of ['operation_id','status','result','public_baseline','dispatched_at','contact_observed_at','observed_effects'])
+    for(const key of ['operation_id','status','result','public_baseline','dispatched_at','contact_confirmed','contact_observed_at','observed_effects'])
       if(previous[key]!==undefined)step[key]=structuredClone(previous[key]);
   }
   mayRelease(operationId, observation) {
@@ -265,6 +266,7 @@ export class CooperativeMemory {
       if (op.status === 'failed') state = 'failed';
     }
     if (state === step.status) return false;
+    if (state === 'holding' && step.action === 'hold_plate') step.contact_confirmed = true;
     step.status = state; step.result = structuredClone(op.result); this.revision++;
     if (state === 'failed'&&plan===this.agreement) plan.status = 'suspended';
     this.finish();

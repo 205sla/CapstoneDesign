@@ -1,0 +1,50 @@
+{
+  "base_head": "593efea2c36415ff9688f8469c7f284a6dcd6ba8",
+  "restored_stash": "dcc057e98f187a13236c693b3aecc46d0d50fcc5",
+  "stash_retained": true,
+  "conflicts_resolved": [
+    "README.md",
+    "LiveDemo/docs/coordinator/TEST_RESULTS.md",
+    "LiveDemo/scripts/run-coordinator-editor.ps1",
+    "LiveDemo/src/server.mjs"
+  ],
+  "preserved_features": [
+    "typed voice input and TTS environment",
+    "Realtime role separation and model environment",
+    "latest upstream documentation and prior local records"
+  ],
+  "validation": {
+    "node_tests": {
+      "passed": 612,
+      "failed": 0
+    },
+    "interface_tests": {
+      "passed": 31,
+      "failed": 0
+    },
+    "hold_trace_audit": "passed",
+    "server_node_syntax": "passed",
+    "launcher_powershell_parse": "passed",
+    "real_model_engine_test": "not_run"
+  },
+  "test_log_sha256": "167516c29d752add95635eb4e8b289bae8f2c8be603c9c9b8f8aa93562151f91",
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "f63d2e8202b3ee4bf86479d94093360bd6a138c973caa186e4ef91d3956d09a0"
+    },
+    {
+      "path": "LiveDemo/docs/coordinator/TEST_RESULTS.md",
+      "sha256": "423ecb1dfba936ff9ca926c1970cf41620f7e0d4663ff77307be87e9eb384b84"
+    },
+    {
+      "path": "LiveDemo/scripts/run-coordinator-editor.ps1",
+      "sha256": "b2c1760be3ff16849afa640a41e99b8741c42ed920b59e101f6ad06a298ec5eb"
+    },
+    {
+      "path": "LiveDemo/src/server.mjs",
+      "sha256": "1c60963de7c71f171533fb03f706e41ab72d611b1c4bd24522cf563a6ba53f66"
+    }
+  ],
+  "test_log": "node-tests.txt"
+}

@@ -8,7 +8,7 @@ public class CapstoneDesignTools : ModuleRules
         PrivateDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "UnrealEd", "BlueprintGraph",
             "Kismet", "KismetCompiler", "CapstoneDesign", "AIModule", "NavigationSystem",
-            "GPTLiveBridge", "InputCore", "Slate", "SlateCore"
+            "GPTLiveBridge", "InputCore", "Slate", "SlateCore", "Json"
         });
     }
 }

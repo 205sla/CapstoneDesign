@@ -69,12 +69,23 @@ export class SpeechNotice {
     if (n.reusing_reply && this.check()) return;
     if(n.verifying) { this.arm(250,()=>this.attempt()); return; }
     if (n.attempts >= 2) { this.finish('unconfirmed', 'no_verified_reply'); return; }
+    if (n.attempts === 1 && n.reason === 'completion') {
+      // The first reply has settled. A fresh request needs its own speech
+      // evidence, including audio, while the prior reply remains in history.
+      n.cutoff_audio_ms = this.history.at(-1)?.end_ms ?? n.cutoff_audio_ms;
+      n.transcript = '';
+      n.transcript_at_ms = null;
+      n.pre_completion_transcript = null;
+      n.awaiting_continuation = false;
+      n.verified_transcript = null;
+      n.audio_observed = false;
+    }
     n.attempts++;
     this.quietUntil = this.clock.now() + 1600;
     const generation = this.generation, attempt = n.attempts;
     this.diagnose('speech.notice_sent', { ...n, require_audio: this.requireAudio });
     this.send(n.attempts === 1 ? 'session.commentary.append' : 'session.instructions.append',
-      n.attempts === 1 ? n.text : `아직 이 사실을 말한 게 확인되지 않았다. 동료 입장에서 자연스럽게 짧게 알려줘: ${n.text}`, accepted => {
+      n.attempts === 1 ? n.text : `아직 이 사실을 말한 게 확인되지 않았다. 이 사실만 동료 입장에서 짧게 한 문장으로 알려줘: ${n.text}`, accepted => {
         if (generation !== this.generation || this.notice !== n || !this.valid()) return;
         n.context_accepted ||= accepted === true;
         this.diagnose('speech.notice_ack', { id: n.id, attempt, accepted: accepted === true });

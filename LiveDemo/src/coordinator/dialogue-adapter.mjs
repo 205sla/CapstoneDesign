@@ -86,7 +86,24 @@ export class GameDialogueAdapter {
       if (this.closed || this.stopping) return;
       if(event.state==='merged'||event.reason==='superseded')return;
       if (this.submittingDelegation) this.taskDelegations.set(event.task_id, this.submittingDelegation);
-      if (this.transcriptionAuthority && !['asking', 'failed'].includes(event.state)) { this.onChange(); return; }
+      if (this.transcriptionAuthority) {
+        // Admission can wait or ask without creating an engine task. Give Live
+        // that boundary even when there will be no execution update.
+        if (this.gameContext.started || !this.config.deferInitialContext) {
+          const op = this.coordinator.operation;
+          const owned = op && ['session_id','map_instance_id','observer_id'].every(key=>op[key]===this.coordinator.context[key]);
+          const execution = owned ? {
+            operation_id:op.operation_id, action:op.action.action, target:op.target_label??null,
+            status:op.status, phase:op.phase??null,
+            contact_confirmed:op.status==='running'&&['holding','waiting_for_player'].includes(op.phase)&&
+              op.result?.confirmed===true&&op.result.plate_held===true
+          } : null;
+          for (const message of companionFactMessages('companion_request',{
+            request_id:event.request_id??event.task_id, state:event.state, execution
+          })) this.append('session.thinking.append',null,message);
+        }
+        if (!['asking', 'failed'].includes(event.state)) { this.onChange(); return; }
+      }
       const active = this.coordinator.operation && !['completed', 'failed', 'cancelled'].includes(this.coordinator.operation.status);
       const content = event.state === 'cancelled' ? (event.reason === 'cancel_requested' ?
         '멈추려고 하고 있어. 아직 멈춘 건 확인하지 못했어.' : '시작하기 전이라 그건 하지 않을게.') :
@@ -131,6 +148,7 @@ export class GameDialogueAdapter {
       const fact={utterance_id:claim.claim?.utterance_id??null,kind:claim.kind??'execution',
         verdict:claim.verdict??'unsupported',reason:claim.reason??'no_matching_execution_at_speech',
         target_id:claim.claim?.target_id??null,
+        ...(claim.globally_idle===true?{execution_idle_at_speech:true}:{}),
         ...(claim.kind==='role'?{target:claim.target,allowed_actor:claim.allowed_actor}:{}),
         ...(claim.kind==='world'?{target:claim.target,key:claim.claim.key,actual_value:claim.actual_value}:{}),
         ...(claim.execution_at_speech?{actual_status:claim.execution_at_speech.status,actual_phase:claim.execution_at_speech.phase,

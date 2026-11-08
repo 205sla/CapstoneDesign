@@ -1,5 +1,7 @@
 # CapstoneDesign
 
+**2026-11-06 대화·행동 역할 분리:** `Start-ProceduralCoop.cmd -RoleSeparated`는 Realtime 대화 AI의 구조화된 의도를 로컬 행동 AI의 후보 평가와 연결한다. 실제 두 모델·Unreal 시드 17/23의 첫 방·발판 유지/해제/자동 합류 및 생성 음성을 확인했다. 자동 텍스트·플레이어 fixture 시험이며 사람 마이크 경험과 구분한다. [구조·실행·실패 포함 검증](LiveDemo/docs/coordinator/ROLE_SEPARATION_20261106.md). 기존 GPT Live 경로와 v1 실행 계약은 유지한다.
+
 **2026-11-05 LV_Test1016 Terra 실행:** `Start-Test1016.cmd`로 기존 레벨을 Live 대화 + Terra high 행동 AI의 협동 모드로 연다. [키 경로·실행·검증 범위](Docs/Test1016Terra_20261105.md).
 
 **2026-11-05 7색 협동 기믹 소스 추가:** 새 Rainbow 레버/기믹에 권한 검사, 협동 노란 문, 주황 다리, 빨간 위험 정지, 파란 회전, 초록 수평 발판, 보라 승강기, 남색 전원을 구현했다. [15개 스테이지 역할·동선](Docs/RainbowStagePlan_20261105.md), [BP·에디터 연결·시험 안내](Docs/RainbowEditorSetup_20261105.md). 사용자 요청으로 빌드·네이티브/PIE 시험은 하지 않았고, 맵·BP 제작은 사용자 진행이다. 기존 맵·갈색 다리와 조정기 v1은 자동 전환하지 않는다.
@@ -13,6 +15,8 @@
 <!-- S-185 end -->
 
 **2026-11-03 생성 협동 시제품:** `Start-ProceduralCoop.cmd`로 추가 에셋을 적용한 `LV_ProceduralCoop` 세 방을 실행한다. 시드별 위치·역할·조합, 지속 발판 유지/실제 해제, 건너편 릴레이와 공동 탈출을 구현했다. [실행·생성 범위](Docs/ProceduralCoop/README.md), [검증·실패·남은 사람 시험](Docs/ProceduralCoop/VALIDATION.md). 별도 개발 브랜치의 결과이며 사람 음성 협동·학습 효과는 아직 검증하지 않았다.
+
+**2026-11-03 규칙 발견 학습 계획:** 숨은 연결·조건을 공개 관찰과 실험으로 알아내는 데이터셋을 위해 규칙 문법, 작은 맵 생성, 해결·구별 가능성 검사, 기록·검수·평가 분리와 단계별 완료 기준을 설계했다. **구현·수집·학습 전 제안**이다. [규칙·맵 생성 및 데이터 수집 계획](LiveDemo/docs/coordinator/PROCEDURAL_RULE_DATASET_PLAN_20261103.md).
 
 **2026-10-30 통합 기준:** 최신 GitHub·Azure 팀원 작업과 두 개인 작업 트리를 통합하고 하네스 F1–F6를 수정했다. 제품의 로컬 Whisper 실행을 온라인 `gpt-live-transcribe` 확정 전사로 교체했다. [현재 구조·적용·검증·남은 범위](LiveDemo/docs/coordinator/MAIN_INTEGRATION_AND_TRANSCRIPTION_20261030.md). 아래 기록은 작성 시점의 이력이다.
 

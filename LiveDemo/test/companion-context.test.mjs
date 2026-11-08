@@ -41,6 +41,25 @@ function state() {
     operation:{...context,task_id:'t',task_epoch:1,operation_id:'o',target_label:'대상',status:'dispatching',phase:null,
       action:{action:'move_to',target_id:'target',arguments:{}},result:null}};
 }
+test('Live receives request state independently of verified physical contact',t=>{
+  const c=Object.assign(new EventEmitter(),state()),sent=[];
+  const d=new GameDialogueAdapter({coordinator:c,send:e=>sent.push(e),config:{maxHistory:30,maxUtterances:30,appendTimeoutMs:5000}});
+  d.transcriptionAuthority=true;
+  t.after(()=>{c.closed=true;d.dispose();});
+  const publish=(state,extra={})=>c.emit('request_update',{task_id:'new',state,...extra});
+  const op=c.operation;
+  c.operation=null;
+  publish('assessing');
+  c.operation=op;
+  Object.assign(op,{action:{action:'hold_plate'},status:'running',phase:'holding',result:{confirmed:true,plate_held:true}});
+  publish('assessing');
+  op.status='cancelled';
+  publish('asking',{question:'어느 곳을 맡으면 될까?'});
+  const facts=sent.filter(e=>e.content.startsWith('companion_request ')).map(e=>JSON.parse(e.content.slice('companion_request '.length)));
+  assert.deepEqual(facts.map(f=>[f.state,f.execution?.status??null,f.execution?.contact_confirmed??false]),
+    [['assessing',null,false],['assessing','running',true],['asking','cancelled',false]]);
+  assert.equal(sent.find(e=>e.type==='session.commentary.append')?.content,'어느 곳을 맡으면 될까?');
+});
 test('intention and acceptance do not become motion, contact or completion evidence',()=>{
   const c=state();assert.equal(executionSpeech(c).kind,'dispatching');
   c.operation.status='accepted';assert.equal(executionSpeech(c).kind,'ready');

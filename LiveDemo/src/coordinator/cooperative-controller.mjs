@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { fail, stableJSON } from './contracts.mjs';
+import { fail, stableJSON, revalidateDecision } from './contracts.mjs';
+import { structuredRoleDecision, validateRoleIntent } from './structured-role.mjs';
 import { CooperativeMemory, scopeOf, conditionsHold } from './cooperative-memory.mjs';
 import { auditCompanionClaims } from './companion-claims.mjs';
+
+const availableAction=(step,observation)=>observation.available_actions.find(a=>a.action===step.action&&a.target_id===step.target_id&&
+  (step.action!=='hold_plate'||a.arguments.until==='cancelled'));
 
 const terminal = op => !op || ['completed','cancelled','failed'].includes(op.status);
 const evidence = turns => turns.map(({utterance_id,speaker,text,order}) => ({utterance_id,speaker,text,order}));
@@ -78,6 +82,7 @@ export class CooperativeController {
     if(this.currentTrigger!=='assistant')this.evaluationController?.abort();
     const task={task_id:randomUUID(),task_epoch:this.c.epoch+1,command_id:request.command_id,text:request.text,
       source:request.source,utterance_ids:[...request.utterance_ids],state:'assessing',received_at_ms:performance.now()};
+    if(request.structured_role)task.structured_role=structuredClone(request.structured_role);
     if(request.source==='text') task.utterance_ids.push(this.c.memory.add({speaker:'user',text:request.text}).utterance_id);
     this.c.memory.bind(task.utterance_ids,task.task_id);
     this.c.commands.set(task.command_id,task);
@@ -87,6 +92,16 @@ export class CooperativeController {
     this.c.admission=task; this.c.admissionNotice('assessing',{},task);
     this.c.diagnose('cooperation.queue_changed',{reason:'submit',command_id:task.command_id,...this.diagnosticState()});
     this.kick(); return structuredClone(task);
+  }
+  submitRole(envelope) {
+    validateRoleIntent(envelope.role,envelope.context);
+    if(this.c.closed||this.closed)fail('session_closed');
+    if(this.c.operation?.status==='unknown')fail('execution_outcome_unknown');
+    const command_id=`role-${envelope.role.turn_id}`;
+    if(this.c.commands.has(command_id))fail('dialogue_turn_already_consumed');
+    if(this.c.commands.size>=this.c.config.maxCommands)fail('session_command_capacity');
+    if(!envelope.utterance_ids.length||envelope.utterance_ids.some(id=>!this.c.memory.utterances.some(u=>u.utterance_id===id&&u.speaker==='user')))fail('cooperation_missing_user_evidence');
+    return this.submit({command_id,text:envelope.role.meaning,source:'voice_structured',utterance_ids:envelope.utterance_ids,structured_role:envelope});
   }
   assistant(entry) {
     if(this.closed || entry.speaker!=='assistant')return;
@@ -152,7 +167,8 @@ export class CooperativeController {
         t.order>this.offerAuthorityFloor&&Date.now()-t.received_at<this.memory.proposalTtlMs&&
         t.order<Math.max(-Infinity,...turns.map(t=>t.order))).map(({utterance_id,speaker,text,order})=>({utterance_id,speaker,text,order})),
       recent_results:this.c.results.slice(-4),eligible_steps:this.memory.eligible(observation,{includeSignals:trigger==='user',includePaused:trigger==='user'}).map(s=>s.key),
-      proposal_startable_steps:(this.memory.proposal?.ambiguous?[]:this.memory.proposal?.steps??[]).filter(s=>s.actor==='ai'&&s.activation==='immediate'&&!s.after.length&&(!s.when.length||conditionsHold(s.when,observation))).map(s=>s.key),
+      proposal_startable_steps:(this.memory.proposal?.ambiguous?[]:this.memory.proposal?.steps??[]).filter(s=>s.actor==='ai'&&s.activation==='immediate'&&!s.after.length&&
+        (!s.when.length||conditionsHold(s.when,observation))&&(!this.memory.proposal.reactive_hold||availableAction(s,observation))).map(s=>s.key),
       release_permitted:this.memory.mayRelease(this.c.operation?.operation_id,observation)};
   }
   kick() {
@@ -219,8 +235,22 @@ export class CooperativeController {
       if(trigger==='world' && !terminal(this.c.operation) && (!owned||this.c.operation.phase!=='holding')) {this.worldDirty=false;continue;}
       const turns=task?requests.flatMap(r=>r.utterance_ids.map(id=>this.c.memory.utterances.find(u=>u.utterance_id===id)).filter(Boolean).map(t=>this.receipt(t))):[];
       const input=this.input(trigger,observation,turns,assistantTurns);
+      if(this.c.config.dialogueBackend==='realtime_roles'&&trigger==='user'&&!task.structured_role)fail('structured_dialogue_required');
+      // Replacement selection waits for real stop/release. No unavailable
+      // candidates are manufactured while the executor owns a physical action.
+      const role=task?.structured_role?.role;
+      if(trigger==='user'&&role?.intent==='assign'&&!terminal(this.c.operation)&&
+          !(input.ongoing_commitment&&role.goal==='maintain_contact'&&role.target_ids.length===1&&role.target_ids[0]===input.ongoing_commitment.target_id)) {
+        if(input.ongoing_commitment&&!role.release_current_hold){
+          this.users=this.users.filter(r=>r!==task);this.c.admissionNotice('asking',{question:'지금 발판을 놓고 새 역할을 맡으면 될까?'},task);continue;
+        }
+        if(!task.stop_requested){task.stop_requested=true;await this.c.cancelOperation();}
+        return;
+      }
+      const reactiveAgreement=trigger==='world'&&this.memory.agreement?.reactive_hold?this.memory.agreement.id:null;
       const fingerprint=stableJSON({ledger:input.ledger.revision,objects:input.observation.objects.map(o=>({id:o.id,state:o.state,
-        ...(o.state.role==='player'?{position:o.position.map(v=>Math.round(v/100))}:{})})),execution:input.current_execution});
+        ...(o.state.role==='player'?{position:o.position.map(v=>Math.round(v/100))}:{})})),execution:input.current_execution,
+        ...(reactiveAgreement?{affordances:input.observation.affordances}:{})});
       this.worldDirty=false;
       if(trigger==='world' && fingerprint===this.lastFingerprint)continue;
       if(trigger==='world'){this.lastFingerprint=fingerprint;if(!input.eligible_steps.length&&!input.release_permitted)continue;}
@@ -236,7 +266,9 @@ export class CooperativeController {
         if(!current())return false;
         const now=await this.observe();return current()&&scopeOf(now)===capturedScope;
       };
-      try {answer=await this.c.bounded('model',signal=>this.c.actionModel.cooperate(input,{signal,evaluationId,current,beforePlan}),
+      try {if(!reactiveAgreement)answer=await this.c.bounded('model',signal=>task?.structured_role&&trigger==='user'
+        ?structuredRoleDecision(this.c.actionModel,task.structured_role,input,observation,{signal,evaluationId,current,beforePlan})
+        :this.c.actionModel.cooperate(input,{signal,evaluationId,current,beforePlan}),
         trigger==='assistant'?Math.min(this.c.config.modelTimeoutMs,this.c.config.assistantModelTimeoutMs):this.c.config.modelTimeoutMs,controller.signal);}
       catch(error){
         if(!current()){
@@ -248,7 +280,7 @@ export class CooperativeController {
         continue;
       }
       const outcome={evaluation_id:evaluationId,trigger,generation,captured_generation:generation,elapsed_ms:Math.round(performance.now()-evaluatedAt)};
-      this.c.diagnose('cooperation.evaluation_returned',{...outcome,answer:answer?structuredClone(answer):null,...this.diagnosticState()});
+      if(!reactiveAgreement)this.c.diagnose('cooperation.evaluation_returned',{...outcome,answer:answer?structuredClone(answer):null,...this.diagnosticState()});
       if(this.closed || revocation!==this.revocation || (trigger!=='assistant'&&(generation!==this.generation || this.c.voiceInputs.size))){this.c.diagnose('cooperation.stale_response',{
         ...this.diagnosticState(),...outcome,current_generation:this.generation,controller_closed:this.closed,
         reasons:[...(this.closed?['controller_closed']:[]),...(generation!==this.generation?['generation_changed']:[]),...(this.c.voiceInputs.size?['voice_input_pending']:[])]});continue;}
@@ -257,7 +289,15 @@ export class CooperativeController {
         this.c.diagnose('cooperation.stale_response',{...this.diagnosticState(),...outcome,current_generation:this.generation,reason:'scope_or_intent_changed',
           captured_scope:capturedScope,current_scope:scopeOf(fresh),reasons:[...(generation!==this.generation?['generation_changed']:[]),...(scopeOf(fresh)!==capturedScope?['scope_changed']:[])]});continue;
       }
+      if(reactiveAgreement&&this.memory.agreement?.id===reactiveAgreement){
+        const release=this.memory.mayRelease(this.c.operation?.operation_id,fresh);
+        const candidates=terminal(this.c.operation)?this.memory.eligible(fresh).filter(s=>availableAction(s,fresh)):[];
+        answer={intent:'keep',basis:'none',plan:null,proposal_id:null,evidence_ids:[],question:'',release,
+          next_step:candidates.length===1?candidates[0].key:null};
+        this.c.diagnose('cooperation.evaluation_returned',{...outcome,source:'reactive_hold',answer,...this.diagnosticState()});
+      }
       if(!answer)continue;
+      if(answer.selection)revalidateDecision(answer.selection,observation,fresh);
       if(trigger==='assistant') {
         if(assistantTurns.some(t=>this.assistants.get(t.utterance_id)?.text!==t.text)){
           this.c.diagnose('cooperation.stale_proposal',{...outcome,reason:'transcript_revision',
@@ -305,7 +345,9 @@ export class CooperativeController {
           const selected=assistantTurns.filter(t=>answer.evidence_ids.includes(t.utterance_id));
           if(selected.some(t=>t.order<=this.offerAuthorityFloor))continue;
           if(answer.next_step!==null || answer.release || answer.proposal_id!==null)fail('cooperation_proposal_execution_forbidden');
-          try{this.memory.propose(answer.plan,evidence(selected),fresh,answer.intent==='offer_choices');this.publish('proposed');}
+          try{const proposal=this.memory.propose(answer.plan,evidence(selected),fresh,answer.intent==='offer_choices');
+            if(answer.reactive_hold)proposal.reactive_hold=true;
+            this.publish('proposed');}
           catch(e){this.c.diagnose('cooperation.proposal_rejected',{code:e.code});}
         } else if(answer.intent!=='keep')fail('cooperation_assistant_authority');
         continue;
@@ -328,7 +370,8 @@ export class CooperativeController {
             if(answer.intent!=='accept'||answer.basis!=='proposal_acceptance'||!offer||current?.text!==offer.text||
               Date.now()-current.received_at>=this.memory.proposalTtlMs||
               !selected.length||selected.some(t=>t.order<=offer.order))fail('cooperation_invalid_offer_acceptance');
-            this.memory.propose(answer.plan,evidence([offer]),fresh);
+            const proposal=this.memory.propose(answer.plan,evidence([offer]),fresh);
+            if(answer.reactive_hold)proposal.reactive_hold=true;
             answer.proposal_id=this.memory.proposal.id;answer.plan=null;
           }catch(e){this.c.diagnose('cooperation.offer_acceptance_rejected',{code:e.code});
             this.c.admissionNotice('asking',{question:'그 제안의 대상이나 역할을 지금 확인할 수 없어. 어떻게 맡으면 될까?'},task);continue;}
@@ -375,8 +418,9 @@ export class CooperativeController {
               fail('cooperation_dependency_still_active');
             if(same&&answer.next_step!==null&&answer.next_step!==same.key)fail('cooperation_conflicting_active_role');
             if(!terminal(this.c.operation)&&!same&&answer.next_step===null)fail('cooperation_unresolved_existing_role');
-            this.memory.authorize(answer.plan,evidence(selected),fresh);
-            if(same){const step=this.memory.agreement.steps.find(s=>s.key===same.key);this.memory.carryExecution(held.operation_id,step);
+            const agreement=this.memory.authorize(answer.plan,evidence(selected),fresh);
+            if(answer.reactive_hold)agreement.reactive_hold=true;
+            if(same){const step=agreement.steps.find(s=>s.key===same.key);this.memory.carryExecution(held.operation_id,step);
               // Already physically holding this exact device. Carry ownership
               // into the revised scope, never dispatch it a second time.
               if(answer.next_step===same.key)answer.next_step=null;}
@@ -399,6 +443,12 @@ export class CooperativeController {
       if(answer.next_step!==null) {
         const step=this.memory.eligible(fresh,{includeSignals:trigger==='user'&&answer.basis==='agreement_signal'}).find(s=>s.key===answer.next_step);
         if(!step)fail('cooperation_step_not_authorized');
+        if(this.memory.agreement?.reactive_hold&&!availableAction(step,fresh)){
+          if(terminal(this.c.operation)&&trigger==='user'&&answer.basis==='agreement_signal')
+            this.memory.authorizeSignal(step.key,evidence(turns),fresh);
+          if(task)this.c.admissionNotice('unchanged',{},task);
+          this.worldDirty=true;continue;
+        }
         if(!terminal(this.c.operation)) {
           // A fresh user request can change their assigned role. World events
           // may only release a dependent hold through its agreed predicate.
@@ -411,19 +461,18 @@ export class CooperativeController {
           await this.c.cancelOperation();return;
         }
         if(trigger==='user'&&answer.basis==='agreement_signal')this.memory.authorizeSignal(answer.next_step,evidence(turns),fresh);
-        this.dispatch(step,fresh,task);return;
+        this.dispatch(step,fresh,task,answer.selection?.candidate_id);return;
       }
       if(task&&trigger==='user'){this.c.admissionNotice('unchanged',{},task);this.worldDirty=Boolean(this.memory.agreement);}
       if(trigger==='world')return;
     }
   }
-  dispatch(step,observation,userTask=null) {
+  dispatch(step,observation,userTask=null,selectedCandidateId=null) {
     if(step.action==='interact' && step.desired_active!==null && observation.known_objects.find(o=>o.id===step.target_id)?.state.device_active===step.desired_active) {
       step.status='completed';step.result={observed_goal_satisfied:true};this.memory.revision++;this.publish('already_satisfied');this.memory.finish();
       if(userTask)this.c.admissionNotice('unchanged',{},userTask);this.changed();return;
     }
-    const candidate=observation.available_actions.find(a=>a.action===step.action && a.target_id===step.target_id &&
-      (step.action!=='hold_plate'||a.arguments.until==='cancelled'));
+    const candidate=selectedCandidateId?observation.available_actions.find(a=>a.candidate_id===selectedCandidateId&&a.action===step.action&&a.target_id===step.target_id):availableAction(step,observation);
     if(!candidate){
       this.memory.agreement.status='suspended';this.publish('candidate_unavailable');
       if(userTask)this.c.admissionNotice('asking',{question:'맡은 대상에 지금 접근하거나 조작할 수 없어. 다른 방법을 같이 볼까?'},userTask);

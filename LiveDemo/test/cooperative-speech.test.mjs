@@ -75,3 +75,23 @@ test('crossing-turn negation and an already completed pre-event claim are kept f
   await clock.advance(700);await tick();assert.deepEqual(checked,[[prefix+suffix,prefix]]);assert.equal(n.snapshot().state,'pending');
  }
 });
+
+test('a completion retry checks its fresh reply and requires fresh audio',async()=>{
+ const checked=[];
+ const f=fixture(async(notice,text)=>{
+  checked.push([text,notice.pre_completion_transcript]);
+  return {verdict:text==='스위치를 작동시켰어.'?'consistent':'unverifiable'};
+ });
+ f.n.observeAudio();
+ f.n.observeTranscript({delta:'아직 스위치를 누르는 중이야.',end_ms:2000});
+ await f.clock.advance(700);await tick();
+ await f.clock.advance(4500);
+ assert.equal(f.sent.length,2);
+ f.n.observeTranscript({delta:'예전 응답의 중복 델타',end_ms:2000});
+ f.n.observeTranscript({delta:'스위치를 작동시켰어.',end_ms:3000});
+ await f.clock.advance(700);await tick();
+ assert.equal(f.n.snapshot().state,'pending');
+ f.n.observeAudio();await tick();
+ assert.equal(f.n.snapshot().state,'speech_observed');
+ assert.deepEqual(checked.map(([text])=>text),['아직 스위치를 누르는 중이야.','스위치를 작동시켰어.']);
+});

@@ -64,7 +64,8 @@
             "voice_confirmed",
             "voice_delegated",
             "voice_recovered",
-            "voice_transcribed"
+            "voice_transcribed",
+            "voice_structured"
           ]
         }
       },
@@ -113,7 +114,9 @@
           "source": {
             "enum": [
               "live_transcript",
-              "confirmed_text"
+              "confirmed_text",
+              "realtime_audio",
+              "realtime_input_transcript"
             ]
           },
           "status": {

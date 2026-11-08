@@ -1,0 +1,803 @@
+{
+  "dialogue": "gpt-realtime",
+  "action": "FIXTURE",
+  "world": "MOCK",
+  "input": "typed",
+  "checks": [],
+  "events": [
+    {
+      "at": 1793890120008,
+      "name": "dialogue.engine_fact",
+      "data": {
+        "type": "engine_fact",
+        "execution_idle": null,
+        "request": null,
+        "execution": null
+      }
+    },
+    {
+      "at": 1793890120009,
+      "name": "voice.input_pending",
+      "data": {
+        "schema_version": 1,
+        "session_id": "role-real-dialogue",
+        "map_instance_id": "synthetic-room",
+        "observer_id": "agent",
+        "input_id": "roles-text_1e8e9369f57440e9a4260102",
+        "pending_ids": [
+          "roles-text_1e8e9369f57440e9a4260102"
+        ],
+        "intent_generation": 1,
+        "cooperative_generation": 0,
+        "evaluation_id": null
+      }
+    },
+    {
+      "at": 1793890120012,
+      "name": "dialogue.turn_context",
+      "data": {
+        "turn_id": "text_1e8e9369f57440e9a4260102",
+        "context": {
+          "scope": "[\"synthetic-room\",null,[]]",
+          "observation_revision": 1,
+          "execution_idle": true,
+          "objects": [
+            {
+              "id": "fixture_plate",
+              "kind": "pressure_plate",
+              "label": "노란 발판",
+              "position": [
+                300,
+                0,
+                0
+              ],
+              "visibility": "visible",
+              "state": {
+                "kind": "plate",
+                "interaction_actor": "ai"
+              }
+            },
+            {
+              "id": "fixture_exit",
+              "kind": "door",
+              "label": "통로 문",
+              "position": [
+                500,
+                0,
+                0
+              ],
+              "visibility": "visible",
+              "state": {
+                "open": false,
+                "permanently_unlocked": false
+              }
+            },
+            {
+              "id": "teammate",
+              "kind": "character",
+              "label": "플레이어",
+              "position": [
+                300,
+                0,
+                0
+              ],
+              "visibility": "visible",
+              "state": {
+                "role": "player",
+                "kind": "character"
+              }
+            }
+          ],
+          "condition_catalog": [
+            {
+              "id": "p1",
+              "condition": {
+                "target_id": "fixture_exit",
+                "key": "open",
+                "equals": true
+              },
+              "description": "통로 문 open=true",
+              "holds": false
+            },
+            {
+              "id": "p2",
+              "condition": {
+                "target_id": "fixture_exit",
+                "key": "open",
+                "equals": false
+              },
+              "description": "통로 문 open=false",
+              "holds": true
+            },
+            {
+              "id": "p3",
+              "condition": {
+                "target_id": "fixture_exit",
+                "key": "permanently_unlocked",
+                "equals": true
+              },
+              "description": "통로 문 permanently_unlocked=true",
+              "holds": false
+            },
+            {
+              "id": "p4",
+              "condition": {
+                "target_id": "fixture_exit",
+                "key": "permanently_unlocked",
+                "equals": false
+              },
+              "description": "통로 문 permanently_unlocked=false",
+              "holds": true
+            },
+            {
+              "id": "p5",
+              "condition": {
+                "subject_id": "teammate",
+                "target_id": "fixture_plate",
+                "within_cm": 200
+              },
+              "description": "플레이어 near 노란 발판 (200 cm)",
+              "holds": true
+            },
+            {
+              "id": "p6",
+              "condition": {
+                "subject_id": "teammate",
+                "target_id": "fixture_plate",
+                "within_cm": 400
+              },
+              "description": "플레이어 near 노란 발판 (400 cm)",
+              "holds": true
+            },
+            {
+              "id": "p7",
+              "condition": {
+                "subject_id": "teammate",
+                "target_id": "fixture_exit",
+                "within_cm": 200
+              },
+              "description": "플레이어 near 통로 문 (200 cm)",
+              "holds": true
+            },
+            {
+              "id": "p8",
+              "condition": {
+                "subject_id": "teammate",
+                "target_id": "fixture_exit",
+                "within_cm": 400
+              },
+              "description": "플레이어 near 통로 문 (400 cm)",
+              "holds": true
+            }
+          ],
+          "ledger": {
+            "revision": 0,
+            "proposal": null,
+            "agreement": null,
+            "roles": null,
+            "archive": [],
+            "generation": 0,
+            "busy": false,
+            "pending_user_count": 0
+          },
+          "context_id": "4823cba0-668a-48ed-a181-0b17c67a679c",
+          "turn_id": "text_1e8e9369f57440e9a4260102"
+        }
+      }
+    },
+    {
+      "at": 1793890122171,
+      "name": "dialogue.response_done",
+      "data": {
+        "response_id": "resp_Egt3XAQ6kcBxwgOSmVNxo",
+        "metadata": {
+          "kind": "interpret",
+          "turn_id": "text_1e8e9369f57440e9a4260102"
+        },
+        "status": "completed",
+        "status_details": null,
+        "output": [
+          {
+            "id": "item_Egt3X2ujTzegsFfqFtCCb",
+            "type": "message",
+            "status": "completed",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "{  \n  \"turn_id\": \"text_1e8e9369f57440e9a4260102\",  \n  \"context_id\": \"4823cba0-668a-48ed-a181-0b17c67a679c\",  \n  \"intent\": \"assign\",  \n  \"goal\": \"maintain_contact\",  \n  \"target_ids\": [\"fixture_plate\"],  \n  \"activation\": \"immediate\",  \n  \"release_on\": [\"p3\"],  \n  \"join_player_id\": \"teammate\",  \n  \"release_current_hold\": false,  \n  \"meaning\": \"노란 발판을 계속 밟고 있다가 통로 문이 영구적으로 해제되면 발판에서 내려와 플레이어와 합류하기\",  \n  \"question\": \"\" \n}  \n"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "at": 1793890122171,
+      "name": "dialogue.turn_rejected",
+      "data": {
+        "turn_id": "text_1e8e9369f57440e9a4260102",
+        "reason": "dialogue_incomplete_intent"
+      }
+    },
+    {
+      "at": 1793890122171,
+      "name": "voice.input_settled",
+      "data": {
+        "schema_version": 1,
+        "session_id": "role-real-dialogue",
+        "map_instance_id": "synthetic-room",
+        "observer_id": "agent",
+        "input_id": "roles-text_1e8e9369f57440e9a4260102",
+        "pending_ids": [],
+        "intent_generation": 1,
+        "cooperative_generation": 0,
+        "evaluation_id": null
+      }
+    },
+    {
+      "at": 1793890122727,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": "어"
+      }
+    },
+    {
+      "at": 1793890122727,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": "어"
+      }
+    },
+    {
+      "at": 1793890122731,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": ","
+      }
+    },
+    {
+      "at": 1793890122731,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": ","
+      }
+    },
+    {
+      "at": 1793890122959,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": " 미"
+      }
+    },
+    {
+      "at": 1793890122959,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": " 미"
+      }
+    },
+    {
+      "at": 1793890122962,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": "안"
+      }
+    },
+    {
+      "at": 1793890122962,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": "안"
+      }
+    },
+    {
+      "at": 1793890122963,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": "한"
+      }
+    },
+    {
+      "at": 1793890122963,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": "한"
+      }
+    },
+    {
+      "at": 1793890122964,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": "데"
+      }
+    },
+    {
+      "at": 1793890122964,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": "데"
+      }
+    },
+    {
+      "at": 1793890122965,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": " 방"
+      }
+    },
+    {
+      "at": 1793890122965,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": " 방"
+      }
+    },
+    {
+      "at": 1793890123082,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": "금"
+      }
+    },
+    {
+      "at": 1793890123082,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": "금"
+      }
+    },
+    {
+      "at": 1793890123089,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": " 말"
+      }
+    },
+    {
+      "at": 1793890123089,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": " 말"
+      }
+    },
+    {
+      "at": 1793890123098,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": "한"
+      }
+    },
+    {
+      "at": 1793890123098,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": "한"
+      }
+    },
+    {
+      "at": 1793890123109,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": " 역할"
+      }
+    },
+    {
+      "at": 1793890123109,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": " 역할"
+      }
+    },
+    {
+      "at": 1793890123117,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": "을"
+      }
+    },
+    {
+      "at": 1793890123117,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": "을"
+      }
+    },
+    {
+      "at": 1793890123275,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": " 조금"
+      }
+    },
+    {
+      "at": 1793890123275,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": " 조금"
+      }
+    },
+    {
+      "at": 1793890123281,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": " 더"
+      }
+    },
+    {
+      "at": 1793890123281,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": " 더"
+      }
+    },
+    {
+      "at": 1793890123290,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": " 분"
+      }
+    },
+    {
+      "at": 1793890123290,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": " 분"
+      }
+    },
+    {
+      "at": 1793890123309,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": "명"
+      }
+    },
+    {
+      "at": 1793890123309,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": "명"
+      }
+    },
+    {
+      "at": 1793890123320,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": "히"
+      }
+    },
+    {
+      "at": 1793890123320,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": "히"
+      }
+    },
+    {
+      "at": 1793890123333,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": " 해"
+      }
+    },
+    {
+      "at": 1793890123333,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": " 해"
+      }
+    },
+    {
+      "at": 1793890123344,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": "줄"
+      }
+    },
+    {
+      "at": 1793890123344,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": "줄"
+      }
+    },
+    {
+      "at": 1793890123347,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": " 수"
+      }
+    },
+    {
+      "at": 1793890123347,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": " 수"
+      }
+    },
+    {
+      "at": 1793890123352,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": " 있어"
+      }
+    },
+    {
+      "at": 1793890123352,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": " 있어"
+      }
+    },
+    {
+      "at": 1793890123358,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": "?"
+      }
+    },
+    {
+      "at": 1793890123358,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": "?"
+      }
+    },
+    {
+      "at": 1793890123642,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": " 다시"
+      }
+    },
+    {
+      "at": 1793890123642,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": " 다시"
+      }
+    },
+    {
+      "at": 1793890123647,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": " 한"
+      }
+    },
+    {
+      "at": 1793890123647,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": " 한"
+      }
+    },
+    {
+      "at": 1793890123658,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": " 번"
+      }
+    },
+    {
+      "at": 1793890123658,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": " 번"
+      }
+    },
+    {
+      "at": 1793890123666,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": " 부탁"
+      }
+    },
+    {
+      "at": 1793890123666,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": " 부탁"
+      }
+    },
+    {
+      "at": 1793890123674,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": "할"
+      }
+    },
+    {
+      "at": 1793890123674,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": "할"
+      }
+    },
+    {
+      "at": 1793890123681,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": "게"
+      }
+    },
+    {
+      "at": 1793890123681,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": "게"
+      }
+    },
+    {
+      "at": 1793890123690,
+      "name": "voice",
+      "data": {
+        "type": "transcript",
+        "speaker": "ai",
+        "delta": "."
+      }
+    },
+    {
+      "at": 1793890123690,
+      "name": "dialogue.output_transcript",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "delta": "."
+      }
+    },
+    {
+      "at": 1793890123988,
+      "name": "dialogue.response_done",
+      "data": {
+        "response_id": "resp_Egt3ZnzZLoloo6kI1XGVV",
+        "metadata": {
+          "kind": "speak",
+          "turn_id": "text_1e8e9369f57440e9a4260102"
+        },
+        "status": "completed",
+        "status_details": null,
+        "output": [
+          {
+            "id": "item_Egt3Z7MHht3urDRG2t9qZ",
+            "type": "message",
+            "status": "completed",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_audio",
+                "transcript": "어, 미안한데 방금 말한 역할을 조금 더 분명히 해줄 수 있어? 다시 한 번 부탁할게."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "at": 1793890165061,
+      "name": "cooperation.changed",
+      "data": {
+        "schema_version": 1,
+        "session_id": "role-real-dialogue",
+        "map_instance_id": "synthetic-room",
+        "observer_id": "agent",
+        "reason": "dialogue_closed_hold_preserved",
+        "revision": 0,
+        "proposal": null,
+        "agreement": null,
+        "roles": null,
+        "archive": [],
+        "generation": 1,
+        "busy": false,
+        "pending_user_count": 0
+      }
+    },
+    {
+      "at": 1793890165061,
+      "name": "cooperation.queue_changed",
+      "data": {
+        "schema_version": 1,
+        "session_id": "role-real-dialogue",
+        "map_instance_id": "synthetic-room",
+        "observer_id": "agent",
+        "reason": "dialogue_detached",
+        "generation": 1,
+        "intent_generation": 2,
+        "busy": false,
+        "model_unsettled": false,
+        "pending_voice_ids": [],
+        "pending_requests": [],
+        "ledger_revision": 0,
+        "proposal_id": null,
+        "agreement_id": null,
+        "operation_id": null,
+        "evaluation_id": null
+      }
+    }
+  ],
+  "audio_bytes": 247200,
+  "ok": false,
+  "error": "timeout:hold selection"
+}
