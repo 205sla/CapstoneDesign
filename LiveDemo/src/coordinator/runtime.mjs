@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Coordinator } from './coordinator.mjs';
 import { coordinatorConfig } from './config.mjs';
 import { GameDialogueAdapter } from './dialogue-adapter.mjs';
+import { RealtimeRoleDialogue } from './realtime-role-dialogue.mjs';
 import { MockWorld, MockActionModel } from './mock.mjs';
 import { HttpActionModel, UnrealGameTransport } from './adapters.mjs';
 import { fail } from './contracts.mjs';
@@ -153,7 +154,8 @@ export class CoordinatorRuntime {
     const dialogueId = randomUUID();
     const diagnose = diagnosticEmitter(this.diagnostics, () => ({ ...coordinator.context,
       dialogue_id: dialogueId, live_session_id: liveSessionId }));
-    const adapter = new GameDialogueAdapter({ coordinator, send, onInvalidated, config: this.config, diagnose, timelineNow, clock, audioNow, outputAudioAvailable,
+    const DialogueAdapter=this.config.dialogueBackend==='realtime_roles'?RealtimeRoleDialogue:GameDialogueAdapter;
+    const adapter = new DialogueAdapter({ coordinator, send, onInvalidated, config: this.config, diagnose, timelineNow, clock, audioNow, outputAudioAvailable,
       onChange: () => { onChange?.(); this.onChange(); },
       onDispose: () => {
         if (this.dialogue !== adapter) return;
@@ -174,6 +176,10 @@ export class CoordinatorRuntime {
   submit(body) {
     this.diagnose('request.submit_received', { command_id: body?.command_id, text: body?.text, source: body?.source ?? 'text' });
     try {
+      if(this.config.dialogueBackend==='realtime_roles'){
+        if(!this.dialogue||this.dialogue.closed)fail('structured_dialogue_not_connected');
+        return this.dialogue.submitText(body);
+      }
       const result = this.requireCoordinator().submit(body);
       this.dialogue?.discardPendingRequest('new_text_request');
       return result;

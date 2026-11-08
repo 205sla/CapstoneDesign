@@ -20,11 +20,23 @@ test('speech evidence includes only verified predecessors of this operation with
  m.execution({operation_id:'held',status:'cancelled',result:{confirmed:true,stopped:true,released:true}});
  m.start('join','arriving',o);m.execution({operation_id:'arriving',status:'completed',result:{confirmed:true,arrived:true}});
  const proof=m.priorExecutionEvidence('arriving',o);assert.equal(proof.length,1);assert.equal(proof[0].operation_id,'held');assert.equal(proof[0].result.released,true);
+ assert.equal(proof[0].contact_confirmed,true);
+ assert.equal(proof[0].result.plate_held,undefined);
  assert.deepEqual(m.priorExecutionEvidence('some-other-operation',o),[]);
  assert.deepEqual(m.priorExecutionEvidence('arriving',{...o,map_instance_id:'restarted'}),[]);
  assert.deepEqual(m.priorExecutionEvidence('arriving',{...o,agent_context:{active_scope_ids:['new-room']}}),[]);
  proof[0].result.released=false;assert.equal(m.priorExecutionEvidence('arriving',o)[0].result.released,true);
  now=100;assert.deepEqual(m.priorExecutionEvidence('arriving',o),[]);
+});
+test('a stop acknowledgement alone does not supply historical contact evidence',()=>{
+ const m=new CooperativeMemory(),o=world();
+ m.authorize(plan(),user,o);m.start('support','held',o);
+ m.execution({operation_id:'held',status:'running',phase:'holding',result:{confirmed:false,plate_held:true}});
+ m.execution({operation_id:'held',status:'cancelled',result:{confirmed:true,stopped:true,released:true}});
+ m.start('join','arriving',o);
+ const [proof]=m.priorExecutionEvidence('arriving',o);
+ assert.equal(proof.result.released,true);
+ assert.equal(proof.contact_confirmed,undefined);
 });
 test('proposal alone has no authority; acceptance preserves exact roles/targets beyond dialogue',()=>{
  const m=new CooperativeMemory(),o=world();const p=m.propose(plan(),assistant,o);

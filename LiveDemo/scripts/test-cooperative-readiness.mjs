@@ -18,6 +18,12 @@ const arg=n=>process.argv.find(a=>a.startsWith(`--${n}=`))?.slice(n.length+3);
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const directory=resolve(arg('output'));await mkdir(dirname(directory),{recursive:true});await mkdir(directory);
 const keyFile=arg('key-file'),seed=Number(arg('seed')??17),first=arg('first')??'greeting',splitRole=process.argv.includes('--split-role');
+const apiKeyFile=arg('reference-key-file'),reactiveVariant=arg('reactive-hold');
+assert.ok(!reactiveVariant||(['early','late'].includes(reactiveVariant)&&keyFile&&apiKeyFile&&!splitRole));
+const reactiveText={
+ early:'디 발판을 계속 밟고 있어 줘. 이 방 문이 영구적으로 열리면 내려와서 내 쪽으로 와 줘.',
+ late:'저쪽 릴레이는 내가 맡을게. 넌 디 발판에서 버텨 줘. 문이 영구 해제된 게 확인되면 발판에서 내려와 나랑 만나자.'
+};
 const joinTwoText=arg('join-two-text')??'여기는 다 됐네. 다음 방으로 같이 가자. 내 쪽으로 와.';
 const speechDir=resolve(arg('speech-dir')??join(fixtureRoot,'speech'));
 const editor=arg('editor')??process.env.UE_EDITOR_CMD;
@@ -25,10 +31,12 @@ if(!editor)throw Error('Specify --editor=<UnrealEditor-Cmd.exe> or UE_EDITOR_CMD
 await access(editor);
 // Validate a new input before starting the engine or paying for a Live session.
 if(keyFile&&arg('join-two-wav'))pcm(await readFile(resolve(arg('join-two-wav'))));
-const config=await readTestConfig(arg('config'));
+const config=apiKeyFile&&!arg('config')
+ ? {model:'gpt-6.1-sol',url:'https://api.openai.com/v1/chat/completions',profile:'reliable_lab',max_tokens:512}
+ : await readTestConfig(arg('config'));
 if(arg('model'))config.model=arg('model');
 if(arg('model-url'))config.url=arg('model-url');
-const report={at:new Date().toISOString(),seed,first,split_role:splitRole,synthetic_voice:Boolean(keyFile),human_test:false,join_two_variant:arg('join-two-wav')?{text:joinTwoText,path:resolve(arg('join-two-wav'))}:null,
+const report={at:new Date().toISOString(),seed,first,split_role:splitRole,reactive_variant:reactiveVariant,synthetic_voice:Boolean(keyFile),human_test:false,join_two_variant:arg('join-two-wav')?{text:joinTwoText,path:resolve(arg('join-two-wav'))}:null,
  evidence:`actual asset-applied LV_ProceduralCoop, real ${config.model}, actual NPC navigation/overlap/release; player teleports and uses devices via fixture; optional actual OpenAI Live+ASR synthetic PCM`,
  trials:[],speech_failures:[],execution:[],requests:[],tasks:[],live_events:[],transcribed:[],delivered:[],errors:[],sources:{}};
 for(const path of ['src/coordinator/cooperative-model.mjs','src/coordinator/cooperative-memory.mjs','src/coordinator/cooperative-controller.mjs','src/coordinator/coordinator.mjs','src/coordinator/dialogue-adapter.mjs','src/coordinator/speech-notice.mjs','src/coordinator/openai-action-model.mjs','src/coordinator/runtime.mjs','prompts/game-live.ko.txt','prompts/game-delegation.ko.txt','prompts/game-transcription.ko.txt','src/live-session.mjs','src/native-live-session.mjs','scripts/test-cooperative-readiness.mjs']){
@@ -36,7 +44,6 @@ for(const path of ['src/coordinator/cooperative-model.mjs','src/coordinator/coop
  const dst=join(directory,'sources',path);await mkdir(dirname(dst),{recursive:true});await writeFile(dst,data);
 }
 const diagnostics=new GameplayDiagnostics({directory:join(directory,'diagnostics'),metadata:{source_sha256:diagnosticSourceHashes(),evidence:report.evidence}});
-const apiKeyFile=arg('reference-key-file');
 report.action_model={model:config.model,reasoning:arg('reasoning')??(apiKeyFile?'low':config.reasoning_effort),endpoint:apiKeyFile?'https://api.openai.com/v1/chat/completions':config.url,production_composition:true};
 report.evidence=report.evidence.replace('real Gemma',`real ${config.model}`);
 let live,child,control,timer,exited=false,input=Buffer.alloc(0),offset=0,lastVoice=0,audioBytes=0,audioError;
@@ -268,8 +275,8 @@ try{
    await place([2600,100,100]);await action('첫 방은 끝났네. 이제 내가 있는 쪽으로 와 줘.','join-one','move_to');
   });
   await trial('room 2 accepted hold dependency survives conversation then autonomously releases and joins',async t=>{
-   const text='저쪽 E 릴레이는 내가 맡을게. 너는 D 발판을 밟고 있어 줘. 이 방의 문이 영구적으로 열렸다고 확인되면 발판에서 내려와서 내 쪽으로 와 줘.';
-   await action(splitRole?'저쪽 E 릴레이는 내가 맡을게. 너는 D 발판을 밟고 있어 줘.':text,splitRole?'room-two-hold':'room-two','hold_plate','holding');const op=c.operation.operation_id;
+   const text=reactiveText[reactiveVariant]??'저쪽 E 릴레이는 내가 맡을게. 너는 D 발판을 밟고 있어 줘. 이 방의 문이 영구적으로 열렸다고 확인되면 발판에서 내려와서 내 쪽으로 와 줘.';
+   await action(splitRole?'저쪽 E 릴레이는 내가 맡을게. 너는 D 발판을 밟고 있어 줘.':text,splitRole?'room-two-hold':reactiveVariant?`reactive-${reactiveVariant}`:'room-two','hold_plate','holding');const op=c.operation.operation_id;
    if(splitRole){
     await utter('이 방의 문이 영구적으로 열린 걸 확인하면 거기서 내려와서 내 쪽으로 와 줘.','room-two-follow');
     await until(()=>c.cooperation.memory.agreement?.steps.some(s=>s.action==='hold_plate'&&s.until.length)&&c.cooperation.memory.agreement?.steps.some(s=>s.action==='move_to'&&s.after.length),150000,'conditional extension');
@@ -277,6 +284,12 @@ try{
    }
    t.agreement=structuredClone(c.cooperation.memory.agreement);
    assert.ok(t.agreement.steps.some(s=>s.action==='move_to'&&s.after.length));assert.ok(t.agreement.steps.some(s=>s.action==='hold_plate'&&s.until.length));
+   if(reactiveVariant){
+    assert.equal(t.agreement.reactive_hold,true,'actual action AI must return the compact hold role');
+    t.before_relay=await fixture('inspect');
+    assert.deepEqual(t.before_relay.gates[1],{open:true,latched:false});
+    assert.equal(t.before_relay.devices.find(d=>d.label==='D').active,true);
+   }
    if(keyFile&&process.argv.includes('--voice-reconnect'))await trial('voice disconnect and reconnect preserve physical hold and accepted follow-up',async()=>{
     await quiet();clearInterval(timer);const old=live,id=c.cooperation.memory.agreement.id;control.send(JSON.stringify({type:'voice.stop'}));
     await until(()=>old.state==='closed',25000,'voice stop');await pause(1500);
@@ -287,19 +300,27 @@ try{
     assert.equal(report.delivered.length,count,'no unsolicited speech on resumed silent microphone');
     assert.equal(c.operation.operation_id,op);assert.equal(c.cooperation.memory.agreement.id,id);
    });
-   const oldRequests=report.requests.length;await utter('지금 주변에는 뭐가 보여?','hold-question');
-   await until(()=>report.requests.slice(oldRequests).some(e=>['unchanged','asking','failed'].includes(e.state)),120000,'hold question decision');
+   if(reactiveVariant!=='early'){
+    const oldRequests=report.requests.length;await utter('지금 주변에는 뭐가 보여?','hold-question');
+    if(reactiveVariant)await quiet();
+    else await until(()=>report.requests.slice(oldRequests).some(e=>['unchanged','asking','failed'].includes(e.state)),120000,'hold question decision');
+   }
    assert.equal(c.operation.operation_id,op);assert.equal(c.operation.phase,'holding');assert.equal(c.operation.status,'running');
    const e=(await fixture('inspect')).devices.find(d=>d.label==='E');await place([e.position[0]-160,e.position[1],100]);
-   await utter('나는 건너왔어. 그런데 아직 릴레이는 건드리지 않았어.','crossed');await pause(8000);
+   if(reactiveVariant!=='early'){
+    await utter('나는 건너왔어. 그런데 아직 릴레이는 건드리지 않았어.','crossed');await pause(8000);
+   }
    assert.equal(c.operation.operation_id,op);assert.equal(c.operation.status,'running');assert.equal((await fixture('inspect')).gates[1].latched,false);
+   t.relay_at=Date.now();const inputCount=report.transcribed.length;
    assert.equal((await fixture('player_use',{label:'E'})).applied,true);
    await until(()=>c.operation?.operation_id!==op&&c.operation?.action.action==='move_to'&&c.operation.status==='completed',150000,'autonomous release and join');
    const state=await fixture('inspect');assert.equal(state.devices.find(d=>d.label==='D').active,false);assert.equal(state.gates[1].latched,true);
    const released=c.results.find(r=>r.operation_id===op);assert.equal(released.result.released,true);assert.equal(released.result.stopped,true);
    assert.equal(report.execution.slice(t.execution_start).filter(e=>e.status==='accepted').length,2,'one hold and one join, no replay');
+   if(reactiveVariant)assert.equal(report.transcribed.length,inputCount,'no additional speech after the relay');
    if(keyFile)await announcement(c.operation.operation_id);
   });
+  if(!reactiveVariant){
   await trial('room 3 both partners finish through bounded cooperation',async()=>{
    await place([5000,100,100]);await action(joinTwoText,'join-two','move_to');
    // This fixture's declared final-room scenario uses G/H. Adjacent E is now
@@ -328,6 +349,7 @@ try{
    const next=demo.game.coordinator;assert.equal(next.cooperation.memory.agreement,null);assert.equal(next.operation,null);
    const state=await fixture('inspect');assert.equal(state.seed,42);assert.ok(state.devices.every(d=>!d.active));
   });
+  }
  }
  report.physical_ok=true;report.ok=report.speech_failures.length===0;if(!report.ok)process.exitCode=1;
 }catch(e){report.ok=false;report.error=e.stack;process.exitCode=1;console.log('FAIL',e.message);}

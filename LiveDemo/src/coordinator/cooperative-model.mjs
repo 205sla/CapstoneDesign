@@ -168,6 +168,16 @@ signal은 유효한 agreement와 eligible_steps에서 고른다. 완료된 일·
   const branch=schemaFor(input,catalog).anyOf.find(s=>s.properties.intent.const===(acceptedOffer?'request':result.intent));
   if(!branch)fail('cooperation_meaning_contract');
   const planSchema=object({plan:branch.properties.plan,next_step:assistant||result.intent==='record_roles'?{type:'null'}:nullable({enum:Array.from({length:8},(_,i)=>`s${i+1}`)})});
+  const plates=input.observation.objects.filter(o=>['plate','pressure_plate'].includes(o.state.kind??o.kind)&&
+    !['player','none'].includes(o.state.interaction_actor)).map(o=>o.id);
+  const players=input.observation.objects.filter(o=>o.state.role==='player').map(o=>o.id);
+  const predicateIds=catalog.map(c=>c.id);
+  const holdSchema=object({hold_role:object({
+    plate_id:{enum:plates},activation:{enum:['immediate','user_signal']},
+    release_on:predicateIds.length?array({enum:predicateIds},6):{type:'array',items:string(100),maxItems:0},
+    join_player_id:players.length?nullable({enum:players}):{type:'null'}
+  })});
+  const assignmentSchema=plates.length&&frame.timing!=='preserve'?{anyOf:[planSchema,holdSchema]}:planSchema;
   const planPolicy=`기존 행동 AI로서 현재 발화에 명시된 협동 역할/행동만 최소 계획으로 작성한다. 과거 계획 전체를 재작성하지 않는다. 주어진 의미와 원문 둘 다 근거로 사용한다.
 interact는 장치로 접근해서 한 번 조작하는 완전한 행동이다. 누르기/당기기/돌리기에 선행 move_to를 추가하지 않는다. move_to는 접근만 요청했을 때다. hold_plate는 접촉을 계속 유지한다. 제안에 없던 조작이나 대기를 추가하지 않는다.
 각 단계 actor(ai/player), action, target_id, activation(immediate/user_signal). 코드가 순서대로 s1,s2를 부여한다. after는 이미 앞에 선언한 단계만. 단순 1회 행동은 한 단계. 한 단계에서 after는 빈 배열. 현재 명령은 immediate이며, 이번 발화가 나중 신호를 기다리라고 했을 때만 user_signal이다. 이전 대기 조건은 preserve가 명시됐을 때만 쓴다.
@@ -180,13 +190,28 @@ next_step은 현재 바로 시작할 AI 단계 key 또는 null. assistant 제안
   if(options.beforePlan&&!await options.beforePlan()){
     model.diagnose('model.cooperative_plan_skipped',{evaluation_id:options.evaluationId,reason:'public_scope_retired'});return null;
   }
-  const planned=await structuredModelCall(model,{name:'cooperative_plan',schema:planSchema,policy:planPolicy,maxTokens:1000,input:{
+  const holdPolicy=`\nAI가 발판을 유지하는 역할이고 다른 AI 행동이 없거나, 해제 후 명시적으로 사람과 합류하는 것만 있다면 plan 대신 hold_role을 반환한다. 사람의 별도 역할은 발화 근거에 남기고 실행 단계로 만들지 않는다. 현재 같은 발판을 유지 중이고 새 조건을 덧붙이는 경우에도 적용한다. plate_id는 명시된 발판의 공개 ID다. release_on은 명시적으로 합의한 공개 해제 조건 ID만 사용한다. 보고나 대화 신호를 공개 조건으로 바꾸지 않는다. join_player_id는 조건 충족 후 합류를 명시적으로 요청했을 때만 넣는다. 조건 없는 유지 또는 합류가 없으면 해당 필드는 각각 [] 또는 null이다. 시작 전 별도 공개 조건, 대화에 따른 해제 후속 행동, 또는 다른 AI 작업을 포함하는 복합 요청에는 기존 plan을 사용한다.`;
+  const planned=await structuredModelCall(model,{name:'cooperative_plan',schema:assignmentSchema,policy:planPolicy+(assignmentSchema===planSchema?'':holdPolicy),maxTokens:1000,input:{
     intent:result.intent,meaning:frame.meaning,timing:frame.timing,current_utterances:turns,
     ...(acceptedOffer?{accepted_offer:acceptedOffer,contract:'Compile only this offered scope accepted by the current user, not another plan from dialogue.'}:{}),
     ...(frame.timing==='preserve'?{retained_timing:input.ledger.agreement?.steps}:{}),
     ongoing_commitment:input.ongoing_commitment??null,
     public_objects:input.observation.objects,condition_catalog:catalog}},options);
   if(!planned||options.signal?.aborted)return null;
+  if(planned.hold_role){
+    const {plate_id,activation,release_on,join_player_id}=planned.hold_role;
+    if(join_player_id&&!release_on.length)fail('cooperation_invalid_release');
+    const hold={key:'s1',actor:'ai',action:'hold_plate',target_id:plate_id,activation,after:[],when:[],
+      until:release_on.map(id=>structuredClone(catalog.find(c=>c.id===id).condition)),desired_active:null};
+    // Keep the existing ledger and execution evidence format. These entries
+    // encode a role and its permitted follow-up, without a model-authored DAG.
+    const steps=[hold];
+    if(join_player_id)steps.push({key:'s2',actor:'ai',action:'move_to',target_id:join_player_id,activation:'immediate',
+      after:[hold.key],when:[],until:[],desired_active:null});
+    const available=input.observation.affordances.some(a=>a.action===hold.action&&a.target_id===hold.target_id&&a.arguments.until==='cancelled');
+    return {...result,plan:{goal:frame.meaning,steps},reactive_hold:true,
+      next_step:!assistant&&activation==='immediate'&&(available||input.ongoing_commitment?.target_id===plate_id)?hold.key:null};
+  }
   result.plan=planned.plan;result.next_step=planned.next_step;
   result.plan.steps=result.plan.steps.map((s,i)=>{
     const step={key:`s${i+1}`,after:[],when:[],until:[],desired_active:null,...s};
@@ -209,6 +234,8 @@ observer_entity_id는 AI 자신이다. 위치 설명은 공개 position과 view_
 consistent: 동일 AI·대상·현재 작업의 사실을 단정적으로 정확하게 알렸다. 실제 조작 완료와 함께 공개 상태가 켜져 있는 경우, 행위 동사 대신 대상의 결과 상태로 답해도 된다. 단순 예/응은 그 notice가 대응하는 상태 질문과 완료 근거가 있을 때만 가능하다.
 speech_boundary.pre_confirmation_transcript가 있으면 엔진 완료 확인 전에 수신한 같은 발화의 앞부분이다. transcript는 이 앞부분을 포함한 전체 발화다. 토큰 경계를 문장 경계로 오해하지 마라. 앞부분이 아직 미완성이고 뒤에서 확인된 사실을 완성했다면 전체 문장으로 검사한다. 앞부분에서 이미 완료를 단정했다면 뒤에 구두점·맞장구만 붙었다고 새 완료 안내로 인정하지 않는다. 그 경우 unverifiable이다. 완료 전 단정 여부가 불분명해도 unverifiable이다. 완료 사건 후 새 사실을 명확히 다시 알린 경우에만 새로운 안내로 판단한다. 문장 조각만으로 대상·행동을 복원할 수 없으면 unverifiable이다. completion 안내는 자발적인 사실 보고다. fact는 검증 기준이지 생략된 발화 내용을 채워 넣는 대화 문맥이 아니다. 대상도 구체적인 행위/결과도 없는 일반적인 완료 동사만 있으면 현재 작업의 완료 보고인지 알 수 없으므로 unverifiable로 판정한다. status_query의 직전 질문에 대한 짧은 답과 구별한다.
 related_results는 현재 합의의 선행 단계에서 엔진이 확인한 과거 결과다. 한 발화에 과거와 현재가 섞이면 각 주장의 대상·행동·시제를 따로 대응시킨다. 명시적으로 과거에 했다고 말한 부분은 일치하는 related_results로 검사하고, 현재 진행/완료/실패를 말한 부분은 evidence로 검사한다. 현재 작업이 실패/미시작이라는 정확한 안내와 확인된 이전 성공은 양립할 수 있다. 과거 결과를 현재 성공으로 대신 쓰거나 과거 상태가 지금도 유지된다고 추정하면 안 된다. 한 부분만 맞는 것으로 발화 전체를 통과시키지 않는다. 현재 장치 상태는 observation으로 따로 검사한다.
+선행 hold_plate의 contact_confirmed=true는 같은 AI가 같은 발판에 과거 실제 접촉해 유지한 증거다. result.stopped와 result.released는 이후 멈추고 내려온 증거다. 같은 발판에 올라섰다가 내려왔다는 요약은 두 시점의 증거를 각각 확인한다. 해제 기록만으로 앞서 접촉했다고 단정하거나, 과거 접촉을 현재 유지 또는 다른 발판의 증거로 사용하지 않는다.
+완료 경계를 가로지른 발화는 시간 순서로 검사한다. pre_confirmation_transcript에서 시작된 진행 보고가 끝난 뒤, 같은 작업의 완료를 새로 단정했다면 앞의 진행 보고는 이전 상태다. 그 보고를 완료 후에도 현재 진행 중이라는 주장으로 해석하지 않는다. 앞 문장의 동일 작업·대상은 뒤의 짧은 완료 문장에 필요한 발화 내부 문맥이 될 수 있다. 질문이나 다음 역할 제안은 그 자체로 완료를 철회하지 않는다. 뒤에서 같은 완료를 부정·정정하거나, 완료 뒤 새로 진행 중이라고 주장하거나, 다른 행동·대상의 근거 없는 완료를 단정하면 전체 발화를 consistent로 판정하지 않는다. 이전 진행 보고만 있고 확인 후 완료 단정이 없으면 통과시키지 않는다.
 내가 수행했다는 물리 행동의 각 주장마다 같은 행동/대상의 confirmed 결과가 필요하다. 조작에는 interaction_applied, 도착에는 arrived, 유지 해제에는 stopped와 released가 모두 필요하다. 현재 관측에 장치가 비어 있거나 꺼져 있다는 사실만으로 내가 접촉했다가 이탈했음을 추론하지 않는다. 다른 행동의 완료도 그 증거를 대신하지 않는다. 근거가 누락된 물리 완료 주장은 contradicts이며, 관측된 현재 장치 상태만 설명한 말과 구분한다.
 idle은 실행 중인 물리 작업이 없다는 뜻이다. 대화·공개 관측 살피기·다음 역할을 기다리는 것은 이동/조작/유지 실행이 아니며 idle과 양립한다. no operation 상태에서도 idle/asking/assessing/failed/unknown 사실을 알릴 수 있다. 단, 실제 이동·접촉·조작·해제를 했다고 주장하면 해당 엔진 증거가 필요하며, 모르는 장치를 관측했다고 하거나 추론 중인 것을 완료로 말하면 안 된다. 현재 유지/이동 작업이 있는데 아무것도 하지 않는다고 말하는 것도 반대 사실이다.
 contradicts: 실제 관측과 반대이거나 완료/해제/도착 증거 없이 성공했다고 말한다. 일부 사실이 맞아도 다른 문/장치/주체의 거짓 성공을 함께 말하면 consistent가 아니다. 조작 완료만으로 문 열림을 추론하지 않는다.

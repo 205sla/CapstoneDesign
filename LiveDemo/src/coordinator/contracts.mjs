@@ -33,7 +33,7 @@ export const actionSchema = { anyOf: Object.keys(args).map((name) => object(acti
 const candidateSchema = { anyOf: Object.keys(args).map((name) => object({ candidate_id: id,
   ...actionShape(name), guard_token: id, depends_on: array(id, 30) })) };
 const utteranceSchema = object({ utterance_id: id, speaker: enumeration('user', 'assistant'), text: str(4000),
-  task_id: nullable(id), source: enumeration('live_transcript', 'confirmed_text'),
+  task_id: nullable(id), source: enumeration('live_transcript', 'confirmed_text', 'realtime_audio', 'realtime_input_transcript'),
   status: enumeration('fragment', 'confirmed'), start_ms: nullable({ type: 'number', minimum: 0 }), end_ms: nullable({ type: 'number', minimum: 0 }) });
 export const pendingUserTurnsSchema = { ...array(object({ utterance_id: id, text: str(4000),
   start_ms: { type: 'number', minimum: 0 }, end_ms: { type: 'number', minimum: 0 } }), 8), minItems: 1 };
@@ -114,7 +114,7 @@ export const schemas = {
   }),
 };
 schemas.decision_input = object({ ...taskIdentity, observation_revision: integer(),
-  user_request: object({ text: str(4000), utterance_ids: array(id, 50), source: enumeration('text', 'voice_confirmed', 'voice_delegated', 'voice_recovered', 'voice_transcribed') }),
+  user_request: object({ text: str(4000), utterance_ids: array(id, 50), source: enumeration('text', 'voice_confirmed', 'voice_delegated', 'voice_recovered', 'voice_transcribed', 'voice_structured') }),
   dialogue: array(utteranceSchema, 100),
   memory: array(object({ source: enumeration('user_request', 'engine_result'), task_id: id, text: str(4000) }), 100),
   observation: schemas.observation, current_execution: nullable(operationSummary),

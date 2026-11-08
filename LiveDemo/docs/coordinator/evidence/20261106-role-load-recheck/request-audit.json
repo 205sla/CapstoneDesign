@@ -1,0 +1,119 @@
+[
+  {
+    "seed": 17,
+    "pcm_sha256": "60be11d9a94fa3e538a74cb19034007ed367490fd7036769fb4effd497b7083b",
+    "old_first_lever": [
+      {
+        "kind": "cooperative_meaning",
+        "bytes": 9475,
+        "tokens": 2433,
+        "elapsed_ms": 58532,
+        "last_wait_ms": 55036
+      },
+      {
+        "kind": "cooperative_plan",
+        "bytes": 12800,
+        "tokens": null,
+        "elapsed_ms": null,
+        "last_wait_ms": 60088
+      }
+    ],
+    "new_first_lever": [
+      {
+        "kind": "role_candidate_scores",
+        "bytes": 2333,
+        "tokens": 510,
+        "elapsed_ms": 5947,
+        "last_wait_ms": 5006
+      }
+    ],
+    "new_full_run": [
+      {
+        "kind": "role_candidate_scores",
+        "bytes": 2333,
+        "tokens": 510,
+        "elapsed_ms": 5947,
+        "last_wait_ms": 5006
+      },
+      {
+        "kind": "role_candidate_scores",
+        "bytes": 2223,
+        "tokens": 514,
+        "elapsed_ms": 5680,
+        "last_wait_ms": 5006
+      },
+      {
+        "kind": "role_candidate_scores",
+        "bytes": 2366,
+        "tokens": 516,
+        "elapsed_ms": 6441,
+        "last_wait_ms": 5015
+      }
+    ],
+    "old_error": "AssertionError [ERR_ASSERTION]: Timeout: first lever",
+    "new_error": null,
+    "wireChecks": [
+      {
+        "kind": "cooperative_meaning",
+        "exact": true,
+        "original_sha256": "66ad998484c99fa13b34cc873d3599591e7381d0e8321c8cfd87c9263f7df564",
+        "current_sha256": "66ad998484c99fa13b34cc873d3599591e7381d0e8321c8cfd87c9263f7df564",
+        "current_bytes": 9475
+      },
+      {
+        "kind": "cooperative_plan",
+        "exact": true,
+        "original_sha256": "f640053cd57d20336373f7fc24325c10da89400666226cf16fd661b2793597e9",
+        "current_sha256": "f640053cd57d20336373f7fc24325c10da89400666226cf16fd661b2793597e9",
+        "current_bytes": 12800
+      },
+      {
+        "kind": "role_candidate_scores",
+        "exact": true,
+        "original_sha256": "84cd32858d749c4516c133fecd3a2391d2e948b83d99553622f46a2ef25c50d2",
+        "current_sha256": "84cd32858d749c4516c133fecd3a2391d2e948b83d99553622f46a2ef25c50d2",
+        "current_bytes": 2333
+      }
+    ]
+  },
+  {
+    "seed": 23,
+    "pcm_sha256": "289fbc56231d3b109a20b0d625429184e6486074d565c346c53a67d18cc3d1c1",
+    "old_first_lever": [
+      {
+        "kind": "cooperative_meaning",
+        "bytes": 9496,
+        "tokens": 2439,
+        "elapsed_ms": 20652,
+        "last_wait_ms": 20030
+      },
+      {
+        "kind": "cooperative_plan",
+        "bytes": 12823,
+        "tokens": null,
+        "elapsed_ms": null,
+        "last_wait_ms": 95104
+      }
+    ],
+    "new_first_lever": [],
+    "new_full_run": [],
+    "old_error": "AssertionError [ERR_ASSERTION]: Timeout: first lever",
+    "new_error": "AssertionError [ERR_ASSERTION]: Timeout: first lever",
+    "wireChecks": [
+      {
+        "kind": "cooperative_meaning",
+        "exact": true,
+        "original_sha256": "025add30724c3449d0c88808c5720e5b121c67d09713d53b7991dc6b356daa2a",
+        "current_sha256": "025add30724c3449d0c88808c5720e5b121c67d09713d53b7991dc6b356daa2a",
+        "current_bytes": 9496
+      },
+      {
+        "kind": "cooperative_plan",
+        "exact": true,
+        "original_sha256": "60f4d723d9ff9a7c4b69ffb837b813f6a3f84e42943b06d8ae2bca887b7419ab",
+        "current_sha256": "60f4d723d9ff9a7c4b69ffb837b813f6a3f84e42943b06d8ae2bca887b7419ab",
+        "current_bytes": 12823
+      }
+    ]
+  }
+]

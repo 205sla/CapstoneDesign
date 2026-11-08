@@ -1,8 +1,9 @@
-param([Parameter(Mandatory = $true)][string]$OutputDirectory)
+param([Parameter(Mandatory = $true)][string]$OutputDirectory,
+      [string]$FixturesPath = (Join-Path $PSScriptRoot 'game-voice-fixtures.json'))
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Speech
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
-$fixtures = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'game-voice-fixtures.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$fixtures = Get-Content -LiteralPath $FixturesPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $speaker = New-Object System.Speech.Synthesis.SpeechSynthesizer
 try {
     $voice = $speaker.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name -eq 'ko-KR' } | Select-Object -First 1

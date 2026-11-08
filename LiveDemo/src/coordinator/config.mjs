@@ -7,6 +7,9 @@ export function coordinatorConfig(env = {}) {
     return n;
   };
   const mode = env.COORDINATOR_MODE || 'off';
+  const dialogueBackend=env.COORD_DIALOGUE_BACKEND||'live';
+  if(!['live','realtime_roles'].includes(dialogueBackend))fail('invalid_dialogue_backend');
+  if(dialogueBackend==='realtime_roles'&&env.COORD_COOPERATIVE_PLAY!=='1')fail('structured_roles_require_cooperation');
   if (!['off', 'mock', 'unreal'].includes(mode)) fail('invalid_coordinator_mode');
   const modelProtocol = env.ACTION_MODEL_PROTOCOL || 'auto';
   const actionBackend=env.COORD_ACTION_BACKEND||'local';
@@ -28,7 +31,7 @@ export function coordinatorConfig(env = {}) {
   }
   return {
     mode, actionBackend, actionApiKeyFile:env.COORD_ACTION_API_KEY_FILE||null, modelUrl: env.ACTION_MODEL_URL || null, modelProtocol, modelId: env.ACTION_MODEL_ID || null, initialScene, modelReasoningEffort, modelProfile,
-    cooperativePlay: env.COORD_COOPERATIVE_PLAY === '1',
+    cooperativePlay: env.COORD_COOPERATIVE_PLAY === '1',dialogueBackend,
     deferInitialContext: (env.COORD_DEFER_INITIAL_CONTEXT ?? (env.COORD_COOPERATIVE_PLAY === '1' ? '1' : '0')) === '1',
     // API completion budgets include hidden reasoning. The local model's
     // visible-output limit remains separate from the selected API allowance.

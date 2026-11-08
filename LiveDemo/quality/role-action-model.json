@@ -1,0 +1,8 @@
+{
+  "model": "role-action-qwen",
+  "url": "http://127.0.0.1:1234/v1/chat/completions",
+  "profile": "default",
+  "reasoning_effort": "none",
+  "max_tokens": 800,
+  "preflight_replans": 0
+}

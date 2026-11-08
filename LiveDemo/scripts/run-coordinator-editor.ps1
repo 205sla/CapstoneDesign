@@ -5,6 +5,7 @@ param(
     [string]$ActionModelConfig = '',
     [switch]$CooperativePlay,
     [switch]$TypedVoice,
+    [ValidateSet('live','realtime_roles')][string]$DialogueBackend = 'live',
     [ValidateSet('local','openai')][string]$ActionBackend = 'local',
     [string]$ApiActionModel = 'gpt-6.1-sol',
     [ValidateSet('none','minimal','low','medium','high','xhigh')][string]$ApiActionReasoning = 'low',
@@ -52,6 +53,7 @@ if ($ActionBackend -eq 'openai') {
     }
 }
 $modelEnvironment['COORD_ACTION_BACKEND'] = $ActionBackend
+$modelEnvironment['COORD_DIALOGUE_BACKEND'] = $DialogueBackend
 $modelEnvironment['COORD_COOPERATIVE_PLAY'] = $(if ($CooperativePlay) { '1' } else { '0' })
 $modelEnvironment['COORD_DEFER_INITIAL_CONTEXT'] = $(if ($CooperativePlay) { '1' } else { '0' })
 $modelEnvironment['COORD_MODEL_TIMEOUT_MS'] = '120000'

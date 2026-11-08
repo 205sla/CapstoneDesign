@@ -9,11 +9,12 @@ const base={intent:'keep',basis:'information',proposal_id:null,plan:null,evidenc
 const hold={key:'h',actor:'ai',activation:'immediate',action:'hold_plate',target_id:'fixture_plate',after:[],when:[],until:[{target_id:'fixture_exit',key:'open',equals:true}],desired_active:null};
 const join={key:'j',actor:'ai',activation:'immediate',action:'move_to',target_id:'fixture_exit',after:['h'],when:[],until:[],desired_active:null};
 function fixture(t,decide){
- const context={session_id:'coop',map_instance_id:'room',observer_id:'agent'},world=new MockWorld();let opened=false;
+ const context={session_id:'coop',map_instance_id:'room',observer_id:'agent'},world=new MockWorld();let opened=false,moveAvailable=true;
  world.getObservation=async()=>{
   const o=mockObservation(context);o.known_objects[0].state={kind:'plate',interaction_actor:'ai',pressed:false};o.known_objects[1].state.open=opened;
   o.available_actions[0].arguments={until:'cancelled'};o.available_actions[0].depends_on=['fixture_plate'];
   o.available_actions[1].target_id='fixture_exit';o.available_actions[1].depends_on=['fixture_exit'];
+  if(!moveAvailable)o.available_actions.splice(1,1);
   o.execution_idle=!c.operation||['completed','failed','cancelled'].includes(c.operation.status);
   if(!o.execution_idle)o.available_actions=[];
   return o;
@@ -22,9 +23,30 @@ function fixture(t,decide){
  const inputs=[],model={cooperate:async input=>{inputs.push(input);return decide(input);}};
  const c=new Coordinator({context,observationProvider:{getObservation:world.getObservation,subscribe:()=>()=>{}},actionExecutor:world,actionModel:model,
   config:coordinatorConfig({COORD_COOPERATIVE_PLAY:'1'})});
- t.after(()=>c.close());return {c,world,inputs,open:()=>{opened=true;c.cooperation.changed();}};
+ t.after(()=>c.close());return {c,world,inputs,open:()=>{opened=true;c.cooperation.changed();},
+  moveAvailable:value=>{moveAvailable=value;c.cooperation.changed();}};
 }
 const request=(input,steps)=>({...base,intent:'request',basis:'direct',plan:{goal:'함께 진행하기',steps},evidence_ids:input.user_turns.map(t=>t.utterance_id),next_step:steps[0].key});
+test('reactive hold waits for release evidence and a fresh move affordance without a world model call',async t=>{
+ const f=fixture(t,input=>{
+  assert.equal(input.trigger,'user');
+  return {...request(input,[hold,join]),reactive_hold:true};
+ });
+ f.world.cancel=async command=>{f.world.cancellations.push(command);};
+ f.c.submit({command_id:'hold',text:'발판을 맡아줘.'});
+ await until(()=>f.world.executions.length===1);f.world.advance('holding');
+ f.moveAvailable(false);f.open();
+ await until(()=>f.world.cancellations.length===1);
+ assert.equal(f.world.executions.length,1);
+ f.world.report('cancelled',null,{confirmed:true,detail:'release evidence',stopped:true,released:true});
+ await until(()=>!f.c.cooperation.busy);
+ assert.equal(f.world.executions.length,1);
+ assert.equal(f.c.cooperation.memory.agreement.steps[1].status,'pending');
+ f.moveAvailable(true);
+ await until(()=>f.world.executions.length===2);
+ assert.equal(f.world.command.action.action,'move_to');
+ assert.equal(f.inputs.length,1);
+});
 test('typed roles dispatch through existing preflight, hold survives questions, public change releases then reunites once',async t=>{
  const f=fixture(t,input=>{
   if(input.trigger==='user')return input.user_turns.at(-1).text==='역할 합의'?request(input,[hold,join]):base;
@@ -128,7 +150,9 @@ test('adding a conditional follow-up retains exact physical hold ownership witho
  f.c.submit({command_id:'start',text:'유지'});await until(()=>f.world.executions.length===1);f.world.advance('holding');const op=f.c.operation.operation_id;
  f.c.submit({command_id:'extend',text:'조건이 되면 합류'});await until(()=>f.c.admission?.state==='unchanged');
  assert.equal(f.c.operation.operation_id,op);assert.equal(f.world.executions.length,1);assert.equal(f.world.cancellations.length,0);
- assert.equal(f.c.cooperation.memory.agreement.steps[0].operation_id,op);f.open();await until(()=>f.world.executions.length===2);
+ assert.equal(f.c.cooperation.memory.agreement.steps[0].operation_id,op);
+ assert.equal(f.c.cooperation.memory.agreement.steps[0].contact_confirmed,true);
+ f.open();await until(()=>f.world.executions.length===2);
  assert.equal(f.world.cancellations.length,1);assert.equal(f.world.command.action.action,'move_to');
 });
 

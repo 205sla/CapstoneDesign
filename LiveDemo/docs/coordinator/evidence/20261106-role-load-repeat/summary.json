@@ -1,0 +1,614 @@
+[
+  {
+    "pair": "p1",
+    "seed": 17,
+    "backend": "live",
+    "run": "17-0-fd85ed1f",
+    "ok": false,
+    "error": "AssertionError [ERR_ASSERTION]: Timeout: output settled",
+    "signals": [],
+    "input_sha256": "60be11d9a94fa3e538a74cb19034007ed367490fd7036769fb4effd497b7083b",
+    "first_accepted_ms": 90346,
+    "first_lever_ms": 91238,
+    "last_stage": "lever_applied",
+    "first_input_to_last_stage_ms": 91297,
+    "first_calls": [
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793932079866,
+        "bytes": 9365,
+        "tokens": 2386,
+        "elapsed_ms": 33263,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_plan",
+        "at_ms": 1793932113142,
+        "bytes": 12800,
+        "tokens": 3735,
+        "elapsed_ms": 55635,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793932168842,
+        "bytes": 13447,
+        "tokens": null,
+        "elapsed_ms": null,
+        "outcome": "discarded_after_abort"
+      }
+    ],
+    "all_calls": [
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793932079866,
+        "bytes": 9365,
+        "tokens": 2386,
+        "elapsed_ms": 33263,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_plan",
+        "at_ms": 1793932113142,
+        "bytes": 12800,
+        "tokens": 3735,
+        "elapsed_ms": 55635,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793932168842,
+        "bytes": 13447,
+        "tokens": null,
+        "elapsed_ms": null,
+        "outcome": "discarded_after_abort"
+      },
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793932211921,
+        "bytes": 13888,
+        "tokens": null,
+        "elapsed_ms": null,
+        "outcome": null
+      }
+    ],
+    "stages": [
+      {
+        "name": "lever_applied",
+        "elapsed_ms": 91297
+      }
+    ],
+    "first_resources": {
+      "cpu_ms": 713906.25,
+      "peak_working_set_mib": 5912,
+      "baseline_working_set_mib": 5282,
+      "peak_private_mib": 3613,
+      "sample_count": 183
+    },
+    "total_resources": {
+      "cpu_ms": 1405140.625,
+      "peak_working_set_mib": 5923,
+      "baseline_working_set_mib": 5283,
+      "peak_private_mib": 3621,
+      "sample_count": 390
+    }
+  },
+  {
+    "pair": "p1",
+    "seed": 17,
+    "backend": "realtime_roles",
+    "run": "17-0-2b76f45e",
+    "ok": true,
+    "error": null,
+    "signals": [],
+    "input_sha256": "60be11d9a94fa3e538a74cb19034007ed367490fd7036769fb4effd497b7083b",
+    "first_accepted_ms": 10437,
+    "first_lever_ms": 11304,
+    "last_stage": "autonomous_arrival",
+    "first_input_to_last_stage_ms": 79130,
+    "first_calls": [
+      {
+        "kind": "role_candidate_scores",
+        "at_ms": 1793932274472,
+        "bytes": 2333,
+        "tokens": 513,
+        "elapsed_ms": 7531,
+        "outcome": "returned"
+      }
+    ],
+    "all_calls": [
+      {
+        "kind": "role_candidate_scores",
+        "at_ms": 1793932274472,
+        "bytes": 2333,
+        "tokens": 513,
+        "elapsed_ms": 7531,
+        "outcome": "returned"
+      },
+      {
+        "kind": "role_candidate_scores",
+        "at_ms": 1793932297542,
+        "bytes": 2223,
+        "tokens": 515,
+        "elapsed_ms": 5859,
+        "outcome": "returned"
+      },
+      {
+        "kind": "role_candidate_scores",
+        "at_ms": 1793932327997,
+        "bytes": 2366,
+        "tokens": 517,
+        "elapsed_ms": 5769,
+        "outcome": "returned"
+      }
+    ],
+    "stages": [
+      {
+        "name": "lever_applied",
+        "elapsed_ms": 11349
+      },
+      {
+        "name": "first_arrival",
+        "elapsed_ms": 37662
+      },
+      {
+        "name": "physical_hold",
+        "elapsed_ms": 64301
+      },
+      {
+        "name": "autonomous_arrival",
+        "elapsed_ms": 79130
+      }
+    ],
+    "first_resources": {
+      "cpu_ms": 60171.875,
+      "peak_working_set_mib": 5380,
+      "baseline_working_set_mib": 5282,
+      "peak_private_mib": 3087,
+      "sample_count": 28
+    },
+    "total_resources": {
+      "cpu_ms": 153203.125,
+      "peak_working_set_mib": 5524,
+      "baseline_working_set_mib": 5283,
+      "peak_private_mib": 3231,
+      "sample_count": 200
+    }
+  },
+  {
+    "pair": "p1",
+    "seed": 23,
+    "backend": "live",
+    "run": "23-8000-341cc7a6",
+    "ok": false,
+    "error": "AssertionError [ERR_ASSERTION]: Timeout: output settled",
+    "signals": [],
+    "input_sha256": "289fbc56231d3b109a20b0d625429184e6486074d565c346c53a67d18cc3d1c1",
+    "first_accepted_ms": 91103,
+    "first_lever_ms": 93248,
+    "last_stage": "lever_applied",
+    "first_input_to_last_stage_ms": 93252,
+    "first_calls": [
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793932517086,
+        "bytes": 9485,
+        "tokens": 2428,
+        "elapsed_ms": 33111,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_plan",
+        "at_ms": 1793932550208,
+        "bytes": 12816,
+        "tokens": 3753,
+        "elapsed_ms": 56187,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793932606456,
+        "bytes": 13512,
+        "tokens": null,
+        "elapsed_ms": null,
+        "outcome": "discarded_after_abort"
+      }
+    ],
+    "all_calls": [
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793932517086,
+        "bytes": 9485,
+        "tokens": 2428,
+        "elapsed_ms": 33111,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_plan",
+        "at_ms": 1793932550208,
+        "bytes": 12816,
+        "tokens": 3753,
+        "elapsed_ms": 56187,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793932606456,
+        "bytes": 13512,
+        "tokens": null,
+        "elapsed_ms": null,
+        "outcome": "discarded_after_abort"
+      },
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793932650185,
+        "bytes": 14228,
+        "tokens": null,
+        "elapsed_ms": null,
+        "outcome": null
+      }
+    ],
+    "stages": [
+      {
+        "name": "lever_applied",
+        "elapsed_ms": 93252
+      }
+    ],
+    "first_resources": {
+      "cpu_ms": 725718.75,
+      "peak_working_set_mib": 5898,
+      "baseline_working_set_mib": 5282,
+      "peak_private_mib": 3594,
+      "sample_count": 189
+    },
+    "total_resources": {
+      "cpu_ms": 1416437.5,
+      "peak_working_set_mib": 5926,
+      "baseline_working_set_mib": 5283,
+      "peak_private_mib": 3623,
+      "sample_count": 375
+    }
+  },
+  {
+    "pair": "p1",
+    "seed": 23,
+    "backend": "realtime_roles",
+    "run": "23-8000-ddbc5e81",
+    "ok": false,
+    "error": "AssertionError [ERR_ASSERTION]: Timeout: first lever",
+    "signals": [
+      {
+        "name": "dialogue.intent_rejected",
+        "code": "dialogue_target_forbidden"
+      }
+    ],
+    "input_sha256": "289fbc56231d3b109a20b0d625429184e6486074d565c346c53a67d18cc3d1c1",
+    "first_accepted_ms": null,
+    "first_lever_ms": null,
+    "last_stage": null,
+    "first_input_to_last_stage_ms": null,
+    "first_calls": [],
+    "all_calls": [],
+    "stages": [],
+    "first_resources": {
+      "cpu_ms": 62.5,
+      "peak_working_set_mib": 5282,
+      "baseline_working_set_mib": 5282,
+      "peak_private_mib": 3057,
+      "sample_count": 242
+    },
+    "total_resources": {
+      "cpu_ms": 78.125,
+      "peak_working_set_mib": 5283,
+      "baseline_working_set_mib": 5283,
+      "peak_private_mib": 3057,
+      "sample_count": 260
+    }
+  },
+  {
+    "pair": "p2",
+    "seed": 17,
+    "backend": "live",
+    "run": "17-0-bbb4072d",
+    "ok": false,
+    "error": "AssertionError [ERR_ASSERTION]: Timeout: output settled",
+    "signals": [],
+    "input_sha256": "60be11d9a94fa3e538a74cb19034007ed367490fd7036769fb4effd497b7083b",
+    "first_accepted_ms": 89501,
+    "first_lever_ms": 90392,
+    "last_stage": "lever_applied",
+    "first_input_to_last_stage_ms": 90417,
+    "first_calls": [
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793932816227,
+        "bytes": 9365,
+        "tokens": 2388,
+        "elapsed_ms": 32798,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_plan",
+        "at_ms": 1793932849037,
+        "bytes": 12800,
+        "tokens": 3746,
+        "elapsed_ms": 55151,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793932904265,
+        "bytes": 13316,
+        "tokens": null,
+        "elapsed_ms": null,
+        "outcome": "discarded_after_abort"
+      }
+    ],
+    "all_calls": [
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793932816227,
+        "bytes": 9365,
+        "tokens": 2388,
+        "elapsed_ms": 32798,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_plan",
+        "at_ms": 1793932849037,
+        "bytes": 12800,
+        "tokens": 3746,
+        "elapsed_ms": 55151,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793932904265,
+        "bytes": 13316,
+        "tokens": null,
+        "elapsed_ms": null,
+        "outcome": "discarded_after_abort"
+      },
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793932945143,
+        "bytes": 13788,
+        "tokens": null,
+        "elapsed_ms": null,
+        "outcome": null
+      }
+    ],
+    "stages": [
+      {
+        "name": "lever_applied",
+        "elapsed_ms": 90417
+      }
+    ],
+    "first_resources": {
+      "cpu_ms": 706203.125,
+      "peak_working_set_mib": 6251,
+      "baseline_working_set_mib": 5282,
+      "peak_private_mib": 3952,
+      "sample_count": 181
+    },
+    "total_resources": {
+      "cpu_ms": 1387453.125,
+      "peak_working_set_mib": 6251,
+      "baseline_working_set_mib": 5283,
+      "peak_private_mib": 3952,
+      "sample_count": 366
+    }
+  },
+  {
+    "pair": "p2",
+    "seed": 17,
+    "backend": "realtime_roles",
+    "run": "17-0-651d1795",
+    "ok": true,
+    "error": null,
+    "signals": [],
+    "input_sha256": "60be11d9a94fa3e538a74cb19034007ed367490fd7036769fb4effd497b7083b",
+    "first_accepted_ms": 10175,
+    "first_lever_ms": 11044,
+    "last_stage": "autonomous_arrival",
+    "first_input_to_last_stage_ms": 78796,
+    "first_calls": [
+      {
+        "kind": "role_candidate_scores",
+        "at_ms": 1793932711213,
+        "bytes": 2333,
+        "tokens": 512,
+        "elapsed_ms": 7570,
+        "outcome": "returned"
+      }
+    ],
+    "all_calls": [
+      {
+        "kind": "role_candidate_scores",
+        "at_ms": 1793932711213,
+        "bytes": 2333,
+        "tokens": 512,
+        "elapsed_ms": 7570,
+        "outcome": "returned"
+      },
+      {
+        "kind": "role_candidate_scores",
+        "at_ms": 1793932734329,
+        "bytes": 2223,
+        "tokens": 514,
+        "elapsed_ms": 5805,
+        "outcome": "returned"
+      },
+      {
+        "kind": "role_candidate_scores",
+        "at_ms": 1793932764820,
+        "bytes": 2366,
+        "tokens": 516,
+        "elapsed_ms": 5794,
+        "outcome": "returned"
+      }
+    ],
+    "stages": [
+      {
+        "name": "lever_applied",
+        "elapsed_ms": 11101
+      },
+      {
+        "name": "first_arrival",
+        "elapsed_ms": 37361
+      },
+      {
+        "name": "physical_hold",
+        "elapsed_ms": 64092
+      },
+      {
+        "name": "autonomous_arrival",
+        "elapsed_ms": 78796
+      }
+    ],
+    "first_resources": {
+      "cpu_ms": 60609.375,
+      "peak_working_set_mib": 5380,
+      "baseline_working_set_mib": 5282,
+      "peak_private_mib": 3087,
+      "sample_count": 28
+    },
+    "total_resources": {
+      "cpu_ms": 153593.75,
+      "peak_working_set_mib": 5524,
+      "baseline_working_set_mib": 5283,
+      "peak_private_mib": 3231,
+      "sample_count": 196
+    }
+  },
+  {
+    "pair": "p2",
+    "seed": 23,
+    "backend": "live",
+    "run": "23-8000-b3072ea3",
+    "ok": false,
+    "error": "AssertionError [ERR_ASSERTION]: Timeout: output settled",
+    "signals": [],
+    "input_sha256": "289fbc56231d3b109a20b0d625429184e6486074d565c346c53a67d18cc3d1c1",
+    "first_accepted_ms": 92438,
+    "first_lever_ms": 94578,
+    "last_stage": "lever_applied",
+    "first_input_to_last_stage_ms": 94609,
+    "first_calls": [
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793933008461,
+        "bytes": 9497,
+        "tokens": 2450,
+        "elapsed_ms": 34486,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_plan",
+        "at_ms": 1793933042960,
+        "bytes": 12817,
+        "tokens": 3764,
+        "elapsed_ms": 56255,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793933099281,
+        "bytes": 13436,
+        "tokens": null,
+        "elapsed_ms": null,
+        "outcome": "discarded_after_abort"
+      }
+    ],
+    "all_calls": [
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793933008461,
+        "bytes": 9497,
+        "tokens": 2450,
+        "elapsed_ms": 34486,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_plan",
+        "at_ms": 1793933042960,
+        "bytes": 12817,
+        "tokens": 3764,
+        "elapsed_ms": 56255,
+        "outcome": "returned"
+      },
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793933099281,
+        "bytes": 13436,
+        "tokens": null,
+        "elapsed_ms": null,
+        "outcome": "discarded_after_abort"
+      },
+      {
+        "kind": "cooperative_meaning",
+        "at_ms": 1793933144769,
+        "bytes": 14039,
+        "tokens": null,
+        "elapsed_ms": null,
+        "outcome": null
+      }
+    ],
+    "stages": [
+      {
+        "name": "lever_applied",
+        "elapsed_ms": 94609
+      }
+    ],
+    "first_resources": {
+      "cpu_ms": 737656.25,
+      "peak_working_set_mib": 5897,
+      "baseline_working_set_mib": 5282,
+      "peak_private_mib": 3593,
+      "sample_count": 192
+    },
+    "total_resources": {
+      "cpu_ms": 1433796.875,
+      "peak_working_set_mib": 5927,
+      "baseline_working_set_mib": 5283,
+      "peak_private_mib": 3625,
+      "sample_count": 379
+    }
+  },
+  {
+    "pair": "p2",
+    "seed": 23,
+    "backend": "realtime_roles",
+    "run": "23-8000-60c2b46c",
+    "ok": false,
+    "error": "AssertionError [ERR_ASSERTION]: Timeout: first lever",
+    "signals": [
+      {
+        "name": "dialogue.intent_rejected",
+        "code": "dialogue_target_forbidden"
+      }
+    ],
+    "input_sha256": "289fbc56231d3b109a20b0d625429184e6486074d565c346c53a67d18cc3d1c1",
+    "first_accepted_ms": null,
+    "first_lever_ms": null,
+    "last_stage": null,
+    "first_input_to_last_stage_ms": null,
+    "first_calls": [],
+    "all_calls": [],
+    "stages": [],
+    "first_resources": {
+      "cpu_ms": 156.25,
+      "peak_working_set_mib": 5282,
+      "baseline_working_set_mib": 5282,
+      "peak_private_mib": 3057,
+      "sample_count": 242
+    },
+    "total_resources": {
+      "cpu_ms": 156.25,
+      "peak_working_set_mib": 5283,
+      "baseline_working_set_mib": 5283,
+      "peak_private_mib": 3057,
+      "sample_count": 259
+    }
+  }
+]

@@ -6,6 +6,7 @@ import { WebSocketServer } from 'ws';
 import { PrintBroker } from './print-broker.mjs';
 import { LiveSession, validateApiKey } from './live-session.mjs';
 import { NativeLiveSession } from './native-live-session.mjs';
+import { NativeRealtimeSession } from './native-realtime-session.mjs';
 import { attachNativeController } from './native-controller.mjs';
 import { CoordinatorRuntime } from './coordinator/runtime.mjs';
 import { GameplayDiagnostics, diagnosticEmitter, diagnosticCode, diagnosticSourceHashes } from './diagnostics.mjs';
@@ -13,11 +14,12 @@ import { GameplayDiagnostics, diagnosticEmitter, diagnosticCode, diagnosticSourc
 export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.env,
   actionModel = null, diagnostics = null, typedVoiceFactory = undefined,
   sessionFactory = (options) => new LiveSession(options),
-  nativeSessionFactory = (options) => new NativeLiveSession(options) } = {}) {
+  nativeSessionFactory = (options) => options.env.COORD_DIALOGUE_BACKEND==='realtime_roles'?new NativeRealtimeSession(options):new NativeLiveSession(options) } = {}) {
   const configuration = { LIVE_MODEL: env.LIVE_MODEL, RESPONSES_MODEL: env.RESPONSES_MODEL,
     COORDINATOR_MODE: env.COORDINATOR_MODE, COMMAND_TRANSCRIPTION_MODEL: env.COMMAND_TRANSCRIPTION_MODEL,
     COMMAND_TRANSCRIPTION_DELAY: env.COMMAND_TRANSCRIPTION_DELAY,
-    TTS_PYTHON:env.TTS_PYTHON,TTS_FFMPEG:env.TTS_FFMPEG };
+    TTS_PYTHON:env.TTS_PYTHON,TTS_FFMPEG:env.TTS_FFMPEG,
+    COORD_DIALOGUE_BACKEND:env.COORD_DIALOGUE_BACKEND,REALTIME_DIALOGUE_MODEL:env.REALTIME_DIALOGUE_MODEL };
   const app = express();
   const server = createServer(app);
   const broker = new PrintBroker({ timeoutMs });
@@ -104,6 +106,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
       // Never retain credentials in the parsed request, status events, or request logging.
       if (req.body && typeof req.body === 'object') delete req.body.api_key;
     }
+    if(configuration.COORD_DIALOGUE_BACKEND==='realtime_roles'){apiKey='';return res.status(409).json({error:'role_dialogue_requires_native_transport'});}
     if (typeof req.body?.sdp !== 'string' || !req.body.sdp.trim()) return res.status(400).json({ error: 'missing_sdp' });
     if (live && ['connecting', 'connected', 'closing'].includes(live.state)) return res.status(409).json({ error: 'session_already_active' });
     let voiceContext;
