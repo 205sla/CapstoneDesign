@@ -503,6 +503,91 @@
     "execution_idle": {
       "type": "boolean"
     },
+    "spatial_subjects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[A-Za-z0-9_.:-]+$"
+          },
+          "role": {
+            "enum": [
+              "agent",
+              "player"
+            ]
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "direction_origin": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "forward": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "heading_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pawn_forward",
+                  "player_camera"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "moving": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "position",
+          "direction_origin",
+          "forward",
+          "heading_source",
+          "moving"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 8
+    },
     "agent_context": {
       "type": "object",
       "properties": {

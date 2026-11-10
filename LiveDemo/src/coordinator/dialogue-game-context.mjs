@@ -1,5 +1,6 @@
 import { validateObservation, fail, stableJSON } from './contracts.mjs';
 import { diagnosticCode } from '../diagnostics.mjs';
+import { spatialFacts } from './spatial-context.mjs';
 
 // Keep executable guards and engine plumbing out of conversational facts.
 const internalState = new Set(['approach_position_cm', 'acceptance_radius_cm', 'require_overlap',
@@ -32,6 +33,9 @@ export function dialogueGameFacts(observation, initialScene = null) {
     map: observation.map_id,
     coordinate_frame: observation.coordinate_frame,
     execution_idle: observation.execution_idle,
+    // Delivery already owns revision/time. Repeating them inside facts would
+    // force a new spatial delta on every unchanged observation heartbeat.
+    ...(observation.spatial_subjects ? {spatial:spatialFacts(observation,alias,{includeSample:false})} : {}),
     ...(observation.agent_context ? {participants:{
       assistant:known.has(observation.agent_context.agent_id)?alias(observation.agent_context.agent_id):null,
       human_players:observation.known_objects.filter(o=>o.state.role==='player').map(o=>alias(o.id))}} : {}),
@@ -85,6 +89,7 @@ export function dialogueGameDelta(previous, current) {
       stableJSON(previous.coordinate_frame) !== stableJSON(current.coordinate_frame) ||
       stableJSON(previous.objects.map(o => o.id)) !== stableJSON(current.objects.map(o => o.id))) return null;
   const delta = {};
+  if(Object.keys(previous).some(key=>!(key in current)))return null;
   for (const key of Object.keys(current).filter(key => key !== 'objects')) {
     if (stableJSON(previous[key]) !== stableJSON(current[key])) delta[key] = current[key];
   }

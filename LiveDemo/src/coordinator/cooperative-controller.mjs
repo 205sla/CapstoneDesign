@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { fail, stableJSON } from './contracts.mjs';
 import { CooperativeMemory, scopeOf, conditionsHold } from './cooperative-memory.mjs';
 import { auditCompanionClaims } from './companion-claims.mjs';
+import { spatialFacts } from './spatial-context.mjs';
 
 const terminal = op => !op || ['completed','cancelled','failed'].includes(op.status);
 const evidence = turns => turns.map(({utterance_id,speaker,text,order}) => ({utterance_id,speaker,text,order}));
@@ -141,7 +142,7 @@ export class CooperativeController {
     return {trigger,identity:{...this.c.context},ledger:{revision:this.memory.revision,proposal:planDigest(this.memory.proposal),agreement:planDigest(this.memory.agreement),roles:planDigest(this.memory.roles)},invalidated:this.invalidation,
       user_turns:evidence(turns),assistant_turns:evidence(assistantTurns),
       dialogue:this.c.memory.utterances.slice(-24).sort((a,b)=>Number.isFinite(a.start_ms)&&Number.isFinite(b.start_ms)?a.start_ms-b.start_ms:0).map(u=>({utterance_id:u.utterance_id,speaker:u.speaker,text:u.text})),
-      observation:{execution_idle:observation.execution_idle,objects:observation.known_objects.filter(o=>o.visibility==='visible')
+      observation:{execution_idle:observation.execution_idle,coordinate_frame:observation.coordinate_frame,spatial:spatialFacts(observation),objects:observation.known_objects.filter(o=>o.visibility==='visible')
         .map(({id,label,kind,state,position,view_context})=>({id,label,kind,state,position,view_context})),
         affordances:observation.available_actions.map(({action,target_id,arguments:args})=>({action,target_id,arguments:args}))},
       current_execution:this.c.operation?{operation_id:this.c.operation.operation_id,action:this.c.operation.action,status:this.c.operation.status,

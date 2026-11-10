@@ -10,6 +10,7 @@
 #include "PuzzleObservationPolicy.h"
 #include "PuzzleObservationMetadata.h"
 #include "PuzzleAgentMemoryComponent.h"
+#include "SpatialObservation.h"
 #include "ProceduralCoop.h"
 #include "Dom/JsonObject.h"
 #include "EngineUtils.h"
@@ -376,6 +377,12 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
     auto AgentContext = Memory->GetModelContext();
     AgentContext->SetNumberField(TEXT("omitted_remembered_objects"), OmittedMemories);
     O->SetObjectField(TEXT("agent_context"), AgentContext);
+    // Self pose is proprioception; human heading retains the existing disclosure gate.
+    // These facts are outside object state/fingerprints and never retarget actions.
+    TArray<TSharedPtr<FJsonValue>> Subjects;
+    Subjects.Add(MakeShared<FJsonValueObject>(SpatialObservation::Subject(*Companion(),AgentContext->GetStringField(TEXT("agent_id")),false,true)));
+    if(PlayerTarget) Subjects.Add(MakeShared<FJsonValueObject>(SpatialObservation::Subject(*PlayerTarget,PlayerId,true,Memory->CanCurrentlyObserve(PlayerTarget))));
+    O->SetArrayField(TEXT("spatial_subjects"),Subjects);
     O->SetArrayField(TEXT("known_objects"), Known);
     const bool bIdle = ActiveOperation.IsEmpty() && Controller()->GetMoveStatus() == EPathFollowingStatus::Idle && Companion()->GetVelocity().IsNearlyZero();
     O->SetBoolField(TEXT("execution_idle"), bIdle);

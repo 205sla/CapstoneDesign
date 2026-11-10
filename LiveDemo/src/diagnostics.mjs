@@ -42,7 +42,7 @@ export function diagnosticSourceHashes() {
     'src/microphone-utterances.mjs', 'src/realtime-transcription.mjs', 'src/coordinator/voice-continuation.mjs',
     'src/coordinator/runtime.mjs', 'src/coordinator/action-model-status.mjs', 'src/coordinator/dialogue-adapter.mjs', 'src/coordinator/voice-turn-buffer.mjs',
     'src/coordinator/execution-speech.mjs', 'src/coordinator/speech-notice.mjs',
-    'src/coordinator/cooperative-memory.mjs', 'src/coordinator/cooperative-model.mjs', 'src/coordinator/cooperative-controller.mjs',
+    'src/coordinator/cooperative-memory.mjs', 'src/coordinator/cooperative-model.mjs', 'src/coordinator/cooperative-controller.mjs', 'src/coordinator/spatial-context.mjs',
     'src/coordinator/openai-action-model.mjs', 'src/coordinator/model-http.mjs',
     'src/coordinator/dialogue-game-context.mjs', 'src/coordinator/config.mjs', 'src/coordinator/contracts.mjs',
     'src/coordinator/coordinator.mjs', 'src/coordinator/chat-action-model.mjs', 'src/coordinator/voice-model-profile.mjs', 'src/coordinator/adapters.mjs',

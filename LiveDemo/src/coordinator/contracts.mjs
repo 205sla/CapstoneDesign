@@ -89,6 +89,10 @@ export const schemas = {
     available_actions: array(candidateSchema, 100),
     // Engine-owned gate: true only after it has verified there is no untracked operation.
     execution_idle: { type: 'boolean' },
+    // Measured in the same world/cm observation. Never action state or guards.
+    spatial_subjects: array(object({ id, role: enumeration('agent','player'), position: point,
+      direction_origin: nullable(point), forward: nullable(point),
+      heading_source: nullable(enumeration('pawn_forward','player_camera')), moving: {type:'boolean'} }), 8),
     // Engine-owned, per-Pawn knowledge. Absence preserves legacy map contracts.
     agent_context: object({ agent_id: id, observation_session: id,
       active_scope_ids: array(str(200), 100), experience_sequence: integer(),
@@ -100,7 +104,7 @@ export const schemas = {
         game_time_seconds: { type: 'number', minimum: 0 }, scope_ids: array(str(200), 100), detail: str(10000) }), 3),
       omitted_episodes: integer(),
     }, ['related_episodes', 'omitted_episodes']),
-  }, ['agent_context']),
+  }, ['agent_context','spatial_subjects']),
   decision_response: { anyOf: [
     object({ ...taskIdentity, observation_revision: integer(), kind: { const: 'action' },
       candidate_id: id, action: actionSchema }),
@@ -189,6 +193,17 @@ export function validateObservation(value, context, maxBytes) {
   if (value.observer_id !== context.observer_id || !Number.isFinite(Date.parse(value.observed_at))) fail('invalid_observation');
   if (value.coordinate_frame.kind === 'grid' && (!value.coordinate_frame.cell_size || value.coordinate_frame.cell_size.some((n) => n <= 0))) fail('invalid_coordinate_frame');
   const objects = new Map(value.known_objects.map((item) => [item.id, item]));
+  const subjectIds = new Set();
+  for (const s of value.spatial_subjects ?? []) {
+    const obj=objects.get(s.id);
+    if(value.coordinate_frame.kind!=='world'||value.coordinate_frame.unit!=='cm'||subjectIds.has(s.id))fail('invalid_spatial_subject');
+    subjectIds.add(s.id);
+    if(s.role==='agent' ? s.id!==value.agent_context?.agent_id && !(obj?.kind==='agent'&&obj.visibility==='visible')
+      : !(obj?.visibility==='visible'&&obj.state.role==='player'))fail('undisclosed_spatial_subject');
+    if(s.forward===null ? s.direction_origin!==null||s.heading_source!==null
+      : s.direction_origin===null||s.heading_source!==(s.role==='agent'?'pawn_forward':'player_camera')||
+        Math.abs(Math.hypot(...s.forward)-1)>0.001||Math.abs(s.forward[2])>0.001)fail('invalid_spatial_heading');
+  }
   if (objects.size !== value.known_objects.length || new Set(value.available_actions.map((a) => a.candidate_id)).size !== value.available_actions.length) fail('duplicate_object_or_candidate');
   for (const candidate of value.available_actions) {
     const references = [...candidate.depends_on, candidate.target_id, candidate.arguments.exit_id].filter(Boolean);
