@@ -62,9 +62,9 @@ bool FPuzzleTemporalTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("start observer"), Observer->StartRecording(0.05f));
     TestEqual(TEXT("Only five gameplay actors; engine managers excluded"), Observer->Entities.Num(), 5);
     TestTrue(TEXT("Duplicate local IDs allowed in distinct regions"), Observer->bSampleValid);
-    TestFalse(TEXT("No networking settings"), Observer->CurrentStateJson.Contains(TEXT("NetUpdateFrequency")));
-    TestFalse(TEXT("No authored condition wiring exposed"), Observer->CurrentStateJson.Contains(TEXT("Inputs")));
-    TestFalse(TEXT("No configured timer revealed as learned rule"), Observer->CurrentStateJson.Contains(TEXT("PulseSeconds")));
+    TestFalse(TEXT("No networking settings"), Observer->GetCurrentStateJson().Contains(TEXT("NetUpdateFrequency")));
+    TestFalse(TEXT("No authored condition wiring exposed"), Observer->GetCurrentStateJson().Contains(TEXT("Inputs")));
+    TestFalse(TEXT("No configured timer revealed as learned rule"), Observer->GetCurrentStateJson().Contains(TEXT("PulseSeconds")));
     TestTrue(TEXT("Lever interaction"), Lever->Interact(OtherLeverActor));
     Tick(15);
     TestTrue(TEXT("Lever holds without re-interaction"), Lever->bDeviceActive);
@@ -125,7 +125,7 @@ bool FPuzzleTemporalTest::RunTest(const FString& Parameters)
     }
     TestTrue(TEXT("Synthetic fixture timeline saved separately"), FFileHelper::SaveStringToFile(FixtureEvents,
         *(FixtureDir / TEXT("Observations.jsonl")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
-    TestTrue(TEXT("Synthetic fixture state saved separately"), FFileHelper::SaveStringToFile(Observer->CurrentStateJson,
+    TestTrue(TEXT("Synthetic fixture state saved separately"), FFileHelper::SaveStringToFile(Observer->GetCurrentStateJson(),
         *(FixtureDir / TEXT("CurrentState.json")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
     // Test writes only into fresh GUID session directories, never the user's latest three JSON files.
     Observer->bWriteOutputFiles = true;

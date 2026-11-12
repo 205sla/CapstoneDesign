@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validatePolicy,assessTarget} from '../src/exploration/policy.mjs';
+import {validateObservation} from '../src/coordinator/contracts.mjs';
+import {mockObservation} from '../src/coordinator/mock.mjs';
 const policy={
   "version": 1,
   "policy_id": "example-only-not-a-game-rule",
@@ -58,4 +60,32 @@ test('indigo is explicit metadata, not an implicit power or interaction permissi
   assert.deepEqual(assessTarget(p,object('indigo','lever','player')).allowed_intents,['observe','approach']);
   assert.deepEqual(assessTarget(p,object('blue')).allowed_intents,[]);
   assert.deepEqual(assessTarget(p,object('unknown')).allowed_intents,[]);
+});
+
+test('platform and hazard metadata support observation without granting device interaction',()=>{
+  const p=structuredClone(policy);
+  p.allow=[{kinds:['platform','hazard'],colors:[],target_ids:[],intents:['observe','activate_once','hold']}];
+  p.deny=[];
+  for(const [kind,color] of [['platform','green'],['hazard','red']]) {
+    const target=object(color,kind,'none');
+    assert.deepEqual(assessTarget(p,target).allowed_intents,['observe']);
+    assert.deepEqual(assessTarget(p,{...target,visibility:'remembered'}).allowed_intents,[]);
+    assert.deepEqual(assessTarget(policy,target).allowed_intents,[]); // Existing lever/plate rules unchanged.
+  }
+  p.allow[0].kinds=['unsupported'];
+  assert.throws(()=>validatePolicy(p),/invalid_list/);
+});
+
+test('platform and hazard JSON pass existing v1 transport as observed objects',()=>{
+  const context={session_id:'fixture-session',map_instance_id:'fixture-map',observer_id:'companion'};
+  const observation=mockObservation(context);
+  const originalCandidates=structuredClone(observation.available_actions);
+  for(const [kind,color] of [['platform','green'],['hazard','red']]) {
+    observation.known_objects.push({id:`fixture_${kind}`,kind:'observed_object',label:`fixture_${kind}`,
+      position:[100,0,0],visibility:'visible',state:{kind,color,interaction_actor:'none'}});
+  }
+  const roundtrip=JSON.parse(JSON.stringify(observation));
+  assert.equal(validateObservation(roundtrip,context),roundtrip);
+  assert.deepEqual(roundtrip.available_actions,originalCandidates);
+  assert.deepEqual(roundtrip.known_objects.slice(-2).map(o=>o.state.kind),['platform','hazard']);
 });

@@ -11,7 +11,7 @@ namespace PuzzleObservationMetadata
         static const TSet<FString> AllowedColors { TEXT("yellow"), TEXT("brown"), TEXT("red"), TEXT("blue"),
             TEXT("green"), TEXT("orange"), TEXT("indigo"), TEXT("purple"), TEXT("white"), TEXT("black"), TEXT("gray") };
         static const TSet<FString> AllowedKinds { TEXT("lever"), TEXT("button"), TEXT("plate"), TEXT("door"),
-            TEXT("bridge"), TEXT("goal"), TEXT("waypoint") };
+            TEXT("bridge"), TEXT("goal"), TEXT("waypoint"), TEXT("platform"), TEXT("hazard") };
         static const TSet<FString> AllowedUsers { TEXT("ai"), TEXT("player"), TEXT("both"), TEXT("none") };
         for (FName Tag : Actor.Tags)
         {

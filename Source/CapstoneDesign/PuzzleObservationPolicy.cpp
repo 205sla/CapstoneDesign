@@ -2,7 +2,9 @@
 
 #include "Camera/CameraActor.h"
 #include "Camera/PlayerCameraManager.h"
-#include "Components/PrimitiveComponent.h"
+#include "AIController.h"
+#include "GameFramework/Pawn.h"
+#include "PuzzleAgentMemoryComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Info.h"
@@ -58,20 +60,22 @@ namespace PuzzleObservationPolicy
         if (Actor.IsA<APuzzleContextVolume>()) return TEXT("observation_volume");
         if (Actor.IsA<AInfo>() || Actor.IsA<AController>() || Actor.IsA<APlayerCameraManager>()
             || Actor.IsA<ACameraActor>()) return TEXT("engine_manager_or_camera");
-        // Explicit neutral probe points need no mesh or puzzle component.
-        if (Actor.ActorHasTag(TEXT("Observation.NavTarget"))) return TEXT("");
-        // Non-physical project actors can still contain puzzle state.
-        if (IsProjectType(Actor.GetClass())) return TEXT("");
-        TInlineComponentArray<UActorComponent*> Components;
-        Actor.GetComponents(Components);
-        for (const UActorComponent* Component : Components)
+        if (const auto* Pawn = Cast<APawn>(&Actor))
         {
-            if (!IsValid(Component)) continue;
-            if (IsProjectType(Component->GetClass())) return TEXT("");
-            if (const auto* Primitive = Cast<UPrimitiveComponent>(Component);
-                Primitive && Primitive->IsRegistered() && !Primitive->IsEditorOnly()) return TEXT("");
+            if (Pawn->IsPlayerControlled() || Cast<AAIController>(Pawn->GetController())) return TEXT("");
+            // Companion memory can be registered before AI possession during startup.
+            if (const auto* Memory = Pawn->FindComponentByClass<UPuzzleAgentMemoryComponent>();
+                IsValid(Memory) && Memory->IsRegistered()) return TEXT("");
         }
-        return TEXT("no_observable_geometry_or_project_state");
+        for (FName Tag : Actor.Tags)
+        {
+            const FString Text = Tag.ToString();
+            if (Text.StartsWith(TEXT("Observation.Kind."), ESearchCase::IgnoreCase)
+                && Text.Len() > FCString::Strlen(TEXT("Observation.Kind."))) return TEXT("");
+        }
+        // Metadata validation reports unknown/conflicting Kind values separately.
+        // BP class, puzzle components, meshes and NavTarget alone do not opt an actor in.
+        return TEXT("missing_observation_kind_tag");
     }
 
     FString NormalizedActorPath(const AActor& Actor)

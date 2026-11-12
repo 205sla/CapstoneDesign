@@ -190,8 +190,16 @@ bool FRainbowPuzzleGameplayTest::RunTest(const FString& Parameters)
     PowerLever->TryInteract(Player); Ferry->Advance(2.f);
     TestTrue(TEXT("Power restoration resumes to dock"), Ferry->bAtEnd && !Ferry->bMoving);
     TestFalse(TEXT("Reset rejects active source"), Ferry->ResetMechanism());
+    Ferry->Advance(1.f);
+    TestTrue(TEXT("ON automatically reverses from far dock"), FMath::IsNearlyEqual(Ferry->TravelAlpha, .75f));
     GreenLever->TryInteract(Agent); Ferry->Advance(4.f);
-    TestTrue(TEXT("Second operation returns to start"), Ferry->bAtStart);
+    TestTrue(TEXT("OFF pauses midway without returning"), FMath::IsNearlyEqual(Ferry->TravelAlpha, .75f) && !Ferry->bMoving && !Ferry->bBlocked);
+    GreenLever->TryInteract(Agent); Ferry->Advance(1.f);
+    TestTrue(TEXT("ON resumes previous return direction"), FMath::IsNearlyEqual(Ferry->TravelAlpha, .5f));
+    Ferry->Advance(2.f);
+    TestTrue(TEXT("Return reaches original start"), Ferry->bAtStart);
+    Ferry->Advance(2.f);
+    TestTrue(TEXT("ON repeats fixed original route"), FMath::IsNearlyEqual(Ferry->TravelAlpha, .5f));
 
     auto* BlueLever = NewLever(ERainbowPuzzleColor::Blue, ERainbowLeverUser::AI);
     auto* Rotation = NewMechanism(ERainbowPuzzleColor::Blue, BlueLever); Rotation->RefreshMechanism();

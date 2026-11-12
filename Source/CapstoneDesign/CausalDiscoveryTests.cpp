@@ -7,6 +7,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Misc/AutomationTest.h"
 #include "PuzzleContextVolume.h"
+#include "PuzzleDeviceComponent.h"
 #include "Serialization/JsonSerializer.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -26,6 +27,20 @@ bool FCausalDiscoveryJsonTest::RunTest(const FString& Parameters)
     Target->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
     APlayerController* Controller = World->SpawnActor<APlayerController>();
     APlayerCameraManager* Camera = World->SpawnActor<APlayerCameraManager>();
+
+    // The per-pass reflection cache stores field selection, never live actor/component values.
+    auto* CaptureDevice = NewObject<UPuzzleDeviceComponent>(Source);
+    Source->AddInstanceComponent(CaptureDevice); CaptureDevice->RegisterComponent();
+    UCausalDiscoverySubsystem::FPropertySelectionCache PropertyCache;
+    const auto Plain = Recorder->CaptureActor(*Source, true);
+    const auto Cached = Recorder->CaptureActor(*Source, true, &PropertyCache);
+    TestTrue(TEXT("Cached property selection preserves automatic state"), Plain.State.OrderIndependentCompareEqual(Cached.State));
+    CaptureDevice->bDeviceActive = true;
+    const auto Changed = Recorder->CaptureActor(*Source, true, &PropertyCache);
+    const auto ChangedPlain = Recorder->CaptureActor(*Source, true);
+    TestTrue(TEXT("Reused property selection reads fresh component values"), Changed.State.OrderIndependentCompareEqual(ChangedPlain.State));
+    TestFalse(TEXT("Property cache does not freeze device state"), Cached.State.OrderIndependentCompareEqual(Changed.State));
+    CaptureDevice->bDeviceActive = false;
 
     TestTrue(TEXT("Control starts without performing an action"), Recorder->BeginControlObservation(Source, TEXT("Enter"), 1.0f));
     TestFalse(TEXT("Controller excluded"), Recorder->BeforeSnapshot.Contains(Recorder->StableActorId(*Controller)));

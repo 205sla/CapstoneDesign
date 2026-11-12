@@ -3,6 +3,7 @@
 #include "PuzzleObservationPolicy.h"
 #include "PuzzleContextVolume.h"
 #include "PuzzleDeviceComponent.h"
+#include "PuzzleAgentMemoryComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/Engine.h"
@@ -27,7 +28,23 @@ bool FPuzzleObservationContractTest::RunTest(const FString& Parameters)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
     auto* Observer = World->GetSubsystem<UPuzzleObservationSubsystem>();
     Observer->bWriteOutputFiles = false;
-    World->SpawnActor<APuzzleContextVolume>();
+    auto* Volume = World->SpawnActor<APuzzleContextVolume>();
+    auto* Platform = World->SpawnActor<AStaticMeshActor>();
+    Platform->Tags = { TEXT("Observation.Kind.Platform"), TEXT("Observation.Color.Green"), TEXT("Observation.Use.None") };
+    auto* Hazard = World->SpawnActor<AStaticMeshActor>();
+    Hazard->Tags = { TEXT("Observation.Kind.Hazard"), TEXT("Observation.Color.Red"), TEXT("Observation.Use.None") };
+    Volume->ExpectedObservedActors = { Platform, Hazard };
+    TestTrue(TEXT("Platform and hazard pass the actual volume checklist"), Volume->GetObservationSetupIssues().IsEmpty());
+    TestEqual(TEXT("Moving platform has distinct public kind, not a pressure plate"), PuzzleObservationMetadata::Read(*Platform).Kind, FString(TEXT("platform")));
+    TestEqual(TEXT("Hazard public kind"), PuzzleObservationMetadata::Read(*Hazard).Kind, FString(TEXT("hazard")));
+    Hazard->Tags.Add(TEXT("Observation.Kind.Lever"));
+    TestTrue(TEXT("New kind does not hide conflicting kinds"), PuzzleObservationMetadata::Read(*Hazard).Issues.Contains(TEXT("conflicting_kinds")));
+    Hazard->Tags.Remove(TEXT("Observation.Kind.Lever"));
+    Hazard->Tags.Add(TEXT("Observation.Kind.Unsupported"));
+    TestTrue(TEXT("Unknown kinds still fail validation"), PuzzleObservationMetadata::Read(*Hazard).Issues.Contains(TEXT("invalid_kind")));
+    Hazard->Tags.Remove(TEXT("Observation.Kind.Unsupported"));
+    auto* OutsidePlatform = World->SpawnActor<AStaticMeshActor>(FVector(3000, 0, 0), FRotator::ZeroRotator);
+    OutsidePlatform->Tags = Platform->Tags;
     auto* Lever = World->SpawnActor<AStaticMeshActor>();
     Lever->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
     Lever->Tags = { TEXT("Observation.Kind.Lever"), TEXT("Observation.Color.Yellow"), TEXT("Observation.Use.AI"),
@@ -46,14 +63,52 @@ bool FPuzzleObservationContractTest::RunTest(const FString& Parameters)
     Lever->AddInstanceComponent(Device); Device->RegisterComponent();
     auto* Probe = World->SpawnActor<ATargetPoint>();
     Probe->Tags.Add(TEXT("Observation.NavTarget"));
+    Probe->Tags.Add(TEXT("Observation.Kind.Waypoint"));
+    auto* NavOnly = World->SpawnActor<ATargetPoint>(); NavOnly->Tags.Add(TEXT("Observation.NavTarget"));
+    auto* Background = World->SpawnActor<AStaticMeshActor>();
+    auto* UntaggedDevice = World->SpawnActor<AStaticMeshActor>();
+    auto* UntaggedComponent = NewObject<UPuzzleDeviceComponent>(UntaggedDevice);
+    UntaggedDevice->AddInstanceComponent(UntaggedComponent); UntaggedComponent->RegisterComponent();
     auto* Pawn = World->SpawnActor<ACharacter>();
+    auto* Memory = NewObject<UPuzzleAgentMemoryComponent>(Pawn);
+    Memory->bWriteFiles = false;
+    Pawn->AddInstanceComponent(Memory); Memory->RegisterComponent();
     // No navigation system is constructed in this isolated world.
     World->InitializeActorsForPlay(FURL());
     World->GetWorldSettings()->NotifyBeginPlay();
     TestTrue(TEXT("Manual first sample"), Observer->StartRecording());
+    Memory->RefreshObservation();
+    for (AActor* Excluded : { static_cast<AActor*>(NavOnly), static_cast<AActor*>(Background), static_cast<AActor*>(UntaggedDevice) })
+    {
+        TestFalse(TEXT("No Kind tag: geometry, NavTarget and device components cannot opt in"),
+            Observer->Entities.Contains(PuzzleObservationPolicy::AutomaticId(*Excluded, TEXT("entity-"))));
+        TestFalse(TEXT("Excluded objects are not disclosed to agent"), Memory->CanCurrentlyObserve(Excluded));
+    }
+    Background->Tags.Add(TEXT("observation.kind.bridge")); Observer->SampleNow();
+    TestTrue(TEXT("Runtime Kind addition enables observation case-insensitively"), Memory->CanCurrentlyObserve(Background));
+    Background->Tags.Add(TEXT("IgnoreCausalDiscovery")); Observer->SampleNow();
+    TestFalse(TEXT("Explicit exclusion overrides Kind tag"), Memory->CanCurrentlyObserve(Background));
+    for (auto* Actor : { Platform, Hazard })
+    {
+        const FString Id = PuzzleObservationPolicy::AutomaticId(*Actor, TEXT("entity-"));
+        if (TestTrue(TEXT("Tagged mechanism collected in current volume"), Observer->Entities.Contains(Id)))
+        {
+            const auto Json = Observer->StateObject(Observer->Entities[Id]);
+            TestTrue(TEXT("New public metadata is valid in exported JSON"), Json->GetObjectField(TEXT("public_metadata"))->GetBoolField(TEXT("valid")));
+            TestEqual(TEXT("Kind alone grants no interaction action"), Json->GetArrayField(TEXT("available_actions")).Num(), 0);
+        }
+        const auto View = Memory->GetView();
+        const auto Current = View->GetObjectField(TEXT("entities"));
+        if (TestTrue(TEXT("Tagged mechanism reaches agent observation"), Current->HasField(Id)))
+        {
+            TestTrue(TEXT("Tagged environmental object retained for AI"), Current->GetObjectField(Id)->GetBoolField(TEXT("ai_relevant")));
+            TestEqual(TEXT("Environmental object is not an interactable"), Current->GetObjectField(Id)->GetStringField(TEXT("model_kind")), FString(TEXT("observed_object")));
+        }
+    }
+    TestFalse(TEXT("New kind does not disclose a platform outside the volume"), Memory->CanCurrentlyObserve(OutsidePlatform));
     const FString Key = PuzzleObservationPolicy::AutomaticId(*Lever, TEXT("entity-"));
-    TestTrue(TEXT("No truth tags exported"), !Observer->CurrentStateJson.Contains(TEXT("OpensDoor")) &&
-        !Observer->CurrentStateJson.Contains(TEXT("HiddenAnswer")));
+    TestTrue(TEXT("No truth tags exported"), !Observer->GetCurrentStateJson().Contains(TEXT("OpensDoor")) &&
+        !Observer->GetCurrentStateJson().Contains(TEXT("HiddenAnswer")));
     TestTrue(TEXT("Tagged probe without gameplay component is collected"),
         Observer->Entities.Contains(PuzzleObservationPolicy::AutomaticId(*Probe, TEXT("entity-"))));
     TestTrue(TEXT("Pawn collected"), Observer->Entities.Contains(PuzzleObservationPolicy::AutomaticId(*Pawn, TEXT("entity-"))));
