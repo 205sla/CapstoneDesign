@@ -9,6 +9,8 @@ import {DialogueGameContext} from '../src/coordinator/dialogue-game-context.mjs'
 import {coordinatorConfig} from '../src/coordinator/config.mjs';
 import {mockObservation} from '../src/coordinator/mock.mjs';
 import {pathToFileURL} from 'node:url';
+import {contextMotionObservation} from './context-motion-fixture.mjs';
+import {diagnosticSourceHashes} from '../src/diagnostics.mjs';
 const arg=n=>process.argv.find(s=>s.startsWith(`--${n}=`))?.slice(n.length+3);
 const output=resolve(arg('output')??''),condition=arg('condition');
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -23,7 +25,7 @@ if(process.argv.includes('--prepare')){
  console.log(JSON.stringify({prepared:true,seconds:pcm.length/48000,output}));
 }else{
  if(!['none','during','before','during-heavy','product-before','product-after'].includes(condition)||!arg('fixture')||!arg('key-file'))throw Error('invalid_arguments');
- const product=condition.startsWith('product-');
+ const product=condition.startsWith('product-'),probe=process.argv.includes('--protocol-probe');
  if(condition==='product-before'&&!arg('baseline-module'))throw Error('baseline_module_required');
  const contextSource=condition==='product-before'?pathToFileURL(resolve(arg('baseline-module'))):new URL('../src/coordinator/dialogue-game-context.mjs',import.meta.url);
  const Context=condition==='product-before'?(await import(contextSource)).DialogueGameContext:DialogueGameContext;
@@ -37,10 +39,11 @@ if(process.argv.includes('--prepare')){
  if(fragment)fragments.push(fragment);
  const session={model:'gpt-live-1',store:false,delegation:{type:'client'},audio:{format:{type:'audio/pcm',rate:24000},output:{voice:'marin'}},
   instructions:`너는 한국어 낭독 도우미다. 사용자가 읽어 달라고 말하기 전에는 조용히 기다린다. 요청을 받으면 아래 안내문을 순서대로 빠짐없이 한 번만 차분하게 읽는다. 다른 인사나 해설을 추가하지 않는다. 배경 상태 자료가 도착해도 낭독을 다시 시작하거나 내용을 바꾸지 않는다. 다음은 읽을 안내문이다.\n${fixture.text}`};
+ if(probe)session.instructions=await readFile(new URL('../prompts/game-live.ko.txt',import.meta.url),'utf8');
  const seconds=70,inputStartMs=12000,contextMs=arg('context-start-ms')===undefined?
   (condition==='before'?1000:condition==='during-heavy'||product?18000:22000):Number(arg('context-start-ms'));
  if(!Number.isFinite(contextMs)||contextMs<0||contextMs>=seconds*1000)throw Error('invalid_context_start');
- const dynamic=process.argv.includes('--dynamic');
+ const dynamic=process.argv.includes('--dynamic'),motion=process.argv.includes('--motion');
  const schedule=condition==='during-heavy'?Array.from({length:10},(_,i)=>contextMs+i*4000):[contextMs];
  const trace=[],audio=[],pending=new Map(),contextAwaiters=new Map();let socket,started=false,closed=false,origin=0,closeAt=null,pcmBytes=0,lastOutputAt,maxGap=0,maxLate=0,err,feed;
  const now=()=>performance.now()-origin;
@@ -50,7 +53,7 @@ if(process.argv.includes('--prepare')){
  await writeFile(join(output,'expectations.json'),JSON.stringify({condition,seconds,inputStartMs,contextMs,schedule,
   fixture,session_config_sha256:sha(JSON.stringify(session)),payload_sha256:sha(payload),payload_bytes:Buffer.byteLength(payload),fragment_count:fragments.length,
   preregistered:'Same synthetic input and exact requested passage. Compare Live captions and two offline ASRs of received PCM; note passage coverage and internal missing endings. Context-before vs context-during controls equal facts and message count. Reject runs with input stalls or context errors before shutdown. Timing is fixed in advance. One run per arm is exploratory; replication or held-out passage required before generalization.',
-   product_context:product,product_source_sha256:product?sha(await readFile(contextSource)):null,
+   product_context:product,product_source_sha256:product?sha(await readFile(contextSource)):null,motion,probe,sources:diagnosticSourceHashes(),
    state_schedule:dynamic?[{at_ms:28000,door_open:true},{at_ms:40000,door_open:false}]:[],
    scope:'No user microphone data, action AI, expression classifier or Unreal'},null,2));
  try{
@@ -82,6 +85,18 @@ if(process.argv.includes('--prepare')){
    const context={session_id:'controlled_session',map_instance_id:'controlled_map',observer_id:'companion'};
    let revision=0;
    const observationProvider={getObservation(){
+    if(motion) {
+      const at=now(),o=contextMotionObservation(context,++revision,at,{dynamic});
+      if(probe) {
+        // Hold the target consistently to the person's right while they move;
+        // later withdraw measured heading instead of inventing a direction.
+        const player=o.spatial_subjects[1],angle=.1*Math.sin(at/1000);
+        player.forward=at<45000?[Math.cos(angle),Math.sin(angle),0]:null;
+        if(at>=45000) {player.direction_origin=null;player.heading_source=null;}
+        for(const object of o.known_objects)delete object.view_context;
+      }
+      return o;
+    }
     const o=mockObservation(context,{revision:++revision});
     if(dynamic)o.known_objects[1].state.open=now()>=28000&&now()<40000;
     for(let i=0;i<14;i++)o.known_objects.push({...o.known_objects[0],id:`shelf_${i}`,label:`shelf_${i}`,kind:'shelf',position:[200*i,300,0],

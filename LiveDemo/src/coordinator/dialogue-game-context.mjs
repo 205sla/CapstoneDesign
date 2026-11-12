@@ -1,6 +1,8 @@
 import { validateObservation, fail, stableJSON } from './contracts.mjs';
 import { diagnosticCode } from '../diagnostics.mjs';
 import { spatialFacts } from './spatial-context.mjs';
+import { dialogueContextLayers, contextChunks } from './dialogue-context-layers.mjs';
+import { DialogueSpatialContext } from './dialogue-spatial-context.mjs';
 
 // Keep executable guards and engine plumbing out of conversational facts.
 const internalState = new Set(['approach_position_cm', 'acceptance_radius_cm', 'require_overlap',
@@ -69,23 +71,10 @@ export function publicLabKind(label, fallback) {
     /^BP_LabPlate(?:_|\d|$)/.test(label) ? 'plate' : fallback;
 }
 
-function chunks(value, maxBytes = 320) {
-  const result = []; let part = '', size = 0;
-  for (const character of value) {
-    const bytes = Buffer.byteLength(character);
-    if (size + bytes > maxBytes) { result.push(part); part = ''; size = 0; }
-    part += character; size += bytes;
-  }
-  if (part) result.push(part);
-  return result;
-}
-
-// Public state changes often consist only of a few player-relative distances.
-// Repeating labels, descriptions and rules every two seconds floods Live's
-// context stream. Deltas replace whole changed fields (not a recursive merge).
+// Deltas replace whole changed fields (not a recursive merge).
 // Structural changes use a full snapshot so omitted objects/fields disappear.
 export function dialogueGameDelta(previous, current) {
-  if (!previous || previous.map !== current.map ||
+  if (!previous || previous.map !== current.map || previous.scope !== current.scope ||
       stableJSON(previous.coordinate_frame) !== stableJSON(current.coordinate_frame) ||
       stableJSON(previous.objects.map(o => o.id)) !== stableJSON(current.objects.map(o => o.id))) return null;
   const delta = {};
@@ -112,13 +101,18 @@ export function dialogueGameDelta(previous, current) {
 export class DialogueGameContext {
   constructor({ coordinator, config, append, capacity, diagnose, onChange, canRefresh = () => true }) {
     Object.assign(this, { coordinator, config, append, capacity, diagnose, onChange, canRefresh });
-    this.controller = new AbortController(); this.sequence = 0; this.status = 'idle';
+    this.controller = new AbortController(); this.sequence = 0; this.scopeSequence = 0; this.status = 'idle';
     this.intervalMs = Math.min(2000, Math.max(10, Math.floor(config.observationMaxAgeMs / 2)));
+    this.spatial = new DialogueSpatialContext({config, append, capacity:()=>this.capacity(), diagnose, onChange,
+      isScopeValid:scope=>!!this.fingerprint && this.committedScope===scope &&
+        Date.now()-Date.parse(this.observedAt)<=this.config.observationMaxAgeMs,
+      canPublish:scope=>!this.stopped && !this.coordinator.closed && !this.publishing && this.canRefresh() &&
+        this.status==='accepted' && this.fingerprint===this.latest?.fingerprint && this.committedScope===scope});
   }
-  snapshot() { return { status: this.status, map_id: this.mapId ?? null,
+  snapshot() { return { status: this.status, scope:this.committedScope ?? null, map_id: this.mapId ?? null,
     observation_revision: this.revision ?? null, observed_at: this.observedAt ?? null,
-    error: this.error ?? null, invalidation_accepted: !!this.invalidationAccepted }; }
-  get reading() { return !!(this.sampling || this.publishing); }
+    error: this.error ?? null, invalidation_accepted: !!this.invalidationAccepted, spatial:this.spatial.snapshot() }; }
+  get reading() { return !!(this.sampling || this.publishing || this.spatial.publishing); }
   change(status, error = null) { this.status = status; this.error = error; this.onChange(); }
   start() {
     if (this.started || this.stopped) return;
@@ -140,6 +134,7 @@ export class DialogueGameContext {
   }
   async unavailable(code, version = this.deliveryVersion ?? 0) {
     if (this.stopped || version !== (this.deliveryVersion ?? 0)) return;
+    this.spatial.reset(code);
     this.publication = null;
     this.fingerprint = null;
     this.change('unavailable', code);
@@ -148,7 +143,9 @@ export class DialogueGameContext {
     if (this.invalidationAccepted || this.invalidating || this.retryTimer) return;
     this.invalidating = true;
     this.diagnose('game_context.unavailable', { code });
-    const accepted = await this.append('[game_context unavailable] 현재 맵 관측을 확인할 수 없습니다. 이전 관측을 현재 상태로 단정하지 마세요.', true);
+    let accepted=false;
+    try { accepted = await this.append('[game_context unavailable] 현재 맵 관측을 확인할 수 없습니다. 이전 관측을 현재 상태로 단정하지 마세요.', true); }
+    catch { /* An adapter rejection is an unconfirmed invalidation, retried below. */ }
     if (this.stopped || version !== (this.deliveryVersion ?? 0)) return;
     this.invalidating = false;
     this.invalidationAccepted = accepted;
@@ -170,7 +167,8 @@ export class DialogueGameContext {
     if (this.sampling) { this.refreshPending = true; return; }
     this.refreshPending = false;
     this.sampling = true; this.lastReadAt = Date.now();
-    const generation = this.generation ?? 0, coordinator = this.coordinator;
+    let generation = this.generation ?? 0;
+    const coordinator = this.coordinator;
     const active = () => !this.stopped && !coordinator.closed && generation === (this.generation ?? 0);
     try {
       const observation = await coordinator.bounded('observation', (signal) =>
@@ -195,11 +193,19 @@ export class DialogueGameContext {
         }
       }
       if (!active()) return;
-      const facts = dialogueGameFacts(observation, this.initialScene);
+      const layers = dialogueContextLayers(dialogueGameFacts(observation, this.initialScene), observation);
+      const facts = layers.state;
+      if (this.latest && this.latest.facts.scope !== facts.scope) {
+        // A different dictionary/disclosure boundary must fence late complete
+        // ACKs immediately, even during a speech window that defers new data.
+        this.generation = generation = generation + 1;
+        void this.unavailable('observation_scope_changed');
+      }
       const fingerprint = stableJSON(facts);
       this.sampleRevision = observation.observation_revision;
-      this.latest = { facts, fingerprint, generation, map_id: observation.map_id,
+      this.latest = { facts, spatialFacts:layers.spatial, fingerprint, generation, map_id: observation.map_id,
         observed_at: observation.observed_at, observation_revision: observation.observation_revision };
+      this.offerSpatial();
       // Only an identical, validated local observation can renew the facts
       // currently published (or whose complete ACK is pending). An ACK itself
       // never extends validity; changed/removed facts do not renew an old map.
@@ -233,10 +239,16 @@ export class DialogueGameContext {
       Math.max(1, Date.parse(sample.observed_at) + this.config.observationMaxAgeMs - Date.now()));
     this.expiryTimer.unref?.();
   }
+  offerSpatial() {
+    // Catalog hashes are local equality proofs. The model sees an explicit,
+    // monotonic scope number, replaced on every full publication/recovery.
+    if(this.fingerprint && this.latest && this.committedFacts?.scope===this.latest.facts.scope)
+      this.spatial.offer({...this.latest,facts:{...this.latest.spatialFacts,scope:this.committedScope}});
+  }
   async publish() {
     if (this.stopped || this.publishing || !this.latest || !this.canRefresh()) return;
     const sample = this.latest, { facts, fingerprint, generation } = sample;
-    if (fingerprint === this.fingerprint) return; // Revalidation is local, not a spoken heartbeat.
+    if (fingerprint === this.fingerprint) return this.spatial.publish(); // No spoken heartbeat.
     const active = () => !this.stopped && !this.coordinator.closed && generation === (this.generation ?? 0);
     const currentProof = () => this.latest?.fingerprint === fingerprint && this.latest.generation === generation ? this.latest : sample;
     const assertFresh = () => {
@@ -249,11 +261,12 @@ export class DialogueGameContext {
       const sequence = ++this.sequence;
       const baseFingerprint = this.fingerprint;
       const delta = baseFingerprint ? dialogueGameDelta(this.committedFacts, facts) : null;
+      const scope = delta ? this.committedScope : ++this.scopeSequence;
       // Freshness is enforced locally. ISO timestamps/revision counters are
       // transport metadata, not conversational facts; Live has echoed their
       // fragments into input transcripts during real concurrent audio tests.
-      const payload = delta ? { base: this.committedSequence, changes: delta } : facts;
-      const parts = chunks(JSON.stringify(payload));
+      const payload = delta ? { base: this.committedSequence, changes: delta } : {...facts,scope};
+      const parts = contextChunks(JSON.stringify(payload));
       const inline = !!delta && parts.length === 1;
       if (parts.length > 24) fail('dialogue_map_context_too_large');
       if (this.capacity() < (inline ? 1 : parts.length + 1)) {
@@ -281,6 +294,7 @@ export class DialogueGameContext {
       clearTimeout(this.retryTimer); this.retryTimer = null;
       this.invalidationAccepted = false; this.invalidating = false; this.retryCount = 0;
       this.publication = { fingerprint, version };
+      if(!delta)this.spatial.reset('state_scope_replaced');
       this.renew(currentProof());
       const committed = await this.append(`[game_context ${sequence} complete]${inline ? `\n${parts[0]}` : ''}`);
       if (!active()) return;
@@ -290,11 +304,13 @@ export class DialogueGameContext {
       const proof = currentProof();
       this.fingerprint = fingerprint; this.revision = proof.observation_revision;
       this.committedFacts = facts;
+      this.committedScope = scope;
       this.committedSequence = sequence;
       this.mapId = sample.map_id; this.observedAt = proof.observed_at;
       this.change('accepted');
+      this.offerSpatial();
       this.diagnose('game_context.accepted', { observed_at: this.observedAt, observation_revision: this.revision, map_id: this.mapId,
-        object_count: facts.objects.length, parts: parts.length, unchanged: false, inline,
+        scope, object_count: facts.objects.length, parts: parts.length, unchanged: false, inline,
         update: delta ? 'delta' : 'full', content_bytes: Buffer.byteLength(JSON.stringify(payload)) });
     } catch (error) {
       if (active()) { this.fingerprint = null; await this.unavailable(diagnosticCode(error)); }
@@ -302,13 +318,15 @@ export class DialogueGameContext {
       this.publishing = false;
       // One latest sample, never a backlog of obsolete camera/state updates.
       // Retry a rejected unchanged sample on the next read, not in a tight loop.
-      if (active() && this.latest && this.latest !== sample && this.latest.fingerprint !== this.fingerprint)
+      if (!this.stopped && !this.coordinator.closed && this.latest && this.latest !== sample && this.latest.fingerprint !== this.fingerprint)
         queueMicrotask(() => { void this.publish(); });
+      else if (!this.stopped) await this.spatial.publish();
     }
   }
   stop() {
     if (this.stopped) return;
     this.stopped = true; clearInterval(this.timer); clearTimeout(this.retryTimer); clearTimeout(this.expiryTimer);
+    this.spatial.stop();
     this.unsubscribe?.(); this.controller.abort();
   }
 }

@@ -19,6 +19,7 @@ function fixture(t, maxAge = 500, multipart = true) {
         if (control.error) throw new Error(control.error);
         const o = mockObservation(context, { revision: ++control.calls });
         o.known_objects[0].position[0] = control.calls;
+        if (!multipart) o.known_objects[0].state.test_tick = control.calls;
         // Preserve multi-fragment ACK/expiry races after compact inline deltas.
         if (multipart) o.known_objects[0].state.description = '공개된 관측 내용'.repeat(20) + control.calls;
         return o;
@@ -27,7 +28,8 @@ function fixture(t, maxAge = 500, multipart = true) {
     } };
   const feed = new DialogueGameContext({ coordinator,
     config: coordinatorConfig({ COORD_OBSERVATION_MAX_AGE_MS: String(maxAge) }), capacity: () => 40,
-    append: async content => { sent.push(content); return control.append(content); },
+    // These assertions isolate state delivery; spatial races have their own suite.
+    append: async content => { if(!content.startsWith('[game_context '))return true; sent.push(content); return control.append(content); },
     diagnose: (event, data) => events.push({ event, ...data }), onChange: () => {} });
   t.after(() => feed.stop());
   const start = async () => { feed.start(); clearInterval(feed.timer); await until(() => !feed.reading); };

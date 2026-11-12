@@ -44,7 +44,8 @@ export function diagnosticSourceHashes() {
     'src/coordinator/execution-speech.mjs', 'src/coordinator/speech-notice.mjs',
     'src/coordinator/cooperative-memory.mjs', 'src/coordinator/cooperative-model.mjs', 'src/coordinator/cooperative-controller.mjs', 'src/coordinator/spatial-context.mjs',
     'src/coordinator/openai-action-model.mjs', 'src/coordinator/model-http.mjs',
-    'src/coordinator/dialogue-game-context.mjs', 'src/coordinator/config.mjs', 'src/coordinator/contracts.mjs',
+    'src/coordinator/dialogue-game-context.mjs', 'src/coordinator/dialogue-context-layers.mjs', 'src/coordinator/dialogue-spatial-context.mjs',
+    'src/coordinator/config.mjs', 'src/coordinator/contracts.mjs',
     'src/coordinator/coordinator.mjs', 'src/coordinator/chat-action-model.mjs', 'src/coordinator/voice-model-profile.mjs', 'src/coordinator/adapters.mjs',
     'prompts/game-live.ko.txt', 'prompts/game-delegation.ko.txt', 'prompts/game-transcription.ko.txt', 'package-lock.json'];
   return Object.fromEntries(paths.map((path) => {
