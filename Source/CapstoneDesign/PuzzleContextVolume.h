@@ -45,7 +45,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Observation")
     bool bUseSeparateObserverBounds = false;
 
-    /** Default: placing this volume starts temporal recording and discovers actors without BP wiring.
+    /** Default: collects Kind-tagged actors and player/AI pawns only while an observing companion is inside.
      * Disable only for the legacy opt-in/controlled-experiment observation path.
      */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Observation")
@@ -62,7 +62,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Puzzle|Collection")
     TArray<TSubclassOf<AActor>> AutoIncludeClasses;
 
-    /** Explicitly include important actors located outside the volume. */
+    /** Legacy/export tooling only. Automatic companion observation never uses this to collect outside actors. */
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Puzzle|Collection")
     TArray<TObjectPtr<AActor>> AdditionalActors;
 

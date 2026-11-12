@@ -42,7 +42,10 @@ public:
     UFUNCTION(BlueprintPure, Category="Puzzle|Observation")
     FString GetSessionDirectory() const { return SessionDirectory; }
     UFUNCTION(BlueprintPure, Category="Puzzle|Observation")
-    FString GetCurrentStateJson() const { return CurrentStateJson; }
+    FString GetCurrentStateJson() const;
+    // Internal read-only snapshot; consumers must not mutate nested JSON values.
+    // Agent memory still applies its own live-volume disclosure gate.
+    TSharedPtr<const class FJsonObject> GetCurrentStateSnapshot() const { return CurrentStateSnapshot; }
     /** Resolve only the current valid sample, never an arbitrary actor name from model text. */
     AActor* ResolveObservedActor(const FString& Key) const;
     UPROPERTY(BlueprintReadOnly, Category="Puzzle|Observation")
@@ -55,6 +58,7 @@ private:
     friend class FPuzzleObservationContractTest;
     friend class FPuzzleAgentMemoryTest;
     friend class FPuzzleStageTestRunnerTest;
+    friend class FPuzzleObservationSchedulingTest;
     using FSnapshot = UCausalDiscoverySubsystem::FActorSnapshot;
     struct FEntity
     {
@@ -68,13 +72,21 @@ private:
         bool bStableId = false;
         TArray<FString> Actions;
         TSharedPtr<class FJsonObject> Metadata;
+        FString MetadataSignature;
+        // Immutable exported value, reused only after live state and membership have been compared.
+        mutable TSharedPtr<class FJsonObject> ExportedState;
     };
     bool bRecording = false, bWriteOutputFiles = true;
     bool bSampleValid = false;
     float Interval = 0.1f;
     double LastCheckpoint = 0;
     int32 Sequence = 0, Revision = 0;
-    FString SessionId, SessionDirectory, LevelId, CurrentStateJson, ReportedLayoutSignature;
+    FString SessionId, SessionDirectory, LevelId, ReportedLayoutSignature;
+    mutable FString CurrentStateJson;
+    mutable bool bCurrentStateJsonDirty = true;
+    TSharedPtr<class FJsonObject> CurrentStateSnapshot;
+    double LastSnapshotWrite = -1;
+    double LastSlowSampleLog = -1;
     FString SessionRootOverride;
     FString LastValidationError;
     TMap<FString, FEntity> Entities;
@@ -93,5 +105,5 @@ private:
     TSharedRef<class FJsonObject> StateObject(const FEntity& Entity) const;
     TSharedRef<class FJsonObject> NewEvent(const FString& Type);
     void AppendEvent(const TSharedRef<class FJsonObject>& Event);
-    void WriteCurrentState();
+    void WriteCurrentState(bool bForceDiskWrite = false);
 };

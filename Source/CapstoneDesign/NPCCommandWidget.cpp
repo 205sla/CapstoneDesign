@@ -10,6 +10,8 @@
 #include "Components/EditableTextBox.h"
 #include "Components/Button.h"
 #include "Components/HorizontalBox.h"
+#include "Components/Image.h"
+#include "Brushes/SlateColorBrush.h"
 #include "GameFramework/PlayerController.h"
 #include "Input/Reply.h"
 
@@ -21,6 +23,25 @@ TSharedRef<SWidget> UNPCCommandWidget::RebuildWidget()
         UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>();
         Canvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
         WidgetTree->RootWidget = Canvas;
+        // Center anchors keep the crosshair aligned when the viewport or DPI scale changes.
+        // These decorative images must never intercept gameplay/UI mouse input.
+        const auto AddCrosshairBar = [this, Canvas](const TCHAR* Name, const FVector2D& Size,
+            const FLinearColor& Color, int32 ZOrder)
+        {
+            UImage* Bar = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), FName(Name));
+            Bar->SetBrush(FSlateColorBrush(Color));
+            Bar->SetVisibility(ESlateVisibility::HitTestInvisible);
+            UCanvasPanelSlot* Slot = Canvas->AddChildToCanvas(Bar);
+            Slot->SetAnchors(FAnchors(0.5f, 0.5f));
+            Slot->SetAlignment(FVector2D(0.5f, 0.5f));
+            Slot->SetPosition(FVector2D::ZeroVector);
+            Slot->SetSize(Size);
+            Slot->SetZOrder(ZOrder);
+        };
+        AddCrosshairBar(TEXT("CrosshairOutlineHorizontal"), FVector2D(22, 4), FLinearColor::Black, 0);
+        AddCrosshairBar(TEXT("CrosshairOutlineVertical"), FVector2D(4, 22), FLinearColor::Black, 0);
+        AddCrosshairBar(TEXT("CrosshairHorizontal"), FVector2D(20, 2), FLinearColor::White, 1);
+        AddCrosshairBar(TEXT("CrosshairVertical"), FVector2D(2, 20), FLinearColor::White, 1);
         UBorder* Background = WidgetTree->ConstructWidget<UBorder>();
         Background->SetBrushColor(FLinearColor(0.015f, 0.025f, 0.05f, 0.94f));
         Background->SetPadding(FMargin(14));

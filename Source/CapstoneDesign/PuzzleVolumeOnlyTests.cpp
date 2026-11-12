@@ -2,6 +2,9 @@
 #include "PuzzleObservationPolicy.h"
 #include "PuzzleContextVolume.h"
 #include "PuzzleContextComponent.h"
+#include "PuzzleAgentMemoryComponent.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "Dom/JsonObject.h"
@@ -34,13 +37,21 @@ bool FPuzzleVolumeOnlyTest::RunTest(const FString& Parameters)
     auto* V2 = World->SpawnActor<APuzzleContextVolume>();
     V2->SetActorLocation(FVector(400, 0, 0));
     auto* Door = World->SpawnActor<AStaticMeshActor>();
+    Door->Tags.Add(TEXT("Observation.Kind.Door"));
     Door->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
     auto* Ignored = World->SpawnActor<AStaticMeshActor>();
+    Ignored->Tags.Add(TEXT("Observation.Kind.Door"));
     Ignored->Tags.Add(TEXT("IgnoreCausalDiscovery"));
     auto* Outside = World->SpawnActor<AStaticMeshActor>();
+    Outside->Tags.Add(TEXT("Observation.Kind.Door"));
     Outside->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
     Outside->SetActorLocation(FVector(2000, 0, 0));
     auto* Manager = World->SpawnActor<APlayerController>();
+    // Automatic gameplay collection requires a real observing companion in the room.
+    auto* Companion = World->SpawnActor<ACharacter>();
+    Companion->GetCharacterMovement()->DisableMovement(); // No floor/navigation in this observation-only fixture.
+    auto* Memory = NewObject<UPuzzleAgentMemoryComponent>(Companion); Memory->bWriteFiles = false;
+    Companion->AddInstanceComponent(Memory); Memory->RegisterComponent();
     const FString DoorId = PuzzleObservationPolicy::AutomaticId(*Door, TEXT("entity-"));
     TestNull(TEXT("Fixture has no context metadata"), Door->FindComponentByClass<UPuzzleContextComponent>());
     TestTrue(TEXT("No class registration"), V1->AutoIncludeClasses.IsEmpty());
@@ -63,7 +74,7 @@ bool FPuzzleVolumeOnlyTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Volume BeginPlay automatically starts recording"), Observer->IsRecording());
     TestTrue(TEXT("Default IDs on overlapping volumes are valid"), Observer->bSampleValid);
     TestEqual(TEXT("Two unnamed volumes have layout entries"), Observer->Layout.Num(), 2);
-    TestTrue(TEXT("Unmodified engine actor discovered"), Observer->Entities.Contains(DoorId));
+    TestTrue(TEXT("Kind-tagged engine actor discovered without context component"), Observer->Entities.Contains(DoorId));
     if (const auto* Entity = Observer->Entities.Find(DoorId))
     {
         TestEqual(TEXT("Overlap represented as two scopes, one entity"), Entity->ScopeIds.Num(), 2);
@@ -135,7 +146,7 @@ bool FPuzzleVolumeOnlyTest::RunTest(const FString& Parameters)
     auto* LateVolume = World->SpawnActor<APuzzleContextVolume>();
     LateVolume->SetActorLocation(FVector(5000, 0, 0)); Tick(2);
     TestEqual(TEXT("Late volume does not restart recording"), Observer->SessionId, Session);
-    TestEqual(TEXT("Empty late volume is visible in layout"), Observer->Layout.Num(), 3);
+    TestEqual(TEXT("Unentered late volume is absent from layout"), Observer->Layout.Num(), 2);
     TSharedPtr<FJsonObject> Parsed;
     TestTrue(TEXT("Automatic snapshot is valid JSON"), FJsonSerializer::Deserialize(
         TJsonReaderFactory<>::Create(Observer->GetCurrentStateJson()), Parsed));

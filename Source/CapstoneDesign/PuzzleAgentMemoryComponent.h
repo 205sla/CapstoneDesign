@@ -38,7 +38,9 @@ private:
     void CaptureView();
     void ReceiveEvent(const TSharedRef<FJsonObject>& Event);
     void Remember(const FString& Type, const TSharedRef<FJsonObject>& Data);
-    void Publish();
+    void Publish(bool bForceDiskWrite = false);
+    void WriteSnapshot(bool bForceDiskWrite);
+    double LastSnapshotWrite = -1;
     FString Session, AgentId, Directory, IoError;
     int32 Sequence = 0, OmittedEvents = 0, OmittedEntities = 0, ScopeRevision = 0;
     bool bValidSample = false;
