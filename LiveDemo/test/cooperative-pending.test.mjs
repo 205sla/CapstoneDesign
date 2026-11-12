@@ -85,12 +85,12 @@ test('old evidence in a retain decision is rejected visibly and never consumes t
  f.c.submit({command_id:'old',text:'move'});await until(()=>finish);f.c.submit({command_id:'new',text:'question'});finish();await until(()=>!f.c.cooperation.busy);
  assert.ok(f.events.some(e=>e.event==='cooperation.disposition_rejected'));assert.equal(f.world.executions.length,0);
 });
-test('bounded audit interleaves with users without publishing an offer or consuming its evidence',async t=>{
+test('pending user followup precedes routine audit while retaining preceding offer evidence',async t=>{
  let finish,seenOffer;const f=setup(t,i=>{if(i.trigger==='assistant')return {...base,basis:'none',intent:'propose',plan:{goal:'offer',steps:[step]},evidence_ids:i.assistant_turns.map(t=>t.utterance_id)};
  if(!finish)return new Promise(r=>finish=()=>r(request(i)));seenOffer=i.pending_offers;return info(i);});
  const a=say(f.c,'Could I check the exit?');f.c.cooperation.assistants.get(a.utterance_id).received_at-=5000;f.c.cooperation.assistants.get(a.utterance_id).settle_at=0;
  f.c.submit({command_id:'old',text:'go'});await until(()=>finish);f.c.submit({command_id:'info',text:'where'});finish();await until(()=>f.world.executions.length===1);
- assert.equal(f.inputs[1].trigger,'assistant');assert.equal(f.inputs[1].audit_only,true);assert.ok(seenOffer.some(o=>o.utterance_id===a.utterance_id));
+ assert.equal(f.inputs[1].trigger,'user');assert.ok(seenOffer.some(o=>o.utterance_id===a.utterance_id));
  assert.equal(f.events.some(e=>e.event==='cooperation.changed'&&e.data.reason==='proposed'),false);
 });
 test('native authority receives deduplicated silent request states within append capacity',t=>{

@@ -119,6 +119,12 @@ export class GameDialogueAdapter {
           ...step.until.map(c=>['companion_condition',{...scope,...conditionFact(step,'release',c)}])]) ] :
         [['companion_agreement',{...scope,state:data.reason,goal:null}]];
       if(data.roles)facts.push(['companion_human_role',{revision:data.revision,role_id:data.roles.id,actor:'player',state:data.roles.status,goal:data.roles.goal,completed:false}]);
+      if(data.delegated_objective){
+        const {id,state,goal,reason,limit,candidates=[],omitted_candidates=0}=data.delegated_objective;
+        facts.push(['companion_objective',{id,state,goal,reason,limit,omitted_candidates}]);
+        for(const {target_id,label,...candidate} of candidates)
+          facts.push(['companion_objective_candidate',{id,...candidate,target:label}]);
+      }
       for (const [type,fact] of facts) {
         const key=JSON.stringify([plan?.id,type,fact]);
         if (this.cooperationFacts?.has(key))continue;
@@ -157,7 +163,7 @@ export class GameDialogueAdapter {
     if (!this.closed && !this.stopping && (!this.transcriptionAuthority || this.userHasSpoken)) {
       const initial=!this.gameContext.started;this.gameContext.start();
       if(initial&&this.config.deferInitialContext){
-        if(this.coordinator.cooperation)this.cooperationListener({...this.coordinator.cooperation.memory.snapshot(),reason:'dialogue_current_state'});
+        if(this.coordinator.cooperation)this.cooperationListener({...this.coordinator.cooperation.snapshot(),reason:'dialogue_current_state'});
         if(this.coordinator.task)this.update(this.coordinator.task);
         else this.append('session.thinking.append',null,`companion_execution ${JSON.stringify({actor:'ai',action:null,target:null,status:'idle',phase:null,fact:'idle'})}`);
       }
@@ -321,6 +327,7 @@ export class GameDialogueAdapter {
   }
   useCompletedTranscription() {
     this.transcriptionAuthority = true; this.transcriptionSeen = new Set(); this.transcriptionPending = new Set();
+    this.transcriptionRejected = new Set();
     this.clearRecovery(); this.clearSubmission(); this.clearDelegation();
   }
   transcriptionStarted({ id, start_ms = null }) {
@@ -343,6 +350,7 @@ export class GameDialogueAdapter {
   settleTranscription(id) { this.transcriptionPending?.delete(id); this.coordinator.releaseVoiceInput(id); }
   completedTranscript(event) {
     if (!this.transcriptionAuthority || this.closed || this.stopping || this.transcriptionSeen.has(event.id)) return;
+    this.failedSubmissionTurnIds=null;
     try {
       this.transcriptionSeen.add(event.id);
       if (this.transcriptionSeen.size > this.config.maxTranscriptEvents) fail('completed_transcript_capacity');
@@ -383,7 +391,14 @@ export class GameDialogueAdapter {
     } catch (error) {
       this.error = diagnosticCode(error);
       this.diagnose('transcription.rejected', { id: event.id, code: this.error });
-      this.rejectTranscription({...event,reason:this.error});
+      // The words are known. An admission/capacity error is not missing audio
+      // and must not be presented as a request to repeat an unheard fragment.
+      const ids=this.failedSubmissionTurnIds??[];
+      const held=this.coordinator.cooperation?.holdFailedInput({...event,reason:this.error},[...this.turnBuffer.pending(),
+        ...ids.map(id=>this.coordinator.memory.utterances.find(t=>t.utterance_id===id)).filter(Boolean)],{recognized:true});
+      if(!this.coordinator.cooperation)this.withdrawPendingVoice();
+      this.turnBuffer.hold(this.error,ids);
+      if(!held)this.append('session.commentary.append',null,'방금 말은 들었지만 처리하지 못했어. 잠깐 뒤에 다시 부탁해 줘.');
     } finally { this.settleTranscription(event.id); this.start(); this.onChange(); }
   }
   submitTranscribedRequest(text, through_index, end_ms) {
@@ -404,23 +419,28 @@ export class GameDialogueAdapter {
   }
   rejectTranscription(event) {
     if (this.closed || this.stopping) return;
+    if(this.transcriptionAuthority&&!this.transcriptionPending.has(event.id)){
+      this.diagnose('transcription.rejection_ignored',{id:event.id,reason:'input_already_settled'});return;
+    }
+    if(this.transcriptionRejected?.has(event.id))return;
+    this.transcriptionRejected?.add(event.id);
+    if(this.transcriptionRejected?.size>this.config.maxTranscriptEvents)this.transcriptionRejected.delete(this.transcriptionRejected.values().next().value);
     const legacy=this.coordinator.admission?.state==='assessing'?this.coordinator.admission:this.coordinator.task;
     const pending=this.coordinator.cooperation?.users.filter(t=>t.source?.startsWith('voice'))??
       (legacy?.source?.startsWith('voice')?[legacy]:[]);
-    const ids=pending.flatMap(t=>t.utterance_ids),hadPending=this.turnBuffer.pending().length||pending.length;
+    const buffered=this.turnBuffer.pending().filter(t=>!greeting.test(t.text));
+    const ids=pending.flatMap(t=>t.utterance_ids),hadPending=buffered.length||pending.length;
+    const cooperative=this.coordinator.cooperation;
+    if(cooperative)cooperative.holdFailedInput(event,buffered);
     this.turnBuffer.hold(event.reason,ids);
-    for(const task of pending)this.coordinator.withdraw(task.command_id);
+    if(!cooperative)for(const task of pending)this.coordinator.withdraw(task.command_id);
     // Preserve a physical hold, but do not resume an undispatched agreement on
     // a timer when the lost fragment could have been a correction/cancellation.
-    if(this.coordinator.cooperation?.memory.agreement){
-      this.coordinator.cooperation.memory.pause([]);
-      this.coordinator.cooperation.publish('uncertain_input');
-    }
     this.clearSubmission();this.clearRecovery();this.settleTranscription(event.id);
     this.error = event.reason;
     this.diagnose('transcription.authority_held',{id:event.id,reason:event.reason,retained_utterance_ids:ids});
-    if(hadPending||this.coordinator.cooperation?.memory.agreement)
-      this.append('session.commentary.append', null, '마지막 말이 불분명해서 새로 하려던 일은 잠깐 기다릴게. 지금 맡은 행동은 그대로야. 어떻게 이어갈지 짧게 알려줘.');
+    if(!cooperative&&hadPending)
+      this.append('session.commentary.append', null, '마지막 말을 잘 듣지 못했어. 어떻게 이어갈지 알려줘.');
     this.onChange();
   }
   checkSpokenState() {
@@ -728,6 +748,7 @@ export class GameDialogueAdapter {
       if (['voice_transcript_incomplete', 'voice_delegation_missing'].includes(this.error)) this.error = null;
       return result;
     } catch (error) {
+      this.failedSubmissionTurnIds=[...draft.utterance_ids];
       this.turnBuffer.settle(draft.utterance_ids, 'discarded', diagnosticCode(error));
       throw error;
     } finally { this.submittingDelegation = null; this.onChange(); }

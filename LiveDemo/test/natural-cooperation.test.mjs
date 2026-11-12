@@ -205,6 +205,6 @@ test('status query links to its pending instruction but never proves completion'
 
 test('unintelligible later speech cannot release a queued earlier instruction', async t => {
   const f=setup(t);f.start(1);f.start(2);f.end('문 앞으로 이동해줘',1,false);
-  f.d.rejectTranscription({id:2,reason:'stt_failed'});await tick();
+  f.d.rejectTranscription({id:'2',reason:'stt_failed'});await tick();
   assert.equal(f.calls.length,0);assert.equal(f.r.world.executions.length,0);assert.equal(f.d.turnBuffer.pending().length,0);
 });

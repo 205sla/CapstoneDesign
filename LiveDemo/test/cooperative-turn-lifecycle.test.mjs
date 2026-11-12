@@ -134,7 +134,7 @@ test('speech verifier receives the same public spatial fields and observer ident
 });
 
 for(const modelFailure of [false,true])test(`failed decisions retain truthful failure class (${modelFailure?'model':'authority'})`,async t=>{
- const f=setup(t,i=>{if(modelFailure)throw Object.assign(Error('timeout'),{code:'model_timeout'});return {...request(i),evidence_ids:[]};});
+ const f=setup(t,i=>{if(modelFailure)throw Object.assign(Error('connection failed'),{code:'model_connection_failed'});return {...request(i),evidence_ids:[]};});
  f.c.submit({command_id:'failure',text:'그쪽으로 가 줘.'});await until(()=>f.c.admission?.state==='failed');
  assert.equal(f.c.admission.reason_class,modelFailure?'model_unavailable':'decision_unverified');assert.equal(f.world.executions.length,0);
 });

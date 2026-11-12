@@ -150,6 +150,32 @@ export class CooperativeMemory {
     this.agreement = plan; this.revision++;
     return plan;
   }
+  acceptDelegated(id, objective, observation) {
+    // Deliberately separate from accept(): user consent predates this proposal.
+    // The controller owns the single-use grant; neither AI can mint or renew it.
+    this.observe(observation);
+    const plan=this.proposal;
+    if(!plan||plan.id!==id||plan.ambiguous)fail('cooperation_stale_proposal');
+    if(objective?.state!=='available'||objective.scope!==scopeOf(observation)||this.now()>=objective.expires_at)
+      fail('cooperation_delegation_expired');
+    const consent=objective.source_turns;
+    if(!consent?.length||consent.some(e=>e.speaker!=='user'||!e.text||!Number.isSafeInteger(e.order))||
+       plan.provenance.some(e=>!Number.isSafeInteger(e.order)||e.order<=Math.max(...consent.map(t=>t.order))))
+      fail('cooperation_delegation_evidence');
+    const step=plan.steps[0];
+    if(plan.steps.length!==1||step.actor!=='ai'||!['move_to','interact'].includes(step.action)||
+       step.activation!=='immediate'||step.after.length||step.when.length||step.until.length)
+      fail('cooperation_delegation_requires_single_step');
+    if(this.agreement&&this.agreement.status!=='completed')fail('cooperation_existing_agreement');
+    if(this.roles&&(!this.roles.steps.length||this.roles.steps.some(s=>s.target_id===step.target_id)))
+      fail('cooperation_delegation_role_conflict');
+    if(!observation.execution_idle||!observation.available_actions.some(a=>a.target_id===step.target_id&&a.action===step.action))
+      fail('cooperation_delegation_unavailable');
+    this.retire('agreement','superseded');this.proposal=null;
+    plan.status='active';plan.accepted_by=structuredClone(consent);plan.delegated_objective_id=objective.id;
+    plan.expires_at=this.now()+this.agreementTtlMs;this.agreement=plan;this.revision++;
+    return plan;
+  }
   authorize(plan, evidence, observation) {
     this.validatePlan(plan, observation);
     if (!evidence.length || evidence.some(e => e.speaker !== 'user' || !e.utterance_id || !e.text)) fail('cooperation_request_evidence');

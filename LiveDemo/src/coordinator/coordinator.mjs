@@ -200,7 +200,7 @@ export class Coordinator extends EventEmitter {
   }
   withdraw(commandId) {
     const withdrawn=this.cooperation?.withdraw(commandId);
-    if(withdrawn){if(this.admission===withdrawn)this.admission=null;this.admissionNotice('cancelled',{reason:'withdrawn'},withdrawn);return;}
+    if(withdrawn){if(this.admission===withdrawn)this.admission=null;if(withdrawn.state!=='cancelled')this.admissionNotice('cancelled',{reason:'withdrawn'},withdrawn);return;}
     if (this.pendingClarification?.command_id === commandId) this.pendingClarification = null;
     if (this.admission?.command_id === commandId) {
       this.clearAdmission('withdrawn');

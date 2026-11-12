@@ -36,6 +36,7 @@ export function coordinatorConfig(env = {}) {
     preflightReplans: number('COORD_PREFLIGHT_REPLANS', 0, 0, 2),
     observationTimeoutMs: number('COORD_OBSERVATION_TIMEOUT_MS', 5000, 10, 60000),
     modelTimeoutMs: number('COORD_MODEL_TIMEOUT_MS', 120000, 10, 300000),
+    cooperativeModelTimeoutMs: number('COORD_COOPERATIVE_MODEL_TIMEOUT_MS', 30000, 10, 300000),
     assistantModelTimeoutMs: number('COORD_ASSISTANT_MODEL_TIMEOUT_MS', 15000, 10, 120000),
     executionTimeoutMs: number('COORD_EXECUTION_TIMEOUT_MS', 120000, 10, 3600000),
     cancelTimeoutMs: number('COORD_CANCEL_TIMEOUT_MS', 5000, 10, 60000),

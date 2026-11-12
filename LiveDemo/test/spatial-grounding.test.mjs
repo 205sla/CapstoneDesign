@@ -18,6 +18,9 @@ test('all fixtures satisfy the wire contract and normal player roles are actuall
 });
 test('corrected normal role case changes authority only; old conflicting world remains a negative case',()=>{
  const old=observationFor(byCase('H20')),normal=observationFor(byCase('H20-v2'));
+ // Compare permissions at the same observation instant, independent of whether
+ // the two fixture constructors happen to cross a wall-clock millisecond.
+ normal.observed_at=old.observed_at;
  assert.deepEqual(old.spatial_subjects,normal.spatial_subjects);assert.deepEqual(spatialFacts(old),spatialFacts(normal));
  assert.equal(old.known_objects.find(o=>o.id==='alpha').state.interaction_actor,'ai');
  assert.equal(normal.known_objects.find(o=>o.id==='alpha').state.interaction_actor,'player');
