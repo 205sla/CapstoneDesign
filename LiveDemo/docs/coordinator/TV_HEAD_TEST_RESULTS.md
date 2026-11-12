@@ -87,3 +87,7 @@ node scripts/test-tv-head-voice.mjs --gratitude --backend=realtime_roles --key-f
 LYH 마이크 버전은 18:30 KST 재실행(세션 human-20261112-183046-1420b6f3), Play·연결·입력 바이트 증가와 TV 부착을 확인했다. 사용자 재시험 결과는 대기다. 장시간·패키지·사람 평가와 발표용 Visual Studio 캡처/실행 영상은 별도 범위다. 커밋·푸시·병합하지 않았다.
 
 추가 재현: `test-expressions-model.mjs --source=user`, `test-listener-transcription.mjs`, `test-tv-head-reactions.mjs`, `test-tv-head-voice.mjs --listener`를 사용한다. SJY의 짧은 입력 시험은 `--backend=realtime_roles --listener --listener-text="정말 고마워 짧게 반가운 한마디만 해줘"`였다. 키는 기존 파일 경로만 `--key-file`로 전달하고 새 `--output` 경로를 지정한다.
+
+## LYH 본 브랜치 통합 후속 — 11-12
+
+`LYH-CoopAgent`에 TV 기능 `c469fa5` 적용 후 해당 작업 폴더에서 Node 614/614, Editor Win64 빌드, TVHead.Presentation.Lifecycle 성공을 다시 확인했다. 기존 미커밋 5개는 해시 동일하다. SJY 전용 `fe3aa74`는 bundle+LFS 전달 패키지를 별도 clone에 적용해 62개 자산 해시·Git tree 일치를 확인했다. [통합·추가 음성 진단·제한](TV_HEAD_LYH_DIAGNOSIS_20261112.md). 위의 과거 ‘미커밋’ 표기는 당시 상태이고 현재 원격 push는 여전히 하지 않았다.
