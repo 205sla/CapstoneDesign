@@ -1,5 +1,7 @@
 # CapstoneDesign
 
+**2026-11-12 TV 헤드 런타임:** 기존 동료에 CRT TV 머리·8종 표정·입 움직임을 적용하고, 별도 Decisions 표정 프로세스를 LYH와 SJY 작업 브랜치에 연결했다. [실행·구조·한계](LiveDemo/docs/coordinator/TV_HEAD_EXPRESSIONS.md), [실제 API·엔진 및 회귀 검증](LiveDemo/docs/coordinator/TV_HEAD_TEST_RESULTS.md). 로컬 미커밋 결과이며 기존 작업은 보존했다.
+
 <!-- S-217 test correction -->
 **2026-11-10 테스트 보완·로컬 커밋:** 정상 사람 역할 사례의 AI 전용 설정을 바로잡았다. 원래 권한 충돌 사례는 별도로 유지했다. 전체 Node591/591·인터페이스31/31, 수정 원래 사례1/1·새 표현1/2. 역할 누락과 권한 충돌의 모델 실패는 남기고 공간 수정·테스트 보완을 로컬 커밋으로 보관한다. 기존 미커밋44 보존, 원격 푸시 없음. [수정·판정·실패 기록](LiveDemo/docs/coordinator/SPATIAL_GROUNDING_20261110.md)
 

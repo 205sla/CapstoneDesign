@@ -4,6 +4,8 @@
 #include "CommandTargetComponent.h"
 #include "NPCCommandComponent.h"
 #include "GPTLiveVoiceComponent.h"
+#include "TVHeadComponent.h"
+#include "GameFramework/Character.h"
 #include "PuzzleDeviceComponent.h"
 #include "PuzzleConditionComponent.h"
 #include "PuzzleObservationSubsystem.h"
@@ -81,9 +83,27 @@ UPuzzleLabAIComponent::UPuzzleLabAIComponent()
 
 APuzzleLabAIBridge::APuzzleLabAIBridge()
 {
+    TVHead = CreateDefaultSubobject<UTVHeadComponent>(TEXT("TVHead"));
     PuzzleAI = CreateDefaultSubobject<UPuzzleLabAIComponent>(TEXT("PuzzleLabAI"));
     // Placed bridge shows the existing panel on Play. Unlike the old map it needs no I-key subsystem.
     Voice->bAllowPanelToggle = false;
+}
+
+void APuzzleLabAIBridge::BeginPlay()
+{
+    Super::BeginPlay();
+    if(bUseTVHead && TVHead)TVHead->InitializeHead(Cast<ACharacter>(Companion),Voice);
+    TVHeadCompanion = Companion; bTVHeadEnabled = bUseTVHead;
+}
+void APuzzleLabAIBridge::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    // Procedural maps assign Companion after SpawnActor has already called BeginPlay.
+    if (TVHeadCompanion.Get() != Companion || bTVHeadEnabled != bUseTVHead)
+    {
+        TVHead->InitializeHead(bUseTVHead ? Cast<ACharacter>(Companion) : nullptr, Voice);
+        TVHeadCompanion = Companion; bTVHeadEnabled = bUseTVHead;
+    }
 }
 
 APawn* UPuzzleLabAIComponent::Companion() const

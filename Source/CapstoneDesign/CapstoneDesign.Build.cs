@@ -15,7 +15,7 @@ public class CapstoneDesign : ModuleRules
             "AIModule",
             "NavigationSystem",
             "UMG",
-            "GPTLiveBridge"
+            "GPTLiveBridge", "TVHeadExpressions"
         });
         PrivateDependencyModuleNames.AddRange(new[] { "Slate", "SlateCore", "Projects" });
     }

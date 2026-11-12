@@ -27,6 +27,7 @@ export class NativeLiveSession extends LiveSession {
     this.startupSuppressed = { audio_bytes: 0, transcript_deltas: 0 };
     this.speechFactory = speechFactory;
     this.speechEnv = { COORDINATOR_MODE: options.env?.COORDINATOR_MODE ?? this.env.COORDINATOR_MODE,
+      TV_HEAD_EXPRESSIONS: (options.env ?? process.env).TV_HEAD_EXPRESSIONS,
       COMMAND_TRANSCRIPTION_MODEL: (options.env ?? process.env).COMMAND_TRANSCRIPTION_MODEL,
       COMMAND_TRANSCRIPTION_DELAY: (options.env ?? process.env).COMMAND_TRANSCRIPTION_DELAY };
   }
@@ -48,7 +49,7 @@ export class NativeLiveSession extends LiveSession {
       const config = this.speechEnv.COORDINATOR_MODE === 'unreal' ? transcriptionConfig(this.speechEnv) : null;
       if (this.state !== 'connecting') throw new Error('session_cancelled');
       if (config) {
-        this.speech = this.speechFactory({ config, onEvent: event => this.transcriptionEvent(event),
+        this.speech = this.speechFactory({ config, streamPartials:this.speechEnv.TV_HEAD_EXPRESSIONS==='1', onEvent: event => this.transcriptionEvent(event),
           diagnose: (name, data) => this.executor?.diagnose?.(name, data) });
         await this.speech.start(apiKey);
         if (this.state !== 'connecting') throw new Error('session_cancelled');
@@ -178,18 +179,30 @@ export class NativeLiveSession extends LiveSession {
     if (this.state !== 'connected' || (this.muted && event.type !== 'error')) return;
     const id = String(event.id);
     if (event.type === 'speech_start') {
+      this.presentationUserId=id;
+      this.onEvent({type:'presentation.user',phase:'start',source_id:`live-user:${id}`});
       if (!this.userHasSpoken) {
         this.userHasSpoken = true;
         this.executor?.diagnose?.('speech.first_user_onset', { id, startup_suppressed: { ...this.startupSuppressed } });
       }
       this.executor?.transcriptionStarted({ id, start_ms: Number.isFinite(event.start_ms)?event.start_ms+(this.speechBaseMs??0):null });
     }
+    else if(event.type==='partial_reset'){
+      if(this.presentationUserId===id){
+        this.onEvent({type:'presentation.user',phase:'cancel',source_id:`live-user:${id}`});
+        this.onEvent({type:'presentation.user',phase:'start',source_id:`live-user:${id}`});
+      }
+    }
+    else if(event.type==='partial_transcript'){
+      this.onEvent({type:'presentation.user',phase:'delta',source_id:`live-user:${id}`,text:event.text});
+    }
     else if (event.type === 'transcript') {
+      this.onEvent({type:'presentation.user',phase:'final',source_id:`live-user:${id}`,text:event.text});
       this.executor?.completedTranscript({ ...event, id, audio_end_ms: event.end_ms,
         start_ms: event.start_ms + (this.speechBaseMs ?? 0), end_ms: event.end_ms + (this.speechBaseMs ?? 0) });
       this.onEvent({ type: 'transcript', speaker: 'user', delta: event.text,
         source: 'completed_transcription', utterance_id: id, item_id: event.item_id });
-    } else if (event.type === 'rejected') this.executor?.rejectTranscription({ ...event, id });
+    } else if (event.type === 'rejected') {this.onEvent({type:'presentation.user',phase:'cancel',source_id:`live-user:${id}`});this.executor?.rejectTranscription({ ...event, id });}
     else if (event.type === 'error') {
       this.error = /^[a-z0-9_]+$/.test(event.code) ? event.code : 'transcription_failed';
       this.executor?.fail(this.error); void this.close();
@@ -201,6 +214,7 @@ export class NativeLiveSession extends LiveSession {
     if (this.state !== 'connected') return;
     this.muted = muted;
     if (muted) {
+      this.onEvent({type:'presentation.user',phase:'cancel'});
       this.speech?.reset(); this.speechBaseMs = undefined;
       this.executor?.discardPendingRequest?.('microphone_muted');
     }

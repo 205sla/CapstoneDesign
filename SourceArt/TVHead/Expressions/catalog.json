@@ -1,0 +1,338 @@
+{
+  "schema": "tvhead.expression_catalog.v1",
+  "generator": {
+    "script": "Tools/TVHead/tv_expressions.py",
+    "version": "1.0.0",
+    "provenance": "Original procedural vector (SDF) artwork made for this project with Python/numpy; no external images or image-generation models."
+  },
+  "default_expression": "neutral",
+  "expression_ids": [
+    "neutral",
+    "happy",
+    "encouraging",
+    "curious",
+    "confused",
+    "surprised",
+    "concerned",
+    "apologetic"
+  ],
+  "texture": {
+    "size": [
+      512,
+      512
+    ],
+    "format": "PNG 8-bit grayscale (frames) / PNG 8-bit RGB (channels)",
+    "values": "0 = unlit background, 255 = lit phosphor; anti-aliased edges",
+    "color_space": "linear data mask: import with sRGB OFF (Unreal) / Non-Color (Blender)",
+    "suggested_unreal_settings": {
+      "compression": "Masks or Grayscale",
+      "mip_gen": "FromTextureGroup",
+      "texture_group": "UI or World",
+      "address": "Clamp"
+    }
+  },
+  "screen": {
+    "mesh": "TVHead_Screen (material slot M_TVHead_Display, UV channel 0)",
+    "physical_size_m": [
+      0.3,
+      0.225
+    ],
+    "physical_aspect": "4:3",
+    "uv_convention": "UV0 is a planar projection of the visible screen: u 0->1 = screen left->right as seen from the front, v 0->1 = bottom->top (Blender convention). PNG row 0 is the top of the screen. Upright orientation was verified in Blender only. Verify the face orientation after Unreal import before adding any material V flip.",
+    "pixel_aspect": "Square texture stretched over a 4:3 screen: one texel is 4/3 wider than tall. Artwork is pre-compensated (drawn in physical units), do not rescale U in the material.",
+    "rounded_corner_radius_m": 0.024,
+    "safe_area_uv": {
+      "u": [
+        0.06,
+        0.94
+      ],
+      "v": [
+        0.08,
+        0.92
+      ]
+    }
+  },
+  "frames": {
+    "closed": "eyes open + mouth closed (idle / between syllables)",
+    "open": "eyes open + mouth open (speech amplitude above threshold)",
+    "blink": "eyes closed + mouth closed (short blink, ~120 ms)"
+  },
+  "channels": {
+    "file": "Channels/<id>_channels.png",
+    "R": "eyes + brows + accent marks (eyes open)",
+    "G": "mouth closed",
+    "B": "mouth open",
+    "compose": "face = max(R, lerp(G, B, mouth_open)); for blink swap to <id>_blink.png"
+  },
+  "layout_physical_units": {
+    "units": "screen half-height = 1, half-width = 4/3, origin = screen centre, +Y up",
+    "eye_centres": [
+      [
+        -0.594,
+        0.1512
+      ],
+      [
+        0.594,
+        0.1512
+      ]
+    ],
+    "mouth_centre": [
+      0.0,
+      -0.5076
+    ],
+    "stroke_width": 0.108,
+    "eye_centres_uv": [
+      [
+        0.2772,
+        0.5756
+      ],
+      [
+        0.7228,
+        0.5756
+      ]
+    ],
+    "mouth_centre_uv": [
+      0.5,
+      0.2462
+    ]
+  },
+  "expressions": [
+    {
+      "id": "neutral",
+      "label": "Neutral",
+      "intent": "calm information delivery; default / uncertain judgement",
+      "design": "relaxed filled oval eyes with glints, short soft mouth line, no brows",
+      "files": {
+        "closed": "neutral.png",
+        "open": "neutral_open.png",
+        "blink": "neutral_blink.png",
+        "channels": "Channels/neutral_channels.png"
+      },
+      "sha256": {
+        "closed": "01d064b1ad767357457782223acee2dcd1ba860f8ac7b0df13c286283c7b6102",
+        "open": "3ba20962701d772daba3efd0184120eef6db087b6ed90288193137ea402ee9ea",
+        "blink": "7c62ff8f01d923c5b928416fee6ec92c89fd519836ad3a06e42b4985c18228aa",
+        "channels": "f44cb61180414af11bc0051a6bc879d792a550ff1b078f631f62126485d523d5"
+      },
+      "lit_fraction_closed": 0.0655,
+      "content_bounds_uv": {
+        "u": [
+          0.1836,
+          0.8164
+        ],
+        "v": [
+          0.1504,
+          0.7148
+        ]
+      }
+    },
+    {
+      "id": "happy",
+      "label": "Happy",
+      "intent": "joy, thanks",
+      "design": "closed '^ ^' arc eyes, wide smile; talk frame is an open D-shaped grin",
+      "files": {
+        "closed": "happy.png",
+        "open": "happy_open.png",
+        "blink": "happy_blink.png",
+        "channels": "Channels/happy_channels.png"
+      },
+      "sha256": {
+        "closed": "4d86dab4f507e2ae0438270af5d98c454cca6201d41f791901bddc0eb8b259b0",
+        "open": "e86a7bfdafb5b7ec743030e52fdf74749f13fc9643c2712e1f2b6eba79ed9ef1",
+        "blink": "4d86dab4f507e2ae0438270af5d98c454cca6201d41f791901bddc0eb8b259b0",
+        "channels": "d9edf9273087210ba3fe74cf57429d2e564fb6d18bcd1bf7cf804b5425623c23"
+      },
+      "lit_fraction_closed": 0.0466,
+      "content_bounds_uv": {
+        "u": [
+          0.1836,
+          0.8164
+        ],
+        "v": [
+          0.0996,
+          0.6523
+        ]
+      }
+    },
+    {
+      "id": "encouraging",
+      "label": "Encouraging",
+      "intent": "cheering on, reassurance",
+      "design": "open bright eyes lifted by smiling lower lids, softly raised brows, gentle smile",
+      "files": {
+        "closed": "encouraging.png",
+        "open": "encouraging_open.png",
+        "blink": "encouraging_blink.png",
+        "channels": "Channels/encouraging_channels.png"
+      },
+      "sha256": {
+        "closed": "232a961e25c598c21bb5758675206ddd0ebacc02f0185844919a1957b48ac59e",
+        "open": "d4f6c1d055c87576debff768dce5d905a1789024f5de3cf85f39ac6451b85f20",
+        "blink": "f3f9925d44ae54a1f4a6f6d770298bc33e99366bb8454262254a805c51bc49ba",
+        "channels": "c7fcd7f8f16a9824e2b8c45eefa127c4670bfbf14ba9aca1b61a70aee9f572df"
+      },
+      "lit_fraction_closed": 0.0794,
+      "content_bounds_uv": {
+        "u": [
+          0.1836,
+          0.8164
+        ],
+        "v": [
+          0.127,
+          0.8359
+        ]
+      }
+    },
+    {
+      "id": "curious",
+      "label": "Curious",
+      "intent": "interest, exploratory question",
+      "design": "equal open eyes glancing up-right, ONE brow arched high (other level), small rising half-smile",
+      "files": {
+        "closed": "curious.png",
+        "open": "curious_open.png",
+        "blink": "curious_blink.png",
+        "channels": "Channels/curious_channels.png"
+      },
+      "sha256": {
+        "closed": "32b14997ce7eb401c4720c73b9ef58795e6b4e5647ad7d1a587dc89367de0727",
+        "open": "9308df5667a0f956eaf85b137494a6769898d09759ee1ed3a14fa0200d284cf8",
+        "blink": "e172f9a804a64908a8c265d15840638b7e18191fcee3e7154b0e46b8f592933a",
+        "channels": "842e05577795d830612b4a8c52e2de555b37e97c49a8e6b84db91f3f4d1c5870"
+      },
+      "lit_fraction_closed": 0.0834,
+      "content_bounds_uv": {
+        "u": [
+          0.1895,
+          0.8301
+        ],
+        "v": [
+          0.166,
+          0.9141
+        ]
+      }
+    },
+    {
+      "id": "confused",
+      "label": "Confused",
+      "intent": "lack of understanding, asking again",
+      "design": "mismatched o_O eye sizes, one brow up / one furrowed, tilted wavy mouth",
+      "files": {
+        "closed": "confused.png",
+        "open": "confused_open.png",
+        "blink": "confused_blink.png",
+        "channels": "Channels/confused_channels.png"
+      },
+      "sha256": {
+        "closed": "7e463adac37dc602af16e4ede50ee493a87dadd729dd66e0753e5b027019c8a5",
+        "open": "047f847091cc9a8f3811aab03fe3f7aee143d48b1bc96f6bc40387a2993f151d",
+        "blink": "20308769a63451f1eb1782515e8b63a33283e1b74e2f4488222dbe5d4a349e76",
+        "channels": "7b5daa729238cfd93b6377db12ab3ac3153d2b15ddda0414788f33248056984e"
+      },
+      "lit_fraction_closed": 0.0789,
+      "content_bounds_uv": {
+        "u": [
+          0.1992,
+          0.8242
+        ],
+        "v": [
+          0.166,
+          0.8594
+        ]
+      }
+    },
+    {
+      "id": "surprised",
+      "label": "Surprised",
+      "intent": "sudden surprise",
+      "design": "wide ring eyes with small pupils, both brows high, round O mouth",
+      "files": {
+        "closed": "surprised.png",
+        "open": "surprised_open.png",
+        "blink": "surprised_blink.png",
+        "channels": "Channels/surprised_channels.png"
+      },
+      "sha256": {
+        "closed": "7615bc789e1591b11dfa6ef87a2fa7021156018e5fcca54843fddd361884a39a",
+        "open": "a1f25ff4a52099c28d86a5175ae44804543851019f9033f2abe55e56b61b9429",
+        "blink": "00b907e67cbdb818df706fb33c945cbf4e796b1698c0709eac02c96aa116bf7e",
+        "channels": "a6f897aef33d95e6074b8d069f588bc2a63868804ffe210a1151f4973b8d6dc8"
+      },
+      "lit_fraction_closed": 0.101,
+      "content_bounds_uv": {
+        "u": [
+          0.1797,
+          0.8203
+        ],
+        "v": [
+          0.0859,
+          0.918
+        ]
+      }
+    },
+    {
+      "id": "concerned",
+      "label": "Concerned",
+      "intent": "worry, cautioning the player",
+      "design": "fully open attentive eyes with worried slanted lids, inner brows raised, small frown / small open mouth",
+      "files": {
+        "closed": "concerned.png",
+        "open": "concerned_open.png",
+        "blink": "concerned_blink.png",
+        "channels": "Channels/concerned_channels.png"
+      },
+      "sha256": {
+        "closed": "7e46cc64683f88119e168de592bf9d4f383564936419562926544f5987a41c1f",
+        "open": "fe0f2a9bfbc43be81f5fac12e6eab696eac366f9b096cc2193ff73c9eb62f69c",
+        "blink": "39fccd247f9bf9f9570f50832ca35ba56273128ef976bf1a710dea22acd1522b",
+        "channels": "9f286247ad506a8ea34a24f7d212aecc9a0ddd066d0e046541000e1152755eaf"
+      },
+      "lit_fraction_closed": 0.0775,
+      "content_bounds_uv": {
+        "u": [
+          0.1836,
+          0.8164
+        ],
+        "v": [
+          0.1582,
+          0.8379
+        ]
+      }
+    },
+    {
+      "id": "apologetic",
+      "label": "Apologetic",
+      "intent": "apology, regret",
+      "design": "half-lowered downcast eyes, low sad brows, sweat drop, tiny low mouth",
+      "files": {
+        "closed": "apologetic.png",
+        "open": "apologetic_open.png",
+        "blink": "apologetic_blink.png",
+        "channels": "Channels/apologetic_channels.png"
+      },
+      "sha256": {
+        "closed": "d53d8da224bd35ad0eb2c8f5a125467b3a8e8a7d5a1ef224e5c95ead9374d68b",
+        "open": "85994d4fab2885306c509f7297d87bbcbcf1d98059386ec665e3ae5d0d9ba16d",
+        "blink": "1e85cb45f8146aa092500fbc15bec7bc6b4d765836dc1e220900b646fb89ee20",
+        "channels": "47ab2911b965f511f4a9e3350b12a082b1b47d9808ba3e69916ff2820c3859f8"
+      },
+      "lit_fraction_closed": 0.0552,
+      "content_bounds_uv": {
+        "u": [
+          0.1875,
+          0.9004
+        ],
+        "v": [
+          0.1152,
+          0.7734
+        ]
+      }
+    }
+  ],
+  "contact_sheet": {
+    "file": "expression_sheet.png",
+    "sha256": "6c10c8e74e5fa233ef66b94ff3fa6d3302e1a7b0b210caf11763add753446285",
+    "note": "2D masks shown at the physical 4:3 ratio, tinted teal for review only"
+  }
+}

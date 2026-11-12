@@ -17,7 +17,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
   const configuration = { LIVE_MODEL: env.LIVE_MODEL, RESPONSES_MODEL: env.RESPONSES_MODEL,
     COORDINATOR_MODE: env.COORDINATOR_MODE, COMMAND_TRANSCRIPTION_MODEL: env.COMMAND_TRANSCRIPTION_MODEL,
     COMMAND_TRANSCRIPTION_DELAY: env.COMMAND_TRANSCRIPTION_DELAY,
-    TTS_PYTHON:env.TTS_PYTHON,TTS_FFMPEG:env.TTS_FFMPEG };
+    TTS_PYTHON:env.TTS_PYTHON,TTS_FFMPEG:env.TTS_FFMPEG, TV_HEAD_EXPRESSIONS:env.TV_HEAD_EXPRESSIONS };
   const app = express();
   const server = createServer(app);
   const broker = new PrintBroker({ timeoutMs });
@@ -234,8 +234,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       selected_action_model:process.env.ACTION_MODEL_ID??null,selected_action_backend:process.env.COORD_ACTION_BACKEND??null } });
   // A game adapter explicitly opts its owned relay into real-engine mode, even
   // when the project was opened normally and the template .env still says off.
-  const env = process.argv.includes('--coordinator-unreal')
-    ? { ...process.env, COORDINATOR_MODE: 'unreal' } : process.env;
+  const coordinatorMode = process.argv.includes('--coordinator-unreal') ? 'unreal' : process.env.COORDINATOR_MODE;
+  const env = { ...process.env, COORDINATOR_MODE:coordinatorMode,
+    TV_HEAD_EXPRESSIONS:process.env.TV_HEAD_EXPRESSIONS ?? (coordinatorMode === 'unreal' ? '1' : '0') };
   const demo = createDemoServer({ port, timeoutMs, diagnostics, env });
   await demo.listen();
   console.log(`GPT-Live demo: http://localhost:${port} (loopback only)`);

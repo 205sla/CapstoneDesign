@@ -12,6 +12,7 @@ class APawn;
 class UNPCCommandComponent;
 class UCommandTargetComponent;
 class UPuzzleAgentMemoryComponent;
+class UTVHeadComponent;
 
 /** Volume-scoped puzzles plus an explicit player-location movement exception. */
 UCLASS()
@@ -81,8 +82,16 @@ class CAPSTONEDESIGN_API APuzzleLabAIBridge : public AGPTLivePrintBridge
     GENERATED_BODY()
 public:
     APuzzleLabAIBridge();
+    virtual void Tick(float DeltaSeconds) override;
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category="Puzzle Lab|AI")
     TObjectPtr<APawn> Companion;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Puzzle Lab|AI")
     TObjectPtr<UPuzzleLabAIComponent> PuzzleAI;
+    UPROPERTY(EditAnywhere, Category="Presentation") bool bUseTVHead = true;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<UTVHeadComponent> TVHead;
+protected:
+    virtual void BeginPlay() override;
+private:
+    TWeakObjectPtr<APawn> TVHeadCompanion;
+    bool bTVHeadEnabled = false;
 };

@@ -124,3 +124,37 @@ test('bounded pending turns fail closed under a stalled service', async t => {
   const f=await fixture(t);for(let i=0;i<4;i++)f.speak();
   assert.equal(f.events.at(-1).code,'transcription_capacity');assert.equal(f.transcriber.pending.size,0);
 });
+
+test('streaming partials precede commit, preserve complete PCM bytes and never become finals',async t=>{
+  const f=await fixture(t,{streamPartials:true});f.transcriber.push(voice);
+  assert.equal(f.socket.sent.some(e=>e.type==='input_audio_buffer.commit'),false);
+  f.socket.receive({type:'conversation.item.input_audio_transcription.delta',item_id:'i1',content_index:0,delta:'잘했어'});
+  assert.equal(f.events.at(-1).type,'partial_transcript');assert.equal(f.events.at(-1).id,1);
+  f.transcriber.push(silence);
+  const sent=Buffer.concat(f.socket.sent.filter(e=>e.type==='input_audio_buffer.append').map(e=>Buffer.from(e.audio,'base64')));
+  assert.deepEqual(sent,Buffer.concat([voice,silence]));assert.equal(f.events.filter(e=>e.type==='transcript').length,0);
+  f.commit('i1');f.final('i1','잘한 게 아니야.');assert.equal(f.events.at(-1).text,'잘한 게 아니야.');
+});
+test('streaming clear tombstones old partials; first fresh turn uses identified finals',async t=>{
+  const f=await fixture(t,{streamPartials:true});const delta=(item_id)=>f.socket.receive({type:'conversation.item.input_audio_transcription.delta',item_id,content_index:0,delta:'과거'});
+  f.transcriber.push(voice);delta('old');f.transcriber.reset();f.transcriber.push(voice);const n=f.events.length;
+  delta('old');delta('unknown-old');assert.equal(f.events.length,n);
+  f.transcriber.push(silence);f.commit('new');f.final('new','현재');assert.equal(f.events.at(-1).text,'현재');
+  f.transcriber.push(voice);delta('newer');assert.equal(f.events.at(-1).id,3);
+});
+test('streaming overlong rejection clears buffered PCM without executing a prefix',async t=>{
+  const f=await fixture(t,{streamPartials:true});f.transcriber.push(voice);
+  f.socket.receive({type:'conversation.item.input_audio_transcription.delta',item_id:'rejected',content_index:0,delta:'부분'});
+  for(let i=0;i<99;i++)f.transcriber.push(voice);
+  assert.equal(f.socket.sent.filter(e=>e.type==='input_audio_buffer.commit').length,0);
+  assert.equal(f.socket.sent.filter(e=>e.type==='input_audio_buffer.clear').length,1);
+  assert.equal(f.events.at(-1).reason,'utterance_too_long');
+  f.socket.receive({type:'conversation.item.input_audio_transcription.failed',item_id:'rejected',error:{code:'cancelled'}});
+  assert.equal(f.transcriber.closed,false,'cleared partial failure cannot close the voice service');
+});
+test('provisional item mismatch revokes display without changing final command authority',async t=>{
+  const f=await fixture(t,{streamPartials:true});f.transcriber.push(voice);
+  f.socket.receive({type:'conversation.item.input_audio_transcription.delta',item_id:'provisional',content_index:0,delta:'표정'});
+  f.transcriber.push(silence);f.commit('authoritative');assert.equal(f.events.at(-1).type,'partial_reset');
+  f.final('authoritative','확정된 입력');assert.equal(f.events.at(-1).text,'확정된 입력');assert.equal(f.transcriber.closed,false);
+});

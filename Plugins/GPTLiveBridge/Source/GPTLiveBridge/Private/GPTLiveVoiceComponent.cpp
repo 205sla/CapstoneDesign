@@ -467,6 +467,7 @@ void UGPTLiveVoiceComponent::StopMicrophone()
 
 void UGPTLiveVoiceComponent::StopPlayback()
 {
+    OnPresentationReset.Broadcast();
     if (VoiceWave) LogPlayback(TEXT("stop"));
     if (VoicePlayer) { VoicePlayer->Stop(); VoicePlayer->DestroyComponent(); VoicePlayer = nullptr; }
     if (VoiceWave) { VoiceWave->ResetAudio(); VoiceWave = nullptr; }
@@ -602,6 +603,8 @@ void UGPTLiveVoiceComponent::TickPlayback(double Now)
     const double PreviousRate = PlaybackClock.Rate;
     const double Rate = PlaybackClock.Update(Now, VoiceWave->GetAvailableAudioByteCount(), bPlaybackStarted);
     if (!FMath::IsNearlyEqual(PreviousRate, Rate, 0.000001)) VoicePlayer->SetPitchMultiplier(static_cast<float>(Rate));
+    OnPlaybackProgress.Broadcast((PlayedBytes - VoiceWave->GetAvailableAudioByteCount()) / 2,
+        bPlaybackStarted && !bPlaybackPaused && VoicePlayer->IsPlaying());
     if (Now >= NextPlaybackLogAt)
     {
         LogPlayback(TEXT("progress")); NextPlaybackLogAt = Now + 5;
@@ -819,6 +822,10 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
             TypedPendingId.Empty();
         }
     }
+    else if ((Type.StartsWith(TEXT("speech.")) || Type.StartsWith(TEXT("expression."))) && bStartRequested)
+    {
+        OnPresentationMessage.Broadcast(Object);
+    }
     else if (Type == TEXT("audio.output") && bStartRequested && LiveState == TEXT("connected"))
     {
         TArray<uint8> Bytes;
@@ -862,6 +869,7 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
         // A long outage must not consume the refill timeout before new PCM arrives.
         if (bPlaybackPaused && VoiceWave->GetAvailableAudioByteCount() == 0) FirstPlaybackPacketAt = Now;
         VoiceWave->QueueAudio(Bytes.GetData(), Bytes.Num()); PlayedBytes += Bytes.Num();
+        OnPresentationMessage.Broadcast(Object);
         const int16* Samples = reinterpret_cast<const int16*>(Bytes.GetData());
         int32 Peak = 0;
         for (int32 I = Bytes.Num() / 2 - 1; I >= 0; --I)

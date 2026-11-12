@@ -52,6 +52,7 @@ if ($ActionBackend -eq 'openai') {
     }
 }
 $modelEnvironment['COORD_ACTION_BACKEND'] = $ActionBackend
+$modelEnvironment['TV_HEAD_EXPRESSIONS'] = $(if ($env:TV_HEAD_EXPRESSIONS -eq '0') { '0' } else { '1' })
 $modelEnvironment['COORD_COOPERATIVE_PLAY'] = $(if ($CooperativePlay) { '1' } else { '0' })
 $modelEnvironment['COORD_DEFER_INITIAL_CONTEXT'] = $(if ($CooperativePlay) { '1' } else { '0' })
 $modelEnvironment['COORD_MODEL_TIMEOUT_MS'] = '120000'
