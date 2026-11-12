@@ -391,9 +391,21 @@ FString UCausalDiscoverySubsystem::BuildContextKey() const
     return TEXT("context-") + FMD5::HashAnsiString(*CausalDiscovery::Key(Parts));
 }
 
-UCausalDiscoverySubsystem::FActorSnapshot UCausalDiscoverySubsystem::CaptureActor(const AActor& Actor, bool bAutomatic) const
+UCausalDiscoverySubsystem::FActorSnapshot UCausalDiscoverySubsystem::CaptureActor(const AActor& Actor, bool bAutomatic,
+    FPropertySelectionCache* AutomaticProperties) const
 {
     using namespace CausalDiscovery;
+    FPropertySelectionCache LocalProperties;
+    FPropertySelectionCache& Properties = bAutomatic && AutomaticProperties ? *AutomaticProperties : LocalProperties;
+    const auto SelectedProperties = [&](const UClass* Class) -> const TArray<const FProperty*>&
+    {
+        if (const auto* Found = Properties.Find(Class)) return *Found;
+        TArray<const FProperty*> Selected;
+        for (TFieldIterator<FProperty> It(Class, EFieldIterationFlags::IncludeSuper); It; ++It)
+            if (bAutomatic ? PuzzleObservationPolicy::IsAutomaticProperty(**It) : ShouldObserveProperty(**It))
+                Selected.Add(*It);
+        return Properties.Add(Class, MoveTemp(Selected));
+    };
 
     FActorSnapshot Result;
     Result.Id = StableActorId(Actor);
@@ -435,11 +447,9 @@ UCausalDiscoverySubsystem::FActorSnapshot UCausalDiscoverySubsystem::CaptureActo
             StaticEnum<ECollisionEnabled::Type>()->GetNameStringByValue(static_cast<int64>(Component->GetCollisionEnabled())));
     }
 
-    for (TFieldIterator<FProperty> It(Actor.GetClass(), EFieldIterationFlags::IncludeSuper); It; ++It)
+    if (!(bAutomatic && Actor.IsA<APawn>()))
     {
-        const FProperty* Property = *It;
-        if (Property && (bAutomatic ? PuzzleObservationPolicy::IsAutomaticProperty(*Property)
-            : ShouldObserveProperty(*Property)) && !(bAutomatic && Actor.IsA<APawn>()))
+        for (const FProperty* Property : SelectedProperties(Actor.GetClass()))
         {
             Result.State.Add(TEXT("property.") + Property->GetName(), PropertyText(*Property, &Actor));
             if (Property->IsA<FBoolProperty>()) Result.BooleanProperties.Add(TEXT("property.") + Property->GetName());
@@ -453,18 +463,39 @@ UCausalDiscoverySubsystem::FActorSnapshot UCausalDiscoverySubsystem::CaptureActo
     {
         if (!IsValid(Component) || Component->IsA<UPuzzleContextComponent>()
             || (bAutomatic && (Actor.IsA<APawn>() || Component->IsEditorOnly()))) continue;
-        for (TFieldIterator<FProperty> It(Component->GetClass(), EFieldIterationFlags::IncludeSuper); It; ++It)
+        for (const FProperty* Property : SelectedProperties(Component->GetClass()))
         {
-            if (!(bAutomatic ? PuzzleObservationPolicy::IsAutomaticProperty(**It) : ShouldObserveProperty(**It))
-                || It->GetFName() == TEXT("bHidden")) continue;
-            const FString Key = TEXT("component.") + Component->GetName() + TEXT(".property.") + It->GetName();
-            Result.State.Add(Key, PropertyText(**It, Component));
-            if (It->IsA<FBoolProperty>()) Result.BooleanProperties.Add(Key);
-            if (const auto* Number = CastField<FNumericProperty>(*It); Number && Number->IsFloatingPoint())
+            if (Property->GetFName() == TEXT("bHidden")) continue;
+            const FString Key = TEXT("component.") + Component->GetName() + TEXT(".property.") + Property->GetName();
+            Result.State.Add(Key, PropertyText(*Property, Component));
+            if (Property->IsA<FBoolProperty>()) Result.BooleanProperties.Add(Key);
+            if (const auto* Number = CastField<FNumericProperty>(Property); Number && Number->IsFloatingPoint())
                 Result.FloatingProperties.Add(Key);
         }
     }
     return Result;
+}
+
+TArray<UCausalDiscoverySubsystem::FObservedChange> UCausalDiscoverySubsystem::DiffActorSnapshots(
+    const FString& Key, const FActorSnapshot& Before, const FActorSnapshot& After) const
+{
+    TArray<FObservedChange> Changes;
+    for (const auto& State : Before.State)
+    {
+        const FString* AfterValue = After.State.Find(State.Key);
+        if (AfterValue && CausalDiscovery::IsSignificant(State.Key, State.Value, *AfterValue,
+            Before.FloatingProperties.Contains(State.Key)))
+        {
+            FObservedChange& Change = Changes.AddDefaulted_GetRef();
+            Change.ActorId = Key;
+            Change.ActorName = After.Name;
+            Change.Property = State.Key;
+            Change.Before = State.Value;
+            Change.After = *AfterValue;
+        }
+    }
+    Changes.Sort([](const FObservedChange& Left, const FObservedChange& Right) { return Left.Property < Right.Property; });
+    return Changes;
 }
 
 TArray<UCausalDiscoverySubsystem::FObservedChange> UCausalDiscoverySubsystem::DiffSnapshots(
@@ -479,20 +510,7 @@ TArray<UCausalDiscoverySubsystem::FObservedChange> UCausalDiscoverySubsystem::Di
         {
             continue;
         }
-        for (const TPair<FString, FString>& State : Pair.Value.State)
-        {
-            const FString* AfterValue = AfterActor->State.Find(State.Key);
-            if (AfterValue && CausalDiscovery::IsSignificant(State.Key, State.Value, *AfterValue,
-                Pair.Value.FloatingProperties.Contains(State.Key)))
-            {
-                FObservedChange& Change = Changes.AddDefaulted_GetRef();
-                Change.ActorId = Pair.Key;
-                Change.ActorName = AfterActor->Name;
-                Change.Property = State.Key;
-                Change.Before = State.Value;
-                Change.After = *AfterValue;
-            }
-        }
+        Changes.Append(DiffActorSnapshots(Pair.Key, Pair.Value, *AfterActor));
     }
     Changes.Sort([](const FObservedChange& Left, const FObservedChange& Right)
     {

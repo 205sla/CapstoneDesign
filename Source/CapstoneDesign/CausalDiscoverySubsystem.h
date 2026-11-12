@@ -5,6 +5,7 @@
 #include "CausalDiscoverySubsystem.generated.h"
 
 class AActor;
+class FProperty;
 
 /**
  * Records one bounded intervention and exports observed state changes as JSON.
@@ -110,7 +111,10 @@ private:
         TArray<FObservedChange> Changes;
     };
 
-    FActorSnapshot CaptureActor(const AActor& Actor, bool bAutomatic = false) const;
+    // Scratch cache lives for one capture pass only; never retain reflection pointers across frames/BP recompiles.
+    using FPropertySelectionCache = TMap<const UClass*, TArray<const FProperty*>>;
+    FActorSnapshot CaptureActor(const AActor& Actor, bool bAutomatic = false, FPropertySelectionCache* AutomaticProperties = nullptr) const;
+    TArray<FObservedChange> DiffActorSnapshots(const FString& Key, const FActorSnapshot& Before, const FActorSnapshot& After) const;
     TArray<FObservedChange> DiffSnapshots(
         const TMap<FString, FActorSnapshot>& Before,
         const TMap<FString, FActorSnapshot>& After) const;

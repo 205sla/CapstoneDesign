@@ -4,6 +4,7 @@
 #include "PuzzleDeviceComponent.h"
 #include "PuzzleObservationPolicy.h"
 #include "PuzzleObservationMetadata.h"
+#include "PuzzleAgentMemoryComponent.h"
 #include "GameFramework/Pawn.h"
 #include "AIController.h"
 #include "NavigationSystem.h"
@@ -12,11 +13,13 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "TimerManager.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 namespace PuzzleObservation
 {
@@ -51,12 +54,26 @@ AActor* UPuzzleObservationSubsystem::ResolveObservedActor(const FString& Key) co
     return Entity && Entity->Actor.IsValid() ? Entity->Actor.Get() : nullptr;
 }
 
+FString UPuzzleObservationSubsystem::GetCurrentStateJson() const
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(PuzzleObservation_SerializeSnapshot);
+    if (bCurrentStateJsonDirty)
+    {
+        CurrentStateJson = CurrentStateSnapshot ? PuzzleObservation::Json(CurrentStateSnapshot.ToSharedRef()) : FString();
+        bCurrentStateJsonDirty = false;
+    }
+    return CurrentStateJson;
+}
+
 bool UPuzzleObservationSubsystem::StartRecording(float SampleInterval)
 {
     if (bRecording || !GetWorld() || !FMath::IsFinite(SampleInterval) || SampleInterval < 0.02f || SampleInterval > 1.f)
         return false;
     LastError.Reset(); LastValidationError.Reset(); Entities.Reset(); TestEvents.Reset(); Layout.Reset(); ExclusionCounts.Reset();
     ReportedLayoutSignature.Reset();
+    CurrentStateSnapshot.Reset(); CurrentStateJson.Reset(); bCurrentStateJsonDirty = true;
+    LastSnapshotWrite = -1;
+    LastSlowSampleLog = -1;
     Sequence = Revision = 0; Interval = SampleInterval;
     PendingActions.Reset(); Navigation.Reset(); NavigationMembership.Reset(); LastNavigationSample = -1;
     bSampleValid = false;
@@ -76,7 +93,12 @@ bool UPuzzleObservationSubsystem::StartRecording(float SampleInterval)
     AppendEvent(Start);
     LastCheckpoint = GetWorld()->GetTimeSeconds();
     SampleNow();
-    GetWorld()->GetTimerManager().SetTimer(SampleTimer, this, &ThisClass::SampleNow, Interval, true);
+    // Missed periodic samples cannot recover past states. Do not replay them in a slow frame.
+    // Explicit SampleNow calls before/after interactions remain unrestricted.
+    FTimerManagerTimerParameters TimerParameters;
+    TimerParameters.bLoop = true;
+    TimerParameters.bMaxOncePerFrame = true;
+    GetWorld()->GetTimerManager().SetTimer(SampleTimer, this, &ThisClass::SampleNow, Interval, TimerParameters);
     UE_LOG(LogTemp, Display, TEXT("Puzzle observation session: %s"), *SessionDirectory);
     return true;
 }
@@ -88,7 +110,7 @@ void UPuzzleObservationSubsystem::StopRecording()
     GetWorld()->GetTimerManager().ClearTimer(SampleTimer);
     AppendEvent(NewEvent(TEXT("session_ended")));
     bRecording = false;
-    WriteCurrentState();
+    WriteCurrentState(true);
     OnSampled.Broadcast();
 }
 
@@ -134,16 +156,32 @@ void UPuzzleObservationSubsystem::AppendEvent(const TSharedRef<FJsonObject>& Eve
 
 bool UPuzzleObservationSubsystem::Capture(TMap<FString, FEntity>& Out)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(PuzzleObservation_Capture);
     auto* CaptureService = GetWorld()->GetSubsystem<UCausalDiscoverySubsystem>();
     if (!CaptureService) { LastValidationError = TEXT("capture_service_missing"); return false; }
+    UCausalDiscoverySubsystem::FPropertySelectionCache AutomaticProperties;
+    // Memory components identify actual observing companions. Player position and
+    // explicit object references must never activate an unvisited room.
+    TArray<FVector> ObserverLocations;
+    for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+        if (IsValid(*It))
+            if (const auto* Memory = It->FindComponentByClass<UPuzzleAgentMemoryComponent>();
+                IsValid(Memory) && Memory->IsRegistered() && !It->IsPlayerControlled())
+                ObserverLocations.Add(It->GetActorLocation());
     TArray<APuzzleContextVolume*> Volumes;
     TSet<FString> PuzzleIds;
     TMap<const APuzzleContextVolume*, FString> VolumeIds;
     ExclusionCounts.Reset();
     TArray<TSharedPtr<FJsonValue>> NewLayout;
+    bool bHasVolumes = false;
     for (TActorIterator<APuzzleContextVolume> It(GetWorld()); It; ++It)
     {
         if (!IsValid(*It)) continue;
+        bHasVolumes = true;
+        // Legacy opt-in experiment volumes retain their explicit recording behavior.
+        // Automatic gameplay volumes contribute no state/layout until a companion enters.
+        if (It->bAutomaticObservation && !ObserverLocations.ContainsByPredicate(
+            [&](const FVector& Location) { return It->ContainsObserverPoint(Location); })) continue;
         const bool bUnnamed = It->PuzzleId.IsNone() || It->PuzzleId == TEXT("DefaultPuzzle");
         const FString Id = It->bAutomaticObservation && bUnnamed
             ? PuzzleObservationPolicy::AutomaticId(**It, TEXT("zone-")) : It->PuzzleId.ToString();
@@ -155,20 +193,30 @@ bool UPuzzleObservationSubsystem::Capture(TMap<FString, FEntity>& Out)
         Item->SetStringField(TEXT("name"), It->GetActorNameOrLabel());
         Item->SetStringField(TEXT("collection_mode"), It->bAutomaticObservation ? TEXT("automatic") : TEXT("legacy_opt_in"));
         Item->SetStringField(TEXT("provenance"), TEXT("authored_layout_not_inferred"));
-        TArray<FString> Next;
-        for (FName Name : It->DeclaredNextPuzzleIds) Next.Add(Name.ToString());
-        Item->SetArrayField(TEXT("declared_next_puzzle_ids"), PuzzleObservation::Strings(Next));
         NewLayout.Add(MakeShared<FJsonValueObject>(Item));
     }
-    if (Volumes.IsEmpty()) { LastValidationError = TEXT("no_puzzle_volumes"); return false; }
-    for (const auto* Volume : Volumes)
-        for (FName Next : Volume->DeclaredNextPuzzleIds)
-            if (!PuzzleIds.Contains(Next.ToString()))
-            { LastValidationError = TEXT("unknown_layout_puzzle:") + Next.ToString(); return false; }
+    if (!bHasVolumes) { LastValidationError = TEXT("no_puzzle_volumes"); return false; }
+    for (int32 Index = 0; Index < Volumes.Num(); ++Index)
+    {
+        const auto* Volume = Volumes[Index];
+        TArray<FString> Next;
+        for (FName NextId : Volume->DeclaredNextPuzzleIds)
+        {
+            if (!Volume->bAutomaticObservation && !PuzzleIds.Contains(NextId.ToString()))
+            { LastValidationError = TEXT("unknown_layout_puzzle:") + NextId.ToString(); return false; }
+        }
+        for (FName Name : Volume->DeclaredNextPuzzleIds)
+            if (PuzzleIds.Contains(Name.ToString())) Next.Add(Name.ToString());
+        NewLayout[Index]->AsObject()->SetArrayField(TEXT("declared_next_puzzle_ids"), PuzzleObservation::Strings(Next));
+    }
+    if (Volumes.IsEmpty())
+    {
+        // Outside every room (or no companion yet) is valid empty observation, not a gap.
+        Layout.Reset(); LastValidationError.Reset(); return true;
+    }
     for (TActorIterator<AActor> It(GetWorld()); It; ++It)
     {
         if (!IsValid(*It)) continue;
-        const auto* Context = It->FindComponentByClass<UPuzzleContextComponent>();
         TArray<APuzzleContextVolume*> Matches;
         TArray<APuzzleContextVolume*> AutomaticMatches;
         FString ExcludedReason;
@@ -176,7 +224,8 @@ bool UPuzzleObservationSubsystem::Capture(TMap<FString, FEntity>& Out)
         {
             if (Volume->bAutomaticObservation)
             {
-                if (!Volume->ContainsActor(**It)) continue;
+                // AdditionalActors is an authoring hint, never permission to read future-room actors.
+                if (!Volume->ContainsPoint(It->GetActorLocation())) continue;
                 const FString Reason = Volume->IgnoredActors.Contains(*It)
                     ? TEXT("volume_ignored_actor") : PuzzleObservationPolicy::ExclusionReason(**It);
                 if (!Reason.IsEmpty()) { ExcludedReason = Reason; continue; }
@@ -184,6 +233,7 @@ bool UPuzzleObservationSubsystem::Capture(TMap<FString, FEntity>& Out)
                 continue;
             }
             if (!UCausalDiscoverySubsystem::IsActorObservable(**It, *Volume)) continue;
+            const auto* Context = It->FindComponentByClass<UPuzzleContextComponent>();
             if (Context && !Context->PuzzleId.IsNone() && Context->PuzzleId != TEXT("DefaultPuzzle")
                 && Context->PuzzleId != Volume->PuzzleId) continue;
             Matches.Add(Volume);
@@ -199,13 +249,15 @@ bool UPuzzleObservationSubsystem::Capture(TMap<FString, FEntity>& Out)
         }
         if (!bAutomatic && Matches.Num() > 1)
         { LastValidationError = TEXT("ambiguous_scope:") + It->GetName(); return false; }
+        const auto* Context = It->FindComponentByClass<UPuzzleContextComponent>();
         FEntity Entity;
         Entity.bAutomatic = bAutomatic;
-        Entity.Snapshot = CaptureService->CaptureActor(**It, bAutomatic);
+        Entity.Snapshot = CaptureService->CaptureActor(**It, bAutomatic, &AutomaticProperties);
         if (bAutomatic) Entity.Snapshot.Id = PuzzleObservationPolicy::AutomaticId(**It, TEXT("entity-"));
         Entity.Snapshot.State.Remove(TEXT("property.bHidden")); // alias of actor.hidden
         Entity.Actor = *It;
         Entity.Metadata = PuzzleObservationMetadata::Read(**It).ToJson();
+        Entity.MetadataSignature = PuzzleObservation::Json(Entity.Metadata.ToSharedRef());
         const auto* Pawn = Cast<APawn>(*It);
         Entity.RuntimeAgentKind = Pawn ? (Pawn->IsPlayerControlled() ? TEXT("player") :
             Cast<AAIController>(Pawn->GetController()) ? TEXT("ai") : TEXT("unpossessed_or_other")) : TEXT("not_pawn");
@@ -229,6 +281,7 @@ bool UPuzzleObservationSubsystem::Capture(TMap<FString, FEntity>& Out)
 
 TSharedRef<FJsonObject> UPuzzleObservationSubsystem::StateObject(const FEntity& Entity) const
 {
+    if (Entity.ExportedState) return Entity.ExportedState.ToSharedRef();
     auto Object = MakeShared<FJsonObject>();
     Object->SetStringField(TEXT("entity_id"), Entity.Snapshot.Id);
     Object->SetStringField(TEXT("puzzle_id"), Entity.PuzzleId);
@@ -249,11 +302,13 @@ TSharedRef<FJsonObject> UPuzzleObservationSubsystem::StateObject(const FEntity& 
     TArray<FString> Keys; Entity.Snapshot.State.GetKeys(Keys); Keys.Sort();
     for (const auto& Key : Keys) State->SetStringField(Key, Entity.Snapshot.State[Key]);
     Object->SetObjectField(TEXT("state"), State);
+    Entity.ExportedState = Object;
     return Object;
 }
 
 bool UPuzzleObservationSubsystem::CaptureNavigation(const TMap<FString, FEntity>& Current)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(PuzzleObservation_Navigation);
     TArray<FString> Pawns, Targets;
     for (const auto& Pair : Current)
     {
@@ -339,6 +394,8 @@ bool UPuzzleObservationSubsystem::CaptureNavigation(const TMap<FString, FEntity>
 void UPuzzleObservationSubsystem::SampleNow()
 {
     if (!bRecording) return;
+    TRACE_CPUPROFILER_EVENT_SCOPE(PuzzleObservation_Sample);
+    const double SampleStarted = FPlatformTime::Seconds();
     TMap<FString, FEntity> Next;
     const FString PreviousError = LastValidationError;
     if (!Capture(Next))
@@ -353,6 +410,7 @@ void UPuzzleObservationSubsystem::SampleNow()
         WriteCurrentState(); OnSampled.Broadcast(); return;
     }
     const bool bRecovered = !PreviousError.IsEmpty();
+    const double CaptureFinished = FPlatformTime::Seconds();
     bSampleValid = true;
     auto LayoutObject = MakeShared<FJsonObject>(); LayoutObject->SetArrayField(TEXT("layout"), Layout);
     const FString LayoutSignature = PuzzleObservation::Json(LayoutObject);
@@ -365,15 +423,14 @@ void UPuzzleObservationSubsystem::SampleNow()
         const FEntity* Before = Entities.Find(Pair.Key);
         if (!Before || Before->Actor != Pair.Value.Actor)
         {
-            auto Item = StateObject(Pair.Value); Item->SetStringField(TEXT("key"), Pair.Key);
+            auto Item = MakeShared<FJsonObject>(); Item->Values = StateObject(Pair.Value)->Values;
+            Item->SetStringField(TEXT("key"), Pair.Key);
             Added.Add(MakeShared<FJsonValueObject>(Item));
             if (Before) Removed.Add(Pair.Key);
             continue;
         }
-        TMap<FString, FSnapshot> A, B;
-        A.Add(Pair.Key, Before->Snapshot); B.Add(Pair.Key, Pair.Value.Snapshot);
         TSet<FString> ChangedProperties;
-        for (const auto& Change : Service->DiffSnapshots(A, B))
+        for (const auto& Change : Service->DiffActorSnapshots(Pair.Key, Before->Snapshot, Pair.Value.Snapshot))
         {
             ChangedProperties.Add(Change.Property);
             auto Item = MakeShared<FJsonObject>();
@@ -391,18 +448,23 @@ void UPuzzleObservationSubsystem::SampleNow()
         bool bPropertySetChanged = Before->Snapshot.State.Num() != Pair.Value.Snapshot.State.Num();
         for (const auto& Field : Pair.Value.Snapshot.State)
             if (!Before->Snapshot.State.Contains(Field.Key)) { bPropertySetChanged = true; break; }
-        if (Before->ScopeIds != Pair.Value.ScopeIds || Before->Role != Pair.Value.Role
+        const bool bDescriptorChanged = Before->ScopeIds != Pair.Value.ScopeIds || Before->Role != Pair.Value.Role
             || Before->RuntimeAgentKind != Pair.Value.RuntimeAgentKind
             || Before->Actions != Pair.Value.Actions || Before->Snapshot.Name != Pair.Value.Snapshot.Name
-            || PuzzleObservation::Json(Before->Metadata.ToSharedRef()) != PuzzleObservation::Json(Pair.Value.Metadata.ToSharedRef())
-            || bPropertySetChanged)
+            || Before->bAutomatic != Pair.Value.bAutomatic || Before->bStableId != Pair.Value.bStableId
+            || Before->MetadataSignature != Pair.Value.MetadataSignature || bPropertySetChanged;
+        if (bDescriptorChanged)
         {
-            auto Item = StateObject(Pair.Value); Item->SetStringField(TEXT("key"), Pair.Key);
+            auto Item = MakeShared<FJsonObject>(); Item->Values = StateObject(Pair.Value)->Values;
+            Item->SetStringField(TEXT("key"), Pair.Key);
             Updated.Add(MakeShared<FJsonValueObject>(Item));
         }
+        else if (ChangedProperties.IsEmpty()) Pair.Value.ExportedState = Before->ExportedState;
     }
     for (const auto& Pair : Entities) if (!Next.Contains(Pair.Key)) Removed.Add(Pair.Key);
+    const double CompareFinished = FPlatformTime::Seconds();
     const bool bNavigationChanged = CaptureNavigation(Next);
+    const double NavigationFinished = FPlatformTime::Seconds();
     const bool bChanged = Changes.Num() || Added.Num() || Removed.Num() || Updated.Num() || bLayoutChanged || bNavigationChanged;
     // Preserve the last REPORTED values so sub-threshold drift can accumulate to a detectable change.
     if (bChanged || bRecovered || Revision == 0)
@@ -433,7 +495,17 @@ void UPuzzleObservationSubsystem::SampleNow()
         AppendEvent(Check); LastCheckpoint = Now;
     }
     WriteCurrentState();
+    const double PublishFinished = FPlatformTime::Seconds();
     OnSampled.Broadcast();
+    const double Finished = FPlatformTime::Seconds();
+    if (Finished - SampleStarted >= 0.05 && (LastSlowSampleLog < 0 || Finished - LastSlowSampleLog >= 5.0))
+    {
+        LastSlowSampleLog = Finished;
+        UE_LOG(LogTemp, Warning, TEXT("[PuzzleObservationPerf] entities=%d total=%.1fms capture=%.1fms compare=%.1fms nav=%.1fms publish=%.1fms listeners=%.1fms"),
+            Entities.Num(), (Finished - SampleStarted) * 1000.0, (CaptureFinished - SampleStarted) * 1000.0,
+            (CompareFinished - CaptureFinished) * 1000.0, (NavigationFinished - CompareFinished) * 1000.0,
+            (PublishFinished - NavigationFinished) * 1000.0, (Finished - PublishFinished) * 1000.0);
+    }
 }
 
 FString UPuzzleObservationSubsystem::RecordAction(AActor* Source, FName Action, AActor* InstigatorActor,
@@ -465,10 +537,11 @@ FString UPuzzleObservationSubsystem::RecordAction(AActor* Source, FName Action, 
         // Only interaction attempts require outcomes; timer/lifecycle evidence remains a notification.
         if (Origin == TEXT("interaction")) PendingActions.Add(Event->GetStringField(TEXT("event_id")), Pair.Key);
         AppendEvent(Event);
-        WriteCurrentState();
+        WriteCurrentState(true);
         return Event->GetStringField(TEXT("event_id"));
     }
-    LastError = TEXT("action_source_not_observed:") + Source->GetName();
+    // A player can operate an unobserved room. Do not record its state/action or
+    // turn normal scope exclusion into a persistent recorder error.
     return TEXT("");
 }
 
@@ -484,7 +557,7 @@ bool UPuzzleObservationSubsystem::RecordActionResult(FString ActionId, bool bAcc
     Event->SetStringField(TEXT("reason"), Reason.IsNone() ? TEXT("unspecified") : Reason.ToString());
     Event->SetBoolField(TEXT("sample_valid"), bSampleValid);
     Event->SetStringField(TEXT("semantics"), TEXT("runtime_report_not_effect_or_stage_completion_proof"));
-    AppendEvent(Event); PendingActions.Remove(ActionId); WriteCurrentState();
+    AppendEvent(Event); PendingActions.Remove(ActionId); WriteCurrentState(true);
     return true;
 }
 
@@ -497,12 +570,13 @@ bool UPuzzleObservationSubsystem::RecordStageEvent(FName StageId, bool bComplete
     Event->SetBoolField(TEXT("sample_valid"), bSampleValid);
     Event->SetStringField(TEXT("provenance"), TEXT("explicit_game_rule_notification_not_inferred_from_door"));
     AppendEvent(Event);
-    WriteCurrentState();
+    WriteCurrentState(true);
     return true;
 }
 
-void UPuzzleObservationSubsystem::WriteCurrentState()
+void UPuzzleObservationSubsystem::WriteCurrentState(bool bForceDiskWrite)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(PuzzleObservation_PublishSnapshot);
     auto Root = MakeShared<FJsonObject>();
     Root->SetNumberField(TEXT("schema_version"), 2);
     Root->SetNumberField(TEXT("observation_extensions_version"), 1);
@@ -517,7 +591,7 @@ void UPuzzleObservationSubsystem::WriteCurrentState()
     Root->SetStringField(TEXT("io_error"), LastError);
     Root->SetStringField(TEXT("state_encoding"), TEXT("string_values_boolean_case_insensitive"));
     Root->SetNumberField(TEXT("sample_interval_seconds"), Interval);
-    Root->SetStringField(TEXT("coverage"), TEXT("actor_origins_inside_volumes_plus_explicit_additions; structural_filter_not_semantic_discovery; transient_between_samples_may_be_missed"));
+    Root->SetStringField(TEXT("coverage"), TEXT("automatic: kind_tagged_actors_and_player_ai_pawns_inside_current_companion_volumes; legacy: explicit_opt_in; transient_between_samples_may_be_missed"));
     Root->SetStringField(TEXT("automatic_property_policy"), TEXT("project_and_project_plugin_blueprint_visible_numeric_boolean_enum; no_text_references_arrays; pawns_spatial_only"));
     Root->SetStringField(TEXT("action_coverage"), TEXT("notifications_optional; state_changes_do_not_identify_actions_or_causes"));
     auto Exclusions = MakeShared<FJsonObject>();
@@ -534,11 +608,16 @@ void UPuzzleObservationSubsystem::WriteCurrentState()
     TArray<FString> Keys; Entities.GetKeys(Keys); Keys.Sort();
     for (const auto& Key : Keys) State->SetObjectField(Key, StateObject(Entities[Key]));
     Root->SetObjectField(TEXT("entities"), State);
-    CurrentStateJson = PuzzleObservation::Json(Root);
+    // Publish fresh in-memory state even when the diagnostic disk snapshot is throttled.
+    CurrentStateSnapshot = Root;
+    bCurrentStateJsonDirty = true;
     if (!bWriteOutputFiles) return;
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (!bForceDiskWrite && LastSnapshotWrite >= 0 && Now - LastSnapshotWrite < 1.0) return;
     const FString Path = FPaths::Combine(SessionDirectory, TEXT("CurrentState.json"));
     const FString Temp = Path + TEXT(".tmp");
-    if (!FFileHelper::SaveStringToFile(CurrentStateJson, *Temp, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
+    if (!FFileHelper::SaveStringToFile(GetCurrentStateJson(), *Temp, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
         || !IFileManager::Get().Move(*Path, *Temp, true, true))
     { LastError = TEXT("current_state_write_failed"); UE_LOG(LogTemp, Error, TEXT("Puzzle snapshot write failed: %s"), *Path); }
+    else LastSnapshotWrite = Now;
 }

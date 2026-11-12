@@ -5,7 +5,7 @@
 #include "InitialLevelStateExporterSubsystem.generated.h"
 
 /**
- * Writes one immutable snapshot of the level when play begins.
+ * Writes one immutable legacy snapshot when play begins, only without automatic observation volumes.
  *
  * The snapshot is intended to be prior information for an external AI. It is
  * deliberately not updated while the game is running.

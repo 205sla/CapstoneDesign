@@ -107,6 +107,7 @@ bool FCoordinatorInitialGraphTest::RunTest(const FString& Parameters)
     for (int I = 0; I < 2; ++I)
     {
         auto* Volume = World->SpawnActor<APuzzleContextVolume>(); Volume->PuzzleId = TEXT("two_plate_door");
+        Volume->bAutomaticObservation = false; // This test exercises the explicitly authored legacy initial graph.
         Volume->AdditionalActors.Add(Agent); Volume->AdditionalActors.Add(Target);
         FPuzzleVolumeRelation Relation; Relation.Subject = Agent; Relation.Predicate = TEXT("near"); Relation.Object = Target;
         Volume->Relations.Add(Relation);
@@ -129,6 +130,14 @@ bool FCoordinatorInitialGraphTest::RunTest(const FString& Parameters)
             TestEqual(TEXT("Repeated component and volume relation exported once"), Graph->GetArrayField(TEXT("relations")).Num(), 1);
         }
     }
+    // Automatic room observation must not also produce a full-map prior at startup.
+    auto* AutomaticVolume = World->SpawnActor<APuzzleContextVolume>();
+    AutomaticVolume->bAutomaticObservation = true;
+    FString BeforeSkip; FFileHelper::LoadFileToString(BeforeSkip, *Path);
+    Exporter->OnWorldBeginPlay(*World);
+    TestTrue(TEXT("Automatic rooms suppress full-map prior in memory"), Exporter->GetInitialStateJson().IsEmpty());
+    FString AfterSkip; FFileHelper::LoadFileToString(AfterSkip, *Path);
+    TestEqual(TEXT("Automatic rooms do not overwrite old full-map evidence"), AfterSkip, BeforeSkip);
     if (bHadPrior) FFileHelper::SaveStringToFile(Prior, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
     GEngine->DestroyWorldContext(World); World->DestroyWorld(false);
     return true;

@@ -120,6 +120,14 @@ bool UInitialLevelStateExporterSubsystem::ShouldCreateSubsystem(UObject* Outer) 
 void UInitialLevelStateExporterSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
     Super::OnWorldBeginPlay(InWorld);
+    for (TActorIterator<APuzzleContextVolume> It(&InWorld); It; ++It)
+        if (It->bAutomaticObservation)
+        {
+            // Automatic observation learns rooms on entry; a full-map prior would bypass that boundary.
+            InitialStateJson.Reset();
+            UE_LOG(LogTemp, Display, TEXT("Initial full-map export skipped: automatic companion-volume observation is active."));
+            return;
+        }
     ExportInitialState(InWorld);
 }
 

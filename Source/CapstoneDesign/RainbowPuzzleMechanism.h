@@ -49,6 +49,9 @@ public:
     /** One complete trip takes this many game seconds (without obstruction/power loss). */
     UPROPERTY(EditAnywhere, Category="Rainbow|Motion", meta=(ClampMin="0.1"))
     float TravelSeconds = 4.f;
+    /** Green only: ON runs between fixed endpoints; OFF pauses without reversing. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Rainbow|State")
+    bool bHeadingToEnd = true;
     UPROPERTY(EditAnywhere, Category="Rainbow|Hazard", meta=(ClampMin="1"))
     float HazardDegreesPerSecond = 90.f;
     /** 0: only OnHazardContact. Set >0 to also call Unreal ApplyDamage; health/respawn belongs to the Pawn/BP. */
