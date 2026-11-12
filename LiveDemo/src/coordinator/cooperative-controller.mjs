@@ -4,6 +4,7 @@ import { CooperativeMemory, scopeOf, conditionsHold } from './cooperative-memory
 import { auditCompanionClaims } from './companion-claims.mjs';
 import { spatialFacts } from './spatial-context.mjs';
 
+const readOnly = a => a?.intent==='keep'&&a.basis==='information'&&a.plan===null&&a.proposal_id===null&&a.next_step===null&&!a.release;
 const terminal = op => !op || ['completed','cancelled','failed'].includes(op.status);
 const evidence = turns => turns.map(({utterance_id,speaker,text,order}) => ({utterance_id,speaker,text,order}));
 // Runtime operations also own timer handles; only immutable public evidence is
@@ -21,6 +22,7 @@ export class CooperativeController {
   constructor(coordinator,{schedule=true}={}) {
     this.c = coordinator; this.memory = new CooperativeMemory(); this.generation = 0;
     this.users = []; this.assistants = new Map(); this.processedAssistants = new Map(); this.worldDirty = false;
+    this.provisional=null;this.openQuestion=null;this.provisionalTtlMs=45000;this.questionTtlMs=60000;this.auditedAssistants=new Map();
     this.receipts=new Map();this.sequence=0;this.deferred=null;this.revocation=0;this.voiceOrders=new Map();this.offerAuthorityFloor=0;
     this.busy = false; this.closed = false; this.lastObservation = null; this.invalidation = [];
     this.onResult = () => { if (this.memory.execution(this.c.operation)) this.publish('progress'); this.changed(); };
@@ -31,10 +33,10 @@ export class CooperativeController {
     // notifications. Poll public state while a scoped agreement/proposal exists.
     // Eligibility/fingerprint gates below avoid polling the model itself.
     if(schedule){this.observationTimer=setInterval(()=>{
-      if(this.memory.agreement||this.memory.proposal||this.memory.roles||this.deferred)this.changed();
+      if(this.memory.agreement||this.memory.proposal||this.memory.roles||this.deferred||this.openQuestion||this.provisional)this.changed();
     },500);this.observationTimer.unref?.();}
   }
-  snapshot() { return { ...this.memory.snapshot(), generation:this.generation, busy:this.busy, pending_user_count:this.users.length }; }
+  snapshot() { return { ...this.memory.snapshot(), generation:this.generation, busy:this.busy, pending_user_count:this.users.length,open_question:this.openQuestion?this.questionInput():null,provisional:Boolean(this.provisional) }; }
   diagnosticState() {
     return {generation:this.generation,intent_generation:this.c.intentGeneration,busy:this.busy,model_unsettled:this.c.modelUnsettled,
       pending_voice_ids:[...this.c.voiceInputs],pending_requests:this.users.map(t=>({command_id:t.command_id,task_id:t.task_id,
@@ -56,6 +58,113 @@ export class CooperativeController {
   beginVoice(id) { if(!this.voiceOrders.has(id))this.voiceOrders.set(id,++this.sequence); }
   bindVoice(id,entry) { const order=this.voiceOrders.get(id);if(order!==undefined)this.receipts.set(entry.utterance_id,order); }
   endVoice(id) { this.voiceOrders.delete(id); }
+  sameRequests(requests) { return this.users.length===requests.length&&requests.every(r=>this.users.includes(r)); }
+  decisionEvidence(input,observation) {
+    // Capture before inference. Once the model binds an entity ID, unrelated
+    // movement cannot retarget it; resume compares its dependencies below.
+    return stableJSON({scope:scopeOf(observation),identity:this.c.context,ledger:input.ledger,
+      operation:executionEvidence(this.c.operation),objects:input.observation.objects,
+      affordances:input.observation.affordances,hold:holdSafetyEvidence(input),holding:input.current_execution?.phase==='holding',
+      plan_dependencies:{proposal:this.memory.proposal?.steps,agreement:this.memory.agreement?.steps},offer_floor:this.offerAuthorityFloor});
+  }
+  decisionFingerprint(captured,answer) {
+    const value=JSON.parse(captured),ids=new Set(answer.candidate_ids??[]);
+    const steps=answer.plan?.steps??(answer.intent==='accept'?value.plan_dependencies.proposal:answer.next_step?value.plan_dependencies.agreement:[])??[];
+    for(const step of steps){if(step.target_id)ids.add(step.target_id);
+      for(const c of [...(step.when??[]),...(step.until??[])]){if(c.target_id)ids.add(c.target_id);if(c.subject_id)ids.add(c.subject_id);}}
+    value.objects=value.objects.filter(o=>ids.has(o.id));
+    value.affordances=value.affordances.filter(a=>ids.has(a.target_id));
+    if(!value.holding||answer.hold_transition==='retain')delete value.hold;
+    delete value.plan_dependencies;
+    return stableJSON(value);
+  }
+  provisionalInvalid(p,observation) {
+    if(p.revocation!==this.revocation||p.capturedScope!==scopeOf(observation))return 'scope_changed';
+    if(performance.now()-p.returnedAt>=this.provisionalTtlMs)return 'expired';
+    if(!p.requests.every(r=>this.users.includes(r)))return 'request_withdrawn';
+    if(p.turns.some(t=>this.c.memory.utterances.find(u=>u.utterance_id===t.utterance_id)?.text!==t.text))return 'transcript_changed';
+    const now=this.input('user',observation,p.turns,[]);
+    if(this.decisionFingerprint(this.decisionEvidence(now,observation),p.answer)!==this.decisionFingerprint(p.capturedEvidence,p.answer))return 'public_or_execution_changed';
+    return null;
+  }
+  storeProvisional(context) {
+    this.dropProvisional('replaced');
+    this.provisional={...context,answer:structuredClone(context.answer),turns:structuredClone(context.turns),returnedAt:performance.now()};
+    this.c.diagnose('cooperation.provisional_stored',{evaluation_id:context.evaluationId,answer:context.answer,request_ids:context.requests.map(r=>r.command_id),
+      ...this.diagnosticState(),captured_generation:context.generation,current_generation:this.generation,
+      reasons:[...(context.generation!==this.generation?['generation_changed']:[]),...(this.c.voiceInputs.size?['voice_input_pending']:[])]});
+    this.c.admissionNotice('provisional',{},context.task);
+  }
+  dropProvisional(reason,retire=false) {
+    const p=this.provisional;if(!p)return;
+    this.provisional=null;
+    this.c.diagnose('cooperation.provisional_discarded',{evaluation_id:p.evaluationId,reason});
+    if(retire)for(const r of p.requests){this.users=this.users.filter(t=>t!==r);this.c.admissionNotice('cancelled',{reason},r);}
+  }
+  consumeInformation({answer,turns,requests,task}) {
+    if(answer.evidence_ids.some(id=>!turns.some(t=>t.utterance_id===id)))fail('cooperation_invalid_evidence');
+    const consumed=requests.filter(r=>r===task||r.utterance_ids.some(id=>answer.evidence_ids.includes(id)));
+    this.users=this.users.filter(r=>!consumed.includes(r));
+    for(const r of consumed)this.c.admissionNotice(r===task?'unchanged':'merged',{},r);
+    this.c.diagnose('cooperation.information_consumed',{request_ids:consumed.map(r=>r.command_id),provisional_retained:Boolean(this.provisional)});
+  }
+  questionInput() {
+    const q=this.openQuestion;if(!q)return null;
+    return structuredClone({id:q.id,question:q.question,candidate_ids:q.candidate_ids,source_turns:q.source_turns,floor_order:q.floor_order});
+  }
+  rememberClarification(task) {
+    const previous=this.openQuestion;
+    const sourceTurns=(this.currentRequests??[]).includes(task)?this.currentInput?.user_turns??[]:
+      (task.utterance_ids??[]).map(id=>this.c.memory.utterances.find(t=>t.utterance_id===id)).filter(Boolean).map(t=>this.receipt(t));
+    const attempts=(previous?.attempts??0)+1;
+    if(attempts>2){
+      this.dropProvisional('clarification_exhausted',true);this.retireDeferred();this.clearQuestion('exhausted');
+      Object.assign(task,{state:'failed',reason:'clarification_exhausted',question:null});return;
+    }
+    const candidates=(task.candidate_ids??[]).filter(id=>this.lastObservation?.known_objects.some(o=>o.id===id&&o.visibility==='visible'));
+    this.openQuestion={id:randomUUID(),question:task.question,candidate_ids:[...new Set(candidates)],
+      source_turns:structuredClone([...(previous?.source_turns??[]),...sourceTurns].filter((t,n,a)=>a.findIndex(u=>u.utterance_id===t.utterance_id)===n)),
+      floor_order:this.sequence,scope:this.lastObservation?scopeOf(this.lastObservation):null,createdAt:performance.now(),attempts,task};
+    task.question_id=this.openQuestion.id;
+    this.c.diagnose('cooperation.clarification_opened',{...this.questionInput(),attempts});
+  }
+  clearQuestion(reason) {
+    const q=this.openQuestion;if(!q)return;
+    this.openQuestion=null;
+    this.c.diagnose('cooperation.clarification_closed',{id:q.id,reason});
+    this.c.emit('clarification_update',{id:q.id,command_id:q.task.command_id,state:'closed',reason});
+  }
+  retireDeferred() {
+    if(this.deferred&&this.memory.agreement?.id===this.deferred.agreement_id){this.memory.agreement.status='suspended';this.memory.revision++;}
+    this.deferred=null;
+  }
+  expirePending() {
+    if(this.provisional&&performance.now()-this.provisional.returnedAt>=this.provisionalTtlMs)this.dropProvisional('expired',true);
+    if(this.openQuestion&&performance.now()-this.openQuestion.createdAt>=this.questionTtlMs){
+      const task=this.openQuestion.task;this.dropProvisional('clarification_expired',true);this.retireDeferred();
+      this.clearQuestion('expired');this.c.admissionNotice('failed',{reason:'clarification_expired'},task);
+    }
+  }
+  resolveQuestion(answer,turns,fresh,task) {
+    const q=this.openQuestion;
+    if(!q)return true;
+    if(answer.intent==='ask')return true;
+    const selected=turns.filter(t=>answer.evidence_ids.includes(t.utterance_id));
+    const recent=selected.length&&selected.every(t=>t.speaker==='user'&&t.order>q.floor_order);
+    const disposition=answer.question_disposition;
+    const intent=answer.intent;
+    const targets=(answer.plan??this.memory.proposal)?.steps.filter(s=>s.actor==='ai').map(s=>s.target_id)??[];
+    const valid=recent&&((disposition==='withdraw'&&['cancel','pause'].includes(intent))||
+      (disposition==='supersede'&&['request','revise'].includes(intent))||
+      (disposition==='answer'&&['request','revise','accept'].includes(intent)&&
+        (!q.candidate_ids.length||targets.length&&q.candidate_ids.includes(targets[0]))));
+    if(valid){this.clearQuestion(disposition);return true;}
+    if(disposition==='retain'&&intent==='record_roles'&&answer.next_step===null&&!answer.release)return true;
+    this.c.diagnose('cooperation.clarification_resolution_rejected',{id:q.id,answer});
+    this.users=this.users.filter(r=>!(this.currentRequests??[]).includes(r));
+    this.c.admissionNotice('asking',{question:q.question,candidate_ids:q.candidate_ids},task);
+    return false;
+  }
   parkUndispatched() {
     const task=this.c.task,a=task?.cooperative;
     if(!a || !this.c.current(task) || !['received','observing','deciding','checking','blocked'].includes(task.state) || !terminal(this.c.operation))return;
@@ -66,17 +175,17 @@ export class CooperativeController {
   withdraw(commandId) {
     const removed=this.users.filter(t=>t.command_id===commandId);
     if(!removed.length)return null;
-    this.users=this.users.filter(t=>t.command_id!==commandId);this.generation++;this.c.intentGeneration++;
+    this.users=this.users.filter(t=>t.command_id!==commandId);
+    if(this.provisional?.requests.some(t=>t.command_id===commandId))this.dropProvisional('withdrawn');
+    this.generation++;this.c.intentGeneration++;
     this.c.diagnose('cooperation.queue_changed',{reason:'withdraw',command_id:commandId,...this.diagnosticState()});
     return removed[0];
   }
   submit(request) {
     if(this.users.length>=8)fail('cooperation_pending_capacity');
     this.generation++; this.c.intentGeneration++;this.parkUndispatched();
-    // Retire interpretation, not the owned physical action. Keep all queued
-    // user evidence (an information question may preserve the old request).
-    // A read-only offer is allowed to finish for an overlapping acceptance.
-    if(this.currentTrigger!=='assistant')this.evaluationController?.abort();
+    // Speech changes applicability, not the lifetime of read-only inference.
+    // Explicit revocation still aborts; no result can dispatch across unresolved input.
     const task={task_id:randomUUID(),task_epoch:this.c.epoch+1,command_id:request.command_id,text:request.text,
       source:request.source,utterance_ids:[...request.utterance_ids],state:'assessing',received_at_ms:performance.now()};
     if(request.source==='text') task.utterance_ids.push(this.c.memory.add({speaker:'user',text:request.text}).utterance_id);
@@ -103,7 +212,7 @@ export class CooperativeController {
       public_at_last_delta:structuredClone(this.lastObservation?.known_objects??[]),
       idle_at_speech:previous?previous.idle_at_speech:this.lastObservation?.execution_idle===true,
       results_at_speech:previous?previous.results_at_speech:structuredClone(this.c.results.slice(-4))});
-    while(this.assistants.size>32){const id=this.assistants.keys().next().value;this.assistants.delete(id);this.processedAssistants.delete(id);}
+    while(this.assistants.size>32){const id=this.assistants.keys().next().value;this.assistants.delete(id);this.processedAssistants.delete(id);this.auditedAssistants.delete(id);}
     clearTimeout(this.assistantTimer);
     this.assistantSettleAt=performance.now()+1100;
     this.assistantTimer=setTimeout(()=>this.kick(),1100); this.assistantTimer.unref?.();
@@ -116,22 +225,24 @@ export class CooperativeController {
   }
   cancel(reason='cancelled') {
     this.evaluationController?.abort();
+    this.dropProvisional(reason);this.clearQuestion(reason);
     this.generation++;this.revocation++; this.deferred=null; for(const task of this.users)this.c.admissionNotice('cancelled',{reason},task);
-    this.users.length=0; this.assistants.clear(); this.memory.clear(reason);
+    this.users.length=0; this.assistants.clear();this.auditedAssistants.clear(); this.memory.clear(reason);
     this.worldDirty=false; this.publish(reason);
     this.c.diagnose('cooperation.queue_changed',{reason,...this.diagnosticState()});
   }
   detachDialogue() {
     this.evaluationController?.abort();
+    this.dropProvisional('dialogue_detached');this.clearQuestion('dialogue_detached');
     this.generation++;this.revocation++;this.deferred=null;this.c.intentGeneration++;
     for(const task of this.users.filter(t=>t.source?.startsWith('voice')))this.c.admissionNotice('cancelled',{reason:'voice_stopped'},task);
-    this.users=this.users.filter(t=>!t.source?.startsWith('voice'));this.assistants.clear();
+    this.users=this.users.filter(t=>!t.source?.startsWith('voice'));this.assistants.clear();this.auditedAssistants.clear();
     this.memory.retire('proposal','dialogue_closed');this.publish('dialogue_closed_hold_preserved');this.changed();
     this.c.diagnose('cooperation.queue_changed',{reason:'dialogue_detached',...this.diagnosticState()});
   }
   async observe() {
     const observation=await this.c.observe();
-    if(this.lastObservation&&scopeOf(this.lastObservation)!==scopeOf(observation)){this.revocation++;this.deferred=null;}
+    if(this.lastObservation&&scopeOf(this.lastObservation)!==scopeOf(observation)){this.revocation++;this.deferred=null;this.evaluationController?.abort();this.dropProvisional('scope_changed',true);this.clearQuestion('scope_changed');}
     this.lastObservation=observation;
     this.memory.observeHoldEffects(this.c.operation,observation);
     const invalid=this.memory.observe(observation);
@@ -139,7 +250,9 @@ export class CooperativeController {
     return observation;
   }
   input(trigger,observation,turns,assistantTurns) {
-    return {trigger,identity:{...this.c.context},ledger:{revision:this.memory.revision,proposal:planDigest(this.memory.proposal),agreement:planDigest(this.memory.agreement),roles:planDigest(this.memory.roles)},invalidated:this.invalidation,
+    return {trigger,question_tracking:true,...(this.openQuestion?{open_question:this.questionInput()}:{}),
+      ...(this.provisional?{pending_request:{evaluation_id:this.provisional.evaluationId,turn_ids:this.provisional.turns.map(t=>t.utterance_id),
+        intent:this.provisional.answer.intent,plan:this.provisional.answer.plan}}:{}),identity:{...this.c.context},ledger:{revision:this.memory.revision,proposal:planDigest(this.memory.proposal),agreement:planDigest(this.memory.agreement),roles:planDigest(this.memory.roles)},invalidated:this.invalidation,
       user_turns:evidence(turns),assistant_turns:evidence(assistantTurns),
       dialogue:this.c.memory.utterances.slice(-24).sort((a,b)=>Number.isFinite(a.start_ms)&&Number.isFinite(b.start_ms)?a.start_ms-b.start_ms:0).map(u=>({utterance_id:u.utterance_id,speaker:u.speaker,text:u.text})),
       observation:{execution_idle:observation.execution_idle,coordinate_frame:observation.coordinate_frame,spatial:spatialFacts(observation),objects:observation.known_objects.filter(o=>o.visibility==='visible')
@@ -179,11 +292,12 @@ export class CooperativeController {
   }
   async drain() {
     while(!this.closed && !this.c.closed && !this.c.voiceInputs.size && !this.c.modelUnsettled && !this.c.pumping) {
+      this.expirePending();
       if(this.deferred&&this.c.operation?.status==='unknown'){
         if(this.deferred.task)this.c.admissionNotice('failed',{error:'release_unconfirmed'},this.deferred.task);
         this.deferred=null;if(this.memory.agreement)this.memory.agreement.status='suspended';this.publish('release_unconfirmed');
       }
-      if(this.deferred&&!this.users.length&&terminal(this.c.operation)){
+      if(this.deferred&&!this.openQuestion&&!this.users.length&&terminal(this.c.operation)){
         const d=this.deferred;this.deferred=null;
         if(d.revocation===this.revocation&&this.memory.agreement?.id===d.agreement_id){
           const fresh=await this.observe(),step=this.memory.eligible(fresh).find(s=>s.key===d.key);
@@ -191,18 +305,32 @@ export class CooperativeController {
         }
         if(d.task)this.c.admissionNotice('failed',{error:'cooperation_deferred_authority_expired'},d.task);
       }
+      if(this.provisional&&!this.openQuestion&&this.sameRequests(this.provisional.requests)){
+        const p=this.provisional,fresh=await this.observe();
+        if(this.c.voiceInputs.size)return;
+        const reason=this.provisionalInvalid(p,fresh);
+        if(reason)this.dropProvisional(reason);
+        else if(this.provisional===p&&this.sameRequests(p.requests)){
+          this.provisional=null;this.c.diagnose('cooperation.provisional_resumed',{evaluation_id:p.evaluationId});
+          this.currentRequests=p.requests;this.currentTrigger='user';
+          if(await this.applyAnswer({...p,answer:structuredClone(p.answer),trigger:'user',fresh}))return;
+          continue;
+        }
+      }
       const pendingAssistants=[...this.assistants.values()].filter(t=>this.processedAssistants.get(t.utterance_id)!==t.text).sort((a,b)=>a.order-b.order);
       const userOrder=r=>Math.min(...r.utterance_ids.map(id=>this.receipts.get(id)??Infinity));
-      const firstAssistant=pendingAssistants[0];
+      const auditTurn=pendingAssistants.find(t=>this.auditedAssistants.get(t.utterance_id)!==t.text&&Date.now()-t.received_at>=4000);
+      const auditOnly=Boolean(this.users.length&&this.lastModelTrigger==='user'&&auditTurn);
+      const firstAssistant=auditOnly?auditTurn:pendingAssistants[0];
       // The SAME model resolves any needed preceding offer together with user
       // meaning. Routine commentary cannot occupy every slot ahead of a request.
-      const assistantFirst=firstAssistant&&!this.users.length;
+      const assistantFirst=firstAssistant&&(!this.users.length||auditOnly);
       const assistantTurns=assistantFirst?[firstAssistant]:[];
       const requests=assistantFirst?[]:this.users.slice().sort((a,b)=>userOrder(a)-userOrder(b)),task=requests.at(-1);
       // Fresh public progress of an accepted role must not wait behind an
       // unbounded stream of our own commentary. User/offer ordering stays intact.
-      const urgentWorld=this.worldDirty&&this.memory.agreement&&!this.users.length;
-      const trigger=urgentWorld?'world':assistantFirst?'assistant':task?'user':this.worldDirty&&(this.memory.agreement||this.memory.proposal||this.memory.roles)?'world':null;
+      const urgentWorld=this.worldDirty&&this.memory.agreement&&!this.users.length&&!this.openQuestion;
+      const trigger=urgentWorld?'world':assistantFirst?'assistant':task?'user':this.worldDirty&&!this.openQuestion&&(this.memory.agreement||this.memory.proposal||this.memory.roles)?'world':null;
       if(trigger==='assistant'&&performance.now()<firstAssistant.settle_at)return;
       if(trigger!=='user'&&(this.c.speechVerificationActive||this.c.speechVerificationUntil>performance.now())){setTimeout(()=>this.kick(),100).unref?.();return;}
       if(!trigger){this.worldDirty=false;return;}
@@ -220,19 +348,22 @@ export class CooperativeController {
       if(trigger==='world' && !terminal(this.c.operation) && (!owned||this.c.operation.phase!=='holding')) {this.worldDirty=false;continue;}
       const turns=task?requests.flatMap(r=>r.utterance_ids.map(id=>this.c.memory.utterances.find(u=>u.utterance_id===id)).filter(Boolean).map(t=>this.receipt(t))):[];
       const input=this.input(trigger,observation,turns,assistantTurns);
+      if(auditOnly)input.audit_only=true;
+      this.currentInput=input;
       const fingerprint=stableJSON({ledger:input.ledger.revision,objects:input.observation.objects.map(o=>({id:o.id,state:o.state,
         ...(o.state.role==='player'?{position:o.position.map(v=>Math.round(v/100))}:{})})),execution:input.current_execution});
       this.worldDirty=false;
       if(trigger==='world' && fingerprint===this.lastFingerprint)continue;
       if(trigger==='world'){this.lastFingerprint=fingerprint;if(!input.eligible_steps.length&&!input.release_permitted)continue;}
       const evaluationId=randomUUID(),evaluatedAt=performance.now(),capturedScope=scopeOf(observation);
+      const capturedEvidence=this.decisionEvidence(input,observation);
       this.currentEvaluationId=evaluationId;
       this.c.diagnose('cooperation.evaluation_started',{evaluation_id:evaluationId,trigger,captured_generation:generation,captured_scope:capturedScope,
         ...this.diagnosticState(),input:structuredClone(input)});
       let answer;
       const controller=this.evaluationController=new AbortController();
       const current=()=>!this.closed&&!this.c.closed&&revocation===this.revocation&&
-        (trigger==='assistant'||(generation===this.generation&&!this.c.voiceInputs.size));
+        (trigger!=='world'||(generation===this.generation&&!this.c.voiceInputs.size));
       const beforePlan=async()=>{
         if(!current())return false;
         const now=await this.observe();return current()&&scopeOf(now)===capturedScope;
@@ -240,35 +371,57 @@ export class CooperativeController {
       try {answer=await this.c.bounded('model',signal=>this.c.actionModel.cooperate(input,{signal,evaluationId,current,beforePlan}),
         trigger==='assistant'?Math.min(this.c.config.modelTimeoutMs,this.c.config.assistantModelTimeoutMs):this.c.config.modelTimeoutMs,controller.signal);}
       catch(error){
+        this.lastModelTrigger=trigger;
         if(!current()){
           this.c.diagnose('cooperation.evaluation_retired',{evaluation_id:evaluationId,trigger,code:error.code??'aborted'});continue;
         }
         if(trigger!=='assistant')throw error;
-        for(const t of assistantTurns)this.processedAssistants.set(t.utterance_id,t.text);
+        for(const t of assistantTurns)(auditOnly?this.auditedAssistants:this.processedAssistants).set(t.utterance_id,t.text);
         this.c.diagnose('cooperation.offer_unplanned',{evaluation_id:evaluationId,code:error.code??'model_failed',remote_work_unconfirmed:this.c.modelRemoteUnconfirmed});
         continue;
       }
       const outcome={evaluation_id:evaluationId,trigger,generation,captured_generation:generation,elapsed_ms:Math.round(performance.now()-evaluatedAt)};
       this.c.diagnose('cooperation.evaluation_returned',{...outcome,answer:answer?structuredClone(answer):null,...this.diagnosticState()});
-      if(this.closed || revocation!==this.revocation || (trigger!=='assistant'&&(generation!==this.generation || this.c.voiceInputs.size))){this.c.diagnose('cooperation.stale_response',{
-        ...this.diagnosticState(),...outcome,current_generation:this.generation,controller_closed:this.closed,
-        reasons:[...(this.closed?['controller_closed']:[]),...(generation!==this.generation?['generation_changed']:[]),...(this.c.voiceInputs.size?['voice_input_pending']:[])]});continue;}
+      this.lastModelTrigger=trigger;
+      if(!current()||!answer){this.c.diagnose('cooperation.stale_response',{...outcome,reason:'revoked_or_empty'});continue;}
       const fresh=await this.observe();
-      if(revocation!==this.revocation || (trigger!=='assistant'&&generation!==this.generation) || scopeOf(fresh)!==scopeOf(observation)) {
-        this.c.diagnose('cooperation.stale_response',{...this.diagnosticState(),...outcome,current_generation:this.generation,reason:'scope_or_intent_changed',
-          captured_scope:capturedScope,current_scope:scopeOf(fresh),reasons:[...(generation!==this.generation?['generation_changed']:[]),...(scopeOf(fresh)!==capturedScope?['scope_changed']:[])]});continue;
-      }
-      if(!answer)continue;
+      if(!current()||scopeOf(fresh)!==capturedScope){this.c.diagnose('cooperation.stale_response',{...outcome,reason:'scope_changed'});continue;}
+      const context={answer,input,turns,requests,task,observation,evaluationId,capturedScope,revocation,capturedEvidence,generation};
+      if(trigger==='user'){
+        if(!requests.every(r=>this.users.includes(r))){this.c.diagnose('cooperation.stale_response',{...outcome,reason:'request_withdrawn'});continue;}
+        if(input.pending_request&&this.provisional){
+          const disposition=answer.pending_disposition;
+          const oldIds=new Set(this.provisional.turns.map(t=>t.utterance_id));
+          const retain=disposition==='retain'&&readOnly(answer)&&!answer.evidence_ids.some(id=>oldIds.has(id));
+          const replace=disposition==='supersede'&&['request','revise','accept'].includes(answer.intent);
+          const withdraw=disposition==='withdraw'&&['cancel','pause'].includes(answer.intent);
+          if(!retain){
+            this.dropProvisional(replace?'superseded':withdraw?'withdrawn':'followup_unresolved');
+            if(!replace&&!withdraw&&!(disposition==='unresolved'&&answer.intent==='ask')){
+              this.c.diagnose('cooperation.disposition_rejected',{...outcome,answer});continue;
+            }
+          }
+        }
+        // Information bookkeeping is durable even if another turn is arriving.
+        // It cannot publish authority, ask, release, or dispatch.
+        if(readOnly(answer)){
+          this.consumeInformation(context);continue;
+        }
+        if(generation!==this.generation||this.c.voiceInputs.size){
+          this.storeProvisional(context);continue;
+        }
+      }else if(trigger==='world'&&(generation!==this.generation||this.c.voiceInputs.size))continue;
       if(trigger==='assistant') {
         if(assistantTurns.some(t=>this.assistants.get(t.utterance_id)?.text!==t.text)){
           this.c.diagnose('cooperation.stale_proposal',{...outcome,reason:'transcript_revision',
             revisions:assistantTurns.filter(t=>this.assistants.get(t.utterance_id)?.text!==t.text).map(t=>({utterance_id:t.utterance_id,
               captured_order:t.order,current_order:this.assistants.get(t.utterance_id)?.order??null,captured_text:t.text,current_text:this.assistants.get(t.utterance_id)?.text??null}))});continue;
         }
-        for(const turn of assistantTurns)this.processedAssistants.set(turn.utterance_id,turn.text);
+        const auditTurns=assistantTurns.filter(t=>this.auditedAssistants.get(t.utterance_id)!==t.text);
+        for(const turn of assistantTurns)(auditOnly?this.auditedAssistants:this.processedAssistants).set(turn.utterance_id,turn.text);
         for(const claim of [...(answer.role_claims??[]),...(answer.state_claims??[])])
           if(!assistantTurns.some(t=>t.utterance_id===claim.utterance_id))fail('cooperation_invalid_claim_evidence');
-        for(const turn of assistantTurns)for(const verdict of auditCompanionClaims({
+        for(const turn of auditTurns)for(const verdict of auditCompanionClaims({
           role_claims:(answer.role_claims??[]).filter(c=>c.utterance_id===turn.utterance_id),
           state_claims:(answer.state_claims??[]).filter(c=>c.utterance_id===turn.utterance_id)},turn)){
           this.c.diagnose('speech.public_claim',{...verdict,text:turn.text,evaluation_id:evaluationId});
@@ -277,6 +430,7 @@ export class CooperativeController {
         }
         for(const claim of answer.physical_claims??[]){
           const turn=assistantTurns.find(t=>t.utterance_id===claim.utterance_id);if(!turn)fail('cooperation_invalid_claim_evidence');
+          if(!auditTurns.includes(turn))continue;
           const matches=op=>op?.action?.target_id===claim.target_id&&op.action.action===(claim.action==='release_hold'?'hold_plate':claim.action);
           const op=turn.execution_at_speech;
           // A turn crossing a physical state transition cannot be assigned to
@@ -302,6 +456,8 @@ export class CooperativeController {
             if(claim.target_id===null&&!(claim.phase==='in_progress'&&globallyIdle))this.c.diagnose('speech.unverifiable_claim',data);
             else {this.c.diagnose('speech.ungrounded_claim',data);this.c.emit('speech_ungrounded',data);}}
         }
+        for(const turn of auditTurns)this.auditedAssistants.set(turn.utterance_id,turn.text);
+        if(auditOnly||this.openQuestion)continue;
         if(['propose','offer_choices'].includes(answer.intent)) {
           const selected=assistantTurns.filter(t=>answer.evidence_ids.includes(t.utterance_id));
           if(selected.some(t=>t.order<=this.offerAuthorityFloor))continue;
@@ -311,6 +467,19 @@ export class CooperativeController {
         } else if(answer.intent!=='keep')fail('cooperation_assistant_authority');
         continue;
       }
+      if(await this.applyAnswer({...context,trigger,fresh}))return;
+    }
+  }
+  async applyAnswer({answer,input,turns,requests,task,fresh,trigger}) {
+    this.currentInput=input;
+    if(trigger==='user'&&input.open_question){
+      this.expirePending();
+      if(this.openQuestion?.id!==input.open_question.id){
+        this.users=this.users.filter(r=>!requests.includes(r));
+        this.c.admissionNotice('failed',{reason:'clarification_expired_or_replaced'},task);return false;
+      }
+    }
+    if(trigger==='user'&&!this.resolveQuestion(answer,turns,fresh,task))return false;
       if(trigger==='world' && (answer.intent!=='keep' || answer.plan!==null || answer.proposal_id!==null || answer.evidence_ids.length))fail('cooperation_world_authority');
       if(trigger==='user') {
         if(['propose','offer_choices'].includes(answer.intent))fail('cooperation_user_proposal_contract');
@@ -332,16 +501,16 @@ export class CooperativeController {
             this.memory.propose(answer.plan,evidence([offer]),fresh);
             answer.proposal_id=this.memory.proposal.id;answer.plan=null;
           }catch(e){this.c.diagnose('cooperation.offer_acceptance_rejected',{code:e.code});
-            this.c.admissionNotice('asking',{question:'그 제안의 대상이나 역할을 지금 확인할 수 없어. 어떻게 맡으면 될까?'},task);continue;}
+            this.c.admissionNotice('asking',{question:'그 제안의 대상이나 역할을 지금 확인할 수 없어. 어떻게 맡으면 될까?'},task);return false;}
         }
         const gate=this.memory.gateMeaning(answer);
         if(gate){this.c.diagnose('cooperation.meaning_rejected',{reason:gate,answer});
-          this.c.admissionNotice('asking',{question:answer.question||'어느 쪽을 어떻게 맡으면 될까?'},task);continue;}
-        if(answer.intent==='ask'){this.c.admissionNotice('asking',{question:answer.question},task);this.publish('clarification');continue;}
+          this.c.admissionNotice('asking',{question:answer.question||'어느 쪽을 어떻게 맡으면 될까?',candidate_ids:answer.candidate_ids??[]},task);return false;}
+        if(answer.intent==='ask'){this.c.admissionNotice('asking',{question:answer.question,candidate_ids:answer.candidate_ids??[]},task);this.publish('clarification');return false;}
         if(answer.intent==='cancel'){
           const physicallyIdle=terminal(this.c.operation);this.cancel();
-          if(physicallyIdle){this.c.admissionNotice('unchanged',{},task);continue;}
-          this.c.stopOwnedTask();return;
+          if(physicallyIdle){this.c.admissionNotice('unchanged',{},task);return false;}
+          this.c.stopOwnedTask();return true;
         }
         if(['accept','request','revise','pause','resume','record_roles'].includes(answer.intent))
           this.offerAuthorityFloor=Math.max(this.offerAuthorityFloor,...selected.map(t=>t.order));
@@ -351,13 +520,13 @@ export class CooperativeController {
           if(answer.intent==='pause'||answer.intent==='resume'){
             if(answer.intent==='pause')this.memory.pause(evidence(selected));else this.memory.resume(evidence(selected),fresh);
             this.publish(answer.intent);this.changed();
-            if(answer.intent==='pause'||answer.next_step===null){this.c.admissionNotice('unchanged',{},task);continue;}
+            if(answer.intent==='pause'||answer.next_step===null){this.c.admissionNotice('unchanged',{},task);return false;}
             this.memory.authorizeSignal(answer.next_step,evidence(selected),fresh);
           }
           if(answer.intent==='record_roles'){
             if(answer.plan)this.memory.recordRoles(answer.plan,evidence(selected),fresh);
             else this.memory.recordRoleNote(answer.role_note,evidence(selected),fresh);
-            this.publish('roles');this.c.admissionNotice('unchanged',{},task);continue;
+            this.publish('roles');this.c.admissionNotice('unchanged',{},task);return false;
           }
           if(answer.intent==='accept') {
             if(answer.plan!==null)fail('cooperation_acceptance_rewrite');
@@ -388,14 +557,14 @@ export class CooperativeController {
           const evidenceProblem=['cooperation_acceptance_precedes_proposal','cooperation_missing_user_evidence','cooperation_invalid_evidence'].includes(e.code);
           const dependency=['cooperation_dependency_still_active','cooperation_hold_evidence_changed'].includes(e.code);
           this.c.admissionNotice('asking',{reason_class:evidenceProblem?'consent_uncertain':dependency?'dependent_hold':'scope_or_target',
-            question:evidenceProblem?'방금 제안한 일을 내가 맡으면 될까?':dependency?'지금 맡은 곳을 놓아도 되는지 아직 확인되지 않았어. 계속 유지할게.':'약속한 대상이나 조건을 지금 확인할 수 없어. 어떻게 이어갈까?'},task);continue;
+            question:evidenceProblem?'방금 제안한 일을 내가 맡으면 될까?':dependency?'지금 맡은 곳을 놓아도 되는지 아직 확인되지 않았어. 계속 유지할게.':'약속한 대상이나 조건을 지금 확인할 수 없어. 어떻게 이어갈까?'},task);return false;
         }
         this.publish(answer.intent);
       }
       if(answer.release) {
         if(!this.memory.mayRelease(this.c.operation?.operation_id,fresh))fail('cooperation_release_not_authorized');
         this.c.diagnose('cooperation.release_requested',{agreement_id:this.memory.agreement.id,operation_id:this.c.operation.operation_id});
-        await this.c.cancelOperation(); return;
+        await this.c.cancelOperation(); return true;
       }
       if(answer.next_step!==null) {
         const step=this.memory.eligible(fresh,{includeSignals:trigger==='user'&&answer.basis==='agreement_signal'}).find(s=>s.key===answer.next_step);
@@ -406,18 +575,19 @@ export class CooperativeController {
           if(trigger!=='user' || !['accept','request','revise'].includes(answer.intent)){
             this.c.diagnose('cooperation.replacement_refused',{trigger});
             if(task)this.c.admissionNotice('asking',{question:'지금 맡은 곳을 유지하고 있어. 이걸 놓고 가도 될까?'},task);
-            continue;
+            return false;
           }
           this.deferred={key:step.key,agreement_id:this.memory.agreement.id,revocation:this.revocation,task};
-          await this.c.cancelOperation();return;
+          await this.c.cancelOperation();return true;
         }
         if(trigger==='user'&&answer.basis==='agreement_signal')this.memory.authorizeSignal(answer.next_step,evidence(turns),fresh);
-        this.dispatch(step,fresh,task);return;
+        this.dispatch(step,fresh,task);return true;
       }
       if(task&&trigger==='user'){this.c.admissionNotice('unchanged',{},task);this.worldDirty=Boolean(this.memory.agreement);}
-      if(trigger==='world')return;
-    }
+      if(trigger==='world')return true;
+    return false;
   }
+
   dispatch(step,observation,userTask=null) {
     if(step.action==='interact' && step.desired_active!==null && observation.known_objects.find(o=>o.id===step.target_id)?.state.device_active===step.desired_active) {
       step.status='completed';step.result={observed_goal_satisfied:true};this.memory.revision++;this.publish('already_satisfied');this.memory.finish();
@@ -438,12 +608,13 @@ export class CooperativeController {
   }
   authorizeDispatch(task,fresh,operationId) {
     const a=task.cooperative;
-    if(!a || a.revocation!==this.revocation || this.users.length || this.c.voiceInputs.size || this.memory.agreement?.id!==a.agreement_id)fail('cooperation_stale_authority');
+    if(!a || this.openQuestion || a.revocation!==this.revocation || this.users.length || this.c.voiceInputs.size || this.memory.agreement?.id!==a.agreement_id)fail('cooperation_stale_authority');
     const step=this.memory.agreement.steps.find(s=>s.key===a.step_key);if(step)step.attempts=(step.attempts??0)+1;
     this.memory.start(a.step_key,operationId,fresh);this.publish('started');
   }
   close() {
     this.evaluationController?.abort();
+    this.dropProvisional('session_closed');this.clearQuestion('session_closed');
     this.closed=true;this.generation++;this.revocation++;this.deferred=null;clearTimeout(this.assistantTimer);clearTimeout(this.worldTimer);clearInterval(this.observationTimer);
     this.memory.clear('session_closed');this.c.off('execution_result',this.onResult);this.c.off('update',this.onResult);
     this.c.off('voice_input_settled',this.onVoiceSettled);

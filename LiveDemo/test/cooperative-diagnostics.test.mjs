@@ -85,23 +85,27 @@ function fixture(t,decide){
   actionModel:{cooperate:decide},config:coordinatorConfig({COORD_COOPERATIVE_PLAY:'1'}),onDiagnostic:(event,data)=>events.push({event,data})});
  t.after(()=>c.close());return {c,events,world};
 }
-test('stale plan caused only by pending speech records exact reason and keeps execution blocked',async t=>{
- let resolve,options;const f=fixture(t,async(_i,o)=>{options=o;return new Promise(r=>resolve=r);});
- f.c.submit({command_id:'one',text:'공개 대상 살펴보기'});await until(()=>resolve);f.c.holdVoiceInput('speech-fixture');resolve(base);
- await until(()=>f.events.some(e=>e.event==='cooperation.stale_response'));
- const stale=f.events.find(e=>e.event==='cooperation.stale_response').data;
- assert.deepEqual(stale.reasons,['voice_input_pending']);assert.deepEqual(stale.pending_voice_ids,['speech-fixture']);
- assert.equal(stale.captured_generation,stale.current_generation);assert.equal(stale.evaluation_id,options.evaluationId);
+test('pending speech retains a provisional with exact cause while execution stays blocked',async t=>{
+ let resolve,options,input;const f=fixture(t,async(i,o)=>{input=i;options=o;return new Promise(r=>resolve=r);});
+ f.c.submit({command_id:'one',text:'공개 대상 살펴보기'});await until(()=>resolve);f.c.holdVoiceInput('speech-fixture');
+ resolve({...base,intent:'request',basis:'direct',evidence_ids:input.user_turns.map(t=>t.utterance_id),plan:{goal:'approach',steps:[{key:'s1',actor:'ai',action:'move_to',target_id:'fixture_plate',activation:'immediate',after:[],when:[],until:[],desired_active:null}]},next_step:'s1'});
+ await until(()=>f.events.some(e=>e.event==='cooperation.provisional_stored'));
+ const saved=f.events.find(e=>e.event==='cooperation.provisional_stored').data;
+ assert.deepEqual(saved.reasons,['voice_input_pending']);assert.deepEqual(saved.pending_voice_ids,['speech-fixture']);
+ assert.equal(saved.captured_generation,saved.current_generation);assert.equal(saved.evaluation_id,options.evaluationId);
  assert.equal(f.world.executions.length,0);assert.ok(f.events.some(e=>e.event==='voice.input_pending'));
 });
-test('new user input records changed generation and pending command identity while a model is running',async t=>{
+test('new user input records changed generation and durable information consumption',async t=>{
  let resolve;let calls=0;const f=fixture(t,async()=>++calls===1?new Promise(r=>resolve=r):base);
- f.c.submit({command_id:'first',text:'첫 요청'});await until(()=>resolve);f.c.submit({command_id:'correction',text:'다른 요청'});resolve(base);
- await until(()=>f.events.some(e=>e.event==='cooperation.stale_response'));
- const stale=f.events.find(e=>e.event==='cooperation.stale_response').data;
- assert.deepEqual(stale.reasons,['generation_changed']);assert.ok(stale.current_generation>stale.captured_generation);
- assert.deepEqual(stale.pending_requests.map(t=>t.command_id),['first','correction']);assert.equal(f.world.executions.length,0);
+ f.c.submit({command_id:'first',text:'첫 질문'});await until(()=>resolve);f.c.submit({command_id:'correction',text:'다른 질문'});resolve(base);
+ await until(()=>!f.c.cooperation.busy);
+ const submissions=f.events.filter(e=>e.event==='cooperation.queue_changed'&&e.data.reason==='submit');
+ assert.ok(submissions[1].data.generation>submissions[0].data.generation);
+ assert.deepEqual(submissions[1].data.pending_requests.map(t=>t.command_id),['first','correction']);
+ assert.equal(f.events.filter(e=>e.event==='cooperation.information_consumed').length,2);
+ assert.equal(calls,2);assert.equal(f.world.executions.length,0);
 });
+
 test('normal close preserves a terminal summary even when append-only event capacity was exhausted',async()=>{
  const directory=await mkdtemp(join(tmpdir(),'cooperative-cap-'));const log=new GameplayDiagnostics({directory,maxFileBytes:2048,maxFiles:1});
  for(let i=0;i<40;i++)log.record('fixture',{index:i,text:'x'.repeat(80)});

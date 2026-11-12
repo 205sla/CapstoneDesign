@@ -4,6 +4,8 @@
 
 ## 작업 시작
 
+- 2026-11-13 사용자 확정: 앞으로 기본 개발·사람 시험 맵은 `/Game/Maps/LV_Test1016`이다. LYH 에디터 실행은 `Start-Test1016.cmd`를 기본으로 사용한다. `LV_Test1016_Observation` 복사맵이나 `LV_ProceduralCoop`로 임의 대체하지 않는다. 별도 자동 시험이 특정 fixture 맵을 지정한 경우 그 시험은 원래 맵을 유지한다. 음성은 사용자가 연결 버튼을 누른다.
+
 - 2026-11-08부터 영호 개발은 `LYH-CoopAgent`, 준영 개발은 `SJY-RuleBase`다. [두 트랙 운영](Docs/TwoTrackWorkflow.md)을 따른다. `main` 공통 변경만 각 트랙에 반영하고 트랙 전체를 서로 병합하지 않는다. 이 PC의 영호 개발 폴더는 `.worktrees/procedural-coop-20261103`로 유지하며 폴더 이름과 브랜치를 혼동하지 않는다. 기존 미커밋 변경은 별도 보존하고 관련 없는 작업을 함께 커밋하지 않는다.
 
 - 행동 v2는 [인터페이스·담당자 자체 검사](LiveDemo/docs/coordinator/ACTION_CONTRACT.md)를 따른다. 계약/검사 도구만 구현됐으며 실제 적용은 각 담당자가 수행한다. 기존 v1을 자동 전환하지 않는다. 변경 후 LiveDemo에서 `npm run test:interface`와 본인 JSON/trace 검사를 수행한다.

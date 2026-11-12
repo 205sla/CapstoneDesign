@@ -217,6 +217,7 @@ export class Coordinator extends EventEmitter {
     this.emit('request_update', structuredClone({ ...this.context, ...task }));
   }
   rememberClarification(task) {
+    if(this.cooperation){this.cooperation.rememberClarification(task);return;}
     this.pendingClarification = { command_id: task.command_id, created_at: performance.now(),
       context: { user_request: task.pending_user_turns?.map(turn => turn.text.trim()).join('\n') || task.text, question: task.question } };
   }

@@ -84,6 +84,7 @@ export class GameDialogueAdapter {
     this.listener = (event) => this.update(event); coordinator.on('update', this.listener);
     this.requestListener = (event) => {
       if (this.closed || this.stopping) return;
+      this.requestFact(event);
       if(event.state==='merged'||event.reason==='superseded')return;
       if (this.submittingDelegation) this.taskDelegations.set(event.task_id, this.submittingDelegation);
       if (this.transcriptionAuthority && !['asking', 'failed'].includes(event.state)) { this.onChange(); return; }
@@ -100,6 +101,8 @@ export class GameDialogueAdapter {
       this.onChange();
     };
     coordinator.on('request_update', this.requestListener);
+    this.questionListener=event=>this.requestFact({...event,state:'clarification_closed'});
+    coordinator.on('clarification_update',this.questionListener);
     this.cooperationListener = data => {
       if (this.closed || this.stopping) return;
       if(this.transcriptionAuthority&&this.config.deferInitialContext&&!this.gameContext?.started)return;
@@ -729,12 +732,43 @@ export class GameDialogueAdapter {
       throw error;
     } finally { this.submittingDelegation = null; this.onChange(); }
   }
+  requestFact(event) {
+    if(!this.coordinator.cooperation||this.closed||this.stopping)return;
+    this.requestRefs??=new Map();this.requestFacts??=new Map();this.requestOutbox??=new Map();
+    const id=event.command_id??event.task_id;if(!id)return;
+    if(!this.requestRefs.has(id))this.requestRefs.set(id,this.requestRefSequence=(this.requestRefSequence??0)+1);
+    const states={unchanged:'no_action',received:'authorized',observing:'authorized',deciding:'authorized',checking:'authorized',accepted:'dispatching'};
+    const state=states[event.state]??event.state;
+    const fact={ref:this.requestRefs.get(id),state,...(event.question?{question:event.question}:{}),
+      ...(event.question_id||event.id?{question_id:event.question_id??event.id}:{}),
+      ...(event.candidate_ids?.length?{candidates:event.candidate_ids.map(id=>{
+        const o=this.coordinator.cooperation.lastObservation?.known_objects.find(o=>o.id===id);
+        return {target:id,label:o?.label,position:o?.position,view:o?.view_context};})}:{}),
+      ...(event.reason?{reason:event.reason}:{})};
+    const key=JSON.stringify(fact);if(this.requestFacts.get(id)===key)return;
+    this.requestOutbox.set(id,{key,fact});
+    while(this.requestOutbox.size>16)this.requestOutbox.delete(this.requestOutbox.keys().next().value);
+    this.flushRequestFacts();
+  }
+  flushRequestFacts() {
+    this.clock.clearTimeout(this.requestFactTimer);
+    if(this.closed||this.stopping)return;
+    for(const [id,{key,fact}] of this.requestOutbox??[]){
+      const messages=companionFactMessages('companion_request',fact);
+      if(messages.length>31-this.pending.size)break;
+      this.requestOutbox.delete(id);this.requestFacts.set(id,key);
+      for(const message of messages)this.append('session.thinking.append',null,message);
+    }
+    if(this.requestOutbox?.size){this.requestFactTimer=this.clock.setTimeout(()=>this.flushRequestFacts(),250);this.requestFactTimer?.unref?.();}
+    if(this.requestRefs?.size>128){const oldest=this.requestRefs.keys().next().value;this.requestRefs.delete(oldest);this.requestFacts.delete(oldest);}
+  }
   update(event, { settledProgress = false } = {}) {
     if(this.transcriptionAuthority&&this.config.deferInitialContext&&!this.gameContext.started)return;
     if (this.closed || this.stopping) return;
     if (this.submittingDelegation) this.taskDelegations.set(event.task_id, this.submittingDelegation);
     if (this.taskDelegations.size > this.config.maxHistory) this.taskDelegations.delete(this.taskDelegations.keys().next().value);
     if (event.task_id !== this.coordinator.task?.task_id || event.task_epoch !== this.coordinator.epoch) return;
+    if(['received','dispatching','asking','cancelled','failed'].includes(event.state))this.requestFact(event);
     if (this.speechNotice.pending && !this.speechNotice.valid()) this.speechNotice.cancel('state_changed');
     if(event.reason==='superseded_before_dispatch'&&
       (this.coordinator.cooperation?.users.length||this.coordinator.voiceInputs.size))return;
@@ -840,6 +874,8 @@ export class GameDialogueAdapter {
       fragments: this.fragments.length, delegations_received: this.delegations.size });
     this.closed = true; this.clearSubmission(); this.gameContext.stop(); this.coordinator.off('update', this.listener);
     this.coordinator.off('request_update', this.requestListener);
+    this.coordinator.off('clarification_update',this.questionListener);
+    this.clock.clearTimeout(this.requestFactTimer);this.requestOutbox?.clear();
     this.coordinator.off('cooperation_update',this.cooperationListener);
     this.coordinator.off('speech_ungrounded',this.claimListener);
     for (const pending of this.pending.values()) { this.clock.clearTimeout(pending.timer); pending.settle(false); }

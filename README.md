@@ -1,5 +1,7 @@
 # CapstoneDesign
 
+**2026-11-13 기본 맵 확정:** 앞으로 기본 개발·사람 시험은 `LV_Test1016`에서 진행한다. LYH는 `Start-Test1016.cmd`로 Live + Terra high 협동 모드를 열고 음성은 직접 연결한다. 에디터/게임 시작 맵과 일반 조정기 실행기의 기본 맵도 Test1016으로 맞췄다. [실행·로컬 커밋 범위](Docs/LYHTest1016Default_20261113.md). [연속 발화·대상 확인 수정과 검증](LiveDemo/docs/coordinator/COOPERATIVE_PENDING_FIX_20261113.md).
+
 **2026-11-12 최신 main → LYH 반영:** main `0c3be2c`까지 관측 최적화·위치 공유·기믹·Test1016 변경을 병합했다. Editor 빌드·Node637·인터페이스31 통과. 실제 엔진16/17이며 구형 LV_Kyungmin I키 연결1건은 미해결로 남긴다. 기존 미커밋5개·TV/공간 기능 보존, 로컬 반영·푸시 없음. [병합 범위·시험 환경 수정·남은 호환 문제](Docs/MainIntoLYH_20261112.md).
 
 **2026-11-12 관찰 대상 명시화 (빌드/PIE 미검증):** 현재 들어간 자동 Volume 안에서도 `Observation.Kind.*` Actor 태그가 있는 객체와 플레이어/AI Pawn만 수집하도록 제한했다. 동료 기억 컴포넌트가 등록됐지만 아직 possession 전인 Pawn은 동료로 포함한다. 일반 메시·프로젝트 BP/컴포넌트·`Observation.NavTarget`만으로는 포함하지 않으며, 명시적 Ignore/관리자 제외는 유지한다. NavTarget 관찰점에는 `Observation.Kind.Waypoint`도 필요하다. 잘못되거나 충돌하는 Kind 값은 기존 메타데이터 검사로 드러내며 자동으로 권한을 부여하지 않는다. 태그 제거 시 현재 관찰은 중단하지만 마지막 관찰·행동 경험은 기억에 남고, 태그 복원 또는 재진입 때 새 상태를 관찰한다. 기존 legacy 실험 수집은 유지한다. 현재 관찰 경계 검사와 태그 추가/제거·배경/무태그 Device 제외·경험 보존 회귀 검사를 보완했다. 실제 객체 수·FPS 및 C++ 검사는 사용자 빌드 후 확인 대상이다.

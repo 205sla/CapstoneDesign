@@ -1,6 +1,6 @@
 param(
     [string]$EngineRoot = 'C:\Program Files\Epic Games\UE_5.8',
-    [ValidatePattern('^/Game/[A-Za-z0-9_/]+$')][string]$Map = '/Game/Maps/LV_PuzzleLab',
+    [ValidatePattern('^/Game/[A-Za-z0-9_/]+$')][string]$Map = '/Game/Maps/LV_Test1016',
     [string]$ApiKeyFile = 'C:\tmp\gpt-live-api-key.txt',
     [string]$ActionModelConfig = '',
     [switch]$CooperativePlay,
