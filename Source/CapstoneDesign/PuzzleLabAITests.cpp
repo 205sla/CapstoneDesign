@@ -44,6 +44,9 @@ bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
     Bridge->Companion = Pawn;
     auto* Lever = World->SpawnActor<AStaticMeshActor>();
     auto* Plate = World->SpawnActor<AStaticMeshActor>();
+    const TArray<FName> LeverTags { TEXT("Observation.Kind.Lever"), TEXT("Observation.Color.Yellow"), TEXT("Observation.Use.Both") };
+    Lever->Tags = LeverTags;
+    Plate->Tags = { TEXT("Observation.Kind.Plate"), TEXT("Observation.Use.Both") };
     auto* LeverDevice = NewObject<UPuzzleDeviceComponent>(Lever);
     Lever->AddInstanceComponent(LeverDevice); LeverDevice->RegisterComponent();
     auto* PlateDevice = NewObject<UPuzzleDeviceComponent>(Plate);
@@ -101,7 +104,7 @@ bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Sample resolves observed actor"), Observer->ResolveObservedActor(LeverId) == Lever);
     for (const FName Restriction : { FName(TEXT("Observation.Use.Player")), FName(TEXT("Observation.Use.None")) })
     {
-        Lever->Tags = { Restriction };
+        Lever->Tags = { TEXT("Observation.Kind.Lever"), TEXT("Observation.Color.Yellow"), Restriction };
         const auto Restricted = ParseJson(Bridge->PuzzleAI->BuildGameObservation_Implementation(Context));
         bool bInteractOffered = false, bMoveOffered = false;
         for (const auto& Item : Restricted->GetArrayField(TEXT("available_actions")))
@@ -115,7 +118,7 @@ bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
         TestFalse(TEXT("Restricted lever cannot be an AI interact candidate"), bInteractOffered);
         TestTrue(TEXT("May approach a lever to coordinate with player"), bMoveOffered);
     }
-    Lever->Tags.Reset();
+    Lever->Tags = LeverTags;
     // Actual executor/device path with no NavMesh. Being within reach must not
     // require a degenerate approach path, or skip physical/permission guards.
     Lever->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
@@ -152,9 +155,9 @@ bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Vertical reach boundary allowed"), CanReach(FVector(120, 0, 180)));
     TestFalse(TEXT("Beyond vertical reach rejected"), CanReach(FVector(120, 0, 181)));
     Lever->SetActorLocation(FVector(120, 0, 0));
-    Lever->Tags = { TEXT("Observation.Use.Player") };
+    Lever->Tags = { TEXT("Observation.Kind.Lever"), TEXT("Observation.Color.Yellow"), TEXT("Observation.Use.Player") };
     ExecuteNear(); TestEqual(TEXT("Player-only device remains guarded"), Interactions, 2);
-    Lever->Tags.Reset();
+    Lever->Tags = LeverTags;
     auto* Wall = World->SpawnActor<AActor>();
     auto* Barrier = NewObject<UBoxComponent>(Wall); Wall->SetRootComponent(Barrier); Wall->AddInstanceComponent(Barrier);
     Barrier->SetBoxExtent(FVector(5, 100, 200)); Barrier->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
@@ -246,6 +249,8 @@ bool FPuzzleLabPlayerLocationTest::RunTest(const FString& Parameters)
     const FString LeverId = PuzzleObservationPolicy::AutomaticId(*HiddenLever, TEXT("entity-"));
     auto* Component = Bridge->PuzzleAI.Get();
     Observer->StartRecording();
+    TestFalse(TEXT("Player entering the next room does not activate companion collection"), Observer->Entities.Contains(LeverId));
+    TestEqual(TEXT("Only companion room appears in recorder layout"), Observer->Layout.Num(), 1);
     const FString Context = TEXT("{\"schema_version\":1,\"session_id\":\"fixture\",\"map_instance_id\":\"fixture_map\",\"observer_id\":\"companion\"}");
     const auto Read = [&]()
     {

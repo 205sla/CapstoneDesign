@@ -1,7 +1,7 @@
 // Opt-in exploration policy prototype. Not imported by the live coordinator.
 // Results describe policy permissions, never executable engine commands.
 export const COLORS = ['yellow','brown','red','blue','green','orange','indigo','purple','white','black','gray'];
-export const KINDS = ['lever','button','plate','door','bridge','goal','waypoint'];
+export const KINDS = ['lever','button','plate','door','bridge','goal','waypoint','platform','hazard'];
 export const INTENTS = ['observe','approach','activate_once','hold'];
 const fail = message => {throw new Error(message);};
 function keys(value, allowed, required=allowed) {

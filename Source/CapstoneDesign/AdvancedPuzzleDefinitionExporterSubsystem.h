@@ -4,7 +4,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "AdvancedPuzzleDefinitionExporterSubsystem.generated.h"
 
-/** Writes the extended Blueprint-authored puzzle model without replacing the legacy exporter. */
+/** Authored-model export for legacy/tooling use; automatic companion-volume maps skip startup export. */
 UCLASS()
 class CAPSTONEDESIGN_API UAdvancedPuzzleDefinitionExporterSubsystem : public UWorldSubsystem
 {

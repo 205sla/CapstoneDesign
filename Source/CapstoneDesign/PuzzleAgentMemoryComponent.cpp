@@ -9,10 +9,10 @@
 #include "Engine/World.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonSerializer.h"
-#include "Serialization/JsonReader.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 namespace PuzzleAgentMemory
 {
@@ -34,6 +34,7 @@ UPuzzleAgentMemoryComponent::UPuzzleAgentMemoryComponent() { PrimaryComponentTic
 void UPuzzleAgentMemoryComponent::BeginPlay() { Super::BeginPlay(); InitializeObservation(); }
 void UPuzzleAgentMemoryComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
+    WriteSnapshot(true);
     if (Observer.IsValid()) { Observer->OnSampled.RemoveAll(this); Observer->OnRecorded.RemoveAll(this); }
     Super::EndPlay(Reason);
 }
@@ -116,6 +117,7 @@ TSharedRef<FJsonObject> UPuzzleAgentMemoryComponent::GetModelContext() const
 bool UPuzzleAgentMemoryComponent::CanCurrentlyObserve(const AActor* Actor) const
 {
     if (!bValidSample || !Observer.IsValid() || !Observer->IsRecording() || !IsValid(Actor)) return false;
+    if (!PuzzleObservationPolicy::ExclusionReason(*Actor).IsEmpty()) return false;
     const FString Id = PuzzleObservationPolicy::AutomaticId(*Actor, TEXT("entity-"));
     if (!CurrentIds.Contains(Id)) return false;
     // Recheck geometry at execution time, even between periodic samples.
@@ -152,15 +154,16 @@ void UPuzzleAgentMemoryComponent::Remember(const FString& Type, const TSharedRef
 }
 void UPuzzleAgentMemoryComponent::CaptureView()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(PuzzleMemory_CaptureView);
     if (!Observer.IsValid() || !Observer->IsRecording())
     {
         ExperienceMemory.Close(TEXT("recording_stopped"));
         bValidSample = false; CurrentIds.Reset(); ActiveScopes.Reset();
-        if (!Session.IsEmpty()) Publish();
+        if (!Session.IsEmpty()) Publish(true);
         return;
     }
-    TSharedPtr<FJsonObject> Snapshot;
-    FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Observer->GetCurrentStateJson()), Snapshot);
+    // Same observation and disclosure gates, without encoding/decoding the entire level.
+    const TSharedPtr<const FJsonObject> Snapshot = Observer->GetCurrentStateSnapshot();
     if (!Snapshot)
     {
         ExperienceMemory.Close(TEXT("observation_gap"));
@@ -175,6 +178,7 @@ void UPuzzleAgentMemoryComponent::CaptureView()
         Memory.Reset(); Signatures.Reset(); CurrentIds.Reset(); ActiveScopes.Reset(); Recent.Reset(); WitnessedActions.Reset();
         ExperienceMemory.Reset();
         Sequence = OmittedEvents = OmittedEntities = ScopeRevision = 0; IoError.Reset();
+        LastSnapshotWrite = -1;
         Directory = FPaths::Combine(Observer->GetSessionDirectory(), TEXT("Agents"), AgentId);
         if (bWriteFiles && !IFileManager::Get().MakeDirectory(*Directory, true)) IoError = TEXT("agent_directory_failed");
     }
@@ -294,10 +298,11 @@ void UPuzzleAgentMemoryComponent::ReceiveEvent(const TSharedRef<FJsonObject>& Ev
         Data->SetStringField(TEXT("outcome"), Event->GetStringField(TEXT("outcome")));
         Data->SetStringField(TEXT("reason"), Event->GetStringField(TEXT("reason")));
     }
-    Remember(Type, Data); Publish();
+    Remember(Type, Data); Publish(true);
 }
-void UPuzzleAgentMemoryComponent::Publish()
+void UPuzzleAgentMemoryComponent::Publish(bool bForceDiskWrite)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(PuzzleMemory_Publish);
     View = MakeShared<FJsonObject>();
     View->SetNumberField(TEXT("schema_version"), 1);
     View->SetStringField(TEXT("session_id"), Session); View->SetStringField(TEXT("agent_id"), AgentId);
@@ -322,7 +327,20 @@ void UPuzzleAgentMemoryComponent::Publish()
     View->SetNumberField(TEXT("evicted_action_episodes"), ExperienceMemory.GetEvictedCount());
     // Also expose exactly the compact retrieval projection for offline/BP inspection.
     View->SetObjectField(TEXT("model_context"), GetModelContext());
-    if (bWriteFiles && !Directory.IsEmpty() && !FFileHelper::SaveStringToFile(PuzzleAgentMemory::Encode(View.ToSharedRef()),
-        *FPaths::Combine(Directory, TEXT("CurrentState.json")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+    WriteSnapshot(bForceDiskWrite);
+}
+
+void UPuzzleAgentMemoryComponent::WriteSnapshot(bool bForceDiskWrite)
+{
+    if (!bWriteFiles || Directory.IsEmpty() || !View || !GetWorld()) return;
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (!bForceDiskWrite && LastSnapshotWrite >= 0 && Now - LastSnapshotWrite < 1.0) return;
+    TRACE_CPUPROFILER_EVENT_SCOPE(PuzzleMemory_WriteSnapshot);
+    const FString Path = FPaths::Combine(Directory, TEXT("CurrentState.json"));
+    const FString Temp = Path + TEXT(".tmp");
+    if (!FFileHelper::SaveStringToFile(PuzzleAgentMemory::Encode(View.ToSharedRef()),
+        *Temp, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
+        || !IFileManager::Get().Move(*Path, *Temp, true, true))
     { IoError = TEXT("agent_snapshot_write_failed"); View->SetStringField(TEXT("io_error"), IoError); }
+    else LastSnapshotWrite = Now;
 }

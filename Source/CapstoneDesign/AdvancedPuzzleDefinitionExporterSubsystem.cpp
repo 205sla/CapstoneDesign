@@ -1,6 +1,7 @@
 #include "AdvancedPuzzleDefinitionExporterSubsystem.h"
 
 #include "AdvancedPuzzleContextComponent.h"
+#include "PuzzleContextVolume.h"
 #include "Dom/JsonObject.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
@@ -80,6 +81,12 @@ bool UAdvancedPuzzleDefinitionExporterSubsystem::ShouldCreateSubsystem(UObject* 
 void UAdvancedPuzzleDefinitionExporterSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
     Super::OnWorldBeginPlay(InWorld);
+    for (TActorIterator<APuzzleContextVolume> It(&InWorld); It; ++It)
+        if (It->bAutomaticObservation)
+        {
+            UE_LOG(LogTemp, Display, TEXT("Automatic full-map puzzle definition export skipped: companion-volume observation is active."));
+            return;
+        }
     ExportPuzzleDefinition();
 }
 
