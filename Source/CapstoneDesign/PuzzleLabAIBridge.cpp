@@ -1,4 +1,5 @@
 #include "PuzzleLabAIBridge.h"
+#include "PlayerLocationSharingVolume.h"
 
 #include "AIController.h"
 #include "CommandTargetComponent.h"
@@ -98,7 +99,8 @@ APawn* UPuzzleLabAIComponent::PlayerPawn() const
     const auto* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
     APawn* Pawn = PC ? PC->GetPawn().Get() : nullptr;
     return IsValid(Pawn) && Pawn != Companion() && Pawn->GetWorld() == GetWorld() &&
-        Pawn->IsPlayerControlled() && !Pawn->IsHidden() ? Pawn : nullptr;
+        Pawn->IsPlayerControlled() && !Pawn->IsHidden() &&
+        APlayerLocationSharingVolume::AllowsSharing(Companion(), Pawn) ? Pawn : nullptr;
 }
 UNPCCommandComponent* UPuzzleLabAIComponent::Commands() const
 { return Companion() ? Companion()->FindComponentByClass<UNPCCommandComponent>() : nullptr; }

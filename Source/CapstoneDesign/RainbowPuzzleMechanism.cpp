@@ -227,12 +227,18 @@ void ARainbowPuzzleMechanism::SetSolid(bool bSolid)
 
 void ARainbowPuzzleMechanism::MovePlatform(float DeltaSeconds, bool bTargetOn, const TArray<APawn*>& Riders)
 {
-    const float Target = bTargetOn ? 1.f : 0.f;
+    const bool bShuttle = EffectColor == ERainbowPuzzleColor::Green;
+    if (bShuttle && bTargetOn && bPowered)
+    {
+        if (TravelAlpha >= 1.f - KINDA_SMALL_NUMBER) bHeadingToEnd = false;
+        else if (TravelAlpha <= KINDA_SMALL_NUMBER) bHeadingToEnd = true;
+    }
+    const float Target = (bShuttle ? bHeadingToEnd : bTargetOn) ? 1.f : 0.f;
     bAtStart = TravelAlpha <= KINDA_SMALL_NUMBER;
     bAtEnd = TravelAlpha >= 1.f - KINDA_SMALL_NUMBER;
     const bool bNeedsMotion = !FMath::IsNearlyEqual(TravelAlpha, Target);
-    bMoving = bPowered && bNeedsMotion;
-    bBlocked = bNeedsMotion && !bPowered;
+    bMoving = bPowered && bNeedsMotion && (!bShuttle || bTargetOn);
+    bBlocked = bNeedsMotion && !bPowered && (!bShuttle || bTargetOn);
     if (EffectColor == ERainbowPuzzleColor::Blue && !Riders.IsEmpty() && bNeedsMotion)
     {
         // This guard must cover the whole 90-degree swept area, not only the initial walkway.
@@ -383,6 +389,7 @@ bool ARainbowPuzzleMechanism::ResetMechanism()
     const auto* PartnerDevice = RainbowMechanism::FindDevice(PartnerLever);
     if (!ControlDevice || ControlDevice->bDeviceActive || (IsValid(PartnerLever) && (!PartnerDevice || PartnerDevice->bDeviceActive))) return false;
     bDoorLatched = false; bEffectActive = false; TravelAlpha = 0.f; HazardAngle = 0.f; ContactElapsed = 0.f;
+    bHeadingToEnd = true;
     MechanismMesh->SetRelativeTransform(StartMeshTransform);
     SafetyVolume->SetRelativeTransform(StartSafetyTransform);
     SetSolid(EffectColor != ERainbowPuzzleColor::Orange);

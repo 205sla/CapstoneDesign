@@ -1,4 +1,5 @@
 #include "PuzzleLabAIBridge.h"
+#include "PlayerLocationSharingVolume.h"
 #include "PuzzleObservationSubsystem.h"
 #include "PuzzleObservationPolicy.h"
 #include "PuzzleDeviceComponent.h"
@@ -314,6 +315,20 @@ bool FPuzzleLabPlayerLocationTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Room B lever disclosed only after entry"), bLeverNowVisible);
         TestEqual(TEXT("No duplicate player after entry"), PlayerCount, 1);
     }
+    auto* Sharing = World->SpawnActor<APlayerLocationSharingVolume>();
+    TestTrue(TEXT("Sharing volume permits cross-room player"), Component->PlayerPawn() == Player);
+    Sharing->bEnabled = false;
+    TestNull(TEXT("Disabled sharing volume removes player exception"), Component->PlayerPawn());
+    Sharing->bEnabled = true;
+    Sharing->SetActorLocation(FVector(20000, 0, 0));
+    TestNull(TEXT("Outside sharing volume removes player exception"), Component->PlayerPawn());
+    Sharing->SetActorLocation(Player->GetActorLocation());
+    Sharing->SetActorScale3D(FVector(2, 1, 1));
+    Sharing->SetActorRotation(FRotator(0, 45, 0));
+    TestTrue(TEXT("Rotated scaled bounds include player"), Sharing->ContainsPoint(Player->GetActorLocation()));
+    TestTrue(TEXT("Sharing does not disclose another actor"), !Sharing->ContainsPoint(FVector(50000, 0, 0)));
+    Sharing->Destroy();
+    TestTrue(TEXT("Removing volumes preserves legacy sharing"), Component->PlayerPawn() == Player);
     Observer->StopRecording(); Bridge->Destroy();
     GEngine->DestroyWorldContext(World); World->DestroyWorld(false);
     return true;
