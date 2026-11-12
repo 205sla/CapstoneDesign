@@ -1,7 +1,0 @@
-[2026.11.05-14.25.21:484][  0]LogLoad: LoadMap: /Game/Maps/LV_Test1016?Name=Player
-[2026.11.05-14.25.22:510][  0]LogTemp: NPCCommand [BP_AICharacter_C_1] 준비 완료 · Tab: 명령창 · 발판으로 이동하거나 기다리도록 명령하세요.
-[2026.11.05-14.25.22:933][  0]LogTemp: Warning: [PuzzleObservationSetup] PuzzleContextVolume: BP_PuzzleDoubleDoor: actor_origin_outside_volume
-[2026.11.05-14.25.22:970][  0]LogTemp: Display: [PuzzleObservationSetup] PuzzleContextVolume2: placement and tags OK (not gameplay proof)
-[2026.11.05-14.25.23:037][  1]LogGPTLiveBridge: Display: Local bridge connected (port 59747, attempt 1)
-[2026.11.05-14.25.31:520][502]LogTemp: NPCCommand [BP_AICharacter_C_1] Lever_01(으)로 이동 중입니다.
-[2026.11.05-14.25.38:213][976]LogTemp: NPCCommand [BP_AICharacter_C_1] 도착했습니다. 이 위치를 유지합니다.

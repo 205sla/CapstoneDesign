@@ -1,0 +1,15 @@
+{
+  "status": "merge_complete",
+  "branch": "SJY-RuleBase",
+  "head": "ecbe1530d9ba9181c133421da40ad2c6d9922b99",
+  "main": "0c3be2ce24188d307c943cb224ad63a3aca85519",
+  "merge_tree": "e292fc2e6249534d5f373889ea1c6b66089f6079",
+  "conflict_files": [
+    "README.md"
+  ],
+  "working_readme_sha256_normalized": "1ace851af71d8903209064cdddae5d53cad2213e436ee193380a5cb0fd51ec9a",
+  "main_readme_sha256_normalized": "f9706bf597c36ab3a4ebfe6eb33e320d66798673f5620c74199633a29af1d8dd",
+  "proposal_sha256": "3f013f9fdb8fed3fe64b1fb15704585ee13ccb48713f5de1a5edc323a59fa437",
+  "uncommitted_changes": "Existing implementation and evidence remain in the working tree; approved README additions included in merge commit; backup stash retained",
+  "merge_commit": "8685450affb36e99dbfae9791db818202f48c3d3"
+}

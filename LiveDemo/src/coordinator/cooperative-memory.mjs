@@ -185,7 +185,11 @@ export class CooperativeMemory {
     if (!plan || (plan.status !== 'active'&&!(includePaused&&plan.status==='paused'))) return [];
     return plan.steps.filter(s => s.actor === 'ai' && s.status === 'pending' &&
       (s.activation !== 'user_signal' || (s.signal_evidence?.length&&this.now()-s.signal_at<=this.signalTtlMs) || includeSignals) &&
-      s.after.every(key => ['completed','released'].includes(plan.steps.find(p => p.key === key)?.status)) &&
+      s.after.every(key => {
+        const parent=plan.steps.find(p=>p.key===key);
+        return ['completed','released'].includes(parent?.status)&&
+          (!plan.hold_purpose||parent.action!=='hold_plate'||conditionsHold(parent.until,observation));
+      }) &&
       (!s.when.length || conditionsHold(s.when, observation)));
   }
   authorizeSignal(key,evidence,observation) {

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { reliableLabMessages, incompleteVoiceQuestion, reliableLabOutput } from './voice-model-profile.mjs';
 import { cooperationPolicy } from './cooperation-policy.mjs';
 import { cooperativeDecision, verifyCompanionSpeech } from './cooperative-model.mjs';
-import { scoreRoleCandidates } from './structured-role.mjs';
+import { scoreRoleCandidates, assessHoldPurpose } from './structured-role.mjs';
 
 // Live often omits a final full stop. Give complete words AND fragments the
 // same presentation; punctuation must not be evidence that speech is complete.
@@ -68,6 +68,7 @@ export class ChatActionModel {
   cancellation = 'local_only';
   cooperate(input, options) { return cooperativeDecision(this, input, options); }
   scoreRoleCandidates(input, options) { return scoreRoleCandidates(this,input,options); }
+  assessHoldPurpose(input, options) { return assessHoldPurpose(this,input,options); }
   verifySpeech(input, options) { return verifyCompanionSpeech(this,input,options); }
   constructor({ url, model, maxBytes = 65536, timeoutMs = 130000, fetchImpl = fetch, onDiagnostic = () => {},
     reasoningEffort = null, maxOutputTokens = 256, profile = 'default' }) {

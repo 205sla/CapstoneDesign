@@ -140,3 +140,45 @@ test('inconsistent tool fields can be repaired once without execution or new aut
  await f.dialogue.acceptCall({call_id:'bad-2',name:'interpret_cooperative_turn',arguments:JSON.stringify(invalid)},'repair');
  assert.equal(f.world.executions.length,0);assert.equal(f.c.voiceInputs.size,0);
 });
+
+test('current tool context typo permits one repair but an expired turn never does',async t=>{
+ const f=fixture(t);f.dialogue.speechStarted('context-repair');await f.dialogue.committed('context-repair');f.dialogue.activeResponse=null;
+ const turn=f.dialogue.turns.get('context-repair'),e=await f.role('context-repair');
+ await f.dialogue.acceptCall({call_id:'wrong-context',name:'interpret_cooperative_turn',arguments:JSON.stringify(e.role)},'context-repair');
+ assert.equal(turn.repair_attempted,true);assert.equal(f.world.executions.length,0);
+ f.dialogue.speechStarted('expired');await f.dialogue.committed('expired');f.dialogue.activeResponse=null;
+ const old=f.dialogue.turns.get('expired');old.created_at=Date.now()-61000;
+ await f.dialogue.acceptCall({call_id:'expired-context',name:'interpret_cooperative_turn',arguments:JSON.stringify(e.role)},'expired');
+ assert.equal(old.repair_attempted,undefined);assert.equal(f.world.executions.length,0);
+});
+
+test('semantic tool arguments bind only to the captured current turn in code',async t=>{
+ const f=fixture(t);f.dialogue.speechStarted('bound');await f.dialogue.committed('bound');f.dialogue.activeResponse=null;
+ let interpreted;f.dialogue.diagnose=(name,data)=>{if(name==='dialogue.structured_intent')interpreted=data.role;};
+ const e=await f.role('bound'),{turn_id,context_id,...semantic}=e.role;
+ await f.dialogue.acceptCall({call_id:'no-opaque-ids',name:'interpret_cooperative_turn',arguments:JSON.stringify(semantic)},'bound');
+ await until(()=>f.world.executions.length===1);
+ assert.equal(interpreted.context_id,f.dialogue.turns.get('bound').context.context_id);
+ assert.equal(interpreted.turn_id,'bound');
+});
+
+test('speech arriving before response.created cancels even a turnless engine notice', async t=>{
+ const f=fixture(t),d=f.dialogue;
+ d.activeResponse={id:null,metadata:{kind:'speak',turn_id:''}};
+ d.speechStarted('independent-onset');
+ await d.handle({type:'response.created',response:{id:'late-notice',metadata:{kind:'speak',turn_id:''}}});
+ assert.ok(f.sent.some(e=>e.type==='response.cancel'&&e.response_id==='late-notice'));
+ assert.ok(d.pendingSpeech.has('independent-onset'));
+ assert.equal(f.world.executions.length,0);
+});
+
+test('late turnless response is cancelled even after new speech commits',async t=>{
+ const f=fixture(t),d=f.dialogue;
+ d.activeResponse={id:null,metadata:{kind:'speak',turn_id:''},revision:d.revision};
+ d.speechStarted('committed-before-created');
+ await d.committed('committed-before-created');
+ assert.equal(d.pendingSpeech.size,0);
+ await d.handle({type:'response.created',response:{id:'late-after-commit',metadata:{kind:'speak',turn_id:''}}});
+ assert.ok(f.sent.some(e=>e.type==='response.cancel'&&e.response_id==='late-after-commit'));
+ assert.equal(f.world.executions.length,0);
+});

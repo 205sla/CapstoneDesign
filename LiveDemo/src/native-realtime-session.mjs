@@ -37,7 +37,16 @@ export class NativeRealtimeSession extends NativeLiveSession {
             this.error=/^[a-z0-9_]+$/i.test(event.error?.code??'')?event.error.code:'realtime_error';
             if(this.state==='connecting')reject(new Error(this.error));
             else {this.onEvent({type:'error',code:this.error});this.executor?.fail(this.error);}
+          } else if(event.type==='input_audio_buffer.speech_started'){
+            this.blockedResponse = this.executor?.activeResponse;
+            this.audioInterrupted = true;
+            this.onEvent({type:'audio.clear',reason:'user_speech'});
+          } else if(event.type==='response.created'){
+            // Only a response requested after the speech boundary can reopen output.
+            this.audioInterrupted = Boolean(this.executor?.pendingSpeech?.size ||
+              this.executor?.activeResponse === this.blockedResponse);
           } else if(event.type==='response.output_audio.delta'&&this.state==='connected'){
+            if(this.audioInterrupted || this.executor?.cancelledResponses?.has(event.response_id))return;
             try{
               const bytes=decodePCM(event.delta,1500000);this.outputBytes+=bytes.length;
               for(let i=0;i<bytes.length;i+=48000)this.onEvent({type:'audio.output',audio:bytes.subarray(i,i+48000).toString('base64')});

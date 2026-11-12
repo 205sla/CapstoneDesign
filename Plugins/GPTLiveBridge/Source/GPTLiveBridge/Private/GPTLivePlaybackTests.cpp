@@ -13,6 +13,26 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGPTLivePlaybackTest, "GPTLive.Native.PlaybackJ
 
 bool FGPTLivePlaybackTest::RunTest(const FString& Parameters)
 {
+    // Actual message handler and procedural FIFO; no remote voice service.
+    auto* Interrupted = NewObject<UGPTLiveVoiceComponent>();
+    Interrupted->bStartRequested = true;
+    Interrupted->LiveState = TEXT("connected");
+    Interrupted->VoiceWave = NewObject<USoundWaveProcedural>(Interrupted);
+    TArray<uint8> Burst; Burst.Init(0, 48000 * 6);
+    Interrupted->VoiceWave->QueueAudio(Burst.GetData(), Burst.Num());
+    Interrupted->HandleMessage(TEXT("{\"type\":\"audio.output\",\"audio\":\"AAA=\"}"));
+    TestTrue(TEXT("Six-second generated burst preserves session"), Interrupted->bStartRequested);
+    TestTrue(TEXT("Six-second generated burst preserves audio"), Interrupted->VoiceWave && Interrupted->VoiceWave->GetAvailableAudioByteCount() > 48000 * 5);
+    Interrupted->HandleMessage(TEXT("{\"type\":\"audio.clear\",\"reason\":\"user_speech\"}"));
+    TestNull(TEXT("Barge-in clears procedural playback"), Interrupted->VoiceWave.Get());
+    TestTrue(TEXT("Barge-in retains session ownership"), Interrupted->bStartRequested);
+    TestEqual(TEXT("Barge-in retains connection"), Interrupted->LiveState, FString(TEXT("connected")));
+    Interrupted->VoiceWave = NewObject<USoundWaveProcedural>(Interrupted);
+    Burst.SetNumZeroed(48000 * 61);
+    Interrupted->VoiceWave->QueueAudio(Burst.GetData(), Burst.Num());
+    Interrupted->HandleMessage(TEXT("{\"type\":\"audio.output\",\"audio\":\"AAA=\"}"));
+    TestNull(TEXT("Pathological backlog releases memory"), Interrupted->VoiceWave.Get());
+    TestTrue(TEXT("Backlog recovery retains session"), Interrupted->bStartRequested);
     FString Source;
     if (!TestTrue(TEXT("Recorded timing fixture exists"), FFileHelper::LoadFileToString(Source,
         *FPaths::Combine(FPaths::ProjectDir(), TEXT("LiveDemo/test/fixtures/native-playback-jitter.json"))))) return false;

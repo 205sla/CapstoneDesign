@@ -31,3 +31,20 @@ test('Realtime config requires explicit interpretation responses instead of auto
  assert.equal(config.audio.input.format.rate,24000);assert.equal(config.audio.output.format.rate,24000);
  assert.equal(config.delegation,undefined);
 });
+
+test('Realtime barge-in clears playback and rejects old deltas until a new response',async()=>{
+ const socket=new Socket(),events=[];
+ const adapter={activeResponse:{id:'old'},pendingSpeech:new Set(),cancelledResponses:new Set(),start(){},dispose(){},diagnose(){},
+ handle(e){if(e.type==='input_audio_buffer.speech_started'){this.pendingSpeech.add(e.item_id);this.cancelledResponses.add('old');}
+ else if(e.type==='response.created')this.activeResponse={id:e.response.id};}};
+ const session=new NativeRealtimeSession({env:{COORDINATOR_MODE:'unreal'},onEvent:e=>events.push(e),socketFactory:()=>socket,dialogueFactory:()=>adapter});
+ const p=session.create('synthetic-key');socket.receive({type:'session.created',session:{id:'rt'}});socket.receive({type:'session.updated'});await p;
+ socket.receive({type:'input_audio_buffer.speech_started',item_id:'user2'});
+ assert.equal(events.at(-1).type,'audio.clear');
+ socket.receive({type:'response.output_audio.delta',response_id:'old',delta:'AAA='});assert.equal(events.length,1);
+ adapter.pendingSpeech.clear();adapter.activeResponse={id:null};
+ socket.receive({type:'response.created',response:{id:'new'}});
+ socket.receive({type:'response.output_audio.delta',response_id:'old',delta:'AAA='});assert.equal(events.length,1);
+ socket.receive({type:'response.output_audio.delta',response_id:'new',delta:'AAA='});assert.equal(events.at(-1).type,'audio.output');
+ assert.equal(session.state,'connected');await session.close();
+});

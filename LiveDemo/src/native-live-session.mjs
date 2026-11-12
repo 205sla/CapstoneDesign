@@ -1,4 +1,6 @@
 import WebSocket from 'ws';
+import { randomUUID } from 'node:crypto';
+import { MicrophoneUtterances } from './microphone-utterances.mjs';
 import { LiveSession, sessionConfig, validateApiKey } from './live-session.mjs';
 import { RealtimeTranscription, transcriptionConfig } from './realtime-transcription.mjs';
 
@@ -23,6 +25,11 @@ export class NativeLiveSession extends LiveSession {
     Object.assign(this, { onEvent, startupTimeoutMs, muted: false, inputBytes: 0, outputBytes: 0 });
     this.outputTiming = { packets: 0, max_gap_ms: 0 };
     this.userHasSpoken = false;
+    this.playbackVAD = new MicrophoneUtterances({
+      onStart: () => this.interruptPlayback(),
+      onEnd: () => { this.inputSpeaking = false; },
+      onReject: () => { this.inputSpeaking = false; },
+    });
     this.outputAudioAvailable = true;
     this.startupSuppressed = { audio_bytes: 0, transcript_deltas: 0 };
     this.speechFactory = speechFactory;
@@ -88,6 +95,7 @@ export class NativeLiveSession extends LiveSession {
               this.lastOutputAt = receivedAt;
               this.outputTiming.packets++;
               this.outputBytes += bytes.length;
+              if (!this.allowLivePlayback(bytes, receivedAt)) return;
               // Upstream chunk boundaries are arbitrary. Keep local frames bounded
               // without dropping, reordering or cutting through a PCM16 sample.
               if (this.speech && !this.userHasSpoken) this.startupSuppressed.audio_bytes += bytes.length;
@@ -165,11 +173,40 @@ export class NativeLiveSession extends LiveSession {
     const bytes = decodePCM(audio);
     if (this.socket.bufferedAmount > 192000) throw new Error('audio_backpressure');
     this.inputBytes += bytes.length;
+    this.playbackVAD.push(bytes);
     // VAD timestamps count PCM, not wall time. Rebase after a mute/pause
     // while retaining that continuous cursor; do not reuse a pre-mute offset.
     this.speechBaseMs ??= performance.now() - this.timelineStartedAt - (this.inputBytes - bytes.length) / 48;
     this.speech?.push(bytes);
     this.send({ type: 'session.input_audio.append', audio });
+  }
+
+  interruptPlayback() {
+    this.inputSpeaking = true;
+    this.playbackBlocked = true;
+    this.outputQuietMs = 0;
+    this.blockedOutputAt = performance.now();
+    this.onEvent({ type: 'audio.clear', reason: 'user_speech' });
+    this.executor?.diagnose?.('audio.interrupted', { backend: 'live' });
+    // Live is continuous: it has no response.cancel or output-done event.
+    this.send({ type: 'session.instructions.append', event_id: randomUUID(), delegation_id: null,
+      content: '사용자가 말을 시작했다. 지금 하던 발화를 중단하고 끝까지 들은 뒤 새 발화에 답하라. 이것은 게임 행동 취소 명령이 아니다.' });
+  }
+
+  allowLivePlayback(bytes, now) {
+    if (!this.playbackBlocked) return true;
+    let voiced = false;
+    for (let i=0; i<bytes.length; i+=2) if (Math.abs(bytes.readInt16LE(i))>200) { voiced=true; break; }
+    // A quiet output boundary is a recovery heuristic, not a server cancel ACK.
+    const gap = this.blockedOutputAt === undefined ? 0 : now-this.blockedOutputAt;
+    this.blockedOutputAt = now;
+    if (!this.inputSpeaking && (this.outputQuietMs>=200 || gap>=500)) {
+      this.playbackBlocked=false;this.blockedOutputAt=undefined;
+      this.executor?.diagnose?.('audio.playback_resumed', { backend:'live', boundary:'output_quiet' });
+      return true;
+    }
+    this.outputQuietMs = voiced ? 0 : this.outputQuietMs+bytes.length/48;
+    return false;
   }
 
   transcriptionEvent(event) {
@@ -201,6 +238,7 @@ export class NativeLiveSession extends LiveSession {
     if (this.state !== 'connected') return;
     this.muted = muted;
     if (muted) {
+      this.playbackVAD.reset(); this.inputSpeaking=false;
       this.speech?.reset(); this.speechBaseMs = undefined;
       this.executor?.discardPendingRequest?.('microphone_muted');
     }

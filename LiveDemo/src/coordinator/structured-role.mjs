@@ -5,6 +5,7 @@ import { scopeOf } from './cooperative-memory.mjs';
 const object = properties => ({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
 const text = maxLength => ({type:'string',minLength:1,maxLength});
 const nullable = schema => ({anyOf:[schema,{type:'null'}]});
+const predicateIds = {type:'array',items:text(100),minItems:1,maxItems:6};
 // A dialogue interpretation, never an engine command or a room solution.
 export const roleIntentSchema = object({
   turn_id:text(100),context_id:text(100),
@@ -17,9 +18,35 @@ export const roleIntentSchema = object({
   release_current_hold:{type:'boolean'},
   meaning:text(300),question:{type:'string',maxLength:300}
 });
+// Optional to read old stored v1 turns; new dialogue tools always supply these.
+roleIntentSchema.properties.turn_parts = object({
+  user_report:nullable(text(300)),
+  ai_request:nullable(text(300)),
+});
+roleIntentSchema.properties.turn_parts.description='A single object with user_report and ai_request (each string or null), never an array.';
+roleIntentSchema.properties.reply = {enum:['answer','quiet']};
+roleIntentSchema.properties.hold_purpose = nullable(object({
+  description:text(300), completion_on:predicateIds, safe_release_on:predicateIds,
+}));
 export const roleTool = {type:'function',name:'interpret_cooperative_turn',
   description:'현재 사람 발화의 의도와 맡긴 역할을 전달한다. 실행/완료를 선언하지 않는다. 여러 target_ids는 사람이 어느 것을 골라도 된다고 허용했을 때만 사용한다. 모호한 지시는 ask.',
-  parameters:roleIntentSchema};
+  parameters:{...roleIntentSchema,properties:{turn_parts:roleIntentSchema.properties.turn_parts,...roleIntentSchema.properties},required:Object.keys(roleIntentSchema.properties)}};
+// Bind opaque identity in code; the model only returns semantic fields.
+delete roleTool.parameters.properties.turn_id;delete roleTool.parameters.properties.context_id;
+roleTool.parameters.required=roleTool.parameters.required.filter(k=>!['turn_id','context_id'].includes(k));
+
+export function roleToolForContext(context) {
+  if(!context)return roleTool;
+  const tool=structuredClone(roleTool),p=tool.parameters.properties;
+  const bind=(schema,ids)=>ids.length?{...schema,items:{enum:ids}}:{...schema,maxItems:0};
+  p.target_ids=bind(p.target_ids,context.objects.map(o=>o.id));
+  p.join_player_id={enum:[null,...context.objects.filter(o=>o.state?.role==='player').map(o=>o.id)]};
+  const predicates=context.condition_catalog.map(c=>c.id);
+  p.release_on=bind(p.release_on,predicates);
+  if(!predicates.length)p.hold_purpose={type:'null'};
+  else for(const key of ['completion_on','safe_release_on'])p.hold_purpose.anyOf[0].properties[key]=bind(predicateIds,predicates);
+  return tool;
+}
 
 export function roleContext(observation, ledger) {
   const objects=observation.known_objects.filter(o=>o.visibility==='visible');
@@ -30,6 +57,10 @@ export function roleContext(observation, ledger) {
 export function validateRoleIntent(value,context) {
   validateShape(roleIntentSchema,value,'dialogue_role');
   if(value.context_id!==context.context_id||value.turn_id!==context.turn_id)fail('dialogue_stale_turn');
+  // The dialogue model identifies clauses; code only checks its own fields
+  // agree. Reports cannot swallow a request the same model already extracted.
+  if(value.turn_parts?.ai_request&&['keep','self_role'].includes(value.intent))fail('dialogue_request_intent_conflict');
+  if(value.turn_parts&&value.intent==='assign'&&!value.turn_parts.ai_request)fail('dialogue_request_intent_conflict');
   if(new Set(value.target_ids).size!==value.target_ids.length||new Set(value.release_on).size!==value.release_on.length)fail('dialogue_duplicate_reference');
   if(value.intent==='assign') {
     if(value.goal==='none'||!value.target_ids.length)fail('dialogue_missing_role');
@@ -39,11 +70,34 @@ export function validateRoleIntent(value,context) {
       if(value.goal==='maintain_contact'&&!['plate','pressure_plate'].includes(o.state?.kind??o.kind))fail('dialogue_role_mismatch');
     }
     if(value.release_on.some(id=>!context.condition_catalog.some(p=>p.id===id)))fail('dialogue_predicate_not_public');
+    if(value.hold_purpose) {
+      if(value.goal!=='maintain_contact')fail('dialogue_invalid_purpose');
+      const p=value.hold_purpose, ids=[...p.completion_on,...p.safe_release_on];
+      if(!p.completion_on.length||!p.safe_release_on.length||new Set(ids).size>6)fail('dialogue_unresolved_purpose');
+      if(ids.some(id=>!context.condition_catalog.some(c=>c.id===id)))fail('dialogue_predicate_not_public');
+      // Mere proximity can describe a rendezvous, never independent support.
+      if(p.safe_release_on.some(id=>Object.hasOwn(context.condition_catalog.find(c=>c.id===id).condition,'subject_id')))
+        fail('dialogue_unverified_release_safety');
+    }
     if(value.goal!=='maintain_contact'&&(value.release_on.length||value.join_player_id))fail('dialogue_invalid_followup');
-    if(value.join_player_id&&(!value.release_on.length||!context.objects.some(o=>o.id===value.join_player_id&&o.state?.role==='player')))fail('dialogue_invalid_join');
-  } else if(value.goal!=='none'||value.target_ids.length||value.release_on.length||value.join_player_id||value.release_current_hold)fail('dialogue_nonaction_has_role');
+    if(value.join_player_id&&(!(value.release_on.length||value.hold_purpose)||!context.objects.some(o=>o.id===value.join_player_id&&o.state?.role==='player')))fail('dialogue_invalid_join');
+  } else if(value.goal!=='none'||value.target_ids.length||value.release_on.length||value.join_player_id||value.release_current_hold||value.hold_purpose)fail('dialogue_nonaction_has_role');
   if(value.intent==='ask'&&!value.question.trim())fail('dialogue_missing_question');
   return value;
+}
+
+export function roleRejectionEvidence(reason,role,context) {
+  const targets=(Array.isArray(role?.target_ids)?role.target_ids:[]).map(id=>context?.objects?.find(o=>o.id===id)).filter(Boolean);
+  if(reason==='dialogue_target_forbidden')return {category:'actor_permission',goal:role.goal,
+    targets:targets.filter(o=>['player','none'].includes(o.state?.interaction_actor)).map(o=>({id:o.id,label:o.label,interaction_actor:o.state.interaction_actor,
+      permission:o.state.interaction_actor==='player'?'user_only':'no_actor',
+      reason:o.state.interaction_actor==='player'?'사용자만 조작할 수 있는 대상':'사용자와 AI 모두 조작할 수 없는 대상',occupant:'not_established',path:'not_evaluated'})),
+    explanation:'각 대상의 reason이 확인된 거부 이유다. 현재 점유/활성 여부나 이동 경로는 이 판정의 근거가 아니다. 접근과 조작은 구별한다.'};
+  if(reason==='dialogue_target_not_public')return {category:'observation',explanation:'요청 대상을 현재 공개 관측에서 확인할 수 없다. 물리적으로 없거나 막혔다고 단정하지 않는다.'};
+  if(reason==='dialogue_role_mismatch')return {category:'action_kind',explanation:'요청한 유지 행동과 관측된 대상 종류가 맞지 않는다.'};
+  if(['dialogue_invalid_join','dialogue_invalid_followup'].includes(reason))return {category:'role_fields',explanation:'join_player_id는 유지 역할의 미래 해제 조건 뒤 합류에만 쓴다. 지금 유지 역할을 끝내고 이동하라는 요청은 approach와 목적지 target_ids, release_current_hold=true로 표현하고 join_player_id=null,release_on=[],hold_purpose=null이다. 현재 사용자 요청에 없는 미래 합류를 추가하지 않는다.'};
+  if(reason==='dialogue_nonaction_has_role')return {category:'role_fields',explanation:'keep/cancel/signal/ask/self_role은 goal=none,target_ids=[],release_on=[],join_player_id=null,release_current_hold=false,hold_purpose=null이다. cancel 자체가 현재 행동 중단을 의미하므로 release_current_hold를 true로 쓰지 않는다.'};
+  return {category:'unverified_request',explanation:'요청 해석을 검증하지 못했다. 대상 위치나 게임 상태가 원인이라고 확인된 것은 아니다. 물리적 원인을 추측하지 말고 필요하면 요청을 다시 확인한다.'};
 }
 
 const actionFor={approach:'move_to',activate_once:'interact',maintain_contact:'hold_plate'};
@@ -90,6 +144,24 @@ export async function structuredRoleDecision(model,envelope,input,observation,op
   if(role.intent==='signal')return input.eligible_steps.length===1?{...result,basis:'agreement_signal',next_step:input.eligible_steps[0]}:
     {...result,intent:'ask',basis:'ambiguous_reference',question:'어느 역할을 지금 시작하면 될까?'};
   if(role.intent==='keep')return result;
+  let purpose=null;
+  if(role.hold_purpose) {
+    const resolve=ids=>ids.map(id=>structuredClone(context.condition_catalog.find(p=>p.id===id).condition));
+    purpose={description:role.hold_purpose.description,completion:resolve(role.hold_purpose.completion_on),safety:resolve(role.hold_purpose.safe_release_on)};
+    if(typeof model.assessHoldPurpose!=='function')fail('purpose_evaluator_not_configured');
+    const assessment=await model.assessHoldPurpose({review_mode:'future_conditional_contract_not_release_now',purpose,
+      role:{target_ids:role.target_ids,meaning:role.meaning},
+      // This call checks meaning of a future contract. Present truth is checked
+      // by mayRelease, never by this model. Avoid conflating false-now with an
+      // invalid future predicate; expose the public vocabulary and its types.
+      public_state_schema:observation.known_objects.filter(o=>o.visibility==='visible').map(o=>({id:o.id,label:o.label,kind:o.state.kind??o.kind,
+        fields:Object.entries(o.state).map(([key,value])=>({key,type:['True','False'].includes(value)?'boolean':typeof value}))})),
+      ongoing_commitment:input.ongoing_commitment},options);
+    if(options.signal?.aborted)return null;
+    model.diagnose?.('action.hold_purpose_review',{purpose,assessment,evaluation_id:options.evaluationId});
+    if(assessment?.supported!==true)return {...result,intent:'ask',basis:'ambiguous_reference',
+      question:assessment?.question||'어떤 상태가 확인되면 발판을 놓아도 될까?'};
+  }
   const candidates=roleCandidates(role,observation);
   const sameHold=input.ongoing_commitment&&role.goal==='maintain_contact'&&role.target_ids.length===1&&role.target_ids[0]===input.ongoing_commitment.target_id;
   let target,selected=null;
@@ -107,12 +179,37 @@ export async function structuredRoleDecision(model,envelope,input,observation,op
     if(!selected)return {...result,intent:'ask',basis:'ambiguous_reference',question:'지금 실행할 적절한 행동을 고르지 못했어. 역할을 다시 정할까?'};
     target=selected.target_id;
   }
+  const releaseIds=[...new Set([...role.release_on,...(role.hold_purpose?.completion_on??[]),...(role.hold_purpose?.safe_release_on??[])])];
+  if(releaseIds.length>6)fail('dialogue_too_many_release_conditions');
   const step={key:'s1',actor:'ai',action:actionFor[role.goal],target_id:target,activation:role.activation,
-    after:[],when:[],until:role.release_on.map(id=>structuredClone(context.condition_catalog.find(p=>p.id===id).condition)),desired_active:null};
+    after:[],when:[],until:releaseIds.map(id=>structuredClone(context.condition_catalog.find(p=>p.id===id).condition)),desired_active:null};
   const steps=[step];
   if(role.join_player_id)steps.push({key:'s2',actor:'ai',action:'move_to',target_id:role.join_player_id,activation:'immediate',after:['s1'],when:[],until:[],desired_active:null});
   return {...result,intent:'request',basis:'direct',plan:{goal:role.meaning,steps},reactive_hold:true,
+    hold_purpose:purpose,
     next_step:role.activation==='immediate'&&!sameHold?'s1':null,
     hold_transition:role.release_current_hold?'release_explicit':'retain',
     ...(selected?{selection:{candidate_id:selected.candidate_id,action:{action:selected.action,target_id:selected.target_id,arguments:selected.arguments}}}:{})};
+}
+
+export async function assessHoldPurpose(model,input,options) {
+  // Check each implication separately: naming unverified predicates "safety"
+  // and showing a valid sibling condition can bias a small model to approve.
+  const checks=[
+    {kind:'completion',claim:`The desired world outcome of this purpose has occurred (whether the AI has stopped its action is irrelevant): ${input.purpose.description}`,premises:input.purpose.completion},
+    {kind:'independence',claim:'The premises express persistent or independently maintained availability, rather than only a currently active/open state.',premises:input.purpose.safety},
+  ],assessments=[];
+  for(const check of checks){
+    const result=await structuredModelCall(model,{name:'hold_purpose_review',schema:object({
+      premise_meaning:{type:'string',maxLength:250},entailed:{type:'boolean'},question:{type:'string',maxLength:300}}),maxTokens:500,
+      policy:'You check the meaning of a future conditional contract. Assume the premises become true. Write their literal meaning briefly, then entailed=true only if the claim follows. Unknown is false. Judge the world outcome of a purpose, NOT whether the AI has stopped executing yet: a purpose to support someone UNTIL an outcome is fulfilled when that outcome occurs. Availability alone does not mean a person arrived or crossed. Current activation/opening alone does not establish persistence. Permanent unlocking and independent support express persistence by definition; do not additionally demand hidden causal wiring or current execution evidence. Do not invent missing events. If false, ask one short Korean clarification in question; otherwise question is empty. Return JSON.',
+      input:{claim:check.claim,premises:check.premises,
+        // Other objects and fields cannot establish this implication. Keeping
+        // them out also bounds local-model context and planning latency.
+        public_state_schema:input.public_state_schema.filter(o=>check.premises.some(p=>p.target_id===o.id||p.subject_id===o.id))
+          .map(o=>({...o,fields:o.fields.filter(f=>check.premises.some(p=>p.target_id===o.id&&p.key===f.key))}))}},options);
+    if(!result)return null;
+    assessments.push({kind:check.kind,...result});
+  }
+  return {supported:assessments.every(a=>a.entailed),question:assessments.find(a=>!a.entailed)?.question??'',assessments};
 }

@@ -221,3 +221,24 @@ test('native ASR authority and browser delegation have distinct dialogue policie
  assert.doesNotMatch(browser.instructions,/입력 경로: 이 네이티브/);
  assert.deepEqual(native.delegation,{type:'client'});
 });
+
+test('Live barge-in clears once, rejects queued speech, recovers after quiet without closing', async () => {
+  const f=fixture(); await start(f);
+  const loud=Buffer.alloc(960); for(let i=0;i<960;i+=2)loud.writeInt16LE(1000,i);
+  // One click must not interrupt; sustained voice must.
+  f.session.appendAudio(loud.toString('base64'));
+  assert.equal(f.events.filter(e=>e.type==='audio.clear').length,0);
+  for(let i=0;i<7;i++)f.session.appendAudio(loud.toString('base64'));
+  assert.equal(f.events.filter(e=>e.type==='audio.clear').length,1);
+  assert.ok(f.socket.sent.some(e=>e.type==='session.instructions.append'));
+  const before=f.events.filter(e=>e.type==='audio.output').length;
+  f.socket.receive({type:'session.output_audio.delta',delta:loud.toString('base64')});
+  assert.equal(f.events.filter(e=>e.type==='audio.output').length,before);
+  for(let i=0;i<40;i++)f.session.appendAudio(Buffer.alloc(960).toString('base64'));
+  f.socket.receive({type:'session.output_audio.delta',delta:Buffer.alloc(9600).toString('base64')});
+  f.socket.receive({type:'session.output_audio.delta',delta:loud.toString('base64')});
+  assert.equal(f.events.filter(e=>e.type==='audio.output').length,before+1);
+  assert.equal(f.session.state,'connected');
+  assert.ok(!f.socket.sent.some(e=>e.type==='session.close'||e.type==='response.cancel'));
+  await f.session.close();
+});

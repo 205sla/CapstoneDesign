@@ -98,6 +98,7 @@ try{
   await until(()=>c.operation?.phase==='holding','physical contact');
   const holdId=c.operation.operation_id;
   assert.equal(c.cooperation.memory.agreement.reactive_hold,true);
+  assert.ok(c.cooperation.memory.agreement.hold_purpose,'purpose is retained by the two-model path');
   const moveCount=report.execution.filter(e=>e.status==='accepted').length;
   const before=await fixture('inspect');
   assert.deepEqual(before.gates[1],{open:true,latched:false});
@@ -119,7 +120,7 @@ try{
   assert.deepEqual(after.gates[1],{open:true,latched:true});
   assert.equal(after.devices.find(d=>d.label===plate.label).active,false);
   assert.equal(report.execution.filter(e=>e.status==='accepted').length,moveCount+1);
-  assert.ok(!report.model_calls.some(e=>e.name==='model.cooperative_request'&&e.data.kind!=='role_candidate_scores'),'action AI only scores candidates');
+  assert.ok(!report.model_calls.some(e=>e.name==='model.cooperative_request'&&!['role_candidate_scores','hold_purpose_review'].includes(e.data.kind)),'same action AI reviews purpose and scores candidates');
   await until(()=>!voice.executor.activeResponse&&!voice.executor.factsPending,'completion audio');
   Object.assign(report,{before,stillHolding,after,release,ok:true});
 }catch(error){

@@ -79,6 +79,13 @@ LiveDemo/coverage/
 LiveDemo/test-results/
 LiveDemo/playwright-report/
 
+# Local test evidence: raw runs, traces, model responses and source snapshots.
+# Keep summaries and runnable tests in Git; retain evidence files on disk.
+/LiveDemo/docs/coordinator/evidence/
+/Docs/Evidence/
+/Docs/MergeReview_*/merge-*.txt
+/Docs/MergeReview_*/validation.json
+
 Training
 
 LiveDemo/config/action-model.local.json

@@ -1,0 +1,15 @@
+{
+  "status": "merge_complete",
+  "branch": "SJY-RuleBase",
+  "head": "ecbe1530d9ba9181c133421da40ad2c6d9922b99",
+  "incoming": "0c3be2ce24188d307c943cb224ad63a3aca85519",
+  "main_unchanged": "0c3be2ce24188d307c943cb224ad63a3aca85519",
+  "stash": "1b04bf33961da71b42f6171dc52f390a5c37e18f",
+  "conflicts": [],
+  "restored_files": 113,
+  "backup_directory": "Saved\\MainMerge-1794494535661",
+  "merge_commit": "8685450affb36e99dbfae9791db818202f48c3d3",
+  "resolution": "README preserves both sides and prior local README additions",
+  "pushed": false,
+  "backup_stash_retained": true
+}

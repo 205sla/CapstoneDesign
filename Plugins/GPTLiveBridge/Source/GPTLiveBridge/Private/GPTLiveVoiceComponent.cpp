@@ -819,6 +819,11 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
             TypedPendingId.Empty();
         }
     }
+    else if (Type == TEXT("audio.clear") && bStartRequested && LiveState == TEXT("connected"))
+    {
+        UE_LOG(LogGPTLiveVoice, Display, TEXT("Playback interrupted: %s"), *StringField(Object, TEXT("reason")));
+        StopPlayback(); // Keep microphone, session and game execution alive.
+    }
     else if (Type == TEXT("audio.output") && bStartRequested && LiveState == TEXT("connected"))
     {
         TArray<uint8> Bytes;
@@ -853,9 +858,14 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
             VoicePlayer->bAllowSpatialization = false; VoicePlayer->SetVolumeMultiplier(OutputVolume);
             VoicePlayer->RegisterComponent(); VoicePlayer->SetSound(VoiceWave);
         }
-        if (VoiceWave->GetAvailableAudioByteCount() + Bytes.Num() > 48000 * 5)
+        // Fast generation is not connection failure. Retain normal bursts; bound
+        // pathological accumulation to 60 seconds (2.88 MB), without StopVoice.
+        if (VoiceWave->GetAvailableAudioByteCount() + Bytes.Num() > 48000 * 60)
         {
-            StopVoice(); LocalFailure = Notice = TEXT("음성 재생 지연이 5초를 넘어 연결을 종료했습니다."); return;
+            UE_LOG(LogGPTLiveVoice, Warning, TEXT("Playback backlog exceeded 60 seconds; resetting queued audio, session retained"));
+            StopPlayback();
+            Notice = TEXT("음성 재생 대기가 과도하게 쌓여 재생 버퍼를 초기화했습니다. 연결은 유지됩니다.");
+            return;
         }
         TraceAudio(TEXT("output"), Bytes);
         const double Now = FPlatformTime::Seconds();

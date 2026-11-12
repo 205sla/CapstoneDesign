@@ -420,6 +420,7 @@ export class CooperativeController {
             if(!terminal(this.c.operation)&&!same&&answer.next_step===null)fail('cooperation_unresolved_existing_role');
             const agreement=this.memory.authorize(answer.plan,evidence(selected),fresh);
             if(answer.reactive_hold)agreement.reactive_hold=true;
+            if(answer.hold_purpose)agreement.hold_purpose=structuredClone(answer.hold_purpose);
             if(same){const step=agreement.steps.find(s=>s.key===same.key);this.memory.carryExecution(held.operation_id,step);
               // Already physically holding this exact device. Carry ownership
               // into the revised scope, never dispatch it a second time.
