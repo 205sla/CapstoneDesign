@@ -78,12 +78,12 @@ test('feedback speech window defers periodic context but never blocks invalidati
   feed.canRefresh = () => true; await feed.refresh(); assert.equal(feed.status, 'accepted');
 });
 
-test('ordinary conversation refreshes door state and view; identical observations send only a heartbeat', async (t) => {
+test('ordinary conversation refreshes door state and view; identical observations revalidate without a model heartbeat', async (t) => {
   const { runtime, dialogue, feed, events } = fixture(t);
   dialogue.start(); await until(() => feed.status === 'accepted');
-  await feed.refresh();
+  const count = events.length; await feed.refresh();
   assert.equal(snapshots(events).length, 1);
-  assert.match(events.at(-1).content, /^\[game_context unchanged\]/);
+  assert.equal(events.length, count);
   runtime.world.getObservation = (context) => {
     const observation = mockObservation(context, { revision: 2 });
     observation.known_objects[1].state.open = true;

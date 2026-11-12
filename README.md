@@ -1,5 +1,7 @@
 # CapstoneDesign
 
+**2026-11-12 LYH 상태 전달 수정:** 엔진 관측 읽기와 Live ACK 대기를 분리하고 같은 상태의 반복 전송을 제거했다. Opus 5.5 xhigh 자문을 검증해 선택 반영. Node619/619·인터페이스31/31·실제 엔진6/6, Live 비교 전송39→14·별도 문장48→16. 음성 누락 완전 해결은 미확정이며 Node·음성 재시작이 필요하다. [원인·통제 비교·남은 한계](LiveDemo/docs/coordinator/LIVE_CONTEXT_AUDIO_FIX_20261112.md).
+
 **2026-11-12 TV 헤드 런타임:** 기존 동료에 CRT TV 머리·8종 표정·입 움직임을 적용하고, 별도 Decisions 표정 프로세스를 LYH와 SJY 작업 브랜치에 연결했다. [실행·구조·한계](LiveDemo/docs/coordinator/TV_HEAD_EXPRESSIONS.md), [실제 API·엔진 및 회귀 검증](LiveDemo/docs/coordinator/TV_HEAD_TEST_RESULTS.md). 로컬 미커밋 결과이며 기존 작업은 보존했다.
 
 <!-- S-217 test correction -->

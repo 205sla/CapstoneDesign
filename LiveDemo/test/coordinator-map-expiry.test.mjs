@@ -105,16 +105,19 @@ test('an old invalidation retry is cancelled before the new complete ACK arrives
   assert.equal(feed.status, 'accepted'); assert.equal(feed.retryTimer, null);
 });
 
-test('refresh ticks during a slow append coalesce into one immediate new observation', async t => {
+test('reads continue during a slow append and coalesce into one latest publication', async t => {
   const { feed, sent, control, start } = fixture(t, 1000);
   const complete = deferred();
+  t.after(() => complete.resolve(true));
   control.append = content => content === '[game_context 1 complete]' ? complete.promise : true;
   const starting = start(); await until(() => sent.includes('[game_context 1 complete]'));
   await feed.refresh(); await feed.refresh(); await feed.refresh();
-  assert.equal(control.calls, 1);
-  complete.resolve(true); await starting; await until(() => feed.revision === 2);
-  assert.equal(control.calls, 2); assert.equal(feed.refreshPending, false);
+  assert.equal(control.calls, 4, 'provider latency cannot stall engine observation');
+  assert.equal(sent.filter(c => /complete\]/.test(c)).length, 1, 'only one in-flight publication');
+  complete.resolve(true); await starting; await until(() => feed.revision === 4);
+  assert.equal(control.calls, 4); assert.equal(feed.refreshPending, false);
   assert.equal(sent.at(-1), '[game_context 2 complete]');
+  assert.equal(sent.filter(c => /complete\]/.test(c)).length, 2, 'intermediate observations were coalesced');
 });
 
 test('stop drops a queued refresh and does not publish a late complete ACK', async t => {
@@ -123,7 +126,7 @@ test('stop drops a queued refresh and does not publish a late complete ACK', asy
   control.append = content => content.endsWith(' complete]') ? complete.promise : true;
   const starting = start(); await until(() => sent.some(c => c.endsWith(' complete]')));
   await feed.refresh(); feed.stop(); complete.resolve(true); await starting;
-  assert.equal(control.calls, 1);
+  assert.equal(control.calls, 2);
   assert.equal(events.some(e => e.event === 'game_context.accepted'), false);
 });
 

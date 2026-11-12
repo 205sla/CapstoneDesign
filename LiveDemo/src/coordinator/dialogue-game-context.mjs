@@ -118,6 +118,7 @@ export class DialogueGameContext {
   snapshot() { return { status: this.status, map_id: this.mapId ?? null,
     observation_revision: this.revision ?? null, observed_at: this.observedAt ?? null,
     error: this.error ?? null, invalidation_accepted: !!this.invalidationAccepted }; }
+  get reading() { return !!(this.sampling || this.publishing); }
   change(status, error = null) { this.status = status; this.error = error; this.onChange(); }
   start() {
     if (this.started || this.stopped) return;
@@ -125,6 +126,7 @@ export class DialogueGameContext {
     this.unsubscribe = this.coordinator.observationProvider.subscribe?.((event) => {
       if (event.type === 'disconnected' || (event.map_instance_id && event.map_instance_id !== this.coordinator.context.map_instance_id)) {
         this.generation = (this.generation ?? 0) + 1;
+        this.latest = null;
         this.fingerprint = null;
         void this.unavailable('observation_disconnected');
       }
@@ -138,6 +140,7 @@ export class DialogueGameContext {
   }
   async unavailable(code, version = this.deliveryVersion ?? 0) {
     if (this.stopped || version !== (this.deliveryVersion ?? 0)) return;
+    this.publication = null;
     this.fingerprint = null;
     this.change('unavailable', code);
     // Local failure and model-side invalidation delivery are separate facts.
@@ -162,12 +165,11 @@ export class DialogueGameContext {
   }
   async refresh() {
     if (!this.started || this.stopped) return;
-    if (!this.canRefresh()) return; // A brief speech window; expiry/invalidation timers remain active.
-    // An append round trip can outlast the polling interval. Keep one pending
-    // refresh instead of silently losing every tick while waiting for Live.
-    if (this.reading) { this.refreshPending = true; return; }
+    // Engine reads have their own clock. A slow provider ACK or a speech window
+    // must not make a healthy, unchanged world appear disconnected/stale.
+    if (this.sampling) { this.refreshPending = true; return; }
     this.refreshPending = false;
-    this.reading = true; this.lastReadAt = Date.now();
+    this.sampling = true; this.lastReadAt = Date.now();
     const generation = this.generation ?? 0, coordinator = this.coordinator;
     const active = () => !this.stopped && !coordinator.closed && generation === (this.generation ?? 0);
     try {
@@ -181,7 +183,7 @@ export class DialogueGameContext {
         if (age > this.config.observationMaxAgeMs || age < -1000) fail('observation_stale');
       };
       assertFresh();
-      if (this.revision !== undefined && observation.observation_revision < this.revision) fail('observation_regressed');
+      if (this.sampleRevision !== undefined && observation.observation_revision < this.sampleRevision) fail('observation_regressed');
       if (coordinator.initialSceneProvider && !observation.agent_context && !this.initialScene) {
         try {
           this.initialScene = await coordinator.bounded('initial_scene', (signal) =>
@@ -195,16 +197,63 @@ export class DialogueGameContext {
       if (!active()) return;
       const facts = dialogueGameFacts(observation, this.initialScene);
       const fingerprint = stableJSON(facts);
+      this.sampleRevision = observation.observation_revision;
+      this.latest = { facts, fingerprint, generation, map_id: observation.map_id,
+        observed_at: observation.observed_at, observation_revision: observation.observation_revision };
+      // Only an identical, validated local observation can renew the facts
+      // currently published (or whose complete ACK is pending). An ACK itself
+      // never extends validity; changed/removed facts do not renew an old map.
+      if (this.publication?.fingerprint === fingerprint) this.renew(this.latest);
+      if (this.fingerprint === fingerprint) {
+        this.observedAt = observation.observed_at; this.revision = observation.observation_revision;
+        // A capacity-deferred change may revert before it is sent. The already
+        // published facts are current again; do not leave the UI in deferred.
+        if (!this.publishing && this.status !== 'accepted') this.change('accepted');
+        this.diagnose('game_context.revalidated', { observed_at: this.observedAt, observation_revision: this.revision });
+      }
+    } catch (error) {
+      if (active()) {
+        this.generation = generation + 1; this.latest = null;
+        void this.unavailable(diagnosticCode(error));
+      }
+      return;
+    } finally {
+      this.sampling = false;
+      if (this.refreshPending && !this.stopped) {
+        this.refreshPending = false;
+        queueMicrotask(() => { void this.refresh(); });
+      }
+    }
+    if (active()) return this.publish();
+  }
+  renew(sample) {
+    const version = this.deliveryVersion;
+    clearTimeout(this.expiryTimer);
+    this.expiryTimer = setTimeout(() => { void this.unavailable('observation_stale', version); },
+      Math.max(1, Date.parse(sample.observed_at) + this.config.observationMaxAgeMs - Date.now()));
+    this.expiryTimer.unref?.();
+  }
+  async publish() {
+    if (this.stopped || this.publishing || !this.latest || !this.canRefresh()) return;
+    const sample = this.latest, { facts, fingerprint, generation } = sample;
+    if (fingerprint === this.fingerprint) return; // Revalidation is local, not a spoken heartbeat.
+    const active = () => !this.stopped && !this.coordinator.closed && generation === (this.generation ?? 0);
+    const currentProof = () => this.latest?.fingerprint === fingerprint && this.latest.generation === generation ? this.latest : sample;
+    const assertFresh = () => {
+      const age = Date.now() - Date.parse(currentProof().observed_at);
+      if (age > this.config.observationMaxAgeMs || age < -1000) fail('observation_stale');
+    };
+    this.publishing = true;
+    try {
+      assertFresh();
       const sequence = ++this.sequence;
-      const metadata = { observed_at: observation.observed_at, observation_revision: observation.observation_revision };
-      const unchanged = fingerprint === this.fingerprint;
       const baseFingerprint = this.fingerprint;
-      const delta = !unchanged && baseFingerprint ? dialogueGameDelta(this.committedFacts, facts) : null;
+      const delta = baseFingerprint ? dialogueGameDelta(this.committedFacts, facts) : null;
       // Freshness is enforced locally. ISO timestamps/revision counters are
       // transport metadata, not conversational facts; Live has echoed their
       // fragments into input transcripts during real concurrent audio tests.
       const payload = delta ? { base: this.committedSequence, changes: delta } : facts;
-      const parts = unchanged ? [] : chunks(JSON.stringify(payload));
+      const parts = chunks(JSON.stringify(payload));
       const inline = !!delta && parts.length === 1;
       if (parts.length > 24) fail('dialogue_map_context_too_large');
       if (this.capacity() < (inline ? 1 : parts.length + 1)) {
@@ -231,32 +280,30 @@ export class DialogueGameContext {
       const version = this.deliveryVersion = (this.deliveryVersion ?? 0) + 1;
       clearTimeout(this.retryTimer); this.retryTimer = null;
       this.invalidationAccepted = false; this.invalidating = false; this.retryCount = 0;
-      clearTimeout(this.expiryTimer);
-      this.expiryTimer = setTimeout(() => { void this.unavailable('observation_stale', version); },
-        Math.max(1, Date.parse(observation.observed_at) + this.config.observationMaxAgeMs - Date.now()));
-      this.expiryTimer.unref?.();
-      const committed = await this.append(unchanged ?
-        '[game_context unchanged]' : `[game_context ${sequence} complete]${inline ? `\n${parts[0]}` : ''}`);
+      this.publication = { fingerprint, version };
+      this.renew(currentProof());
+      const committed = await this.append(`[game_context ${sequence} complete]${inline ? `\n${parts[0]}` : ''}`);
       if (!active()) return;
       if (!committed) fail('dialogue_map_context_unconfirmed');
       assertFresh();
-      this.fingerprint = fingerprint; this.revision = observation.observation_revision;
+      if (this.publication?.version !== version) fail('dialogue_map_context_unconfirmed');
+      const proof = currentProof();
+      this.fingerprint = fingerprint; this.revision = proof.observation_revision;
       this.committedFacts = facts;
-      if (!unchanged) this.committedSequence = sequence;
-      this.mapId = observation.map_id; this.observedAt = observation.observed_at;
+      this.committedSequence = sequence;
+      this.mapId = sample.map_id; this.observedAt = proof.observed_at;
       this.change('accepted');
-      this.diagnose('game_context.accepted', { ...metadata, map_id: this.mapId,
-        object_count: facts.objects.length, parts: parts.length, unchanged, inline,
-        update: unchanged ? 'heartbeat' : delta ? 'delta' : 'full',
-        content_bytes: unchanged ? 0 : Buffer.byteLength(JSON.stringify(payload)) });
+      this.diagnose('game_context.accepted', { observed_at: this.observedAt, observation_revision: this.revision, map_id: this.mapId,
+        object_count: facts.objects.length, parts: parts.length, unchanged: false, inline,
+        update: delta ? 'delta' : 'full', content_bytes: Buffer.byteLength(JSON.stringify(payload)) });
     } catch (error) {
       if (active()) { this.fingerprint = null; await this.unavailable(diagnosticCode(error)); }
     } finally {
-      this.reading = false;
-      if (this.refreshPending && !this.stopped) {
-        this.refreshPending = false;
-        queueMicrotask(() => { void this.refresh(); });
-      }
+      this.publishing = false;
+      // One latest sample, never a backlog of obsolete camera/state updates.
+      // Retry a rejected unchanged sample on the next read, not in a tight loop.
+      if (active() && this.latest && this.latest !== sample && this.latest.fingerprint !== this.fingerprint)
+        queueMicrotask(() => { void this.publish(); });
     }
   }
   stop() {

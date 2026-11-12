@@ -21,14 +21,28 @@ await mkdir(directory, { recursive: true });
 const report = { at: new Date().toISOString(), evidence: `actual Unreal LV_Kyungmin / ${keyFile ? 'real GPT Live, synthetic Korean speech' : 'Live ACK fixture, no voice API'} / deterministic action selector / test player teleports`,
   sources: diagnosticSourceHashes(), checks: [], snapshots: [], appends: [], transcripts: [], errors: [], model_calls: 0 };
 let child, exited = false, dialogue, live, audioTimer, lastOutput = 0, input = Buffer.alloc(0), offset = 0;
-const parts = new Map();
+const parts = new Map(), contextBases = new Map();
 function captureAppend(event) {
   if (!/^session\.(thinking|commentary|instructions)\.append$/.test(event.type)) return;
   report.appends.push(event);
   const match = event.content.match(/^\[game_context (\d+) (\d+)\/(\d+)\]\n([\s\S]*)$/);
   if (match) { if (!parts.has(match[1])) parts.set(match[1], []); parts.get(match[1])[Number(match[2]) - 1] = match[4]; }
-  const complete = event.content.match(/^\[game_context (\d+) complete\]$/);
-  if (complete) report.snapshots.push(JSON.parse(parts.get(complete[1]).join('')));
+  if (event.content.startsWith('[game_context unavailable]')) contextBases.clear();
+  const complete = event.content.match(/^\[game_context (\d+) complete\](?:\n([\s\S]+))?$/);
+  if (complete) {
+    const payload = JSON.parse(complete[2] ?? parts.get(complete[1]).join(''));
+    let snapshot = payload;
+    if (payload.changes) {
+      assert.ok(contextBases.has(String(payload.base)), 'delta requires the matching published base');
+      snapshot = structuredClone(contextBases.get(String(payload.base)));
+      const { objects, ...fields } = payload.changes; Object.assign(snapshot, fields);
+      for (const change of objects ?? []) {
+        const object = snapshot.objects.find(o => o.id === change.id); assert.ok(object);
+        Object.assign(object, change);
+      }
+    }
+    contextBases.set(complete[1], snapshot); report.snapshots.push(snapshot);
+  }
 }
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(fn, timeout = 15000) {
@@ -54,6 +68,7 @@ const demo = createDemoServer({ port: 0, env: { COORDINATOR_MODE: 'unreal' }, ac
 } });
 const port = await demo.listen();
 async function playerStep(step) {
+  report.stage = `player_${step}`;
   const id = randomUUID();
   await writeFile(join(directory, 'player-command.json'), JSON.stringify({ id, step }));
   let result;
