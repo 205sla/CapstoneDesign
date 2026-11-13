@@ -86,7 +86,7 @@ if(process.argv.includes('--prepare')){
    let revision=0;
    const observationProvider={getObservation(){
     if(motion) {
-      const at=now(),o=contextMotionObservation(context,++revision,at,{dynamic});
+      const at=now(),o=contextMotionObservation(context,++revision,at,{dynamic,objectCount:process.argv.includes('--crowded')?15:6});
       if(probe) {
         // Hold the target consistently to the person's right while they move;
         // later withdraw measured heading instead of inventing a direction.

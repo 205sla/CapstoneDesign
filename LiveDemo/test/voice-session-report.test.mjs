@@ -7,6 +7,19 @@ import { readFileSync } from 'node:fs';
 const rows = entries => entries.map(([event,data],i)=>({run_id:'run',sequence:i+1,at:'2026-10-16T00:00:00Z',event,data}));
 const context = { session_id:'s',dialogue_id:'d' };
 
+test('held input questions and cooperative aborts remain visible outside legacy counters',()=>{
+ const report=analyzeVoiceSession(rows([
+  ['cooperation.input_held',{...context,id:'held',reason:'input_unprocessed',question:'How should we continue?'}],
+  ['model.cooperative_failed',{call_id:'c',evaluation_id:'e',kind:'cooperative_meaning',signal_aborted:true,code:'model_transport_unconfirmed'}],
+  ['cooperation.assistant_yielded',{evaluation_id:'e',reason:'user_request'}],
+  ['model.cooperative_followup',{evaluation_id:'f',relation:'preserve_information'}],
+  ['cooperation.clarification_closed',{...context,id:'held',reason:'answer'}],
+ ]));
+ assert.equal(report.cooperation.questions_opened,1);assert.equal(report.cooperation.questions_answered,1);
+ assert.equal(report.cooperation.model_failures.length,1);assert.equal(report.cooperation.assistant_yields.length,1);
+ assert.equal(report.cooperation.followups.length,1);assert.equal(report.totals.model_failures,0);
+});
+
 test('status and speech accounting separates context ACK, generated speech and unconfirmed notices', () => {
   const report=analyzeVoiceSession(rows([
     ['status.query',{...context,id:'q',query:'arrival'}],
@@ -95,4 +108,25 @@ test('completed online transcription and failures remain distinct from historica
   assert.equal(report.totals.transcribed_turns, 1);
   assert.equal(report.totals.transcription_failures, 1);
   assert.equal(report.totals.local_transcripts, 1);
+});
+
+test('cooperative questions and rejected transcripts are counted without treating disconnect as a user answer',()=>{
+ const events=[['cooperation.clarification_opened',{id:'q1',attempts:1}],['cooperation.clarification_opened',{id:'q1',attempts:2}],
+  ['cooperation.clarification_closed',{id:'q1',reason:'supersede'}],['cooperation.clarification_opened',{id:'q2'}],
+  ['cooperation.clarification_closed',{id:'q2',reason:'detached'}],['cooperation.clarification_opened',{id:'q3'}],
+  ['cooperation.evaluation_returned',{evaluation_id:'e',trigger:'user',answer:{intent:'ask'},elapsed_ms:700}],
+  ['transcription.result',{type:'rejected',reason:'no_recognized_speech'}],['speech.audit_skipped',{utterance_id:'a',reason:'captured_scope_changed'}]];
+ const report=analyzeVoiceSession(events.map(([event,data],i)=>({run_id:'r',sequence:i+1,event,data})));
+ assert.equal(report.cooperation.questions_opened,3);assert.equal(report.cooperation.question_events,4);
+ assert.equal(report.cooperation.questions_answered,1);assert.equal(report.cooperation.questions_pending,1);
+ assert.equal(report.cooperation.evaluations.length,1);assert.equal(report.cooperation.audits_skipped.length,1);
+ assert.equal(report.totals.asks,0);assert.equal(report.totals.transcription_failures,0);assert.equal(report.totals.transcription_rejections,1);
+});
+
+test('a clarification re-ask with a new ID does not leave the previous attempt pending',()=>{
+ const events=[['cooperation.clarification_opened',{id:'q1',attempts:1}],['cooperation.clarification_opened',{id:'q2',attempts:2}],
+  ['cooperation.clarification_closed',{id:'q2',reason:'answer'}]];
+ const report=analyzeVoiceSession(events.map(([event,data],i)=>({run_id:'r',sequence:i+1,event,data})));
+ assert.equal(report.cooperation.questions_pending,0);assert.equal(report.cooperation.questions_answered,1);
+ assert.equal(report.cooperation.questions[0].state,'reasked');
 });

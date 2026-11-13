@@ -40,11 +40,15 @@ export class ContextStreamDecoder {
     const objects=new Map(state.objects.map(o=>[o.ref,o]));
     const subjects=new Map((state.spatial_schema?.subjects ?? []).map(s=>[s.ref,s]));
     const flags=new Map(spatial.subjects.map(([ref,heading_known,moving,heading_source,bearing_origin])=>[ref,{heading_known,moving,heading_source,bearing_origin}]));
-    for(const [i,x,y,z] of spatial.positions) {assert.ok(objects.has(i));objects.get(i).position=[x,y,z];}
-    for(const [i,d,r,f] of spatial.views) {assert.ok(objects.has(i));objects.get(i).view_context={player_distance_m:d,player_right_m:r,player_forward_m:f};}
+    for(const [i,x,y,z] of spatial.positions??[]) {assert.ok(objects.has(i));objects.get(i).position=[x,y,z];}
+    for(const [i,d,r,f] of spatial.views??[]) {assert.ok(objects.has(i));objects.get(i).view_context={player_distance_m:d,player_right_m:r,player_forward_m:f};}
+    const relations=spatial.format==='relative_v2'?spatial.relations.map(([ref,...values])=>{
+      assert.equal(values.length,spatial.subject_refs.length*3);
+      return [ref,spatial.subject_refs.map((s,i)=>[s,...values.slice(i*3,i*3+3)])];
+    }):spatial.relations;
     if(state.spatial_schema)state.spatial={...state.spatial_schema,
       subjects:state.spatial_schema.subjects.map(s=>({...s,...flags.get(s.ref)})),
-      relations:spatial.relations.map(([i,from])=>({target_id:objects.get(i).id,from:from.map(([s,d,v,b])=>({
+      relations:relations.map(([i,from])=>({target_id:objects.get(i).id,from:from.map(([s,d,v,b])=>({
         subject_id:subjects.get(s).id,distance_m:d,vertical_offset_m:v,bearing_deg:b}))}))};
     for(const object of state.objects)delete object.ref;
     for(const subject of state.spatial?.subjects ?? [])delete subject.ref;

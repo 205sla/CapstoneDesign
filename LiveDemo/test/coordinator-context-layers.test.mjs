@@ -93,3 +93,31 @@ test('explicit refs survive reordered dictionaries; spatial chunks preserve nume
   assert.ok(parts.every(part=>Buffer.byteLength(part)<=70));
   for(let i=0;i<parts.length-1;i++)assert.equal(/[\d.-]$/.test(parts[i]) && /^[\d.e+-]/.test(parts[i+1]),false);
 });
+
+test('relative dialogue projection retains both measured perspectives, unknowns and all public targets',()=>{
+ const o=scene('new_courtyard');o.spatial_subjects[1].forward=null;
+ const facts=dialogueGameFacts(o),layers=dialogueContextLayers(facts,o,{relativeOnly:true}),d=new ContextStreamDecoder();
+ layers.state.objects.reverse();layers.state.spatial_schema.subjects.reverse();
+ d.push('[game_context 1 complete]\n'+JSON.stringify(layers.state));d.push('[game_spatial 1 complete]\n'+JSON.stringify(layers.spatial));
+ const joined=d.scene();assert.equal(layers.spatial.format,'relative_v2');
+ assert.deepEqual(joined.spatial.relations,facts.spatial.relations);
+ assert.deepEqual(joined.spatial.subjects.sort((a,b)=>a.id.localeCompare(b.id)),facts.spatial.subjects.sort((a,b)=>a.id.localeCompare(b.id)));
+ assert.deepEqual(joined.objects.map(o=>o.id).sort(),facts.objects.map(o=>o.id).sort());
+ assert.ok(joined.spatial.relations.every(r=>r.from.find(v=>v.subject_id==='visitor').bearing_deg===null));
+ assert.ok(joined.objects.every(o=>!('position'in o)&&!('view_context'in o)),'no inferred absolute coordinates in dialogue');
+ assert.ok(facts.objects.every(o=>Array.isArray(o.position)),'source geometry remains intact for other consumers');
+ assert.ok(JSON.stringify(layers.spatial).length<JSON.stringify(dialogueContextLayers(facts,o).spatial).length);
+});
+
+test('relative projection explicitly falls back for grids without measured subjects',()=>{
+ const o=scene();delete o.spatial_subjects;o.coordinate_frame={kind:'grid',unit:'cell',origin:[0,0,0],axes:{x:'column',y:'row',z:'floor'},handedness:'left',cell_size:[100,100,100]};
+ const facts=dialogueGameFacts(o),layers=dialogueContextLayers(facts,o,{relativeOnly:true});
+ assert.equal(layers.spatial.format,'refs_v1');assert.deepEqual(layers.spatial,dialogueContextLayers(facts,o).spatial);
+});
+
+test('agent-only subjects cannot discard legacy player camera measurements',()=>{
+ const o=scene();o.spatial_subjects=o.spatial_subjects.filter(s=>s.role==='agent');
+ o.known_objects[2].view_context={player_distance_m:3,player_right_m:1,player_forward_m:2};
+ const facts=dialogueGameFacts(o),layers=dialogueContextLayers(facts,o,{relativeOnly:true});
+ assert.equal(layers.spatial.format,'refs_v1');assert.deepEqual(layers.spatial,dialogueContextLayers(facts,o).spatial);
+});

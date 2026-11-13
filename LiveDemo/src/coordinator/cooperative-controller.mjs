@@ -22,6 +22,7 @@ export class CooperativeController {
   constructor(coordinator,{schedule=true}={}) {
     this.c = coordinator; this.memory = new CooperativeMemory(); this.generation = 0;
     this.users = []; this.assistants = new Map(); this.processedAssistants = new Map(); this.worldDirty = false;
+    this.auditOnlyAssistants=new Map();this.lastAssistantMeaningOrder=0;
     this.provisional=null;this.openQuestion=null;this.provisionalTtlMs=45000;this.questionTtlMs=60000;this.auditedAssistants=new Map();
     this.receipts=new Map();this.sequence=0;this.deferred=null;this.revocation=0;this.voiceOrders=new Map();this.offerAuthorityFloor=0;
     this.objective=null;this.delegatedOffer=null;this.objectiveTtlMs=120000;
@@ -81,6 +82,8 @@ export class CooperativeController {
       if(!terminal(this.c.operation)||!fresh.execution_idle)fail('cooperation_execution_busy');
       if(p.turns.some(t=>this.assistants.get(t.utterance_id)?.text!==t.text||t.order<=this.offerAuthorityFloor))
         fail('cooperation_delegation_speech_changed');
+      if(p.turns.some(t=>Date.now()-t.received_at>30000)||[...this.assistants.values()].some(t=>
+        t.order>Math.max(...p.turns.map(s=>s.order))))fail('cooperation_delegation_speech_superseded');
       if(p.turns.some(t=>t.idle_at_speech!==true||!terminal(t.execution_at_speech)))fail('cooperation_delegation_execution_echo');
       const current=this.decisionEvidence(this.input('assistant',fresh,[],p.turns),fresh);
       if(this.decisionFingerprint(current,p.answer)!==p.fingerprint)fail('cooperation_delegation_evidence_changed');
@@ -155,12 +158,18 @@ export class CooperativeController {
     this.c.diagnose('cooperation.provisional_stored',{evaluation_id:context.evaluationId,answer:context.answer,request_ids:context.requests.map(r=>r.command_id),
       ...this.diagnosticState(),captured_generation:context.generation,current_generation:this.generation,
       reasons:[...(context.generation!==this.generation?['generation_changed']:[]),...(this.c.voiceInputs.size?['voice_input_pending']:[])]});
-    this.c.admissionNotice('provisional',{},context.task);
+    const steps=context.answer.plan?.steps??[];
+    const targets=steps.filter(s=>s.actor==='ai').flatMap(s=>{
+      const o=context.input.observation.objects.find(o=>o.id===s.target_id);
+      return o?[{target:s.target_id,action:s.action,label:o.label,kind:o.state.kind??o.kind,color:o.state.color??null}]:[];
+    });
+    this.c.admissionNotice('provisional',{targets},context.task);
   }
   dropProvisional(reason,retire=false) {
     const p=this.provisional;if(!p)return;
     this.provisional=null;
     this.c.diagnose('cooperation.provisional_discarded',{evaluation_id:p.evaluationId,reason});
+    this.c.admissionNotice('assessing',{targets:[],reason},p.task);
     if(retire)for(const r of p.requests){this.users=this.users.filter(t=>t!==r);this.c.admissionNotice('cancelled',{reason},r);}
   }
   consumeInformation({answer,turns,requests,task}) {
@@ -172,7 +181,7 @@ export class CooperativeController {
   }
   questionInput() {
     const q=this.openQuestion;if(!q)return null;
-    return structuredClone({id:q.id,question:q.question,candidate_ids:q.candidate_ids,source_turns:q.source_turns,floor_order:q.floor_order,
+    return structuredClone({id:q.id,question:q.question,candidate_ids:q.candidate_ids,candidate_domain:'previous_interpretation_not_user_constraint',source_turns:q.source_turns,floor_order:q.floor_order,
       ...(q.input_failure?{reason:q.input_failure.kind}:{})});
   }
   holdFailedInput(event,bufferedTurns=[],{recognized=false,throughOrder=null}={}) {
@@ -223,7 +232,7 @@ export class CooperativeController {
     const candidates=(task.candidate_ids??[]).filter(id=>this.lastObservation?.known_objects.some(o=>o.id===id&&o.visibility==='visible'));
     this.openQuestion={id:randomUUID(),question:task.question,candidate_ids:[...new Set(candidates)],
       source_turns:structuredClone([...(previous?.source_turns??[]),...sourceTurns].filter((t,n,a)=>a.findIndex(u=>u.utterance_id===t.utterance_id)===n)),
-      floor_order:this.sequence,scope:this.lastObservation?scopeOf(this.lastObservation):null,createdAt:previous?.input_failure?previous.createdAt:performance.now(),attempts,task,
+      floor_order:this.sequence,scope:this.lastObservation?scopeOf(this.lastObservation):null,createdAt:previous?.createdAt??performance.now(),attempts,task,
       ...(previous?.input_failure?{input_failure:previous.input_failure,tasks:[...new Set([...(previous.tasks??[]),previous.task])],saved_decision:previous.saved_decision}:{})};
     task.question_id=this.openQuestion.id;
     this.c.diagnose('cooperation.clarification_opened',{...this.questionInput(),attempts});
@@ -270,7 +279,11 @@ export class CooperativeController {
       (disposition==='supersede'&&['request','revise'].includes(intent))||
       (disposition==='answer'&&['request','revise','accept'].includes(intent)&&
         (!q.candidate_ids.length||targets.length&&q.candidate_ids.includes(targets[0]))));
-    if(valid){this.clearQuestion(disposition);return true;}
+    if(valid){
+      if(disposition==='supersede'&&targets.some(id=>!q.candidate_ids.includes(id)))
+        this.c.diagnose('cooperation.clarification_premise_revised',{id:q.id,previous_candidates:q.candidate_ids,target_ids:targets,evidence_ids:answer.evidence_ids});
+      this.clearQuestion(disposition);return true;
+    }
     if(disposition==='retain'&&intent==='record_roles'&&answer.next_step===null&&!answer.release)return true;
     this.c.diagnose('cooperation.clarification_resolution_rejected',{id:q.id,answer});
     this.users=this.users.filter(r=>!(this.currentRequests??[]).includes(r));
@@ -311,6 +324,14 @@ export class CooperativeController {
     this.c.commands.set(task.command_id,task);
     this.c.commandSubmissions.set(task.command_id,{text:task.text,turns:structuredClone(request.pending_user_turns??null)});
     this.users.push(task);
+    // Read-only assistant analysis yields to a real user request. bounded()
+    // retains the model slot until the adapter actually settles; late results
+    // are fenced below, and the original statement remains queued for audit.
+    if(this.busy&&this.currentTrigger==='assistant'&&(this.objective?.state!=='available'||this.currentInput?.audit_only)&&this.evaluationController){
+      this.yieldedAssistantEvaluation=this.currentEvaluationId;
+      this.evaluationController.abort();
+      this.c.diagnose('cooperation.assistant_yielded',{evaluation_id:this.currentEvaluationId,reason:'user_request'});
+    }
     for(const id of task.utterance_ids){const turn=this.c.memory.utterances.find(u=>u.utterance_id===id);if(turn)this.receipt(turn);}
     this.c.admission=task; this.c.admissionNotice('assessing',{},task);
     this.c.diagnose('cooperation.queue_changed',{reason:'submit',command_id:task.command_id,...this.diagnosticState()});
@@ -332,7 +353,7 @@ export class CooperativeController {
       results_at_speech:previous?previous.results_at_speech:structuredClone(this.c.results.slice(-4))});
     while(this.assistants.size>32){const id=this.assistants.keys().next().value,turn=this.assistants.get(id);
       if(this.auditedAssistants.get(id)!==turn.text)this.c.diagnose('speech.audit_skipped',{utterance_id:id,reason:'history_capacity'});
-      this.assistants.delete(id);this.processedAssistants.delete(id);this.auditedAssistants.delete(id);}
+      this.assistants.delete(id);this.processedAssistants.delete(id);this.auditedAssistants.delete(id);this.auditOnlyAssistants.delete(id);}
     clearTimeout(this.assistantTimer);
     this.assistantSettleAt=performance.now()+1100;
     this.assistantTimer=setTimeout(()=>this.kick(),1100); this.assistantTimer.unref?.();
@@ -348,7 +369,7 @@ export class CooperativeController {
     this.evaluationController?.abort();
     this.dropProvisional(reason);this.clearQuestion(reason);
     this.generation++;this.revocation++; this.deferred=null; for(const task of this.users)this.c.admissionNotice('cancelled',{reason},task);
-    this.users.length=0; this.assistants.clear();this.auditedAssistants.clear(); this.memory.clear(reason);
+    this.users.length=0; this.assistants.clear();this.auditedAssistants.clear();this.auditOnlyAssistants.clear();this.lastAssistantMeaningOrder=0; this.memory.clear(reason);
     this.worldDirty=false; this.publish(reason);
     this.c.diagnose('cooperation.queue_changed',{reason,...this.diagnosticState()});
   }
@@ -358,7 +379,7 @@ export class CooperativeController {
     this.dropProvisional('dialogue_detached');this.clearQuestion('dialogue_detached');
     this.generation++;this.revocation++;this.deferred=null;this.c.intentGeneration++;
     for(const task of this.users.filter(t=>t.source?.startsWith('voice')))this.c.admissionNotice('cancelled',{reason:'voice_stopped'},task);
-    this.users=this.users.filter(t=>!t.source?.startsWith('voice'));this.assistants.clear();this.auditedAssistants.clear();
+    this.users=this.users.filter(t=>!t.source?.startsWith('voice'));this.assistants.clear();this.auditedAssistants.clear();this.auditOnlyAssistants.clear();this.lastAssistantMeaningOrder=0;
     this.memory.retire('proposal','dialogue_closed');this.publish('dialogue_closed_hold_preserved');this.changed();
     this.c.diagnose('cooperation.queue_changed',{reason:'dialogue_detached',...this.diagnosticState()});
   }
@@ -372,9 +393,9 @@ export class CooperativeController {
     return observation;
   }
   input(trigger,observation,turns,assistantTurns) {
-    return {trigger,question_tracking:true,execution_intent_tracking:true,delegated_objective:this.objectiveInput(),...(this.openQuestion?{open_question:this.questionInput()}:{}),
+    return {trigger,question_tracking:true,reference_tracking:true,execution_intent_tracking:true,delegated_objective:this.objectiveInput(),...(this.openQuestion?{open_question:this.questionInput()}:{}),
       ...(this.provisional?{pending_request:{evaluation_id:this.provisional.evaluationId,turn_ids:this.provisional.turns.map(t=>t.utterance_id),
-        intent:this.provisional.answer.intent,plan:this.provisional.answer.plan}}:{}),identity:{...this.c.context},ledger:{revision:this.memory.revision,proposal:planDigest(this.memory.proposal),agreement:planDigest(this.memory.agreement),roles:planDigest(this.memory.roles)},invalidated:this.invalidation,
+        source_turns:evidence(this.provisional.turns),intent:this.provisional.answer.intent,plan:this.provisional.answer.plan}}:{}),identity:{...this.c.context},ledger:{revision:this.memory.revision,proposal:planDigest(this.memory.proposal),agreement:planDigest(this.memory.agreement),roles:planDigest(this.memory.roles)},invalidated:this.invalidation,
       user_turns:evidence(turns),assistant_turns:evidence(assistantTurns),
       dialogue:this.c.memory.utterances.slice(-24).sort((a,b)=>Number.isFinite(a.start_ms)&&Number.isFinite(b.start_ms)?a.start_ms-b.start_ms:0).map(u=>({utterance_id:u.utterance_id,speaker:u.speaker,text:u.text})),
       observation:{execution_idle:observation.execution_idle,coordinate_frame:observation.coordinate_frame,spatial:spatialFacts(observation),objects:observation.known_objects.filter(o=>o.visibility==='visible')
@@ -383,7 +404,7 @@ export class CooperativeController {
       current_execution:this.c.operation?{operation_id:this.c.operation.operation_id,action:this.c.operation.action,status:this.c.operation.status,
         phase:this.c.operation.phase,result:this.c.operation.result,replaceable_by_user:true}:null,
       ongoing_commitment:this.memory.currentCommitment(this.c.operation,observation),
-      pending_offers:[...this.assistants.values()].filter(t=>this.processedAssistants.get(t.utterance_id)!==t.text&&
+      pending_offers:[...this.assistants.values()].filter(t=>(this.processedAssistants.get(t.utterance_id)!==t.text||this.auditOnlyAssistants.get(t.utterance_id)===t.text)&&
         t.map_instance_id===this.c.context.map_instance_id&&(!t.captured_scope||t.captured_scope===scopeOf(observation))&&
         t.order>this.offerAuthorityFloor&&Date.now()-t.received_at<this.memory.proposalTtlMs&&
         t.order<Math.max(-Infinity,...turns.map(t=>t.order))).map(({utterance_id,speaker,text,order})=>({utterance_id,speaker,text,order})),
@@ -440,7 +461,7 @@ export class CooperativeController {
           continue;
         }
       }
-      const pendingAssistants=[...this.assistants.values()].filter(t=>this.processedAssistants.get(t.utterance_id)!==t.text).sort((a,b)=>a.order-b.order);
+      const pendingAssistants=[...this.assistants.values()].filter(t=>this.processedAssistants.get(t.utterance_id)!==t.text).sort((a,b)=>b.order-a.order);
       const userOrder=r=>Math.min(...r.utterance_ids.map(id=>this.receipts.get(id)??Infinity));
       const firstAssistant=pendingAssistants[0];
       // The SAME model resolves any needed preceding offer together with user
@@ -449,6 +470,7 @@ export class CooperativeController {
       // queue is empty, once per stable text, without a second audit-only pass.
       const assistantFirst=firstAssistant&&!this.users.length;
       const assistantTurns=assistantFirst?[firstAssistant]:[];
+      const olderAuditTurns=assistantFirst?pendingAssistants.slice(1).filter(t=>performance.now()>=t.settle_at).slice(0,3):[];
       const requests=assistantFirst?[]:this.users.slice().sort((a,b)=>userOrder(a)-userOrder(b)),task=requests.at(-1);
       // Fresh public progress of an accepted role must not wait behind an
       // unbounded stream of our own commentary. User/offer ordering stays intact.
@@ -463,14 +485,32 @@ export class CooperativeController {
       if(generation!==this.generation || this.c.voiceInputs.size){
         this.c.diagnose('cooperation.observation_discarded',{trigger,captured_generation:generation,...this.diagnosticState()});continue;
       }
-      if(trigger==='assistant'&&assistantTurns.some(t=>t.map_instance_id!==this.c.context.map_instance_id||(t.captured_scope&&t.captured_scope!==scopeOf(observation)))){
-        for(const t of assistantTurns)this.processedAssistants.set(t.utterance_id,t.text);
-        this.c.diagnose('cooperation.stale_proposal',{reason:'captured_scope_changed'});continue;
+      if(trigger==='assistant'){
+        const stale=[...assistantTurns,...olderAuditTurns].filter(t=>t.map_instance_id!==this.c.context.map_instance_id||(t.captured_scope&&t.captured_scope!==scopeOf(observation)));
+        if(stale.length){
+          for(const t of stale){this.processedAssistants.set(t.utterance_id,t.text);this.auditOnlyAssistants.delete(t.utterance_id);
+            this.c.diagnose('speech.audit_skipped',{utterance_id:t.utterance_id,reason:'captured_scope_changed'});}
+          this.c.diagnose('cooperation.stale_proposal',{reason:'captured_scope_changed',utterance_ids:stale.map(t=>t.utterance_id)});continue;
+        }
       }
       const owned=this.memory.agreement?.steps.some(s=>s.operation_id===this.c.operation?.operation_id);
       if(trigger==='world' && !terminal(this.c.operation) && (!owned||this.c.operation.phase!=='holding')) {this.worldDirty=false;continue;}
       const turns=task?requests.flatMap(r=>r.utterance_ids.map(id=>this.c.memory.utterances.find(u=>u.utterance_id===id)).filter(Boolean).map(t=>this.receipt(t))):[];
+      if(trigger==='user'&&this.provisional){
+        const reason=this.provisionalInvalid(this.provisional,observation);
+        if(reason)this.dropProvisional(reason);
+      }
       const input=this.input(trigger,observation,turns,assistantTurns);
+      if(trigger==='user'&&this.provisional&&!this.openQuestion&&this.provisional.answer.plan?.steps.length)
+        input.pending_request.reusable=true;
+      if(trigger==='assistant'){
+        const lastUserOrder=Math.max(0,...this.c.memory.utterances.filter(t=>t.speaker==='user').map(t=>this.receipts.get(t.utterance_id)??0));
+        input.audit_only=Boolean(this.openQuestion)||firstAssistant.order<Math.max(lastUserOrder,this.lastAssistantMeaningOrder)||Date.now()-firstAssistant.received_at>30000;
+        input.audit_turns=evidence(olderAuditTurns);
+        this.c.diagnose('cooperation.assistant_batch',{candidate_id:input.audit_only?null:firstAssistant.utterance_id,
+          audit_ids:[...(input.audit_only?assistantTurns:[]),...olderAuditTurns].map(t=>t.utterance_id),
+          oldest_age_ms:Math.max(...[...assistantTurns,...olderAuditTurns].map(t=>Date.now()-t.received_at))});
+      }
       this.currentInput=input;
       const fingerprint=stableJSON({ledger:input.ledger.revision,objects:input.observation.objects.map(o=>({id:o.id,state:o.state,
         ...(o.state.role==='player'?{position:o.position.map(v=>Math.round(v/100))}:{})})),execution:input.current_execution});
@@ -499,6 +539,9 @@ export class CooperativeController {
         Math.min(this.c.config.modelTimeoutMs,this.c.config.cooperativeModelTimeoutMs??30000,
           trigger==='assistant'&&this.objective?.state!=='available'?this.c.config.assistantModelTimeoutMs:Infinity),controller.signal);}
       catch(error){
+        if(trigger==='assistant'&&this.yieldedAssistantEvaluation===evaluationId){
+          this.c.diagnose('cooperation.evaluation_retired',{evaluation_id:evaluationId,trigger,code:'user_request_preempted'});continue;
+        }
         if(!current()){
           this.c.diagnose('cooperation.evaluation_retired',{evaluation_id:evaluationId,trigger,code:error.code??'aborted'});continue;
         }
@@ -509,7 +552,7 @@ export class CooperativeController {
           this.c.diagnose('cooperation.model_wait_held',{evaluation_id:evaluationId,request_ids:requests.map(t=>t.command_id)});continue;
         }
         if(trigger!=='assistant')throw error;
-        for(const t of assistantTurns){this.processedAssistants.set(t.utterance_id,t.text);
+        for(const t of [...assistantTurns,...olderAuditTurns]){this.processedAssistants.set(t.utterance_id,t.text);this.auditOnlyAssistants.set(t.utterance_id,t.text);
           this.c.diagnose('speech.audit_skipped',{utterance_id:t.utterance_id,reason:error.code??'model_failed'});}
         this.c.diagnose('cooperation.offer_unplanned',{evaluation_id:evaluationId,code:error.code??'model_failed',remote_work_unconfirmed:this.c.modelRemoteUnconfirmed});
         continue;
@@ -555,19 +598,24 @@ export class CooperativeController {
             revisions:assistantTurns.filter(t=>this.assistants.get(t.utterance_id)?.text!==t.text).map(t=>({utterance_id:t.utterance_id,
               captured_order:t.order,current_order:this.assistants.get(t.utterance_id)?.order??null,captured_text:t.text,current_text:this.assistants.get(t.utterance_id)?.text??null}))});continue;
         }
-        const auditTurns=assistantTurns.filter(t=>this.auditedAssistants.get(t.utterance_id)!==t.text);
-        for(const turn of assistantTurns)this.processedAssistants.set(turn.utterance_id,turn.text);
+        const assessedTurns=[...assistantTurns,...olderAuditTurns].filter(t=>this.assistants.get(t.utterance_id)?.text===t.text);
+        const auditTurns=assessedTurns.filter(t=>this.auditedAssistants.get(t.utterance_id)!==t.text);
+        for(const turn of assessedTurns){this.processedAssistants.set(turn.utterance_id,turn.text);
+          if(input.audit_only||olderAuditTurns.includes(turn))this.auditOnlyAssistants.set(turn.utterance_id,turn.text);else this.auditOnlyAssistants.delete(turn.utterance_id);}
+        if(!input.audit_only)this.lastAssistantMeaningOrder=Math.max(this.lastAssistantMeaningOrder,firstAssistant.order);
         for(const claim of [...(answer.role_claims??[]),...(answer.state_claims??[])])
-          if(!assistantTurns.some(t=>t.utterance_id===claim.utterance_id))fail('cooperation_invalid_claim_evidence');
+          if(![...assistantTurns,...olderAuditTurns].some(t=>t.utterance_id===claim.utterance_id))fail('cooperation_invalid_claim_evidence');
+        const corrections=[];
         for(const turn of auditTurns)for(const verdict of auditCompanionClaims({
           role_claims:(answer.role_claims??[]).filter(c=>c.utterance_id===turn.utterance_id),
           state_claims:(answer.state_claims??[]).filter(c=>c.utterance_id===turn.utterance_id)},turn)){
           this.c.diagnose('speech.public_claim',{...verdict,text:turn.text,evaluation_id:evaluationId});
-          if(verdict.verdict==='contradicts'||verdict.kind==='role'&&verdict.verdict==='unverifiable')
-            this.c.emit('speech_ungrounded',{...verdict,text:turn.text,evaluation_id:evaluationId});
+          // Missing referents are uncertain, not evidence that a role is wrong.
+          // Keep the diagnostic, but never announce a false factual correction.
+          if(verdict.verdict==='contradicts')corrections.push({...verdict,text:turn.text,evaluation_id:evaluationId});
         }
         for(const claim of answer.physical_claims??[]){
-          const turn=assistantTurns.find(t=>t.utterance_id===claim.utterance_id);if(!turn)fail('cooperation_invalid_claim_evidence');
+          const turn=[...assistantTurns,...olderAuditTurns].find(t=>t.utterance_id===claim.utterance_id);if(!turn)fail('cooperation_invalid_claim_evidence');
           if(!auditTurns.includes(turn))continue;
           const matches=op=>op?.action?.target_id===claim.target_id&&op.action.action===(claim.action==='release_hold'?'hold_plate':claim.action);
           const op=turn.execution_at_speech;
@@ -592,10 +640,13 @@ export class CooperativeController {
             // An unresolved reference is insufficient to assert a contradiction.
             // Keep its evidence visible, without inventing an opposite completion claim.
             if(claim.target_id===null&&!(claim.phase==='in_progress'&&globallyIdle))this.c.diagnose('speech.unverifiable_claim',data);
-            else {this.c.diagnose('speech.ungrounded_claim',data);this.c.emit('speech_ungrounded',data);}}
+            else {this.c.diagnose('speech.ungrounded_claim',data);corrections.push(data);}}
         }
+        // One spoken correction for this assessment, retaining every distinct
+        // claim's own source/operation evidence in the quiet context.
+        if(corrections.length)this.c.emit('speech_ungrounded',{...corrections[0],corrections});
         for(const turn of auditTurns)this.auditedAssistants.set(turn.utterance_id,turn.text);
-        if(this.openQuestion)continue;
+        if(input.audit_only||this.openQuestion)continue;
         if(['propose','offer_choices'].includes(answer.intent)) {
           const selected=assistantTurns.filter(t=>answer.evidence_ids.includes(t.utterance_id));
           if(selected.some(t=>t.order<=this.offerAuthorityFloor))continue;

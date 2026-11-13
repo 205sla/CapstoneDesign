@@ -6,8 +6,8 @@ import {spatialChunks} from './dialogue-context-layers.mjs';
 // room for a maximum-size state publication (24 fragments + complete) in the
 // 31 ordinary append slots. The adapter's reserved invalidation slot is intact.
 export class DialogueSpatialContext {
-  constructor({config, append, capacity, diagnose, onChange, canPublish, isScopeValid}) {
-    Object.assign(this,{config,append,capacity,diagnose,onChange,canPublish,isScopeValid});
+  constructor({config, append, capacity, diagnose, onChange, canPublish, isScopeValid, prepare}) {
+    Object.assign(this,{config,append,capacity,diagnose,onChange,canPublish,isScopeValid,prepare});
     this.sequence=0; this.generation=0; this.deliveryVersion=0; this.status='idle';
   }
   snapshot() { return {status:this.status,scope:this.committedFacts?.scope ?? null,
@@ -60,19 +60,26 @@ export class DialogueSpatialContext {
       this.retryTimer.unref?.();
     }
   }
-  async publish() {
+  async publish(refreshQueued = false) {
     if(this.stopped || this.publishing || !this.latest || !this.canPublish(this.latest.facts.scope)) return;
-    const sample=this.latest,{facts,fingerprint,generation}=sample;
-    if(fingerprint===this.fingerprint) return;
-    const active=()=>!this.stopped && generation===this.generation;
-    const proof=()=>this.latest?.generation===generation && this.latest.fingerprint===fingerprint ? this.latest : sample;
-    const fresh=()=>{const age=Date.now()-Date.parse(proof().observed_at);
-      if(age>this.config.observationMaxAgeMs || age < -1000) fail('observation_stale');
-      if(!this.isScopeValid(facts.scope))fail('dialogue_spatial_scope_unavailable');};
+    if(this.latest.fingerprint===this.fingerprint) return;
+    let sample,active=()=>false;
     this.publishing=true;
     try {
+      // Only a sample queued behind another spatial flight needs another read.
+      // A state publication must not trigger read -> changed state -> publish ->
+      // read recursively. Regular polls already supply fresh engine samples.
+      if(refreshQueued)await this.prepare?.();
+      if(this.stopped||!this.latest||!this.canPublish(this.latest.facts.scope))return;
+      sample=this.latest;const {facts,fingerprint,generation}=sample;
+      if(fingerprint===this.fingerprint)return;
+      active=()=>!this.stopped&&generation===this.generation;
+      const proof=()=>this.latest?.generation===generation&&this.latest.fingerprint===fingerprint?this.latest:sample;
+      const fresh=()=>{const age=Date.now()-Date.parse(proof().observed_at);
+        if(age>this.config.observationMaxAgeMs||age < -1000)fail('observation_stale');
+        if(!this.isScopeValid(facts.scope))fail('dialogue_spatial_scope_unavailable');};
       fresh();
-      const payload=JSON.stringify(facts),parts=spatialChunks(facts),inline=parts.length===1;
+      const payload=JSON.stringify(facts),parts=spatialChunks(facts,360),inline=parts.length===1;
       if(parts.length>5) fail('dialogue_spatial_context_too_large');
       if(this.capacity()<(inline?1:parts.length+1)+25) {
         if(!this.observedAt || Date.now()-Date.parse(this.observedAt)>=this.config.observationMaxAgeMs)
@@ -105,8 +112,8 @@ export class DialogueSpatialContext {
     } finally {
       this.publishing=false;
       // A scope reset also has a latest sample waiting behind this old flight.
-      if(!this.stopped && this.latest && this.latest!==sample && this.latest.fingerprint!==this.fingerprint)
-        queueMicrotask(()=>{void this.publish();});
+      if(sample && !this.stopped && this.latest && this.latest!==sample && this.latest.fingerprint!==this.fingerprint)
+        queueMicrotask(()=>{void this.publish(true);});
     }
   }
   stop() { if(this.stopped)return; this.stopped=true; this.reset('stopped'); }

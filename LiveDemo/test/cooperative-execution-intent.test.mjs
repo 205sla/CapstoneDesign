@@ -52,7 +52,7 @@ for(const source of ['user','assistant'])test(`new user input between ${source} 
  else {say(f.c,'Shall I inspect the area?');f.c.cooperation.kick();}
  await until(()=>finish);f.c.submit({command_id:'latest',text:'Approach the courtyard exit instead'});finish();
  await until(()=>f.world.executions.length===1);assert.equal(planned,0);
- assert.ok(f.events.some(e=>e.event==='cooperation.plan_yielded'));
+ assert.ok(f.events.some(e=>['cooperation.plan_yielded','cooperation.assistant_yielded'].includes(e.event)));
  assert.equal(f.inputs[1].user_turns.at(-1).text,'Approach the courtyard exit instead');
 });
 

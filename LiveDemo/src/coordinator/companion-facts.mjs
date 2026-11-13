@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 
-// Preserve a whole fact (including scope IDs) across Live's 400-byte limit.
+// Preserve a whole fact (including scope IDs) across the adapter's 400-byte cap.
 // A partial fact is never a complete replacement for an earlier agreement.
 export function companionFactMessages(type,fact) {
   const text=`${type} ${JSON.stringify(fact)}`;

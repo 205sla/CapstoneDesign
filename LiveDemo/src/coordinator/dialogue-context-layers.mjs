@@ -3,7 +3,7 @@ import {stableJSON} from './contracts.mjs';
 
 // Transport projection only. Action reasoning still uses the original validated
 // observation. No map names, semantic state-key guessing, or new rounding here.
-export function dialogueContextLayers(facts, {map_instance_id=null,observer_id=null,agent_context=null}={}) {
+export function dialogueContextLayers(facts, {map_instance_id=null,observer_id=null,agent_context=null}={}, {relativeOnly=false}={}) {
   const {spatial, objects, ...fields} = facts;
   const stateObjects = objects.map(({position, view_context, ...object},ref) => ({...object,ref}));
   const schema = spatial ? {
@@ -16,16 +16,25 @@ export function dialogueContextLayers(facts, {map_instance_id=null,observer_id=n
     objects:stateObjects.map(({id,label,kind,visibility})=>({id,label,kind,visibility})), spatial_schema:schema})).digest('hex').slice(0,16);
   const objectIndex = new Map(objects.map((o,i)=>[o.id,i]));
   const subjectIndex = new Map((schema?.subjects ?? []).map((s,i)=>[s.id,i]));
+  // Dialogue needs measured relationships, not three redundant representations
+  // of the same scene. Keep the full action observation and legacy/grid format.
+  // Fixed subject refs, not dictionary array order, define each triple below.
+  // Legacy maps can expose a camera view without a measured player subject.
+  // Those views are not redundant with agent-only relative facts.
+  const relative=relativeOnly&&spatial?.subjects.length>0&&
+    (!objects.some(o=>o.view_context)||spatial.subjects.some(s=>s.role==='player'));
   return {
     state: {...fields, scope, spatial_schema:schema, objects:stateObjects},
     spatial: {
-      scope, format:'refs_v1',
-      positions: objects.map((o,i)=>[i,...o.position]),
+      scope, format:relative?'relative_v2':'refs_v1',
+      ...(relative?{subject_refs:schema.subjects.map(s=>s.ref)}:{positions: objects.map((o,i)=>[i,...o.position]),
       views: objects.flatMap((o,i)=>o.view_context ? [[i,o.view_context.player_distance_m,
-        o.view_context.player_right_m,o.view_context.player_forward_m]] : []),
+        o.view_context.player_right_m,o.view_context.player_forward_m]] : [])}),
       subjects: (spatial?.subjects ?? []).map((s,ref)=>[ref,s.heading_known,s.moving,s.heading_source,s.bearing_origin]),
-      relations: (spatial?.relations ?? []).map(r=>[objectIndex.get(r.target_id),
-        r.from.map(v=>[subjectIndex.get(v.subject_id),v.distance_m,v.vertical_offset_m,v.bearing_deg])]),
+      relations: (spatial?.relations ?? []).map(r=>relative?[objectIndex.get(r.target_id),...schema.subjects.flatMap(s=>{
+        const v=r.from.find(v=>v.subject_id===s.id);
+        return v?[v.distance_m,v.vertical_offset_m,v.bearing_deg]:[null,null,null];
+      })]:[objectIndex.get(r.target_id),r.from.map(v=>[subjectIndex.get(v.subject_id),v.distance_m,v.vertical_offset_m,v.bearing_deg])]),
     },
   };
 }

@@ -78,12 +78,13 @@ test('production controller and both model stages receive identical spatial evid
  const obs=base(),i=input(obs),requests=[];
  const model=new ChatActionModel({url:'http://127.0.0.1:1/v1/chat/completions',model:'fixture',fetchImpl:async(_url,request)=>{
   const body=JSON.parse(request.body),wire=JSON.parse(body.messages.at(-1).content);requests.push(wire);
-  const result=requests.length===1?{intent:'request',basis:'direct',timing:'now',meaning:'장치 조작',question:'',candidate_ids:[],next_step:null,evidence_ids:['u']}:
+  const result=requests.length===1?{intent:'request',basis:'direct',timing:'now',meaning:'장치 조작',question:'',candidate_ids:[],resolved_target_ids:['beta'],next_step:null,evidence_ids:['u']}:
    {plan:{goal:'장치 조작',steps:[{actor:'ai',action:'interact',target_id:'beta',activation:'immediate',after:[],when:[],until:[],desired_active:null}]},next_step:'s1'};
   return new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content:JSON.stringify(result)}}]}));
  }});
  await model.cooperate(i);assert.equal(requests.length,2);assert.deepEqual(requests[0].spatial,spatialFacts(obs));assert.deepEqual(requests[1].spatial,requests[0].spatial);
  assert.equal(requests[1].coordinate_frame.unit,'cm');assert.equal(relation(requests[0].spatial,'alpha','self').distance_m,6);
+ assert.deepEqual(requests[1].resolved_ai_target_ids,['beta']);
 });
 test('dialogue uses matching subject aliases and drops spatial evidence on legacy fallback',()=>{
  const obs=base();const facts=dialogueGameFacts(obs);assert.deepEqual(facts.spatial,spatialFacts(obs,id=>id,{includeSample:false}));

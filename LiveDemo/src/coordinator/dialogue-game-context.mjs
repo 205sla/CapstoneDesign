@@ -104,6 +104,7 @@ export class DialogueGameContext {
     this.controller = new AbortController(); this.sequence = 0; this.scopeSequence = 0; this.status = 'idle';
     this.intervalMs = Math.min(2000, Math.max(10, Math.floor(config.observationMaxAgeMs / 2)));
     this.spatial = new DialogueSpatialContext({config, append, capacity:()=>this.capacity(), diagnose, onChange,
+      prepare:()=>this.refresh(false),
       isScopeValid:scope=>!!this.fingerprint && this.committedScope===scope &&
         Date.now()-Date.parse(this.observedAt)<=this.config.observationMaxAgeMs,
       canPublish:scope=>!this.stopped && !this.coordinator.closed && !this.publishing && this.canRefresh() &&
@@ -160,7 +161,7 @@ export class DialogueGameContext {
       this.retryTimer.unref?.();
     }
   }
-  async refresh() {
+  async refresh(publish=true) {
     if (!this.started || this.stopped) return;
     // Engine reads have their own clock. A slow provider ACK or a speech window
     // must not make a healthy, unchanged world appear disconnected/stale.
@@ -193,7 +194,7 @@ export class DialogueGameContext {
         }
       }
       if (!active()) return;
-      const layers = dialogueContextLayers(dialogueGameFacts(observation, this.initialScene), observation);
+      const layers = dialogueContextLayers(dialogueGameFacts(observation, this.initialScene), observation, {relativeOnly:true});
       const facts = layers.state;
       if (this.latest && this.latest.facts.scope !== facts.scope) {
         // A different dictionary/disclosure boundary must fence late complete
@@ -230,7 +231,12 @@ export class DialogueGameContext {
         queueMicrotask(() => { void this.refresh(); });
       }
     }
-    if (active()) return this.publish();
+    if (active()) {
+      if(publish)return this.publish();
+      // A pre-publication sample can also discover a state/scope change.
+      // Let its owner publish it without waiting recursively on spatial ACKs.
+      queueMicrotask(()=>{void this.publish();});
+    }
   }
   renew(sample) {
     const version = this.deliveryVersion;

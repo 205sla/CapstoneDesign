@@ -8,6 +8,8 @@ export function analyzeVoiceSession(rows, readErrors = []) {
     return tasks.get(id);
   };
   let sequence = 0, ledger = false, closed = false, ungrounded = 0, modelFailures = 0, legacyLocalTranscripts = 0, blockedSpeech = 0, approvedSpeech = 0, transcribedTurns = 0, transcriptionFailures = 0;
+  const cooperativeQuestions=new Map(),cooperativeEvaluations=new Map(),auditSkipped=[],cooperativeFailures=[],assistantYields=[],followups=[];
+  let cooperativeQuestionEvents=0,transcriptionRejections=0;
   const runs = new Set(rows.map(row => row.run_id).filter(Boolean));
   if (runs.size !== 1) warnings.push('mixed_or_missing_run_identity');
   for (const row of rows) {
@@ -55,6 +57,21 @@ export function analyzeVoiceSession(rows, readErrors = []) {
     if (row.event === 'model.call_failed') modelFailures++;
     if (row.event === 'transcription.result' && d.type === 'transcript') transcribedTurns++;
     if (row.event === 'transcription.error') transcriptionFailures++;
+    if (row.event === 'transcription.result' && d.type === 'rejected') transcriptionRejections++;
+    if (row.event === 'cooperation.evaluation_returned' && d.evaluation_id) cooperativeEvaluations.set(d.evaluation_id,{trigger:d.trigger,elapsed_ms:d.elapsed_ms,intent:d.answer?.intent??null});
+    if (row.event === 'model.cooperative_failed') cooperativeFailures.push({...d,at:row.at});
+    if (row.event === 'cooperation.assistant_yielded') assistantYields.push({...d,at:row.at});
+    if (row.event === 'model.cooperative_followup') followups.push({...d,at:row.at});
+    if (['cooperation.clarification_opened','cooperation.input_held'].includes(row.event)) {
+      if(d.attempts>1)for(const q of cooperativeQuestions.values())
+        if(q.state==='open'&&q.id!==d.id&&scoped(q,'')===scoped(d,''))Object.assign(q,{state:'reasked',replaced_by:d.id});
+      cooperativeQuestionEvents++;cooperativeQuestions.set(d.id,{...d,state:'open',at:row.at});
+    }
+    if (row.event === 'cooperation.clarification_closed') {
+      const q=cooperativeQuestions.get(d.id)??{id:d.id,opening_not_recorded:true};
+      cooperativeQuestions.set(d.id,{...q,state:'closed',close_reason:d.reason,closed_at:row.at});
+    }
+    if (row.event === 'speech.audit_skipped') auditSkipped.push({...d,at:row.at});
     if (row.event === 'local_stt.result' && d.type === 'transcript') legacyLocalTranscripts++;
     if (row.event === 'speech.playback_blocked') blockedSpeech++;
     if (row.event === 'speech.playback_approved') approvedSpeech++;
@@ -78,11 +95,18 @@ export function analyzeVoiceSession(rows, readErrors = []) {
       asks: [...tasks.values()].reduce((n,t) => n+t.decisions.filter(d=>d.kind==='ask').length,0), engine_commands: operations.size,
       confirmed_completions: [...operations.values()].filter(op=>op.status==='completed'&&op.confirmed).length,
       transcribed_turns: transcribedTurns, transcription_failures: transcriptionFailures,
+      transcription_rejections: transcriptionRejections,
       model_failures: modelFailures, local_transcripts: legacyLocalTranscripts,
       blocked_speech_segments: blockedSpeech, approved_speech_segments: approvedSpeech,
       ungrounded_spoken_claims: ungrounded, pending_turns: ledger ? pending.length : null,
       status_queries: statusQueries.length, feedback_speech_observed: [...notices.values()].filter(n => n.state === 'speech_observed').length,
       feedback_unconfirmed: [...notices.values()].filter(n => n.state === 'unconfirmed').length },
+    cooperation: {evaluations:[...cooperativeEvaluations.values()],questions:[...cooperativeQuestions.values()],
+      model_failures:cooperativeFailures,assistant_yields:assistantYields,followups,
+      question_events:cooperativeQuestionEvents,questions_opened:[...cooperativeQuestions.values()].filter(q=>!q.opening_not_recorded).length,
+      questions_answered:[...cooperativeQuestions.values()].filter(q=>['answer','supersede'].includes(q.close_reason)).length,
+      questions_pending:[...cooperativeQuestions.values()].filter(q=>q.state==='open').length,audits_skipped:auditSkipped,
+      evidence:'Separate cooperative path; legacy model_decisions/asks do not include these events. Closed on detach is not resolved by a user.'},
     execution_feedback: { notices: [...notices.values()], status_queries: statusQueries,
       evidence: 'context ACK is not speech; speech_observed requires matching generated transcript and voiced output PCM, not physical playback certification' },
     turns: [...turns.values()], requests: [...submissions.values()], tasks: [...tasks.values()], operations: [...operations.values()],
@@ -94,8 +118,9 @@ export function voiceSessionMarkdown(report) {
   const cell = text => String(text ?? '').replaceAll('|','\\|').replaceAll('\n',' / ');
   return `# 음성·행동 세션 점검\n\n회차: ${report.run_id}\n\n` +
     `접수 ${report.totals.submissions} · 모델 판단 ${report.totals.model_decisions} · 확인 질문 ${report.totals.asks} · 엔진 명령 ${report.totals.engine_commands} · 엔진 확인 완료 ${report.totals.confirmed_completions}\n\n` +
-    `확정 마이크 전사 ${report.totals.transcribed_turns} · 전사 서비스 실패 ${report.totals.transcription_failures}\n\n` +
-    `모델 호출 실패 ${report.totals.model_failures} · 구형 로컬 전사 ${report.totals.local_transcripts} · 구형 재생 전 차단 ${report.totals.blocked_speech_segments} · 구형 재생 승인 ${report.totals.approved_speech_segments}\n\n` +
+    `확정 마이크 전사 ${report.totals.transcribed_turns} · 전사 서비스 실패 ${report.totals.transcription_failures} · 전사 결과 거부 ${report.totals.transcription_rejections ?? 0}\n\n` +
+    `협동 경로 판단 ${report.cooperation?.evaluations.length ?? 0} · 확인 질문 ${report.cooperation?.questions_opened ?? 0}개(알림 ${report.cooperation?.question_events ?? 0}회) · 사용자 답/정정으로 해소 ${report.cooperation?.questions_answered ?? 0} · 남은 질문 ${report.cooperation?.questions_pending ?? 0}. 위 기존 경로 판단/질문 집계와 별도다.\n\n` +
+    `기존 경로 모델 실패 ${report.totals.model_failures} · 협동 경로 호출 실패/중단 ${report.cooperation?.model_failures?.length??0} · 사용자 요청으로 발언 검사 양보 ${report.cooperation?.assistant_yields?.length??0} · 후속 비교 ${report.cooperation?.followups?.length??0}. 중단에는 사용자 선점과 세션 종료도 포함하므로 원인을 별도로 확인한다.\n\n` +
     `수신 전사 이후만 점검한다. 마이크 원음·청취 품질과 성공을 동일시하지 않는다. 입력 대장: ${report.coverage.input_ledger}, 로그 범위: ${report.coverage.integrity}.\n\n` +
     `상태 조회 ${report.totals.status_queries ?? 0} · 안내 자막+유성 PCM 관찰 ${report.totals.feedback_speech_observed ?? 0} · 안내 미확인 ${report.totals.feedback_unconfirmed ?? 0}. 접수 ACK와 실제 사람 청취는 별도다.\n\n` +
     `| 요청 | 사용자 원문 | 연결된 판단 | 엔진 결과 |\n|---|---|---|---|\n` +

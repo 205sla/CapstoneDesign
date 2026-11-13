@@ -134,9 +134,10 @@ export class GameDialogueAdapter {
       if(this.cooperationFacts.size>100)this.cooperationFacts.clear();
     };
     coordinator.on('cooperation_update',this.cooperationListener);
-    this.claimListener=claim=>{
+    this.claimListener=event=>{
       if(this.closed||this.stopping)return;
       // Never attach the latest unrelated operation's success to an old claim.
+      for(const claim of event.corrections??[event]){
       const fact={utterance_id:claim.claim?.utterance_id??null,kind:claim.kind??'execution',
         verdict:claim.verdict??'unsupported',reason:claim.reason??'no_matching_execution_at_speech',
         target_id:claim.claim?.target_id??null,
@@ -146,6 +147,7 @@ export class GameDialogueAdapter {
           actual_action:claim.execution_at_speech.action??null,result:claim.execution_at_speech.result??null}: {})};
       for(const message of companionFactMessages('companion_correction',fact))
         this.append('session.thinking.append',null,message,()=>{},true);
+      }
       this.append('session.commentary.append',null,'앞선 발언의 근거가 맞지 않아. 방금 전달된 정정 근거에 해당하는 부분만 짧고 자연스럽게 바로잡아줘. 다른 작업의 완료로 대신 설명하지 마.',()=>{},true);
     };
     coordinator.on('speech_ungrounded',this.claimListener);
@@ -761,12 +763,14 @@ export class GameDialogueAdapter {
     const states={unchanged:'no_action',received:'authorized',observing:'authorized',deciding:'authorized',checking:'authorized',accepted:'dispatching'};
     const state=states[event.state]??event.state;
     const fact={ref:this.requestRefs.get(id),state,...(event.question?{question:event.question}:{}),
+      ...(Array.isArray(event.targets)?{targets:event.targets}:{}),
       ...(event.question_id||event.id?{question_id:event.question_id??event.id}:{}),
       ...(event.candidate_ids?.length?{candidates:event.candidate_ids.map(id=>{
         const o=this.coordinator.cooperation.lastObservation?.known_objects.find(o=>o.id===id);
         return {target:id,label:o?.label,position:o?.position,view:o?.view_context};})}:{}),
       ...(event.reason?{reason:event.reason}:{})};
     const key=JSON.stringify(fact);if(this.requestFacts.get(id)===key)return;
+    this.requestVersions??=new Map();fact.revision=(this.requestVersions.get(id)??0)+1;this.requestVersions.set(id,fact.revision);
     this.requestOutbox.set(id,{key,fact});
     while(this.requestOutbox.size>16)this.requestOutbox.delete(this.requestOutbox.keys().next().value);
     this.flushRequestFacts();
@@ -781,7 +785,7 @@ export class GameDialogueAdapter {
       for(const message of messages)this.append('session.thinking.append',null,message);
     }
     if(this.requestOutbox?.size){this.requestFactTimer=this.clock.setTimeout(()=>this.flushRequestFacts(),250);this.requestFactTimer?.unref?.();}
-    if(this.requestRefs?.size>128){const oldest=this.requestRefs.keys().next().value;this.requestRefs.delete(oldest);this.requestFacts.delete(oldest);}
+    if(this.requestRefs?.size>128){const oldest=this.requestRefs.keys().next().value;this.requestRefs.delete(oldest);this.requestFacts.delete(oldest);this.requestVersions?.delete(oldest);}
   }
   update(event, { settledProgress = false } = {}) {
     if(this.transcriptionAuthority&&this.config.deferInitialContext&&!this.gameContext.started)return;
@@ -843,6 +847,12 @@ export class GameDialogueAdapter {
   }
   append(type, delegation_id, content, settle = () => {}, priority = false) {
     if (this.closed || this.stopping) { settle(false); return; }
+    // Structured snapshots must fail intact. Truncating valid JSON can leave
+    // the model with a silently corrupted scope or target dictionary.
+    if(/^\[game_(?:context|spatial) /.test(String(content))&&brief(content)!==content){
+      this.diagnose('context.rejected',{reason:'structured_content_too_large',type,bytes:Buffer.byteLength(content)});
+      settle(false);return;
+    }
     if (this.pending.size >= (priority ? 32 : 31)) { this.diagnose('context.dropped', { reason: 'append_capacity', type, delegation_id }); this.error = 'dialogue_append_capacity'; settle(false); return; }
     const event_id = randomUUID();
     const timer = this.clock.setTimeout(() => {

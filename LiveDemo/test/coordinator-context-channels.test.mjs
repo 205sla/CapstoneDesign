@@ -30,6 +30,23 @@ function fixture(t, age=200) {
   return {feed,control,sent,diagnostics,start};
 }
 
+test('queued spatial delivery samples the latest world once, including a state change, without recursive polling',async t=>{
+  const {feed,control,start}=fixture(t,1000);await start();
+  const ack=deferred();t.after(()=>ack.resolve(true));
+  control.mutate=o=>{o.known_objects[0].position[0]=control.revision*100;};
+  control.append=content=>content.startsWith('[game_spatial 2 complete]')?ack.promise:true;
+  const updating=feed.refresh();await until(()=>feed.spatial.publication?.version>=2&&feed.spatial.publishing);
+  await feed.refresh(); // A third, now queued observation arrives during ACK.
+  assert.equal(control.revision,3);
+  control.mutate=o=>{o.known_objects[0].position[0]=control.revision*100;o.known_objects[1].state.open=true;};
+  ack.resolve(true);await updating;await until(()=>!feed.reading);
+  assert.equal(control.revision,4,'one fresh read for the backlog; state delivery cannot start a read loop');
+  assert.equal(feed.revision,4);assert.equal(feed.spatial.revision,4);
+  assert.equal(feed.committedFacts.objects.find(o=>o.kind==='door').state.open,true);
+  const plateRef=feed.committedFacts.objects.find(o=>o.kind==='pressure_plate').ref;
+  assert.equal(feed.spatial.committedFacts.positions.find(([ref])=>ref===plateRef)[1],400);
+});
+
 test('continuous camera changes cannot expire unchanged door facts during slow state ACK',async t=>{
   const {feed,control,sent,diagnostics}=fixture(t,100),ack=deferred();
   t.after(()=>ack.resolve(true));
