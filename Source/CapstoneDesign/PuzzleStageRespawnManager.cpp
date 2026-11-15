@@ -1,0 +1,69 @@
+#include "PuzzleStageRespawnManager.h"
+#include "PuzzleContextVolume.h"
+#include "NPCCommandComponent.h"
+#include "AIController.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SceneComponent.h"
+#include "Engine/TargetPoint.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+
+APuzzleStageRespawnManager::APuzzleStageRespawnManager()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+    Tags.Add(TEXT("IgnoreCausalDiscovery"));
+}
+
+void APuzzleStageRespawnManager::BeginPlay()
+{
+    Super::BeginPlay();
+    for (TActorIterator<APuzzleContextVolume> It(GetWorld()); It; ++It) StageVolumes.Add(*It);
+}
+
+void APuzzleStageRespawnManager::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    auto* Player = UGameplayStatics::GetPlayerCharacter(this, 0);
+    if (!IsValid(Player) || bRespawning) return;
+    const FVector Position = Player->GetActorLocation();
+    // Remember the last room even after leaving its bounds. AI entry does not change it.
+    if (Position.Z >= FallZ && (!IsValid(CurrentStage) || !CurrentStage->ContainsPoint(Position)))
+        for (const auto& Stage : StageVolumes)
+            if (Stage.IsValid() && Stage->ContainsPoint(Position))
+            {
+                CurrentStage = Stage.Get();
+                break;
+            }
+    if (IsValid(Companion) && (Position.Z < FallZ || Companion->GetActorLocation().Z < FallZ))
+        RespawnBoth();
+}
+
+void APuzzleStageRespawnManager::RespawnBoth()
+{
+    auto* Player = UGameplayStatics::GetPlayerCharacter(this, 0);
+    if (bRespawning || !IsValid(Player) || !IsValid(Companion) || Player == Companion || !IsValid(CurrentStage)) return;
+    auto* PlayerPoint = CurrentStage->PlayerRespawnPoint.Get();
+    auto* AIPoint = CurrentStage->AIRespawnPoint.Get();
+    if (!IsValid(PlayerPoint) || !IsValid(AIPoint)) return;
+    TGuardValue<bool> Guard(bRespawning, true);
+    if (auto* Commands = Companion->FindComponentByClass<UNPCCommandComponent>()) Commands->StopCommand();
+    auto ReturnTo = [](ACharacter* Character, ATargetPoint* Point)
+    {
+        if (auto* AI = Cast<AAIController>(Character->GetController())) AI->StopMovement();
+        auto* Movement = Character->GetCharacterMovement();
+        Movement->StopMovementImmediately();
+        Movement->ClearAccumulatedForces();
+        Character->ConsumeMovementInputVector();
+        Character->SetBase(static_cast<FMovementBaseInterfaceData*>(nullptr));
+        const FVector Destination = Point->GetActorLocation() + FVector(0, 0, Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.f);
+        Character->SetActorLocation(Destination, false, nullptr, ETeleportType::TeleportPhysics);
+        Movement->SetMovementMode(MOVE_Falling);
+        Movement->bJustTeleported = true;
+        Movement->bForceNextFloorCheck = true;
+    };
+    ReturnTo(Player, PlayerPoint);
+    if (IsValid(Companion) && IsValid(AIPoint)) ReturnTo(Companion, AIPoint);
+}

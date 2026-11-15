@@ -5,6 +5,7 @@
 #include "PuzzleContextVolume.generated.h"
 
 class AActor;
+class ATargetPoint;
 class UBoxComponent;
 
 USTRUCT(BlueprintType)
@@ -53,6 +54,13 @@ public:
 
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Puzzle")
     FName PuzzleId = TEXT("DefaultPuzzle");
+
+    /** Stage restart markers are feet positions, not capsule centres. Used only by PuzzleStageRespawnManager. */
+    UPROPERTY(EditInstanceOnly, Category = "Puzzle|Respawn")
+    TObjectPtr<ATargetPoint> PlayerRespawnPoint;
+
+    UPROPERTY(EditInstanceOnly, Category = "Puzzle|Respawn")
+    TObjectPtr<ATargetPoint> AIRespawnPoint;
 
     /** Authored level layout only, NOT an inferred causal relationship or a guaranteed open route. */
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Puzzle|Layout")
