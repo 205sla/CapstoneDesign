@@ -576,6 +576,9 @@ export class Coordinator extends EventEmitter {
           (event.result.player_passed !== true || event.result.held_until_passage !== true)) fail('hold_not_completed');
       if (event.status === 'completed' && op.action.action === 'occupy_plate' && event.result.plate_held !== true) fail('occupancy_not_confirmed');
       if (event.status === 'completed' && op.action.action === 'interact' && event.result.interaction_applied !== true) fail('interaction_not_confirmed');
+      if (event.status === 'completed' && op.action.action === 'ride_lift' &&
+          (!event.result.ai_boarded || !event.result.ai_disembarked ||
+            (op.action.arguments.party === 'together' && !(event.result.pair_boarded && event.result.pair_at_stop)))) fail('lift_arrival_unconfirmed');
       if (event.status === 'running' && ['holding', 'waiting_for_player'].includes(event.phase) && event.result?.plate_held !== true) fail('hold_not_confirmed');
       const changed = op.status !== event.status || op.phase !== event.phase || op.error !== event.error ||
         !isDeepStrictEqual(op.result, event.result);

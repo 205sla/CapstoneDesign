@@ -13,6 +13,7 @@ class UNPCCommandComponent;
 class UCommandTargetComponent;
 class UPuzzleAgentMemoryComponent;
 class UTVHeadComponent;
+class ARainbowPuzzleMechanism;
 
 /** Volume-scoped puzzles plus an explicit player-location movement exception. */
 UCLASS()
@@ -48,6 +49,17 @@ private:
     TSharedPtr<FJsonObject> Observe(const TSharedPtr<FJsonObject>& Context);
     AActor* Resolve(const FString& Id) const;
     bool ActiveTargetValid() const;
+    bool CanBoardLift(const ARainbowPuzzleMechanism* Lift, const FString& Id, bool bUpper) const;
+    void TickLiftRide(double Now);
+    bool bRideUpper = false, bRideTogether = false, bRideBoarded = false, bRidePairBoarded = false;
+    bool bRideAtDestination = false, bRideHumanAtDestination = false;
+    TWeakObjectPtr<APawn> RidePartner;
+    TOptional<FVector> LiftExit;
+    double RideContactLostAt = 0;
+    double BoardingProgressAt = 0;
+    FVector BoardingProgressPosition = FVector::ZeroVector;
+    bool bBoardingJumpUsed = false;
+    FString LastRidePhase;
     void Arrived();
     void ReleaseHold(const FString& Status, const FString& Detail, const FString& Error = TEXT(""));
     void Finish(const FString& Status, const FString& Detail, const FString& Error = TEXT(""));

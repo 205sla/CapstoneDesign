@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { fail, stableJSON } from './contracts.mjs';
+import { fail, stableJSON, liftDockIdentity } from './contracts.mjs';
 import { CooperativeMemory, scopeOf, conditionsHold } from './cooperative-memory.mjs';
 import { auditCompanionClaims } from './companion-claims.mjs';
-import { cooperationTargets, witnessedInteraction } from './companion-context.mjs';
+import { cooperationTargets, witnessedInteraction, liftRoutes } from './companion-context.mjs';
 import { spatialFacts } from './spatial-context.mjs';
 
 const readOnly = a => a?.intent==='keep'&&a.basis==='information'&&a.plan===null&&a.proposal_id===null&&a.next_step===null&&!a.release;
@@ -12,7 +12,7 @@ const evidence = turns => turns.map(({utterance_id,speaker,text,order}) => ({utt
 // serializable and relevant to the speech boundary.
 const executionEvidence=op=>op?structuredClone(Object.fromEntries(['operation_id','action','target_label','status','phase','result'].map(k=>[k,op[k]??null]))):null;
 const planDigest=plan=>plan?{id:plan.id,status:plan.status,goal:plan.goal,...(Object.hasOwn(plan,'ambiguous')?{ambiguous:plan.ambiguous}:{}),
-  steps:plan.steps.map(({key,actor,action,target_id,target_label,activation,status,after})=>({key,actor,action,target_id,target_label,activation,status,after}))}:null;
+  steps:plan.steps.map(({key,actor,action,target_id,target_label,activation,status,after,ride})=>({key,actor,action,target_id,target_label,activation,status,after,...(ride?{ride}:{})}))}:null;
 const holdSafetyEvidence=input=>({operation:input.current_execution?.operation_id,
   effects:input.ongoing_commitment?.observed_effects,
   conditions:(input.ongoing_commitment?.until??[]).map(c=>({condition:c,object:input.observation.objects.find(o=>o.id===c.target_id)})),
@@ -139,6 +139,12 @@ export class CooperativeController {
     // afterwards cannot retarget those IDs. Real positions/state/affordances
     // remain dependencies; unresolved spatial questions still retain the view.
     if(steps.length&&answer.intent!=='ask')value.objects=value.objects.map(({view_context,...object})=>object);
+    const rideOnly = new Set(steps.filter(s=>s.action==='ride_lift').map(s=>s.target_id));
+    for (const s of steps) {
+      if (s.action!=='ride_lift') rideOnly.delete(s.target_id);
+      for (const c of [...(s.when??[]),...(s.until??[])]) {rideOnly.delete(c.target_id);rideOnly.delete(c.subject_id);}
+    }
+    if (rideOnly.size) value.objects=value.objects.map(o=>rideOnly.has(o.id)?liftDockIdentity(o):o);
     value.affordances=value.affordances.filter(a=>ids.has(a.target_id));
     if(!value.holding||answer.hold_transition==='retain')delete value.hold;
     delete value.plan_dependencies;
@@ -404,6 +410,7 @@ export class CooperativeController {
     const witnessed = this.c.config?.companionRecall && witnessedInteraction(observation, cooperationTargets(this.c));
     return {trigger,question_tracking:true,reference_tracking:true,execution_intent_tracking:true,delegated_objective:this.objectiveInput(),...(this.openQuestion?{open_question:this.questionInput()}:{}),
       ...(witnessed ? {witnessed_history:witnessed} : {}),
+      lift_routes:liftRoutes(observation),
       ...(this.provisional?{pending_request:{evaluation_id:this.provisional.evaluationId,turn_ids:this.provisional.turns.map(t=>t.utterance_id),
         source_turns:evidence(this.provisional.turns),intent:this.provisional.answer.intent,plan:this.provisional.answer.plan}}:{}),identity:{...this.c.context},ledger:{revision:this.memory.revision,proposal:planDigest(this.memory.proposal),agreement:planDigest(this.memory.agreement),roles:planDigest(this.memory.roles)},invalidated:this.invalidation,
       user_turns:evidence(turns),assistant_turns:evidence(assistantTurns),
@@ -642,7 +649,7 @@ export class CooperativeController {
             op.action.action==='hold_plate'&&op.status==='running'&&op.phase==='holding'&&
             op.result?.confirmed===true&&op.result.plate_held===true;
           const confirmed=op=>contactArrival(op)||(matches(op)&&op.result?.confirmed===true&&
-            (claim.action==='move_to'?op.result.arrived===true:claim.action==='interact'?op.result.interaction_applied===true:claim.action==='release_hold'?op.result.stopped===true&&op.result.released===true:op.result.plate_held===true));
+            (claim.action==='move_to'?op.result.arrived===true:claim.action==='interact'?op.result.interaction_applied===true:claim.action==='ride_lift'?op.result.ai_disembarked===true:claim.action==='release_hold'?op.result.stopped===true&&op.result.released===true:op.result.plate_held===true));
           const grounded=claim.phase==='in_progress'?matches(op)&&op.status==='running'&&op.result?.confirmed===true:
             confirmed(op)||(turn.results_at_speech??[]).some(confirmed);
           const globallyIdle=turn.idle_at_speech===true&&terminal(op)&&op?.status!=='unknown';
@@ -803,6 +810,7 @@ export class CooperativeController {
       if(userTask)this.c.admissionNotice('unchanged',{},userTask);this.changed();return;
     }
     const candidate=observation.available_actions.find(a=>a.action===step.action && a.target_id===step.target_id &&
+      (step.action!=='ride_lift'||(a.arguments.destination===step.ride.destination && a.arguments.party===step.ride.party)) &&
       (step.action!=='hold_plate'||a.arguments.until==='cancelled'));
     if(!candidate){
       this.memory.agreement.status='suspended';this.publish('candidate_unavailable');

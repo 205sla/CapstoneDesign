@@ -56,7 +56,12 @@
             "moving",
             "holding",
             "waiting_for_player",
-            "waiting"
+            "waiting",
+            "waiting_lift",
+            "boarding_lift",
+            "waiting_rider",
+            "riding_lift",
+            "leaving_lift"
           ]
         },
         {
@@ -90,6 +95,18 @@
               "type": "boolean"
             },
             "interaction_applied": {
+              "type": "boolean"
+            },
+            "ai_boarded": {
+              "type": "boolean"
+            },
+            "ai_disembarked": {
+              "type": "boolean"
+            },
+            "pair_boarded": {
+              "type": "boolean"
+            },
+            "pair_at_stop": {
               "type": "boolean"
             },
             "observation_revision_floor": {

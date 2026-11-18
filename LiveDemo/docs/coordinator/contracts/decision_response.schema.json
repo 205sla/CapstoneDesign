@@ -109,6 +109,48 @@
               "type": "object",
               "properties": {
                 "action": {
+                  "const": "ride_lift"
+                },
+                "target_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9_.:-]+$"
+                },
+                "arguments": {
+                  "type": "object",
+                  "properties": {
+                    "destination": {
+                      "enum": [
+                        "lower",
+                        "upper"
+                      ]
+                    },
+                    "party": {
+                      "enum": [
+                        "solo",
+                        "together"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "destination",
+                    "party"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "action",
+                "target_id",
+                "arguments"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "action": {
                   "const": "occupy_plate"
                 },
                 "target_id": {

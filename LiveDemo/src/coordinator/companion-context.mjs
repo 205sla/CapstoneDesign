@@ -17,6 +17,27 @@ export function cooperationTargets(coordinator) {
   return ids;
 }
 
+export function liftRoutes(observation) {
+  const objects = observation.known_objects;
+  const known = objects.filter(o => typeof o.state?.lift_route === 'string');
+  const routes = known.map(lift => {
+    const route = {lift:lift.label, scope:lift.state.last_seen_scope, visibility:lift.visibility, route:lift.state.lift_route};
+    const atStop = ['property.bAtStart','property.bAtEnd'].some(key=>flag(lift.state[key])===true);
+    if (lift.visibility !== 'visible' || !atStop || flag(lift.state['property.bMoving']) !== false) return route;
+    const nearby = objects.filter(o=>o.visibility==='visible' && o.state.last_seen_scope===route.scope &&
+      ['lever','door','waypoint'].includes(o.state.kind) && Math.abs(o.position[2]-lift.position[2])<=150)
+      .map(o=>({o, distance:Math.hypot(...o.position.map((v,i)=>v-lift.position[i]))}))
+      .filter(x=>x.distance<=800).sort((a,b)=>a.distance-b.distance || a.o.id.localeCompare(b.o.id))[0];
+    if (nearby) route.near_docked_cabin = {label:nearby.o.label,kind:nearby.o.state.kind,color:nearby.o.state.color,
+      distance_m:Math.round(nearby.distance/100)};
+    return route;
+  });
+  for (const past of observation.agent_context?.past_lift_routes ?? []) {
+    if (!known.some(o=>o.id===past.id)) routes.push({lift:past.label,scope:past.scope,visibility:'remembered',route:past.route});
+  }
+  return routes;
+}
+
 const publicChanges = new Map([
   ['property.bDoorOpen', 'door_open'], ['property.bMoving', 'moving'],
   ['property.bEffectActive', 'effect_active'], ['property.bAtEnd', 'at_end']

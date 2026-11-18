@@ -38,13 +38,15 @@ export function executionSpeech(coordinator, query = 'status') {
   else if (op?.status === 'completed' && op.result?.confirmed === true) {
     const r = op.result, action = op.action.action;
     if (action === 'move_to' && r.arrived === true) set('arrived', '목표 지점에 도착했어.');
+    else if (action === 'ride_lift' && r.ai_boarded && r.ai_disembarked) set('disembarked',
+      r.pair_at_stop && r.pair_boarded ? '우리 둘이 탄 채로 도착했고, 나는 내렸어.' : '리프트를 타고 목적지에서 내렸어.');
     else if (action === 'interact' && r.interaction_applied === true) set('interacted', '장치를 한 번 조작했어.');
     else if (action === 'occupy_plate' && r.plate_held === true) set('occupied', '발판에 올라서 자리를 잡았어.');
     else if (action === 'hold_plate' && op.action.arguments?.until !== 'cancelled' && r.player_passed === true && r.held_until_passage === true) set('passed', '네가 통과할 때까지 발판을 유지했어. 통과한 것도 확인했어.');
     else if (action === 'wait') set('waited', '기다리기로 한 시간만큼 기다렸어.');
     else set('unknown', '끝났는지는 아직 확인하지 못했어.');
     // A finished interaction does not prove a separate movement request arrived.
-    if (query === 'arrival' && kind !== 'arrived' && kind !== 'unknown')
+    if (query === 'arrival' && !['arrived','disembarked','unknown'].includes(kind))
       set(kind, text + ' 따로 도착 여부가 확인된 이동 결과는 없어.');
   } else if (op?.status === 'cancelled' && op.result?.confirmed === true && op.result?.stopped === true)
     set('stopped', op.result.released === true ? '멈췄어. 발판에서도 내려왔어.' : '멈췄어.');
@@ -57,7 +59,12 @@ export function executionSpeech(coordinator, query = 'status') {
   }
   else if (['unknown', 'completed', 'cancelled', 'failed'].includes(op?.status)) set('unknown', '어디까지 됐는지 아직 확인하지 못했어.');
   else if (['accepted','running'].includes(op?.status)) {
-    if (['holding','waiting_for_player'].includes(op.phase) && op.result?.plate_held === true)
+    if (op.action.action === 'ride_lift' && op.result?.confirmed) {
+      if (op.phase === 'waiting_rider' && op.result.ai_boarded) set('waiting_rider','나는 탔어. 네가 타기를 기다리고 있어.');
+      else if (op.phase === 'leaving_lift') set('leaving_lift','목적지에 닿아서 내리는 중이야.');
+      else if (op.result.ai_boarded) set('riding_lift',op.result.pair_boarded?'같이 탔어.':'나는 리프트에 탔어.');
+      else set('boarding_lift',op.phase==='waiting_lift'?'리프트가 돌아오길 기다리고 있어.':'리프트에 타러 가고 있어.');
+    } else if (['holding','waiting_for_player'].includes(op.phase) && op.result?.plate_held === true)
       set('holding', '발판을 계속 밟고 있어.');
     else if (op.status === 'accepted') set('ready', '이제 시작할게. 아직 시작한 건 확인되지 않았어.');
     else if (op.action.action === 'move_to' || op.phase === 'moving') set('moving', '아직 이동 중이야. 도착하면 알려줄게.');

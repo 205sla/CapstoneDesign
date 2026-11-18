@@ -32,6 +32,7 @@ public:
     // A stage return revokes physical plans without erasing the Pawn's discoveries.
     void RecordStageRespawn() { ++RespawnEpoch; }
     int32 GetRespawnEpoch() const { return RespawnEpoch; }
+    TOptional<FVector> SeenLiftStop(const FString& EntityId, bool bUpper) const;
     // Disable disk writes in isolated native tests, never via gameplay input.
     bool bWriteFiles = true;
 protected:
@@ -51,6 +52,12 @@ private:
     TWeakObjectPtr<UPuzzleObservationSubsystem> Observer;
     TSet<FString> CurrentIds, WitnessedActions;
     TMap<FString, TSharedPtr<FJsonObject>> Memory;
+    struct FLiftStops
+    {
+        TOptional<FVector> Lower, Upper;
+        double MinZ = TNumericLimits<double>::Max(), MaxZ = TNumericLimits<double>::Lowest();
+    };
+    TMap<FString, FLiftStops> LiftStops;
     TMap<FString, FString> Signatures;
     TArray<FString> ActiveScopes;
     TArray<TSharedPtr<class FJsonValue>> Recent;

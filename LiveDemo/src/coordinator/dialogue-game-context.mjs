@@ -2,7 +2,7 @@ import { validateObservation, fail, stableJSON } from './contracts.mjs';
 import { diagnosticCode } from '../diagnostics.mjs';
 import { spatialFacts } from './spatial-context.mjs';
 import { dialogueContextLayers, contextChunks, spatialChunks } from './dialogue-context-layers.mjs';
-import { cooperationTargets, witnessedInteraction, DiscoveryCursor } from './companion-context.mjs';
+import { cooperationTargets, witnessedInteraction, DiscoveryCursor, liftRoutes } from './companion-context.mjs';
 import { DialogueSpatialContext } from './dialogue-spatial-context.mjs';
 
 // Keep executable guards and engine plumbing out of conversational facts.
@@ -73,6 +73,7 @@ export function dialogueGameFacts(observation, initialScene = null) {
 // action model, the condition catalogue or engine candidate validation.
 export function cooperativeDialogueLayers(observation, initialScene, focus, recall, previousIds = new Set()) {
   const objects = observation.known_objects;
+  const routes = liftRoutes(observation);
   const history = recall && witnessedInteraction(observation, focus);
   function project(selected) {
     let view = observation;
@@ -84,8 +85,9 @@ export function cooperativeDialogueLayers(observation, initialScene, focus, reca
     }
     const facts = dialogueGameFacts(view, initialScene);
     if (history) facts.witnessed_history = history;
+    if (routes.length) facts.lift_routes = routes;
     if (view !== observation) facts.omitted_objects = objects.length - selected.length;
-    return dialogueContextLayers(facts, view, {relativeOnly:true});
+    return dialogueContextLayers(facts, view, {relativeOnly:true,stationaryRoutes:true});
   }
   const complete = project(objects);
   function fits(layers) {
@@ -93,6 +95,7 @@ export function cooperativeDialogueLayers(observation, initialScene, focus, reca
   }
   if (fits(complete)) return {layers:complete, ids:new Set()};
   const required = new Set(focus);
+  for (const candidate of observation.available_actions) if (candidate.action==='ride_lift') required.add(candidate.target_id);
   for (const subject of observation.spatial_subjects ?? []) required.add(subject.id);
   const mandatory = objects.filter(o => required.has(o.id) || o.state.role === 'player');
   const others = objects.filter(o => !mandatory.includes(o));

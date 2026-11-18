@@ -37,6 +37,12 @@ function validateCondition(c, observation) {
 function checkTarget(step, observation) {
   const object = visible(observation, step.target_id);
   if (!object) fail('cooperation_target_unobserved');
+  if (step.action === 'ride_lift') {
+    if (step.actor !== 'ai' || object.state?.kind !== 'platform' || !object.state.lift_route ||
+        !['upper','lower'].includes(step.ride?.destination) || !['solo','together'].includes(step.ride?.party) ||
+        Object.keys(step.ride).length !== 2) fail('cooperation_lift_unavailable');
+    return object;
+  }
   if (step.action !== 'move_to' && (object.state?.interaction_actor === 'none' ||
       (step.actor === 'ai' && object.state?.interaction_actor === 'player') ||
       (step.actor === 'player' && object.state?.interaction_actor === 'ai')))
@@ -109,9 +115,10 @@ export class CooperativeMemory {
       fail('cooperation_invalid_plan');
     const ids = new Set();
     for (const step of plan.steps) {
-      if (Object.keys(step).sort().join() !== 'action,activation,actor,after,desired_active,key,target_id,until,when' ||
+      const expectedKeys = step.action === 'ride_lift' ? 'action,activation,actor,after,desired_active,key,ride,target_id,until,when' : 'action,activation,actor,after,desired_active,key,target_id,until,when';
+      if (Object.keys(step).sort().join() !== expectedKeys ||
           !/^[a-zA-Z0-9_-]{1,40}$/.test(step.key) || ids.has(step.key) || !['ai','player'].includes(step.actor) ||
-          !['move_to','interact','hold_plate'].includes(step.action) ||
+          !['move_to','interact','hold_plate','ride_lift'].includes(step.action) ||
           !['immediate','user_signal'].includes(step.activation) ||
           !Array.isArray(step.after) || !Array.isArray(step.when) || !Array.isArray(step.until) ||
           step.after.length > 8 || step.when.length > 6 || step.until.length > 6 ||
@@ -120,6 +127,7 @@ export class CooperativeMemory {
       if (step.after.some(id => !ids.has(id))) fail('cooperation_invalid_dependency');
       if(step.after.some(id=>{const p=plan.steps.find(s=>s.key===id);return p.actor==='player'&&!p.when.length;}))fail('cooperation_unobservable_dependency');
       ids.add(step.key); checkTarget(step, observation);
+      if(step.action==='ride_lift' && !observation.available_actions.some(a=>a.action==='ride_lift' && a.target_id===step.target_id && isDeepStrictEqual(a.arguments,step.ride))) fail('cooperation_lift_unavailable');
       if (step.action !== 'interact' && step.desired_active !== null) fail('cooperation_invalid_goal');
       if (step.action !== 'hold_plate' && step.until.length) fail('cooperation_invalid_release');
       for (const c of [...step.when, ...step.until]) validateCondition(c, observation);
@@ -291,6 +299,8 @@ export class CooperativeMemory {
     let state = step.status;
     if (op.status === 'running' && op.phase === 'holding' && op.result?.confirmed && op.result.plate_held) state = 'holding';
     if (op.result?.confirmed) {
+      if (op.status === 'completed' && step.action === 'ride_lift' && op.result.ai_boarded && op.result.ai_disembarked &&
+          (step.ride.party !== 'together' || (op.result.pair_boarded && op.result.pair_at_stop))) state='completed';
       if (op.status === 'completed' && ((step.action === 'move_to' && op.result.arrived) || (step.action === 'interact' && op.result.interaction_applied))) state = step.action==='interact'&&step.desired_active!==null?'verifying':'completed';
       if (op.status === 'cancelled' && step.action === 'hold_plate' && op.result.stopped && op.result.released) state = 'released';
       if (op.status === 'failed') state = 'failed';

@@ -7,7 +7,7 @@ export function auditCompanionClaims(answer,turn) {
   const objects=turn.public_at_speech??[],out=[];
   for(const claim of answer.role_claims??[]) {
     const object=objects.find(o=>o.id===claim.target_id),actor=object?.state?.interaction_actor;
-    const known=object?.visibility==='visible'&&['ai','player','both','none'].includes(actor);
+    const known=claim.action!=='ride_lift'&&object?.visibility==='visible'&&['ai','player','both','none'].includes(actor);
     const forbidden=claim.action!=='move_to'&&known&&(actor==='none'||actor!=='both'&&actor!==claim.actor);
     out.push({kind:'role',claim,target:object?.label??null,verdict:forbidden?'contradicts':known?'consistent':'unverifiable',
       reason:forbidden?'public_actor_mismatch':known?'public_actor_matches':'role_not_observed',allowed_actor:known?actor:null});

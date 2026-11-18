@@ -22,6 +22,7 @@ const args = {
   move_to: object({}),
   // Puzzle Lab: one physical interaction, or verified entry (not passage-long hold).
   interact: object({}),
+  ride_lift: object({destination:enumeration('lower','upper'),party:enumeration('solo','together')}),
   occupy_plate: object({}),
   hold_plate: { anyOf: [object({ until: { const: 'player_passed' }, exit_id: id }),
     object({ until: { const: 'cancelled' } })] },
@@ -47,8 +48,9 @@ export function validatePendingUserTurns(turns, text, ids) {
 const resultSchema = object({ confirmed: { const: true }, detail: str(400),
   arrived: { type: 'boolean' }, plate_held: { type: 'boolean' }, player_passed: { type: 'boolean' },
   held_until_passage: { type: 'boolean' }, interaction_applied: { type: 'boolean' },
+  ai_boarded: {type:'boolean'}, ai_disembarked: {type:'boolean'}, pair_boarded: {type:'boolean'}, pair_at_stop: {type:'boolean'},
   observation_revision_floor: integer(), stopped: { type: 'boolean' }, released: { type: 'boolean' } },
-  ['arrived', 'plate_held', 'player_passed', 'held_until_passage', 'interaction_applied', 'observation_revision_floor', 'stopped', 'released']);
+  ['arrived', 'plate_held', 'player_passed', 'held_until_passage', 'interaction_applied', 'ai_boarded','ai_disembarked','pair_boarded','pair_at_stop','observation_revision_floor', 'stopped', 'released']);
 const operationSummary = object({ operation_id: id, task_id: id, task_epoch: integer(1),
   status: str(40), action: actionSchema, result: nullable(resultSchema) });
 
@@ -103,7 +105,9 @@ export const schemas = {
       related_episodes: array(object({ episode_id: id, trigger_sequence: integer(1), last_sequence: integer(1),
         game_time_seconds: { type: 'number', minimum: 0 }, scope_ids: array(str(200), 100), detail: str(10000) }), 3),
       omitted_episodes: integer(),
-    }, ['related_episodes', 'omitted_episodes', 'respawn_epoch']),
+      past_lift_routes: array(object({id,label:str(100),scope:str(200),route:str(300)}),8),
+      shared_object_session: {const:true},
+    }, ['related_episodes', 'omitted_episodes', 'respawn_epoch','past_lift_routes','shared_object_session']),
   }, ['agent_context','spatial_subjects']),
   decision_response: { anyOf: [
     object({ ...taskIdentity, observation_revision: integer(), kind: { const: 'action' },
@@ -113,7 +117,7 @@ export const schemas = {
   ] },
   execution_event: object({ ...identity, operation_id: id, task_id: id, task_epoch: integer(1),
     sequence: integer(1), status: enumeration('accepted', 'running', 'completed', 'failed', 'cancelled'),
-    phase: nullable(enumeration('moving', 'holding', 'waiting_for_player', 'waiting')),
+    phase: nullable(enumeration('moving', 'holding', 'waiting_for_player', 'waiting','waiting_lift','boarding_lift','waiting_rider','riding_lift','leaving_lift')),
     result: nullable(resultSchema), error: nullable(id),
   }),
 };
@@ -222,6 +226,10 @@ export function allowedCandidate(decision, observation) {
   if (!candidate || stableJSON(decision.action) !== stableJSON({ action: candidate.action, target_id: candidate.target_id, arguments: candidate.arguments })) fail('action_not_available');
   return candidate;
 }
+export function liftDockIdentity(object) {
+  return {id:object.id,label:object.label,kind:object.kind,visibility:object.visibility,
+    route:object.state.lift_route,scope:object.state.last_seen_scope};
+}
 // v1 explicitly discloses only the current player's location across volumes.
 // This is not permission to execute on remembered devices or other characters.
 export function isPlayerLocationMove(observation, candidate) {
@@ -239,6 +247,7 @@ export function revalidateDecision(decision, before, after) {
   const projection = (obs, candidate) => ({ candidate, frame: obs.coordinate_frame,
     objects: candidate.depends_on.map((id) => {
       const { view_context: _view, ...conditions } = obs.known_objects.find((obj) => obj.id === id);
+      if (candidate.action === 'ride_lift' && id === candidate.target_id) return liftDockIdentity(conditions);
       if (id === candidate.target_id && isPlayerLocationMove(obs, candidate)) delete conditions.position;
       return conditions;
     }) });

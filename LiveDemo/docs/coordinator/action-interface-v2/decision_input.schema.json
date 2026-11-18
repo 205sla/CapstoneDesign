@@ -780,6 +780,46 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+            },
+            "past_lift_routes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_.:-]+$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "scope": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "route": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "id",
+                  "label",
+                  "scope",
+                  "route"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 8
+            },
+            "shared_object_session": {
+              "const": true
             }
           },
           "required": [

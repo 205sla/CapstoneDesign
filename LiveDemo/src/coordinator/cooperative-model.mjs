@@ -4,14 +4,14 @@ import { randomUUID, createHash } from 'node:crypto';
 import { conditionHolds } from './cooperative-memory.mjs';
 import { spatialPolicy as spatialGrounding } from './spatial-context.mjs';
 
-const spatialPolicy = spatialGrounding + '\nTreat witnessed_history as a past accepted interaction. also_observed records a change during that window. Only current public observations and permissions can justify action or completion. User reports are attributed to the speaker.';
+const spatialPolicy = spatialGrounding + '\nTreat witnessed_history as a past accepted interaction. also_observed records a change during that window. Only current public observations and permissions can justify action or completion. User reports are attributed to the speaker. Route questions need explanation, with no action. An assignment to take a lift is ride_lift only when advertised. Choose the requested observed destination and party from its arguments as step.ride. Solo means only the AI rides (the human may work a lever). Together waits for actual human contact and never moves the human. An unknown stop is unknown. Do not substitute an interact or a walk for a ride.';
 
 const string = max => ({ type:'string', maxLength:max });
 const object = properties => ({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
 const array = (items,maxItems=8) => ({type:'array',items,maxItems});
 const nullable = s => ({anyOf:[s,{type:'null'}]});
 const condition = object({target_id:string(100),key:string(160),equals:{anyOf:[{type:'boolean'},string(300),{type:'number'}]}});
-const step = object({key:string(40),actor:{enum:['ai','player']},action:{enum:['move_to','interact','hold_plate']},target_id:string(100),activation:{enum:['immediate','user_signal']},
+const step = object({key:string(40),actor:{enum:['ai','player']},action:{enum:['move_to','interact','hold_plate','ride_lift']},target_id:string(100),activation:{enum:['immediate','user_signal']},
   after:array(string(40)),when:array(condition,6),until:array(condition,6),desired_active:nullable({type:'boolean'})});
 export const cooperativeResponseSchema = object({intent:{enum:['keep','propose','offer_choices','accept','request','revise','record_roles','cancel','ask']},
   basis:{enum:['direct','proposal_acceptance','agreement_signal','ambiguous_reference','unknown_reference','information','none']},
@@ -42,6 +42,12 @@ function schemaFor(input,catalog) {
       p.plan=p.plan.anyOf[0];p.plan.properties.steps.minItems=1;
       delete p.plan.properties.steps.items.properties.key;
       p.plan.properties.steps.items.required=['actor','action','target_id','activation'];
+      const rides=input.observation.affordances.filter(a=>a.action==='ride_lift');
+      if(rides.length) p.plan.properties.steps.items.properties.ride=nullable(object({
+        destination:{enum:[...new Set(rides.map(a=>a.arguments.destination))]},
+        party:{enum:[...new Set(rides.map(a=>a.arguments.party))]}
+      }));
+      else p.plan.properties.steps.items.properties.action.enum=p.plan.properties.steps.items.properties.action.enum.filter(a=>a!=='ride_lift');
       p.plan.properties.steps.items.properties.target_id={enum:targetIds.length?targetIds:['unresolved']};
       p.plan.properties.steps.items.properties.after.items={enum:keys};
       for(const name of ['when','until']) {
@@ -160,9 +166,9 @@ async function interpretThenPlan(model,input,catalog,options){
   }
   if(assistant)schema.properties.physical_claims={type:'array',maxItems:8,items:object({
     utterance_id:claimId,
-    phase:{enum:['in_progress','completed']},action:{enum:['move_to','interact','hold_plate','release_hold']},target_id:nullable(string(100))})};
+    phase:{enum:['in_progress','completed']},action:{enum:['move_to','interact','hold_plate','ride_lift','release_hold']},target_id:nullable(string(100))})};
   if(assistant){
-    schema.properties.role_claims=array(object({utterance_id:claimId,actor:{enum:['ai','player']},action:{enum:['move_to','interact','hold_plate']},target_id:nullable(string(100))}));
+    schema.properties.role_claims=array(object({utterance_id:claimId,actor:{enum:['ai','player']},action:{enum:['move_to','interact','hold_plate','ride_lift']},target_id:nullable(string(100))}));
     schema.properties.state_claims=array(object({utterance_id:claimId,kind:{enum:['state','passage']},target_id:nullable(string(100)),key:nullable(string(160)),equals:{anyOf:[{type:'boolean'},string(300),{type:'number'},{type:'null'}]}}));
     schema.required.push('physical_claims','role_claims','state_claims');
   }
@@ -212,6 +218,7 @@ signal은 유효한 agreement와 eligible_steps에서 고른다. 완료된 일·
     ...(assistant?{audit_utterances:input.audit_turns??[]}:{}),reference_tracking:referenceTracking,
     pending_request:input.pending_request??null,open_question:input.open_question??null,
     ...(input.witnessed_history ? {witnessed_history:input.witnessed_history} : {}),
+    ...(input.lift_routes?.length ? {observed_lift_routes:input.lift_routes} : {}),
     execution_intent_tracking:intentions,delegated_objective:input.delegated_objective??null,roles:brief(input.ledger.roles),available_actions:input.observation.affordances,
     prior_dialogue:input.dialogue.filter(t=>!turns.some(u=>u.utterance_id===t.utterance_id)),proposal:brief(input.ledger.proposal),agreement:brief(input.ledger.agreement),
     invalidated:input.invalidated,current_execution:input.current_execution,recent_results:input.recent_results,
@@ -268,7 +275,9 @@ next_step은 현재 바로 시작할 AI 단계 key 또는 null. assistant 제안
   }
   const planned=await structuredModelCall(model,{name:'cooperative_plan',schema:planSchema,policy:spatialPolicy+'\n'+planPolicy,maxTokens:1000,input:{
     intent:result.intent,meaning:frame.meaning,timing:frame.timing,current_utterances:turns,
+    ...(input.observation.affordances.some(a=>a.action==='ride_lift') ? {lift_choices:input.observation.affordances.filter(a=>a.action==='ride_lift')} : {}),
     ...(input.witnessed_history ? {witnessed_history:input.witnessed_history} : {}),
+    ...(input.lift_routes?.length ? {observed_lift_routes:input.lift_routes} : {}),
     open_question:input.open_question??null,
     ...(acceptedOffer?{accepted_offer:acceptedOffer,contract:'Compile only this offered scope accepted by the current user, not another plan from dialogue.'}:{}),
     ...(frame.timing==='preserve'?{retained_timing:input.ledger.agreement?.steps}:{}),
@@ -279,6 +288,7 @@ next_step은 현재 바로 시작할 AI 단계 key 또는 null. assistant 제안
   result.plan=planned.plan;result.next_step=planned.next_step;
   result.plan.steps=result.plan.steps.map((s,i)=>{
     const step={key:`s${i+1}`,after:[],when:[],until:[],desired_active:null,...s};
+    if(step.ride===null) delete step.ride;
     for(const name of ['when','until'])step[name]=step[name].map(id=>{const c=catalog.find(c=>c.id===id);if(!c)fail('cooperation_unknown_predicate');return structuredClone(c.condition);});
     return step;
   });

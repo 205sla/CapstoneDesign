@@ -319,6 +319,73 @@
                 "pattern": "^[A-Za-z0-9_.:-]+$"
               },
               "action": {
+                "const": "ride_lift"
+              },
+              "target_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[A-Za-z0-9_.:-]+$"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "destination": {
+                    "enum": [
+                      "lower",
+                      "upper"
+                    ]
+                  },
+                  "party": {
+                    "enum": [
+                      "solo",
+                      "together"
+                    ]
+                  }
+                },
+                "required": [
+                  "destination",
+                  "party"
+                ],
+                "additionalProperties": false
+              },
+              "guard_token": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[A-Za-z0-9_.:-]+$"
+              },
+              "depends_on": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9_.:-]+$"
+                },
+                "maxItems": 30
+              }
+            },
+            "required": [
+              "candidate_id",
+              "action",
+              "target_id",
+              "arguments",
+              "guard_token",
+              "depends_on"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "candidate_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[A-Za-z0-9_.:-]+$"
+              },
+              "action": {
                 "const": "occupy_plate"
               },
               "target_id": {
@@ -735,6 +802,46 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "past_lift_routes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[A-Za-z0-9_.:-]+$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "scope": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "route": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "scope",
+              "route"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 8
+        },
+        "shared_object_session": {
+          "const": true
         }
       },
       "required": [

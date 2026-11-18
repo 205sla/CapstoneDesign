@@ -106,7 +106,8 @@ export class GameDialogueAdapter {
     this.cooperationListener = data => {
       if (this.closed || this.stopping) return;
       if(this.transcriptionAuthority&&this.config.deferInitialContext&&!this.gameContext?.started)return;
-      const plan = data.agreement ?? data.proposal;
+      const finished = data.reason === 'completed' && data.archive?.at(-1)?.status === 'completed' ? data.archive.at(-1) : null;
+      const plan = data.agreement ?? finished ?? data.proposal;
       const conditionFact=(step,phase,c)=>({step:step.key,phase,
         target:this.coordinator.cooperation?.lastObservation?.known_objects.find(o=>o.id===c.target_id)?.label,
         ...(c.subject_id?{subject:'player',within_cm:c.within_cm}:{key:c.key,equals:c.equals})});
@@ -828,6 +829,9 @@ export class GameDialogueAdapter {
       if (this.lastCompanionContext !== key) {
         const data = { operation_id:op.operation_id,task_epoch:op.task_epoch,actor:'ai', action: op.action.action, target: op.target_label, kind: op.target_kind ?? null,
           status: event.state, phase: op.phase ?? null, fact: fact.kind };
+        if(op.action.action==='ride_lift') Object.assign(data,{...op.action.arguments,
+          ai_boarded:op.result?.ai_boarded===true,ai_disembarked:op.result?.ai_disembarked===true,
+          pair_boarded:op.result?.pair_boarded===true,pair_at_stop:op.result?.pair_at_stop===true});
         for(const message of companionFactMessages('companion_execution',data))this.append('session.thinking.append',id,message);
         this.lastCompanionContext = key;
       }
