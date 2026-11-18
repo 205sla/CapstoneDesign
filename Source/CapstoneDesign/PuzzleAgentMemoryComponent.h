@@ -29,6 +29,9 @@ public:
     bool CanCurrentlyObserve(const AActor* Actor) const;
     TSharedPtr<FJsonObject> GetView() const { return View; }
     TSharedRef<FJsonObject> GetModelContext() const;
+    // A stage return revokes physical plans without erasing the Pawn's discoveries.
+    void RecordStageRespawn() { ++RespawnEpoch; }
+    int32 GetRespawnEpoch() const { return RespawnEpoch; }
     // Disable disk writes in isolated native tests, never via gameplay input.
     bool bWriteFiles = true;
 protected:
@@ -43,6 +46,7 @@ private:
     double LastSnapshotWrite = -1;
     FString Session, AgentId, Directory, IoError;
     int32 Sequence = 0, OmittedEvents = 0, OmittedEntities = 0, ScopeRevision = 0;
+    int32 RespawnEpoch = 0;
     bool bValidSample = false;
     TWeakObjectPtr<UPuzzleObservationSubsystem> Observer;
     TSet<FString> CurrentIds, WitnessedActions;

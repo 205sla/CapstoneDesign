@@ -38,6 +38,13 @@ namespace
         for (const auto& Pair : Result->Values)
         {
             const FString Key(*Pair.Key);
+            if (Key == TEXT("observation_revision_floor"))
+            {
+                if (!Pair.Value || Pair.Value->Type != EJson::Number) return false;
+                const double Floor = Pair.Value->AsNumber();
+                if (!FMath::IsFinite(Floor) || Floor < 0 || Floor > 9007199254740991.0 || Floor != FMath::FloorToDouble(Floor)) return false;
+                continue;
+            }
             if (Key != TEXT("detail") && (!Flags.Contains(Key) || !Pair.Value || Pair.Value->Type != EJson::Boolean)) return false;
         }
         return true;

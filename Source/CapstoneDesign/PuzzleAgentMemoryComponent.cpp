@@ -4,6 +4,8 @@
 #include "PuzzleContextVolume.h"
 #include "PuzzleDeviceComponent.h"
 #include "PuzzleConditionComponent.h"
+#include "RainbowPuzzleMechanism.h"
+#include "Components/StaticMeshComponent.h"
 #include "GameFramework/Pawn.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
@@ -64,6 +66,7 @@ TSharedRef<FJsonObject> UPuzzleAgentMemoryComponent::GetModelContext() const
     auto Context = MakeShared<FJsonObject>();
     Context->SetStringField(TEXT("agent_id"), AgentId);
     Context->SetStringField(TEXT("observation_session"), Session);
+    Context->SetNumberField(TEXT("respawn_epoch"), RespawnEpoch);
     Context->SetArrayField(TEXT("active_scope_ids"), PuzzleAgentMemory::Strings(ActiveScopes));
     Context->SetNumberField(TEXT("experience_sequence"), Sequence);
     Context->SetNumberField(TEXT("entity_samples_omitted"), OmittedEntities);
@@ -233,7 +236,10 @@ void UPuzzleAgentMemoryComponent::CaptureView()
             Actor->FindComponentByClass<UPuzzleConditionComponent>() || PuzzleObservationPolicy::IsProjectType(Actor->GetClass()) ||
             Entity->GetObjectField(TEXT("public_metadata"))->GetStringField(TEXT("kind")) != TEXT("unknown"));
         // Capture here: remembered objects must never read a live actor outside the scope.
-        const FVector Position = Actor->GetActorLocation();
+        const auto* Mechanism = Cast<ARainbowPuzzleMechanism>(Actor);
+        const bool bPlatform = Entity->GetObjectField(TEXT("public_metadata"))->GetStringField(TEXT("kind")) == TEXT("platform");
+        const FVector Position = bPlatform && Mechanism && IsValid(Mechanism->MechanismMesh)
+            ? Mechanism->MechanismMesh->GetComponentLocation() : Actor->GetActorLocation();
         Entity->SetArrayField(TEXT("position"), { MakeShared<FJsonValueNumber>(Position.X),
             MakeShared<FJsonValueNumber>(Position.Y), MakeShared<FJsonValueNumber>(Position.Z) });
         const auto* Device = Actor->FindComponentByClass<UPuzzleDeviceComponent>();

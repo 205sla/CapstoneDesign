@@ -5,7 +5,7 @@ import { fail } from './contracts.mjs';
 const terminal = new Set(['completed', 'released', 'failed', 'cancelled']);
 const visible = (o, id) => o.known_objects.find(x => x.id === id && x.visibility === 'visible');
 export const scopeOf = o => JSON.stringify([o.map_instance_id, o.agent_context?.observation_session ?? null,
-  [...(o.agent_context?.active_scope_ids ?? [])].sort()]);
+  [...(o.agent_context?.active_scope_ids ?? [])].sort(), o.agent_context?.respawn_epoch ?? 0]);
 const publicValue = v => v === 'True' ? true : v === 'False' ? false : v;
 export function conditionHolds(condition, observation) {
   const object = visible(observation, condition.target_id);
@@ -77,7 +77,7 @@ export class CooperativeMemory {
     this.archive = this.archive.slice(-32); this[slot] = null; this.revision++;
   }
   clear(reason = 'cancelled') { this.retire('proposal', reason); this.retire('agreement', reason); this.retire('roles',reason); }
-  observe(observation) {
+  observe(observation, postResultOperationId = null) {
     const scope = scopeOf(observation), invalid = [];
     for (const slot of ['proposal','agreement','roles']) {
       const plan = this[slot]; if (!plan) continue;
@@ -93,7 +93,11 @@ export class CooperativeMemory {
       }
     }
     if(this.agreement)for(const step of this.agreement.steps.filter(s=>s.status==='verifying')){
+      const floor = step.result.observation_revision_floor;
+      if (floor === undefined && postResultOperationId !== step.operation_id) continue;
+      if (observation.observation_revision <= (floor ?? step.dispatch_revision)) continue;
       const object=visible(observation,step.target_id);
+      if (typeof object?.state.device_active !== 'boolean') continue;
       if(object?.state.device_active===step.desired_active){step.status='completed';step.result.observed_goal_satisfied=true;this.revision++;}
       else {step.status='failed';step.result.reason='goal_not_observed';this.agreement.status='suspended';this.revision++;}
     }
@@ -232,11 +236,12 @@ export class CooperativeMemory {
     if (!step || this.agreement.steps.some(s => ['active','holding','releasing','verifying'].includes(s.status))) fail('cooperation_step_not_authorized');
     step.status = 'active'; step.operation_id = operationId;
     step.public_baseline=observation.known_objects.filter(o=>o.visibility==='visible').map(o=>({id:o.id,label:o.label,state:structuredClone(o.state)}));
+    step.dispatch_revision=observation.observation_revision;
     step.dispatched_at=this.now();this.revision++;
   }
   currentCommitment(op, observation) {
     if(!op||op.status!=='running'||op.phase!=='holding'||!op.result?.confirmed||!op.result.plate_held)return null;
-    const identity=scope=>JSON.parse(scope).slice(0,2).join('|');
+    const identity=scope=>{const [map,session,,epoch]=JSON.parse(scope);return JSON.stringify([map,session,epoch??0]);};
     const plan=[this.agreement,...this.archive.toReversed()].find(p=>p&&identity(p.scope)===identity(scopeOf(observation))&&p.steps.some(s=>s.operation_id===op.operation_id));
     const step=plan?.steps.find(s=>s.operation_id===op.operation_id);
     if(!step)return null;

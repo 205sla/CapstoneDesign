@@ -101,9 +101,37 @@ test('human role declarations persist independently without granting AI executio
 test('interaction confirmation alone cannot establish an explicitly requested resulting state',()=>{
  const m=new CooperativeMemory(),o=world();o.known_objects[0].state={kind:'lever',interaction_actor:'ai',device_active:false};
  m.authorize({goal:'켜기',steps:[{...hold,action:'interact',until:[],desired_active:true}]},user,o);m.start('support','toggle',o);
- m.execution({operation_id:'toggle',status:'completed',result:{confirmed:true,interaction_applied:true}});
+ m.execution({operation_id:'toggle',status:'completed',result:{confirmed:true,interaction_applied:true,observation_revision_floor:o.observation_revision}});
  assert.equal(m.agreement.steps[0].status,'verifying');m.observe(o);
+ assert.equal(m.agreement.steps[0].status,'verifying','a pre-application sample cannot fail the goal');
+ m.observe({...o,observation_revision:o.observation_revision+1});
  assert.equal(m.agreement.status,'suspended');assert.equal(m.agreement.steps[0].result.reason,'goal_not_observed');
+});
+
+test('OFF waits across an in-flight sample, missing state and cached reads in both engine generations',()=>{
+ for(const hasFloor of [true,false]){
+  const m=new CooperativeMemory(),o=world();
+  const device=o.known_objects[1];device.state={kind:'lever',interaction_actor:'ai',device_active:true};
+  m.authorize({goal:'끄기',steps:[{...hold,action:'interact',target_id:device.id,until:[],desired_active:false}]},user,o);
+  m.start('support','off',o);
+  m.execution({operation_id:'off',status:'completed',result:{confirmed:true,interaction_applied:true,...(hasFloor?{observation_revision_floor:6}:{})}});
+  m.observe(o,'off');m.observe({...o,observation_revision:5});
+  assert.equal(m.agreement.steps[0].status,'verifying');
+  delete device.state.device_active;m.observe({...o,observation_revision:7},'off');
+  assert.equal(m.agreement.steps[0].status,'verifying');
+  device.state.device_active=false;m.observe({...o,observation_revision:8},'off');
+  assert.equal(m.agreement,null);assert.equal(m.archive.at(-1).steps[0].result.observed_goal_satisfied,true);
+ }
+});
+
+test('same room respawn retires roles and cannot revive even a previously confirmed physical hold',()=>{
+ const m=new CooperativeMemory(),o=world();
+ o.agent_context={active_scope_ids:['room'],observation_session:'one',respawn_epoch:1};
+ m.authorize(plan(),user,o);m.start('support','held',o);
+ const op={operation_id:'held',status:'running',phase:'holding',result:{confirmed:true,plate_held:true}};
+ m.execution(op);assert.ok(m.currentCommitment(op,o));
+ o.agent_context.respawn_epoch++;assert.equal(m.observe(o)[0].reason,'scope_changed');
+ assert.deepEqual(m.eligible(o),[]);assert.equal(m.currentCommitment(op,o),null);
 });
 
 test('player completion respects predecessors and unknown state cannot unlock AI continuation',()=>{

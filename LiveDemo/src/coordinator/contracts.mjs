@@ -47,8 +47,8 @@ export function validatePendingUserTurns(turns, text, ids) {
 const resultSchema = object({ confirmed: { const: true }, detail: str(400),
   arrived: { type: 'boolean' }, plate_held: { type: 'boolean' }, player_passed: { type: 'boolean' },
   held_until_passage: { type: 'boolean' }, interaction_applied: { type: 'boolean' },
-  stopped: { type: 'boolean' }, released: { type: 'boolean' } },
-  ['arrived', 'plate_held', 'player_passed', 'held_until_passage', 'interaction_applied', 'stopped', 'released']);
+  observation_revision_floor: integer(), stopped: { type: 'boolean' }, released: { type: 'boolean' } },
+  ['arrived', 'plate_held', 'player_passed', 'held_until_passage', 'interaction_applied', 'observation_revision_floor', 'stopped', 'released']);
 const operationSummary = object({ operation_id: id, task_id: id, task_epoch: integer(1),
   status: str(40), action: actionSchema, result: nullable(resultSchema) });
 
@@ -94,7 +94,7 @@ export const schemas = {
       direction_origin: nullable(point), forward: nullable(point),
       heading_source: nullable(enumeration('pawn_forward','player_camera')), moving: {type:'boolean'} }), 8),
     // Engine-owned, per-Pawn knowledge. Absence preserves legacy map contracts.
-    agent_context: object({ agent_id: id, observation_session: id,
+    agent_context: object({ agent_id: id, observation_session: id, respawn_epoch: integer(),
       active_scope_ids: array(str(200), 100), experience_sequence: integer(),
       entity_samples_omitted: integer(), omitted_remembered_objects: integer(), omitted_experiences: integer(),
       recent_experiences: array(object({ event_id: id, type: enumeration('scope_changed', 'observation_gap',
@@ -103,7 +103,7 @@ export const schemas = {
       related_episodes: array(object({ episode_id: id, trigger_sequence: integer(1), last_sequence: integer(1),
         game_time_seconds: { type: 'number', minimum: 0 }, scope_ids: array(str(200), 100), detail: str(10000) }), 3),
       omitted_episodes: integer(),
-    }, ['related_episodes', 'omitted_episodes']),
+    }, ['related_episodes', 'omitted_episodes', 'respawn_epoch']),
   }, ['agent_context','spatial_subjects']),
   decision_response: { anyOf: [
     object({ ...taskIdentity, observation_revision: integer(), kind: { const: 'action' },

@@ -51,7 +51,7 @@ export function executionSpeech(coordinator, query = 'status') {
   else if (op?.status === 'failed' && op.result?.confirmed === true) {
     const why = ({ move_request_failed: '가는 길을 확인하지 못해서', movement_failed: '이동이 중단돼서',
       interaction_precondition_failed: '거리나 시야 조건이 맞지 않아서', interaction_rejected: '장치가 조작을 받지 않아서',
-      interaction_not_allowed: '내가 조작할 수 없는 대상이라서', target_changed: '대상이 도중에 바뀌어서',
+      stage_respawn: '둘 다 복귀 지점으로 돌아와서', interaction_not_allowed: '내가 조작할 수 없는 대상이라서', target_changed: '대상이 도중에 바뀌어서',
       device_changed: '장치 상태가 도중에 바뀌어서' })[op.error];
     set('failed', `${why ? why + ' ' : ''}하려던 걸 끝내지 못했어.`);
   }

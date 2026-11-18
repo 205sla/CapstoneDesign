@@ -11,7 +11,7 @@ export function dialogueContextLayers(facts, {map_instance_id=null,observer_id=n
     subjects: spatial.subjects.map(({id,role},ref) => ({id,role,ref})),
   } : null;
   const boundary={map_instance_id,observer_id,agent_id:agent_context?.agent_id ?? null,
-    observation_session:agent_context?.observation_session ?? null,active_scope_ids:[...(agent_context?.active_scope_ids ?? [])].sort()};
+    observation_session:agent_context?.observation_session ?? null,respawn_epoch:agent_context?.respawn_epoch ?? 0,active_scope_ids:[...(agent_context?.active_scope_ids ?? [])].sort()};
   const scope = createHash('sha256').update(stableJSON({boundary,map:fields.map, coordinate_frame:fields.coordinate_frame,
     objects:stateObjects.map(({id,label,kind,visibility})=>({id,label,kind,visibility})), spatial_schema:schema})).digest('hex').slice(0,16);
   const objectIndex = new Map(objects.map((o,i)=>[o.id,i]));

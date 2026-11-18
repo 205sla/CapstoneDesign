@@ -67,6 +67,7 @@ private:
     FVector TargetAtDispatch = FVector::ZeroVector;
     double Deadline = 0, ContactDeadline = 0, NextHeartbeat = 0;
     int64 Revision = 0;
+    int32 ActiveRespawnEpoch = 0;
     bool bAwaitingContact = false;
     bool bPersistentHold = false, bHolding = false, bReleasing = false;
     FString ReleaseStatus, ReleaseDetail, ReleaseError;

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { fail, stableJSON } from './contracts.mjs';
 import { CooperativeMemory, scopeOf, conditionsHold } from './cooperative-memory.mjs';
 import { auditCompanionClaims } from './companion-claims.mjs';
+import { cooperationTargets, witnessedInteraction } from './companion-context.mjs';
 import { spatialFacts } from './spatial-context.mjs';
 
 const readOnly = a => a?.intent==='keep'&&a.basis==='information'&&a.plan===null&&a.proposal_id===null&&a.next_step===null&&!a.release;
@@ -384,16 +385,25 @@ export class CooperativeController {
     this.c.diagnose('cooperation.queue_changed',{reason:'dialogue_detached',...this.diagnosticState()});
   }
   async observe() {
+    // Older adapters have no engine revision fence. Only a read started after this
+    // operation completed can resolve its postcondition; cached eligible() reads cannot.
+    const verifying = this.memory.agreement?.steps.find(step => step.status === 'verifying');
     const observation=await this.c.observe();
-    if(this.lastObservation&&scopeOf(this.lastObservation)!==scopeOf(observation)){this.revokeObjective('scope_changed');this.revocation++;this.deferred=null;this.evaluationController?.abort();this.dropProvisional('scope_changed',true);this.clearQuestion('scope_changed');}
+    if (this.lastObservation && (this.lastObservation.agent_context?.respawn_epoch ?? 0) !== (observation.agent_context?.respawn_epoch ?? 0)) {
+      this.cancel('stage_respawn');
+    } else if(this.lastObservation&&scopeOf(this.lastObservation)!==scopeOf(observation)){this.revokeObjective('scope_changed');this.revocation++;this.deferred=null;this.evaluationController?.abort();this.dropProvisional('scope_changed',true);this.clearQuestion('scope_changed');}
     this.lastObservation=observation;
     this.memory.observeHoldEffects(this.c.operation,observation);
-    const invalid=this.memory.observe(observation);
+    const previousRevision = this.memory.revision;
+    const invalid=this.memory.observe(observation, verifying?.operation_id);
     if(invalid.length){this.invalidation=invalid;this.publish('invalidated');}
+    else if (this.memory.revision !== previousRevision) this.publish(this.memory.agreement ? 'progress' : 'completed');
     return observation;
   }
   input(trigger,observation,turns,assistantTurns) {
+    const witnessed = this.c.config?.companionRecall && witnessedInteraction(observation, cooperationTargets(this.c));
     return {trigger,question_tracking:true,reference_tracking:true,execution_intent_tracking:true,delegated_objective:this.objectiveInput(),...(this.openQuestion?{open_question:this.questionInput()}:{}),
+      ...(witnessed ? {witnessed_history:witnessed} : {}),
       ...(this.provisional?{pending_request:{evaluation_id:this.provisional.evaluationId,turn_ids:this.provisional.turns.map(t=>t.utterance_id),
         source_turns:evidence(this.provisional.turns),intent:this.provisional.answer.intent,plan:this.provisional.answer.plan}}:{}),identity:{...this.c.context},ledger:{revision:this.memory.revision,proposal:planDigest(this.memory.proposal),agreement:planDigest(this.memory.agreement),roles:planDigest(this.memory.roles)},invalidated:this.invalidation,
       user_turns:evidence(turns),assistant_turns:evidence(assistantTurns),

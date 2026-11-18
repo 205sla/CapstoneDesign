@@ -113,7 +113,7 @@ export class GameDialogueAdapter {
       const scope={revision:data.revision,agreement_id:plan?.id??null};
       const facts = plan ? [ ['companion_agreement', {...scope,state:plan.status,goal:plan.goal}],
         ...plan.steps.flatMap(step=>[['companion_role',{...scope,step:step.key,actor:step.actor,action:step.action,target:step.target_label,
-          state:step.status,proof:step.result?.observed_goal_satisfied?'already_satisfied':step.result?.confirmed?'engine':null,
+          state:step.status,proof:step.result?.observed_conditions?'condition_observed':step.result?.observed_goal_satisfied?'state_observed':step.result?.confirmed?'engine':null,
           after:step.after,activation:step.activation}],
           ...step.when.map(c=>['companion_condition',{...scope,...conditionFact(step,'start_or_player_completion',c)}]),
           ...step.until.map(c=>['companion_condition',{...scope,...conditionFact(step,'release',c)}])]) ] :
@@ -153,6 +153,11 @@ export class GameDialogueAdapter {
     coordinator.on('speech_ungrounded',this.claimListener);
     this.gameContext = new DialogueGameContext({ coordinator, config,
       canRefresh: () => this.speechNotice.backgroundAllowed(),
+      onDiscovery: event => {
+        if (!this.userHasSpoken || this.stopping || this.closed || coordinator.voiceInputs.size ||
+            coordinator.cooperation?.openQuestion || !this.speechNotice.backgroundAllowed() || this.pending.size >= 30) return;
+        this.append('session.thinking.append', null, 'companion_discovery ' + JSON.stringify({event}));
+      },
       append: (content, priority = false) => new Promise((resolve) => this.append('session.thinking.append', null, content, resolve, priority)),
       capacity: () => 31 - this.pending.size, diagnose: this.diagnose, onChange });
   }

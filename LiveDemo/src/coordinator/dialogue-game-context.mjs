@@ -1,14 +1,17 @@
 import { validateObservation, fail, stableJSON } from './contracts.mjs';
 import { diagnosticCode } from '../diagnostics.mjs';
 import { spatialFacts } from './spatial-context.mjs';
-import { dialogueContextLayers, contextChunks } from './dialogue-context-layers.mjs';
+import { dialogueContextLayers, contextChunks, spatialChunks } from './dialogue-context-layers.mjs';
+import { cooperationTargets, witnessedInteraction, DiscoveryCursor } from './companion-context.mjs';
 import { DialogueSpatialContext } from './dialogue-spatial-context.mjs';
 
 // Keep executable guards and engine plumbing out of conversational facts.
 const internalState = new Set(['approach_position_cm', 'acceptance_radius_cm', 'require_overlap',
   'command_target_enabled', 'command_role', 'passage_source', 'blueprint_ai_state', 'observation_session', 'omitted_state_fields']);
 const labStateNames = { 'property.bDoorOpen': 'door_open', 'property.bPermanentlyUnlocked': 'permanently_unlocked', 'property.bAIOnPlate': 'ai_on_plate',
-  'property.bPlayerOnPlate': 'player_on_plate', 'component.Condition.property.bIsSatisfied': 'condition_satisfied' };
+  'property.bPlayerOnPlate': 'player_on_plate', 'component.Condition.property.bIsSatisfied': 'condition_satisfied',
+  'property.bMoving': 'moving', 'property.bAtStart': 'at_start', 'property.bAtEnd': 'at_end',
+  'property.bBlocked': 'blocked', 'property.bEffectActive': 'effect_active', 'property.bHazardRunning': 'hazard_running' };
 function publicState(state, lab) {
   return Object.fromEntries(Object.entries(state).filter(([key, value]) => !internalState.has(key) &&
     (!lab || key in labStateNames || (key === 'observation_scope' && value === 'player_location_exception') ||
@@ -66,6 +69,49 @@ export function dialogueGameFacts(observation, initialScene = null) {
 
 // Authored class vocabulary for display only; a lever's coordinates cannot be
 // interpreted as a button's merely because both are generic interactors.
+// A partial catalogue is for speech only. Never pass its subset into the
+// action model, the condition catalogue or engine candidate validation.
+export function cooperativeDialogueLayers(observation, initialScene, focus, recall, previousIds = new Set()) {
+  const objects = observation.known_objects;
+  const history = recall && witnessedInteraction(observation, focus);
+  function project(selected) {
+    let view = observation;
+    if (selected.length !== objects.length) {
+      const ids = new Set(selected.map(obj => obj.id));
+      view = {...observation, known_objects:selected,
+        available_actions:observation.available_actions.filter(a =>
+          [a.target_id, a.arguments?.exit_id, ...(a.depends_on ?? [])].every(id => !id || ids.has(id)))};
+    }
+    const facts = dialogueGameFacts(view, initialScene);
+    if (history) facts.witnessed_history = history;
+    if (view !== observation) facts.omitted_objects = objects.length - selected.length;
+    return dialogueContextLayers(facts, view, {relativeOnly:true});
+  }
+  const complete = project(objects);
+  function fits(layers) {
+    return Buffer.byteLength(JSON.stringify(layers.state)) <= 7500 && spatialChunks(layers.spatial, 360).length <= 5;
+  }
+  if (fits(complete)) return {layers:complete, ids:new Set()};
+  const required = new Set(focus);
+  for (const subject of observation.spatial_subjects ?? []) required.add(subject.id);
+  const mandatory = objects.filter(o => required.has(o.id) || o.state.role === 'player');
+  const others = objects.filter(o => !mandatory.includes(o));
+  const agent = observation.spatial_subjects?.find(s => s.role === 'agent');
+  const distanceBand = o => agent ? Math.floor(Math.hypot(...o.position.map((v,i) => v - agent.position[i])) / 500) : 0;
+  others.sort((a,b) => Number(b.visibility === 'visible') - Number(a.visibility === 'visible') ||
+    distanceBand(a) - distanceBand(b) || Number(previousIds.has(b.id)) - Number(previousIds.has(a.id)) || a.id.localeCompare(b.id));
+  // Reserve room for labels and changes in relative bearings without churning
+  // the catalogue at each camera turn. If mandatory facts alone exceed the
+  // budget, the original per-channel unavailable handling remains authoritative.
+  let count = Math.min(others.length, Math.max(0, 12 - mandatory.length));
+  while (true) {
+    const selected = [...mandatory, ...others.slice(0,count)];
+    const layers = project(selected);
+    if (fits(layers) || count === 0) return {layers, ids:new Set(selected.map(o => o.id))};
+    count--;
+  }
+}
+
 export function publicLabKind(label, fallback) {
   return /^BP_LabLever(?:_|\d|$)/.test(label) ? 'lever' : /^BP_LabButton(?:_|\d|$)/.test(label) ? 'button' :
     /^BP_LabPlate(?:_|\d|$)/.test(label) ? 'plate' : fallback;
@@ -99,8 +145,9 @@ export function dialogueGameDelta(previous, current) {
 /** Read-only Live context. Never submits a task, calls a model, or updates the
  * action coordinator's revision/guard state. Starts only on a ready Live transport. */
 export class DialogueGameContext {
-  constructor({ coordinator, config, append, capacity, diagnose, onChange, canRefresh = () => true }) {
-    Object.assign(this, { coordinator, config, append, capacity, diagnose, onChange, canRefresh });
+  constructor({ coordinator, config, append, capacity, diagnose, onChange, onDiscovery, canRefresh = () => true }) {
+    Object.assign(this, { coordinator, config, append, capacity, diagnose, onChange, onDiscovery, canRefresh });
+    this.discovery = new DiscoveryCursor();
     this.controller = new AbortController(); this.sequence = 0; this.scopeSequence = 0; this.status = 'idle';
     this.intervalMs = Math.min(2000, Math.max(10, Math.floor(config.observationMaxAgeMs / 2)));
     this.spatial = new DialogueSpatialContext({config, append, capacity:()=>this.capacity(), diagnose, onChange,
@@ -122,6 +169,7 @@ export class DialogueGameContext {
       if (event.type === 'disconnected' || (event.map_instance_id && event.map_instance_id !== this.coordinator.context.map_instance_id)) {
         this.generation = (this.generation ?? 0) + 1;
         this.latest = null;
+        this.discovery = new DiscoveryCursor();
         this.fingerprint = null;
         void this.unavailable('observation_disconnected');
       }
@@ -194,7 +242,16 @@ export class DialogueGameContext {
         }
       }
       if (!active()) return;
-      const layers = dialogueContextLayers(dialogueGameFacts(observation, this.initialScene), observation, {relativeOnly:true});
+      let layers, discovery;
+      if (this.config.cooperativePlay && observation.agent_context && observation.map_id === 'puzzle_lab') {
+        const projection = cooperativeDialogueLayers(observation, this.initialScene, cooperationTargets(coordinator),
+          this.config.companionRecall, this.selectedIds);
+        layers = projection.layers;
+        this.selectedIds = projection.ids;
+        if (this.config.companionInitiative) discovery = this.discovery.sample(observation, layers.state.witnessed_history);
+      } else {
+        layers = dialogueContextLayers(dialogueGameFacts(observation, this.initialScene), observation, {relativeOnly:true});
+      }
       const facts = layers.state;
       if (this.latest && this.latest.facts.scope !== facts.scope) {
         // A different dictionary/disclosure boundary must fence late complete
@@ -204,7 +261,7 @@ export class DialogueGameContext {
       }
       const fingerprint = stableJSON(facts);
       this.sampleRevision = observation.observation_revision;
-      this.latest = { facts, spatialFacts:layers.spatial, fingerprint, generation, map_id: observation.map_id,
+      this.latest = { facts, spatialFacts:layers.spatial, discovery, fingerprint, generation, map_id: observation.map_id,
         observed_at: observation.observed_at, observation_revision: observation.observation_revision };
       this.offerSpatial();
       // Only an identical, validated local observation can renew the facts
@@ -315,6 +372,9 @@ export class DialogueGameContext {
       this.mapId = sample.map_id; this.observedAt = proof.observed_at;
       this.change('accepted');
       this.offerSpatial();
+      if (this.latest?.fingerprint === fingerprint && this.discovery.consume(sample.discovery)) {
+        this.onDiscovery?.(sample.discovery.event);
+      }
       this.diagnose('game_context.accepted', { observed_at: this.observedAt, observation_revision: this.revision, map_id: this.mapId,
         scope, object_count: facts.objects.length, parts: parts.length, unchanged: false, inline,
         update: delta ? 'delta' : 'full', content_bytes: Buffer.byteLength(JSON.stringify(payload)) });

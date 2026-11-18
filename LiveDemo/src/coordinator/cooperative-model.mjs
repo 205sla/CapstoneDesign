@@ -2,7 +2,9 @@ import { fail, validateShape } from './contracts.mjs';
 import { readModelResponse, modelRequestTrace } from './model-http.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import { conditionHolds } from './cooperative-memory.mjs';
-import { spatialPolicy } from './spatial-context.mjs';
+import { spatialPolicy as spatialGrounding } from './spatial-context.mjs';
+
+const spatialPolicy = spatialGrounding + '\nTreat witnessed_history as a past accepted interaction. also_observed records a change during that window. Only current public observations and permissions can justify action or completion. User reports are attributed to the speaker.';
 
 const string = max => ({ type:'string', maxLength:max });
 const object = properties => ({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
@@ -209,6 +211,7 @@ signal은 유효한 agreement와 eligible_steps에서 고른다. 완료된 일·
   const frame=await structuredModelCall(model,{name:'cooperative_meaning',schema,policy:spatialPolicy+'\n'+policy+'\n현재 역할을 끝내라는 말만 있으면 cancel, 내려온 뒤 다른 곳으로 오라는 새 역할까지 명확하면 revise와 hold_transition=release_explicit로 전체 의도를 보존한다.',maxTokens:assistant?700+200*(input.audit_turns?.length??0):700,input:{speaker:input.trigger,audit_only:Boolean(input.audit_only),
     ...(assistant?{audit_utterances:input.audit_turns??[]}:{}),reference_tracking:referenceTracking,
     pending_request:input.pending_request??null,open_question:input.open_question??null,
+    ...(input.witnessed_history ? {witnessed_history:input.witnessed_history} : {}),
     execution_intent_tracking:intentions,delegated_objective:input.delegated_objective??null,roles:brief(input.ledger.roles),available_actions:input.observation.affordances,
     prior_dialogue:input.dialogue.filter(t=>!turns.some(u=>u.utterance_id===t.utterance_id)),proposal:brief(input.ledger.proposal),agreement:brief(input.ledger.agreement),
     invalidated:input.invalidated,current_execution:input.current_execution,recent_results:input.recent_results,
@@ -265,6 +268,7 @@ next_step은 현재 바로 시작할 AI 단계 key 또는 null. assistant 제안
   }
   const planned=await structuredModelCall(model,{name:'cooperative_plan',schema:planSchema,policy:spatialPolicy+'\n'+planPolicy,maxTokens:1000,input:{
     intent:result.intent,meaning:frame.meaning,timing:frame.timing,current_utterances:turns,
+    ...(input.witnessed_history ? {witnessed_history:input.witnessed_history} : {}),
     open_question:input.open_question??null,
     ...(acceptedOffer?{accepted_offer:acceptedOffer,contract:'Compile only this offered scope accepted by the current user, not another plan from dialogue.'}:{}),
     ...(frame.timing==='preserve'?{retained_timing:input.ledger.agreement?.steps}:{}),

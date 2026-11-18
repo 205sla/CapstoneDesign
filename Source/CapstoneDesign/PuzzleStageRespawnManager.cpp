@@ -1,5 +1,6 @@
 #include "PuzzleStageRespawnManager.h"
 #include "PuzzleContextVolume.h"
+#include "PuzzleAgentMemoryComponent.h"
 #include "NPCCommandComponent.h"
 #include "AIController.h"
 #include "Components/CapsuleComponent.h"
@@ -59,11 +60,17 @@ void APuzzleStageRespawnManager::RespawnBoth()
         Character->ConsumeMovementInputVector();
         Character->SetBase(static_cast<FMovementBaseInterfaceData*>(nullptr));
         const FVector Destination = Point->GetActorLocation() + FVector(0, 0, Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 2.f);
-        Character->SetActorLocation(Destination, false, nullptr, ETeleportType::TeleportPhysics);
+        const bool bReturned = Character->SetActorLocation(Destination, false, nullptr, ETeleportType::TeleportPhysics);
         Movement->SetMovementMode(MOVE_Falling);
         Movement->bJustTeleported = true;
         Movement->bForceNextFloorCheck = true;
+        return bReturned;
     };
-    ReturnTo(Player, PlayerPoint);
-    if (IsValid(Companion) && IsValid(AIPoint)) ReturnTo(Companion, AIPoint);
+    const bool bPlayerReturned = ReturnTo(Player, PlayerPoint);
+    const bool bCompanionReturned = IsValid(Companion) && IsValid(AIPoint) && ReturnTo(Companion, AIPoint);
+    if ((bPlayerReturned || bCompanionReturned) && IsValid(Companion))
+    {
+        if (auto* Memory = Companion->FindComponentByClass<UPuzzleAgentMemoryComponent>())
+            Memory->RecordStageRespawn();
+    }
 }
