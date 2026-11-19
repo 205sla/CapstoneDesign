@@ -148,7 +148,7 @@ export function dialogueGameDelta(previous, current) {
 /** Read-only Live context. Never submits a task, calls a model, or updates the
  * action coordinator's revision/guard state. Starts only on a ready Live transport. */
 export class DialogueGameContext {
-  constructor({ coordinator, config, append, capacity, diagnose, onChange, onDiscovery, canRefresh = () => true }) {
+  constructor({ coordinator, config, append, capacity, diagnose, onChange, onDiscovery, canRefresh = () => true, canPublishSpatial = () => true }) {
     Object.assign(this, { coordinator, config, append, capacity, diagnose, onChange, onDiscovery, canRefresh });
     this.discovery = new DiscoveryCursor();
     this.controller = new AbortController(); this.sequence = 0; this.scopeSequence = 0; this.status = 'idle';
@@ -158,7 +158,7 @@ export class DialogueGameContext {
       isScopeValid:scope=>!!this.fingerprint && this.committedScope===scope &&
         Date.now()-Date.parse(this.observedAt)<=this.config.observationMaxAgeMs,
       canPublish:scope=>!this.stopped && !this.coordinator.closed && !this.publishing && this.canRefresh() &&
-        this.status==='accepted' && this.fingerprint===this.latest?.fingerprint && this.committedScope===scope});
+        canPublishSpatial() && this.status==='accepted' && this.fingerprint===this.latest?.fingerprint && this.committedScope===scope});
   }
   snapshot() { return { status: this.status, scope:this.committedScope ?? null, map_id: this.mapId ?? null,
     observation_revision: this.revision ?? null, observed_at: this.observedAt ?? null,

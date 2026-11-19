@@ -17,7 +17,7 @@ function setup(t,decide){
    o.available_actions[1].target_id='fixture_exit';o.available_actions[1].depends_on=['fixture_exit'];return o;},subscribe:()=>()=>{}},
   actionExecutor:world,actionModel:{cooperate:async(i,o)=>{inputs.push(i);return decide(i,o);}},onDiagnostic:(event,data)=>events.push({event,data})});
  const d=new GameDialogueAdapter({coordinator:c,config:c.config,send:e=>sent.push(e)});
- t.after(()=>{d.dispose();c.close();});return {c,world,inputs,events,sent,open:()=>open=true};
+ t.after(()=>{d.dispose();c.close();});return {c,d,world,inputs,events,sent,open:()=>open=true};
 }
 const say=(f,text)=>{const t=f.c.memory.add({speaker:'assistant',text,status:'confirmed'});f.c.cooperation.assistant(t);return t;};
 const proposal=i=>({...keep,intent:'propose',plan:{goal:i.assistant_turns[0].text,steps:[move]},evidence_ids:[i.assistant_turns[0].utterance_id]});
@@ -118,4 +118,50 @@ test('user referent binding rejects a plan that silently changes targets',async(
  const f=modelFixture([frame,{plan:{goal:'Approach',steps:[{...unkeyed,target_id:'other'}]},next_step:'s1'}]);
  await assert.rejects(()=>cooperativeDecision(f.model,input,{}),e=>e.code==='cooperation_referent_changed');
  assert.deepEqual(JSON.parse(f.calls[1].messages[1].content).resolved_ai_target_ids,['gate']);
+});
+
+test('a reply in progress cannot reinterpret its own preceding user turn',async t=>{
+ const f=setup(t,()=>keep);const earlier=say(f,'Shall I walk to the arch?');
+ f.c.holdVoiceInput('spoken');
+ const user=f.c.memory.add({speaker:'user',text:'Please do.',status:'confirmed'});
+ f.c.cooperation.bindVoice('spoken',user);
+ const later=say(f,'Already there.');
+ const input=f.c.cooperation.input('user',await f.c.cooperation.observe(),[f.c.cooperation.receipt(user)],[]);
+ assert.ok(input.dialogue.some(u=>u.utterance_id===earlier.utterance_id));
+ assert.ok(!input.dialogue.some(u=>u.utterance_id===later.utterance_id));
+ assert.deepEqual(input.pending_offers.map(u=>u.utterance_id),[earlier.utterance_id]);
+});
+
+test('one question owns the speaking turn across notifications, but fresh microphone input reopens spatial updates',async t=>{
+ const f=setup(t,()=>keep);f.d.useCompletedTranscription();await f.c.cooperation.observe();
+ const context=f.d.gameContext,scope=1;
+ Object.assign(context,{status:'accepted',fingerprint:'scene',latest:{fingerprint:'scene'},committedScope:scope});
+ assert.equal(context.spatial.canPublish(scope),true);
+ const task={command_id:'question',utterance_ids:[],question:'어느 출구야?',candidate_ids:['fixture_exit']};
+ f.c.cooperation.rememberClarification(task);
+ const event={...task,state:'asking'};f.c.emit('request_update',event);f.d.askOnce(event);f.c.emit('request_update',event);
+ assert.equal(f.sent.filter(m=>m.type==='session.commentary.append').length,1);
+ assert.equal(f.d.awaitedReplyId,task.question_id);
+ assert.equal(context.spatial.canPublish(scope),false);
+ const fact=f.sent.find(m=>m.content?.startsWith('companion_request '));
+ assert.equal(JSON.parse(fact.content.slice('companion_request '.length)).turn_owner,'player');
+ f.d.transcriptionStarted({id:'reply'});assert.equal(f.d.awaitedReplyId,null);
+ assert.equal(context.spatial.canPublish(scope),true);
+ f.c.cooperation.clearQuestion('answer');f.d.askOnce(event);
+ assert.equal(f.sent.filter(m=>m.type==='session.commentary.append').length,1);
+});
+
+test('target clarification compares only executable options and the requested history exclusion',async()=>{
+ const u={utterance_id:'u',speaker:'user',text:'아까 누른 거 말고 네가 누를 수 있는 것.',order:1};
+ const ids=['east','west','used','human'];
+ const input={trigger:'user',question_tracking:true,reference_tracking:true,execution_intent_tracking:true,identity:{},ledger:{},dialogue:[u],user_turns:[u],assistant_turns:[],invalidated:[],eligible_steps:[],proposal_startable_steps:[],release_permitted:false,
+  recent_results:[{status:'completed',action:{action:'interact',target_id:'used'},result:{confirmed:true,interaction_applied:true}}],
+  observation:{objects:ids.map(id=>({id,label:id,kind:'button',state:{},position:[0,0,0]})),affordances:ids.flatMap(id=>id==='human'?[{action:'move_to',target_id:id}]:[{action:'interact',target_id:id}])}};
+ const frame={intent:'ask',basis:'ambiguous_reference',meaning:'남은 버튼 구별',timing:'none',evidence_ids:['u'],question:'누가 어떤 걸 누를까?',next_step:null,candidate_ids:ids,resolved_target_ids:[],
+  target_question:{action:'interact',exclude_my_recent_interactions:true,options:ids.map(id=>({id,description:id}))}};
+ const f=modelFixture([frame]);const answer=await cooperativeDecision(f.model,input,{});
+ assert.deepEqual(answer.candidate_ids,['east','west']);assert.equal(answer.plan,null);
+ assert.match(answer.question,/east.*west/);assert.doesNotMatch(answer.question,/used|human/);
+ const wire=JSON.parse(f.calls[0].messages[1].content);
+ assert.deepEqual(wire.public_targets.filter(o=>o.previously_interacted_by_ai).map(o=>o.id),['used']);
 });

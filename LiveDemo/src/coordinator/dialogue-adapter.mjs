@@ -8,6 +8,12 @@ import { SpeechNotice } from './speech-notice.mjs';
 import { companionFactMessages } from './companion-facts.mjs';
 
 const greeting = /^(안녕(?:하세요)?|반가워(?:요)?|고마워(?:요)?|감사합니다|hi|hello|thanks)[.!?\s]*$/i;
+// A standalone social opening can be answered before the map is published.
+// A greeting followed by a question or an assignment takes the normal route.
+const socialOpening = text => {
+  const words = text.trim().split(/[\s,.!?。！？]+/u).filter(Boolean);
+  return words.length > 0 && words.every(word => greeting.test(word));
+};
 // Only a standalone, affirmative cancellation bypasses action-model selection.
 // Negations and compound movement requests still go through the normal model.
 const cancelText = /^(?:(?:작업|행동|이동)(?:을)?\s*)?(?:취소(?:해\s*(?:줘|주세요)?)?|멈춰(?:\s*(?:줘|주세요))?|정지(?:해\s*(?:줘|주세요)?)?|cancel|stop)[.!?\s]*$/i;
@@ -87,6 +93,9 @@ export class GameDialogueAdapter {
       this.requestFact(event);
       if(event.state==='merged'||event.reason==='superseded')return;
       if (this.submittingDelegation) this.taskDelegations.set(event.task_id, this.submittingDelegation);
+      if (this.transcriptionAuthority && event.state === 'asking' && event.question_id) {
+        this.askOnce(event); return;
+      }
       if (this.transcriptionAuthority && !['asking', 'failed'].includes(event.state)) { this.onChange(); return; }
       const active = this.coordinator.operation && !['completed', 'failed', 'cancelled'].includes(this.coordinator.operation.status);
       const content = event.state === 'cancelled' ? (event.reason === 'cancel_requested' ?
@@ -154,6 +163,9 @@ export class GameDialogueAdapter {
     coordinator.on('speech_ungrounded',this.claimListener);
     this.gameContext = new DialogueGameContext({ coordinator, config,
       canRefresh: () => this.speechNotice.backgroundAllowed(),
+      // A changing camera is not a reply. Keep sampling; the normal expiry
+      // still invalidates stale directions and game-state changes still flow.
+      canPublishSpatial: () => !this.awaitedReplyId || this.awaitedReplyId!==coordinator.cooperation?.openQuestion?.id,
       onDiscovery: event => {
         if (!this.userHasSpoken || this.stopping || this.closed || coordinator.voiceInputs.size ||
             coordinator.cooperation?.openQuestion || !this.speechNotice.backgroundAllowed() || this.pending.size >= 30) return;
@@ -163,7 +175,12 @@ export class GameDialogueAdapter {
       capacity: () => 31 - this.pending.size, diagnose: this.diagnose, onChange });
   }
   start() {
-    if(this.transcriptionAuthority&&this.config.deferInitialContext&&!this.gameContext.started){
+    if(this.transcriptionAuthority&&this.config.deferInitialContext&&!this.gameContext.started&&this.config.cooperativePlay){
+      // Sending a scene in response to a greeting invites Live to narrate it.
+      // The first substantive transcript starts observation without waiting
+      // for a second recognizer's final delta or an additional debounce.
+      if(!this.firstSceneTurn)return;
+    }else if(this.transcriptionAuthority&&this.config.deferInitialContext&&!this.gameContext.started){
       if(!this.firstLiveInputSeen||!this.firstCompletedInputSeen||this.transcriptionPending?.size)return;
       const remaining=1000-(this.clock.now()-this.firstLiveInputAt);
       if(remaining>0){this.clock.clearTimeout(this.initialContextTimer);this.initialContextTimer=this.clock.setTimeout(()=>this.start(),remaining);this.initialContextTimer?.unref?.();return;}
@@ -340,15 +357,23 @@ export class GameDialogueAdapter {
   }
   transcriptionStarted({ id, start_ms = null }) {
     if (!this.transcriptionAuthority || this.closed || this.stopping) return;
+    if (this.awaitedReplyId) {
+      this.awaitedReplyId=null;
+      this.gameContext.onUserSpeech();
+    }
     this.speechNotice.cancel('user_speech');
     // Audio timestamps and immutable receipt order serve different purposes.
     // Late pre-onset output remains in its old turn; post-onset output cannot revise that offer.
     if(!this.speechBoundaries.some(b=>b.id===id)){
       this.speechBoundaries.push({id,at:Number.isFinite(start_ms)?start_ms:this.audioNow()});
       this.speechBoundaries=this.speechBoundaries.slice(-32);
+      if(this.config.cooperativePlay && this.userHasSpoken){
+        // The audio model hears the user before the completed transcript reaches
+        // action selection. A new turn cannot borrow the previous turn's target.
+        this.append('session.thinking.append',null,'companion_turn {"speaker":"player","new_action_target":null,"new_action_started":false}');
+      }
     }
-    // Do not prime unsolicited map narration while the microphone is silent.
-    // Start at speech onset so context can arrive during the first question.
+    // start() applies the configured initial scene policy for this session.
     if (!this.userHasSpoken) { this.userHasSpoken = true; this.start(); }
     this.transcriptionPending.add(id); this.coordinator.holdVoiceInput(id);
     this.clearSubmission(); this.clearRecovery();
@@ -364,6 +389,10 @@ export class GameDialogueAdapter {
       if (this.transcriptionSeen.size > this.config.maxTranscriptEvents) fail('completed_transcript_capacity');
       if (event.end_ms <= this.audioCutoff) return;
       this.firstCompletedInputSeen=true;
+      if (!this.firstSceneTurn && event.text?.trim() && !socialOpening(event.text)) {
+        this.firstSceneTurn=true;
+        if(this.config.cooperativePlay)this.start();
+      }
       this.open.delete('user');
       this.transcript({ type: 'session.input_transcript.delta', event_id: `transcribed-${event.item_id ?? event.id}`,
         delta: event.text, start_ms: event.start_ms, end_ms: event.end_ms });
@@ -371,7 +400,7 @@ export class GameDialogueAdapter {
       if (!event.latest) return;
       const last = this.currentUserFragments().at(-1);
       if (!last) return;
-      if (greeting.test(event.text) && this.turnBuffer.context().length === 1) {
+      if ((greeting.test(event.text) || (this.config.cooperativePlay && !this.firstSceneTurn && socialOpening(event.text))) && this.turnBuffer.context().length === 1) {
         this.turnBuffer.settle([last.utterance_id], 'ignored', 'greeting'); return;
       }
       const query = executionStatusQuestion(event.text);
@@ -768,12 +797,14 @@ export class GameDialogueAdapter {
     if(!this.requestRefs.has(id))this.requestRefs.set(id,this.requestRefSequence=(this.requestRefSequence??0)+1);
     const states={unchanged:'no_action',received:'authorized',observing:'authorized',deciding:'authorized',checking:'authorized',accepted:'dispatching'};
     const state=states[event.state]??event.state;
-    const fact={ref:this.requestRefs.get(id),state,...(event.question?{question:event.question}:{}),
+    const waiting=state==='asking'&&Boolean(event.question_id);
+    const fact={ref:this.requestRefs.get(id),state,...(state==='assessing'?{new_action_target:null}:{}),
+      ...(waiting?{turn_owner:'player'}:event.question?{question:event.question}:{}),
       ...(Array.isArray(event.targets)?{targets:event.targets}:{}),
       ...(event.question_id||event.id?{question_id:event.question_id??event.id}:{}),
       ...(event.candidate_ids?.length?{candidates:event.candidate_ids.map(id=>{
         const o=this.coordinator.cooperation.lastObservation?.known_objects.find(o=>o.id===id);
-        return {target:id,label:o?.label,position:o?.position,view:o?.view_context};})}:{}),
+        return {target:id,label:o?.label,color:o?.state.color,actor:o?.state.interaction_actor,position:o?.position,view:o?.view_context};})}:{}),
       ...(event.reason?{reason:event.reason}:{})};
     const key=JSON.stringify(fact);if(this.requestFacts.get(id)===key)return;
     this.requestVersions??=new Map();fact.revision=(this.requestVersions.get(id)??0)+1;this.requestVersions.set(id,fact.revision);
@@ -792,6 +823,19 @@ export class GameDialogueAdapter {
     }
     if(this.requestOutbox?.size){this.requestFactTimer=this.clock.setTimeout(()=>this.flushRequestFacts(),250);this.requestFactTimer?.unref?.();}
     if(this.requestRefs?.size>128){const oldest=this.requestRefs.keys().next().value;this.requestRefs.delete(oldest);this.requestFacts.delete(oldest);this.requestVersions?.delete(oldest);}
+  }
+  askOnce(event, delegationId = null) {
+    if (!event.question_id) return this.append('session.commentary.append',delegationId,event.question);
+    if (this.lastAskedId === event.question_id) return;
+    if (this.coordinator.cooperation?.openQuestion?.id !== event.question_id) return;
+    // Reserve before sending: synchronous transports can acknowledge inline.
+    this.lastAskedId = event.question_id;
+    this.awaitedReplyId = event.question_id;
+    this.append('session.commentary.append',delegationId,event.question,accepted=>{
+      if (!accepted && this.lastAskedId===event.question_id) {
+        this.lastAskedId=null; this.awaitedReplyId=null;
+      }
+    },true);
   }
   update(event, { settledProgress = false } = {}) {
     if(this.transcriptionAuthority&&this.config.deferInitialContext&&!this.gameContext.started)return;
@@ -829,6 +873,8 @@ export class GameDialogueAdapter {
       if (this.lastCompanionContext !== key) {
         const data = { operation_id:op.operation_id,task_epoch:op.task_epoch,actor:'ai', action: op.action.action, target: op.target_label, kind: op.target_kind ?? null,
           status: event.state, phase: op.phase ?? null, fact: fact.kind };
+        if(event.state==='running' && !['holding','waiting_for_player','waiting_rider','waiting_lift'].includes(op.phase))
+          data.speak_on='user_status_query';
         if(op.action.action==='ride_lift') Object.assign(data,{...op.action.arguments,
           ai_boarded:op.result?.ai_boarded===true,ai_disembarked:op.result?.ai_disembarked===true,
           pair_boarded:op.result?.pair_boarded===true,pair_at_stop:op.result?.pair_at_stop===true});
@@ -838,7 +884,7 @@ export class GameDialogueAdapter {
       if (!['asking','completed','failed','unknown','cancelled'].includes(event.state)) return;
     }
     if (this.transcriptionAuthority) {
-      if (event.state === 'asking') this.append('session.commentary.append', id, event.question);
+      if (event.state === 'asking') this.askOnce(event, id);
       else if (['completed', 'failed', 'unknown', 'cancelled'].includes(event.state)) {
         const fact = executionSpeech(this.coordinator);
         if (this.speechNotice.notice?.key !== fact.key) this.speechNotice.announce(fact, { audioNowMs: this.audioNow() });

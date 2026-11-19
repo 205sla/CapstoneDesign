@@ -20,6 +20,18 @@ function setup(t,decide){
  t.after(()=>c.close());return {c,world,inputs,events,setObservation:fn=>observation=fn};
 }
 function say(c,text){const e=c.memory.add({speaker:'assistant',text,status:'confirmed'});c.cooperation.assistant(e);return e;}
+test('a clue arriving before a drafted question is spoken joins the original request without authorizing the draft',async t=>{
+ let finish;
+ const f=setup(t,i=>!finish?new Promise(r=>{finish=()=>r(ask(i));}):request(i));
+ f.c.submit({command_id:'original',text:'Approach the marker.'});await until(()=>finish);
+ f.c.holdVoiceInput('clue');finish();await until(()=>f.c.cooperation.provisional);
+ f.c.submit({command_id:'clue',text:'The one by the garden exit.'});
+ f.c.releaseVoiceInput('clue');await until(()=>f.world.executions.length===1);
+ assert.deepEqual(f.inputs[1].user_turns.map(t=>t.text),['Approach the marker.','The one by the garden exit.']);
+ assert.equal(f.inputs[1].pending_request,undefined);
+ assert.equal(f.events.filter(e=>e.event==='cooperation.clarification_opened').length,0);
+ assert.equal(f.world.executions[0].action.target_id,'fixture_exit');
+});
 for(const onsetOnly of [true,false])test(`in-flight result survives speech; original evaluation is used once (${onsetOnly})`,async t=>{
  let finish,signal,active=0,peak=0;
  const f=setup(t,async(i,o)=>{active++;peak=Math.max(peak,active);try{if(!finish){signal=o.signal;return await new Promise(r=>finish=()=>r(request(i)));}return info(i);}finally{active--;}});

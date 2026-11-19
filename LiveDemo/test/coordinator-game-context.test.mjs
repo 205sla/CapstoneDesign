@@ -407,3 +407,21 @@ test('dialogue identifies only publicly observed self and human participants, wi
  let facts=dialogueGameFacts(o);assert.equal(facts.participants.assistant,o.known_objects[0].id);assert.deepEqual(facts.participants.human_players,[o.known_objects[1].id]);
  o.agent_context.agent_id='not-observed';facts=dialogueGameFacts(o);assert.equal(facts.participants.assistant,null);
 });
+
+test('cooperative microphone leaves a greeting social and sends facts on the first substantive turn without waiting for Live',async t=>{
+ for(const first of ['안녕, 반가워.','안녕, 여기에 뭐가 있어?']){
+  const f=fixture(t,{COORD_COOPERATIVE_PLAY:'1',COORD_DEFER_INITIAL_CONTEXT:'1'}),d=f.dialogue;
+  d.useCompletedTranscription();d.transcriptionStarted({id:'speech'});
+  assert.equal(f.feed.started,undefined);
+  d.handle({type:'session.input_transcript.delta',event_id:'first-word',delta:'안녕',start_ms:0,end_ms:120});
+  assert.equal(f.feed.started,undefined);
+  d.completedTranscript({id:'speech',text:first,start_ms:0,end_ms:240,audio_end_ms:240,latest:true});
+  if(first==='안녕, 반가워.'){
+    assert.equal(f.feed.started,undefined);
+    d.transcriptionStarted({id:'next'});
+    d.completedTranscript({id:'next',text:'무엇이 보여?',start_ms:600,end_ms:900,audio_end_ms:900,latest:true});
+  }
+  await until(()=>f.feed.status==='accepted');
+  assert.equal(snapshots(f.events).length,1);
+ }
+});

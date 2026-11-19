@@ -78,7 +78,7 @@ test('production controller and both model stages receive identical spatial evid
  const obs=base(),i=input(obs),requests=[];
  const model=new ChatActionModel({url:'http://127.0.0.1:1/v1/chat/completions',model:'fixture',fetchImpl:async(_url,request)=>{
   const body=JSON.parse(request.body),wire=JSON.parse(body.messages.at(-1).content);requests.push(wire);
-  const result=requests.length===1?{intent:'request',basis:'direct',timing:'now',meaning:'장치 조작',question:'',candidate_ids:[],resolved_target_ids:['beta'],next_step:null,evidence_ids:['u']}:
+  const result=requests.length===1?{intent:'request',basis:'direct',timing:'now',meaning:'장치 조작',question:'',target_question:null,candidate_ids:[],resolved_target_ids:['beta'],next_step:null,evidence_ids:['u']}:
    {plan:{goal:'장치 조작',steps:[{actor:'ai',action:'interact',target_id:'beta',activation:'immediate',after:[],when:[],until:[],desired_active:null}]},next_step:'s1'};
   return new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content:JSON.stringify(result)}}]}));
  }});

@@ -231,13 +231,16 @@ export class CooperativeController {
     const previous=this.openQuestion;
     const sourceTurns=(this.currentRequests??[]).includes(task)?this.currentInput?.user_turns??[]:
       (task.utterance_ids??[]).map(id=>this.c.memory.utterances.find(t=>t.utterance_id===id)).filter(Boolean).map(t=>this.receipt(t));
+    const candidates=[...new Set((task.candidate_ids??[]).filter(id=>this.lastObservation?.known_objects.some(o=>o.id===id&&o.visibility==='visible')))];
+    const narrowed=previous && candidates.length>0 && candidates.length<previous.candidate_ids.length &&
+      candidates.every(id=>previous.candidate_ids.includes(id));
     const attempts=(previous?.attempts??0)+1;
-    if(attempts>2){
+    const unchangedAttempts=narrowed?1:(previous?.unchangedAttempts??0)+1;
+    if(unchangedAttempts>2){
       this.dropProvisional('clarification_exhausted',true);this.retireDeferred();this.clearQuestion('exhausted');
       Object.assign(task,{state:'failed',reason:'clarification_exhausted',question:null});return;
     }
-    const candidates=(task.candidate_ids??[]).filter(id=>this.lastObservation?.known_objects.some(o=>o.id===id&&o.visibility==='visible'));
-    this.openQuestion={id:randomUUID(),question:task.question,candidate_ids:[...new Set(candidates)],
+    this.openQuestion={id:randomUUID(),question:task.question,candidate_ids:candidates,unchangedAttempts,
       source_turns:structuredClone([...(previous?.source_turns??[]),...sourceTurns].filter((t,n,a)=>a.findIndex(u=>u.utterance_id===t.utterance_id)===n)),
       floor_order:this.sequence,scope:this.lastObservation?scopeOf(this.lastObservation):null,createdAt:previous?.createdAt??performance.now(),attempts,task,
       ...(previous?.input_failure?{input_failure:previous.input_failure,tasks:[...new Set([...(previous.tasks??[]),previous.task])],saved_decision:previous.saved_decision}:{})};
@@ -408,13 +411,15 @@ export class CooperativeController {
   }
   input(trigger,observation,turns,assistantTurns) {
     const witnessed = this.c.config?.companionRecall && witnessedInteraction(observation, cooperationTargets(this.c));
+    const userFloor = Math.max(-Infinity,...turns.map(t=>t.order));
     return {trigger,question_tracking:true,reference_tracking:true,execution_intent_tracking:true,delegated_objective:this.objectiveInput(),...(this.openQuestion?{open_question:this.questionInput()}:{}),
       ...(witnessed ? {witnessed_history:witnessed} : {}),
       lift_routes:liftRoutes(observation),
       ...(this.provisional?{pending_request:{evaluation_id:this.provisional.evaluationId,turn_ids:this.provisional.turns.map(t=>t.utterance_id),
         source_turns:evidence(this.provisional.turns),intent:this.provisional.answer.intent,plan:this.provisional.answer.plan}}:{}),identity:{...this.c.context},ledger:{revision:this.memory.revision,proposal:planDigest(this.memory.proposal),agreement:planDigest(this.memory.agreement),roles:planDigest(this.memory.roles)},invalidated:this.invalidation,
       user_turns:evidence(turns),assistant_turns:evidence(assistantTurns),
-      dialogue:this.c.memory.utterances.slice(-24).sort((a,b)=>Number.isFinite(a.start_ms)&&Number.isFinite(b.start_ms)?a.start_ms-b.start_ms:0).map(u=>({utterance_id:u.utterance_id,speaker:u.speaker,text:u.text})),
+      dialogue:this.c.memory.utterances.filter(u=>trigger!=='user'||u.speaker!=='assistant'||this.receipts.get(u.utterance_id)<userFloor)
+        .slice(-24).sort((a,b)=>Number.isFinite(a.start_ms)&&Number.isFinite(b.start_ms)?a.start_ms-b.start_ms:0).map(u=>({utterance_id:u.utterance_id,speaker:u.speaker,text:u.text})),
       observation:{execution_idle:observation.execution_idle,coordinate_frame:observation.coordinate_frame,spatial:spatialFacts(observation),objects:observation.known_objects.filter(o=>o.visibility==='visible')
         .map(({id,label,kind,state,position,view_context})=>({id,label,kind,state,position,view_context})),
         affordances:observation.available_actions.map(({action,target_id,arguments:args})=>({action,target_id,arguments:args}))},
@@ -424,7 +429,7 @@ export class CooperativeController {
       pending_offers:[...this.assistants.values()].filter(t=>(this.processedAssistants.get(t.utterance_id)!==t.text||this.auditOnlyAssistants.get(t.utterance_id)===t.text)&&
         t.map_instance_id===this.c.context.map_instance_id&&(!t.captured_scope||t.captured_scope===scopeOf(observation))&&
         t.order>this.offerAuthorityFloor&&Date.now()-t.received_at<this.memory.proposalTtlMs&&
-        t.order<Math.max(-Infinity,...turns.map(t=>t.order))).map(({utterance_id,speaker,text,order})=>({utterance_id,speaker,text,order})),
+        t.order<userFloor).map(({utterance_id,speaker,text,order})=>({utterance_id,speaker,text,order})),
       recent_results:this.c.results.slice(-4),eligible_steps:this.memory.eligible(observation,{includeSignals:trigger==='user',includePaused:trigger==='user'}).map(s=>s.key),
       proposal_startable_steps:(this.memory.proposal?.ambiguous?[]:this.memory.proposal?.steps??[]).filter(s=>s.actor==='ai'&&s.activation==='immediate'&&!s.after.length&&(!s.when.length||conditionsHold(s.when,observation))).map(s=>s.key),
       release_permitted:this.memory.mayRelease(this.c.operation?.operation_id,observation)};
@@ -466,7 +471,7 @@ export class CooperativeController {
         }
         if(d.task)this.c.admissionNotice('failed',{error:'cooperation_deferred_authority_expired'},d.task);
       }
-      if(this.provisional&&!this.openQuestion&&this.sameRequests(this.provisional.requests)){
+      if(this.provisional&&(!this.openQuestion||this.provisional.answer.intent==='ask')&&this.sameRequests(this.provisional.requests)){
         const p=this.provisional,fresh=await this.observe();
         if(this.c.voiceInputs.size)return;
         const reason=this.provisionalInvalid(p,fresh);
@@ -514,7 +519,10 @@ export class CooperativeController {
       if(trigger==='world' && !terminal(this.c.operation) && (!owned||this.c.operation.phase!=='holding')) {this.worldDirty=false;continue;}
       const turns=task?requests.flatMap(r=>r.utterance_ids.map(id=>this.c.memory.utterances.find(u=>u.utterance_id===id)).filter(Boolean).map(t=>this.receipt(t))):[];
       if(trigger==='user'&&this.provisional){
-        const reason=this.provisionalInvalid(this.provisional,observation);
+        // A question drafted during an interruption has not been asked. Read
+        // the user's accumulated clues together; there is no plan to authorize.
+        const reason=this.provisional.answer.intent==='ask'&&!this.sameRequests(this.provisional.requests)
+          ? 'newer_input_before_question' : this.provisionalInvalid(this.provisional,observation);
         if(reason)this.dropProvisional(reason);
       }
       const input=this.input(trigger,observation,turns,assistantTurns);
