@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { fail } from './contracts.mjs';
 import { diagnosticCode } from '../diagnostics.mjs';
 import { DialogueGameContext, publicLabKind } from './dialogue-game-context.mjs';
-import { VoiceTurnBuffer } from './voice-turn-buffer.mjs';
+import { VoiceTurnBuffer, cancelText } from './voice-turn-buffer.mjs';
 import { currentMotion, executionStatusQuestion, executionSpeech } from './execution-speech.mjs';
 import { SpeechNotice } from './speech-notice.mjs';
 import { companionFactMessages } from './companion-facts.mjs';
@@ -14,9 +14,6 @@ const socialOpening = text => {
   const words = text.trim().split(/[\s,.!?。！？]+/u).filter(Boolean);
   return words.length > 0 && words.every(word => greeting.test(word));
 };
-// Only a standalone, affirmative cancellation bypasses action-model selection.
-// Negations and compound movement requests still go through the normal model.
-const cancelText = /^(?:(?:작업|행동|이동)(?:을)?\s*)?(?:취소(?:해\s*(?:줘|주세요)?)?|멈춰(?:\s*(?:줘|주세요))?|정지(?:해\s*(?:줘|주세요)?)?|cancel|stop)[.!?\s]*$/i;
 // This detects an unfulfilled spoken promise, never the user's intent. Recovery
 // always asks the existing action AI; it cannot select an action or fast-cancel.
 const promisesAction = text => (/밟|이동|움직|가서|기다|멈|취소|정지|처리|시작|진행|실행|작동|누르|누를|눌러|닫|열|당/.test(text) &&

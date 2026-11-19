@@ -11,6 +11,7 @@ import { diagnosticEmitter, diagnosticCode } from '../diagnostics.mjs';
 
 import { ActionModelStatus } from './action-model-status.mjs';
 import {OpenAIActionModel} from './openai-action-model.mjs';
+import { Test1016Dialogue } from './test1016-dialogue.mjs';
 
 /** Composition root; session/model/world changes never change coordinator logic. */
 export class CoordinatorRuntime {
@@ -140,7 +141,7 @@ export class CoordinatorRuntime {
     const coordinator=this.requireCoordinator();
     return {...coordinator.context};
   }
-  createDialogue({ send, onChange, onInvalidated, liveSessionId = null, timelineNow, clock, audioNow, outputAudioAvailable,expectedContext }) {
+  createDialogue({ send, turnVoice, onChange, onInvalidated, liveSessionId = null, timelineNow, clock, audioNow, outputAudioAvailable,expectedContext }) {
     if (this.config.mode === 'off') return null;
     const currentContext=this.preflightVoice();
     if(expectedContext&&Object.keys(currentContext).some(k=>currentContext[k]!==expectedContext[k]))fail('game_session_changed');
@@ -153,7 +154,8 @@ export class CoordinatorRuntime {
     const dialogueId = randomUUID();
     const diagnose = diagnosticEmitter(this.diagnostics, () => ({ ...coordinator.context,
       dialogue_id: dialogueId, live_session_id: liveSessionId }));
-    const adapter = new GameDialogueAdapter({ coordinator, send, onInvalidated, config: this.config, diagnose, timelineNow, clock, audioNow, outputAudioAvailable,
+    const Adapter = this.config.test1016Turns && turnVoice ? Test1016Dialogue : GameDialogueAdapter;
+    const adapter = new Adapter({ coordinator, send, turnVoice, onInvalidated, config: this.config, diagnose, timelineNow, clock, audioNow, outputAudioAvailable,
       onChange: () => { onChange?.(); this.onChange(); },
       onDispose: () => {
         if (this.dialogue !== adapter) return;

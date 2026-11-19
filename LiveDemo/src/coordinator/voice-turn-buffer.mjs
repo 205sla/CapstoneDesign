@@ -1,5 +1,8 @@
 import { fail } from './contracts.mjs';
 
+// Compound instructions and negations still require the action model.
+export const cancelText = /^(?:(?:작업|행동|이동)(?:을)?\s*)?(?:취소(?:해\s*(?:줘|주세요)?)?|멈춰(?:\s*(?:줘|주세요))?|정지(?:해\s*(?:줘|주세요)?)?|cancel|stop)[.!?\s]*$/i;
+
 export const isVoiceGreeting = text => /^(안녕(?:하세요)?|반가워(?:요)?|고마워(?:요)?|감사합니다|hi|hello|thanks)[.!?\s]*$/i.test(text.trim());
 
 // A bounded ledger of received USER text. It neither infers intent nor runs

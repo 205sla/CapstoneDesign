@@ -29,6 +29,7 @@ export function coordinatorConfig(env = {}) {
   return {
     mode, actionBackend, actionApiKeyFile:env.COORD_ACTION_API_KEY_FILE||null, modelUrl: env.ACTION_MODEL_URL || null, modelProtocol, modelId: env.ACTION_MODEL_ID || null, initialScene, modelReasoningEffort, modelProfile,
     cooperativePlay: env.COORD_COOPERATIVE_PLAY === '1',
+    test1016Turns: env.COORD_COOPERATIVE_PLAY === '1' && env.COORD_TEST1016_TURNS === '1',
     companionRecall: number('COORD_COMPANION_RECALL', 1, 0, 1) === 1,
     companionInitiative: number('COORD_COMPANION_INITIATIVE', 0, 0, 1) === 1,
     deferInitialContext: (env.COORD_DEFER_INITIAL_CONTEXT ?? (env.COORD_COOPERATIVE_PLAY === '1' ? '1' : '0')) === '1',

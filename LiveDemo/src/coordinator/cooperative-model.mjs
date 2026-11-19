@@ -2,6 +2,7 @@ import { fail, validateShape } from './contracts.mjs';
 import { readModelResponse, modelRequestTrace } from './model-http.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import { conditionHolds } from './cooperative-memory.mjs';
+import { decideTest1016Turn, canDecideTest1016Turn } from './test1016-action.mjs';
 import { spatialPolicy as spatialGrounding } from './spatial-context.mjs';
 
 const spatialPolicy = spatialGrounding + '\nTreat witnessed_history as a past accepted interaction. also_observed records a change during that window. Only current public observations and permissions can justify action or completion. User reports are attributed to the speaker. Route questions need explanation, with no action. An assignment to take a lift is ride_lift only when advertised. Choose the requested observed destination and party from its arguments as step.ride. Solo means only the AI rides (the human may work a lever). Together waits for actual human contact and never moves the human. An unknown stop is unknown. Do not substitute an interact or a walk for a ride.';
@@ -138,6 +139,12 @@ reassess: ANY cancellation, negation, correction, pause/resume/start signal, cha
           question:'',next_step:null,release:false,pending_disposition:'retain',candidate_ids:[],resolved_target_ids:[]};
       if(beforePlan&&!await beforePlan())return null;
     }
+  }
+  if (canDecideTest1016Turn(input)) {
+    const turn = await decideTest1016Turn(model,input,structuredModelCall,{signal,evaluationId,current});
+    if (signal?.aborted || (current && !current())) return null;
+    if (turn) return turn;
+    if (beforePlan && !await beforePlan()) return null;
   }
   const catalog=publicConditionCatalog(input);
   if(input.trigger!=='world')return interpretThenPlan(model,input,catalog,{signal,evaluationId,current,beforePlan});

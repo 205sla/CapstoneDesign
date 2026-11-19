@@ -272,7 +272,8 @@ export class CooperativeController {
   expirePending() {
     if(this.objective?.state==='available'&&Date.now()>=this.objective.expires_at)this.revokeObjective('expired');
     if(this.provisional&&performance.now()-this.provisional.returnedAt>=this.provisionalTtlMs)this.dropProvisional('expired',true);
-    if(this.openQuestion&&performance.now()-this.openQuestion.createdAt>=this.questionTtlMs){
+    if(this.openQuestion && this.users.at(-1)?.replyToQuestion!==this.openQuestion.id &&
+        performance.now()-this.openQuestion.createdAt>=this.questionTtlMs){
       const q=this.openQuestion;this.dropProvisional('clarification_expired',true);this.retireDeferred();
       this.clearQuestion('expired');if(!q.input_failure)this.c.admissionNotice('failed',{reason:'clarification_expired'},q.task);
     }
@@ -331,6 +332,8 @@ export class CooperativeController {
     const task={task_id:randomUUID(),task_epoch:this.c.epoch+1,command_id:request.command_id,text:request.text,
       source:request.source,utterance_ids:[...request.utterance_ids],state:'assessing',received_at_ms:performance.now()};
     if(request.source==='text') task.utterance_ids.push(this.c.memory.add({speaker:'user',text:request.text}).utterance_id);
+    if(this.c.config.test1016Turns && this.openQuestion && task.received_at_ms < this.openQuestion.createdAt + this.questionTtlMs)
+      task.replyToQuestion=this.openQuestion.id;
     this.c.memory.bind(task.utterance_ids,task.task_id);
     this.c.commands.set(task.command_id,task);
     this.c.commandSubmissions.set(task.command_id,{text:task.text,turns:structuredClone(request.pending_user_turns??null)});
@@ -413,7 +416,7 @@ export class CooperativeController {
   input(trigger,observation,turns,assistantTurns) {
     const witnessed = this.c.config?.companionRecall && witnessedInteraction(observation, cooperationTargets(this.c));
     const userFloor = Math.max(-Infinity,...turns.map(t=>t.order));
-    return {trigger,question_tracking:true,reference_tracking:true,execution_intent_tracking:true,delegated_objective:this.objectiveInput(),...(this.openQuestion?{open_question:this.questionInput()}:{}),
+    return {trigger,test1016_turns:this.c.config?.test1016Turns===true,question_tracking:true,reference_tracking:true,execution_intent_tracking:true,delegated_objective:this.objectiveInput(),...(this.openQuestion?{open_question:this.questionInput()}:{}),
       ...(witnessed ? {witnessed_history:witnessed} : {}),
       lift_routes:liftRoutes(observation),
       ...(this.provisional?{pending_request:{evaluation_id:this.provisional.evaluationId,turn_ids:this.provisional.turns.map(t=>t.utterance_id),
@@ -708,6 +711,7 @@ export class CooperativeController {
     if(trigger==='user'&&!this.resolveQuestion(answer,turns,fresh,task))return false;
       if(trigger==='world' && (answer.intent!=='keep' || answer.plan!==null || answer.proposal_id!==null || answer.evidence_ids.length))fail('cooperation_world_authority');
       if(trigger==='user') {
+        if(answer.turn_reply)task.turn_reply=answer.turn_reply;
         if(['propose','offer_choices'].includes(answer.intent))fail('cooperation_user_proposal_contract');
         const selected=turns.filter(t=>answer.evidence_ids.includes(t.utterance_id));
         if(['objective','accept','request','revise','record_roles','pause','resume','cancel'].includes(answer.intent) && !selected.length)fail('cooperation_missing_user_evidence');

@@ -1,0 +1,149 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { setTimeout as wait } from 'node:timers/promises';
+import { CoordinatorRuntime } from '../src/coordinator/runtime.mjs';
+import { Test1016VoiceSession } from '../src/test1016-voice-session.mjs';
+import { canDecideTest1016Turn, decideTest1016Turn } from '../src/coordinator/test1016-action.mjs';
+
+function fixture(t, voice = {}) {
+  const inputs = [], spoken = [];
+  const runtime = new CoordinatorRuntime({ env: { COORDINATOR_MODE: 'mock', COORD_TEST1016_TURNS: '1', COORD_COOPERATIVE_PLAY: '1' },
+    actionModel: { async cooperate(input) {
+      inputs.push(input);
+      return { intent: 'keep', basis: 'information', plan: null, proposal_id: null,
+        evidence_ids: input.user_turns.map(u => u.utterance_id), question: '', release: false, next_step: null, turn_reply: 'quiet' };
+    } } });
+  const dialogue = runtime.createDialogue({ turnVoice: {
+    reply: async () => ({ mode: 'reply', text: '반가워!' }),
+    speak: async line => { spoken.push(line); return true; }, ...voice
+  } });
+  t.after(() => runtime.close());
+  function final(id, text) { dialogue.completedTranscript({ id, text, start_ms: 50, end_ms: 1250 }); }
+  return { c: runtime.coordinator, dialogue, inputs, spoken, final };
+}
+
+test('streamed TTS starts before the whole sentence arrives and preserves split PCM samples', async () => {
+  let emitNext, firstPacket;
+  const next = new Promise(r=>{emitNext=r;}), first = new Promise(r=>{firstPacket=r;});
+  const events=[], session=new Test1016VoiceSession({onEvent:e=>{events.push(e);if(e.type==='audio.output')firstPacket();}});
+  const original=Buffer.alloc(2012,93);
+  const body=async function*(){yield original.subarray(0,17);yield original.subarray(17,1921);await next;yield original.subarray(1921);};
+  session.client={audio:{speech:{create:async()=>({body:body()})}}};
+  const output=session.speak('같이 가자.',new AbortController().signal,()=>true);
+  await first;
+  assert.deepEqual(events.map(e=>e.type),['transcript','audio.output']);
+  emitNext();assert.equal(await output,true);
+  assert.deepEqual(Buffer.concat(events.filter(e=>e.type==='audio.output').map(e=>Buffer.from(e.audio,'base64'))),original);
+  assert.equal(events.at(-1).cancelled,false);
+  assert.equal(events[0].source_id,events[1].source_id);
+});
+
+test('quiet world and unfinished microphone turns never speak, a greeting plays once without action evaluation', async t => {
+  const f = fixture(t);
+  f.c.emit('update', { state: 'observing' });
+  f.dialogue.transcriptionStarted({ id: 'one' });
+  await wait(230);
+  assert.deepEqual(f.spoken, []);
+  f.final('one','안녕!');
+  f.final('one','안녕!');
+  await wait(380);
+  assert.deepEqual(f.spoken, ['반가워!']);
+  assert.deepEqual(f.inputs, []);
+  assert.deepEqual([...f.c.cooperation.assistants], []);
+  f.dialogue.transcriptionStarted({ id: 'one' });
+  assert.equal(f.c.voiceInputs.size, 0);
+});
+
+test('a new onset interrupts synthesis and an unplayed offer grants no authority', async t => {
+  let wake;
+  const started = new Promise(r => { wake = r; });
+  let signal;
+  const f = fixture(t, { reply: async () => ({ mode:'offer', text:'내가 발판 맡을까?' }),
+    speak: async (_line, s) => { signal=s; wake(); await new Promise(r => s.addEventListener('abort',r,{once:true})); return false; } });
+  f.dialogue.transcriptionStarted({id:'one'}); f.final('one','안녕!');
+  await started;
+  f.dialogue.transcriptionStarted({id:'two'});
+  assert.ok(signal.aborted);
+  await wait(10);
+  assert.deepEqual(f.c.memory.utterances.map(u => u.speaker), ['user']);
+  assert.equal(f.c.cooperation.assistants.size, 0);
+});
+
+test('unresolved transcript segments dispatch in onset order and discard a failed prefix', async t => {
+  const f = fixture(t);
+  const requests = [];
+  const submit = f.c.submit.bind(f.c);
+  f.c.submit = request => { requests.push({...request}); return submit(request); };
+  f.dialogue.transcriptionStarted({id:'a'}); f.dialogue.transcriptionStarted({id:'b'});
+  f.final('b','아니 오른쪽 말이야.'); await wait(210);
+  assert.equal(requests.length,0);
+  f.final('a','왼쪽으로 가 줘.'); await wait(280);
+  assert.equal(requests.length,1);
+  const text = id => f.c.memory.utterances.find(u => u.utterance_id===id).text;
+  assert.deepEqual(requests[0].utterance_ids.map(text), ['왼쪽으로 가 줘.','아니 오른쪽 말이야.']);
+  f.dialogue.transcriptionStarted({id:'c'}); f.final('c','거기로 가.');
+  f.dialogue.transcriptionStarted({id:'lost'}); f.dialogue.rejectTranscription({id:'lost',reason:'empty_transcript'});
+  await wait(250);
+  assert.equal(requests.length,1);
+  assert.equal(f.c.voiceInputs.size,0);
+});
+
+test('only the current operation can announce an outcome, duplicate completion is silent', async t => {
+  const f = fixture(t), c=f.c;
+  c.epoch=1; c.task={command_id:'cmd',task_id:'t',task_epoch:1,state:'completed',source:'voice_transcribed'};
+  c.operation={...c.context,task_id:'t',task_epoch:1,operation_id:'op',action:{action:'interact',target_id:'device',arguments:{}},
+    target_kind:'lever',status:'completed',result:{confirmed:true,interaction_applied:true}};
+  f.dialogue.lastCommand='cmd';
+  c.emit('update',{...c.task,task_id:'stale'});c.emit('update',c.task);c.emit('update',c.task);
+  await wait(5);assert.deepEqual(f.spoken,['당겼어.']);
+  f.dialogue.transcriptionStarted({id:'query'});f.final('query','너 지금 가고 있어.');
+  await wait(270);assert.doesNotMatch(f.spoken.at(-1),/가고 있어/);
+  assert.equal(f.inputs.length,0);
+  c.task.state='running';c.operation.status='running';c.operation.phase='moving';c.operation.result={confirmed:true};
+  f.dialogue.transcriptionStarted({id:'moving'});f.final('moving','너는 지금 가고 있어.');
+  await wait(260);assert.equal(f.spoken.at(-1),'응, 가고 있어.');
+});
+
+test('an arrival during speech synthesis replaces an unplayed moving answer with the current result', async t => {
+  const heard=[];
+  let c;
+  const f=fixture(t,{speak:async (line,signal,valid)=>{
+    if(line==='응, 가고 있어.'){
+      c.task.state='completed';c.operation.status='completed';c.operation.phase=null;
+      c.operation.result={confirmed:true,arrived:true};
+    }
+    if(signal.aborted||!valid())return false;
+    heard.push(line);return true;
+  }});
+  c=f.c;c.epoch=2;c.task={task_id:'moving',task_epoch:2,state:'running'};
+  c.operation={...c.context,task_id:'moving',task_epoch:2,operation_id:'op',action:{action:'move_to',target_id:'exit',arguments:{}},
+    phase:'moving',status:'running',result:{confirmed:true}};
+  await f.dialogue.sayFact('motion',true);
+  assert.deepEqual(heard,['다 왔어.']);
+});
+
+test('an on-time clarification survives inference past its deadline and a late reply does not revive it', t => {
+  const {c}=fixture(t), coop=c.cooperation;
+  c.holdVoiceInput('hold');
+  coop.rememberClarification({command_id:'first',utterance_ids:[],question:'어느 쪽이야?'});
+  const q=coop.openQuestion;
+  c.submit({command_id:'answer',text:'내 왼쪽에 있는 거.'});
+  q.createdAt-=coop.questionTtlMs+5;coop.expirePending();
+  assert.equal(coop.openQuestion.id,q.id);
+  c.submit({command_id:'late',text:'오른쪽도 봐줘.'});
+  coop.expirePending();assert.equal(coop.openQuestion,null);
+  c.releaseVoiceInput('hold');
+});
+
+test('single-step decision requires one user turn, an available affordance and a distinct onward device', async () => {
+  const input={trigger:'user',test1016_turns:true,ledger:{},user_turns:[{text:'다음 것 부탁해',utterance_id:'u'}],dialogue:[],
+    observation:{objects:[{id:'old',label:'handle'},{id:'new',label:'switch'}],affordances:[{action:'interact',target_id:'old'}]},
+    recent_results:[{status:'completed',result:{confirmed:true,interaction_applied:true},action:{action:'interact',target_id:'old'}}]};
+  assert.ok(canDecideTest1016Turn(input));
+  assert.ok(!canDecideTest1016Turn({...input, user_turns:[...input.user_turns,...input.user_turns]}));
+  assert.ok(!canDecideTest1016Turn({...input,open_question:{id:'q'}}));
+  const choose=(target,relation)=>decideTest1016Turn({},input,async()=>({kind:'interact',target,relation,question:''}),{});
+  assert.equal((await choose(1,'onward')).intent,'ask');
+  assert.equal((await choose(2,'specified')).intent,'ask');
+  assert.equal((await choose(1,'repeat')).plan.steps[0].target_id,'old');
+});

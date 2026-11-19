@@ -1,0 +1,216 @@
+import { randomUUID } from 'node:crypto';
+import { fail } from './contracts.mjs';
+import { scopeOf } from './cooperative-memory.mjs';
+import { executionSpeech, executionStatusQuestion } from './execution-speech.mjs';
+import { cancelText } from './voice-turn-buffer.mjs';
+
+const greeting = /^(?:안녕(?:하세요)?|반가워(?:요)?|hello|hi)[.!?\s]*$/iu;
+const finished = new Set(['completed', 'failed', 'cancelled', 'unknown']);
+
+// ASR supplies its own punctuation. An explicitly addressed report of the
+// companion's motion is also read-only, even when transcribed with a period.
+function statusQuery(text) {
+  const explicitAddressee = /^너(?:는)?\s*(.*)$/u.exec(text);
+  return executionStatusQuestion(text) || (explicitAddressee &&
+    executionStatusQuestion(explicitAddressee[1].replace(/[.!?。！？\s]+$/u, '') + '?'));
+}
+
+// This adapter owns the microphone turn, not the game operation. The coordinator
+// still owns requests, corrections, observation fences and Unreal acknowledgements.
+export class Test1016Dialogue {
+  constructor({ coordinator, turnVoice, diagnose = () => {}, onChange = () => {},
+    onDispose = () => {}, onInvalidated = () => {}, config }) {
+    Object.assign(this, { coordinator, turnVoice, diagnose, onChange, onDispose, onInvalidated, config });
+    this.inputs = new Map();
+    this.seen = new Set();
+    this.generation = 0;
+    this.requestListener = event => this.requestUpdate(event);
+    this.executionListener = event => this.executionUpdate(event);
+    coordinator.on('request_update', this.requestListener);
+    coordinator.on('update', this.executionListener);
+  }
+
+  snapshot() {
+    return { mode: 'automatic', transcript_authority: 'gpt_live_transcribe', draft: null, error: this.error ?? null };
+  }
+  confirm() { fail('invalid_draft'); }
+  fail(code) { this.error = code; this.diagnose('dialogue.error', { code }); this.onChange(); }
+
+  interrupt(reason) {
+    clearTimeout(this.timer);
+    this.generation++;
+    this.output?.abort(reason);
+    this.output = null;
+    this.lastKey = null;
+    this.lastCommand = null;
+  }
+  transcriptionStarted({ id }) {
+    if (this.closed || this.seen.has(id) || this.inputs.has(id)) return;
+    this.interrupt('user_speech');
+    this.inputs.set(id, null);
+    this.coordinator.holdVoiceInput(id);
+  }
+  completedTranscript(event) {
+    if (this.closed || !this.inputs.has(event.id) || this.inputs.get(event.id)) return;
+    try {
+      const entry = this.coordinator.memory.add({ speaker: 'user', text: event.text.trim(),
+        source: 'live_transcript', start_ms: event.start_ms, end_ms: event.end_ms });
+      this.inputs.set(event.id, entry);
+      this.coordinator.cooperation.bindVoice(event.id, entry);
+      this.schedule();
+    } catch (error) { this.rejectTranscription({ id: event.id, reason: error.code ?? 'invalid_transcript' }); }
+  }
+  release(id) {
+    this.inputs.delete(id);
+    this.seen.add(id);
+    if (this.seen.size > this.config.maxTranscriptEvents) this.seen.delete(this.seen.values().next().value);
+    this.coordinator.releaseVoiceInput(id);
+  }
+  rejectTranscription(event) {
+    if (this.closed || !this.inputs.has(event.id)) return;
+    const prefix = [];
+    for (const item of this.inputs) {
+      prefix.push(item);
+      if (item[0] === event.id) break;
+    }
+    this.coordinator.cooperation.holdFailedInput(event, prefix.map(([,entry]) => entry).filter(Boolean));
+    for (const [id] of prefix) this.release(id);
+    this.diagnose('transcription.authority_held', { id: event.id, reason: event.reason });
+    const q = this.coordinator.cooperation.openQuestion;
+    if (!this.inputs.size && q) this.ask(q);
+    this.schedule();
+  }
+  schedule() {
+    clearTimeout(this.timer);
+    if (!this.inputs.size || ![...this.inputs.values()].every(Boolean)) return;
+    if (this.coordinator.cooperation.openQuestion) this.flush();
+    else this.timer = setTimeout(() => this.flush(), 180);
+  }
+  flush() {
+    if (this.closed || !this.inputs.size) return;
+    const cohort = [...this.inputs];
+    if (cohort.some(([,entry]) => !entry)) return;
+    const c = this.coordinator, last = cohort.at(-1)[1], text = last.text;
+    let afterRelease;
+    try {
+      if (cancelText.test(text)) {
+        c.cancel();
+        afterRelease = () => this.sayFact('status');
+      } else if (cohort.length === 1 && statusQuery(text)) {
+        afterRelease = () => this.sayFact(statusQuery(text), true);
+      } else if (cohort.length === 1 && greeting.test(text) && !c.cooperation.openQuestion &&
+          !c.cooperation.users.length && !c.cooperation.objective) {
+        afterRelease = () => this.converse('greeting');
+      } else {
+        this.lastCommand = randomUUID();
+        const ids = cohort.map(([,entry]) => entry.utterance_id);
+        c.submit({ command_id: this.lastCommand, source: 'voice_transcribed', text, utterance_ids: ids });
+        this.diagnose('request.auto_submitted', { command_id: this.lastCommand, utterance_ids: ids });
+      }
+    } catch (error) { this.fail(error.code ?? 'turn_submit_failed'); }
+    finally { for (const [id] of cohort) this.release(id); }
+    afterRelease?.();
+  }
+  ask(q) {
+    this.deliver('question/' + q.id, () => ({ text: q.question }),
+      () => this.coordinator.cooperation.openQuestion?.id === q.id);
+  }
+  requestUpdate(event) {
+    if (this.closed || this.inputs.size || !this.lastCommand || event.command_id !== this.lastCommand) return;
+    const q = this.coordinator.cooperation.openQuestion;
+    if (event.state === 'asking' && q) this.ask(q);
+    else if (event.state === 'asking' && event.question)
+      this.deliver('question/' + event.command_id, () => ({ text: event.question }));
+    else if (event.state === 'failed')
+      this.deliver('failed/' + event.command_id, () => ({ text: '이번 부탁은 처리하지 못했어.' }));
+    else if (event.state === 'awaiting_intent') this.converse('offer');
+    else if (event.state === 'unchanged' && event.reason !== 'clarification_resolved') {
+      if (event.turn_reply === 'status') this.sayFact('status', true);
+      else if (event.turn_reply !== 'quiet') this.converse('reply');
+    }
+  }
+  executionUpdate(event) {
+    const c = this.coordinator;
+    if (this.closed || this.inputs.size || !finished.has(event.state) || event.task_id !== c.task?.task_id ||
+        event.task_epoch !== c.task.task_epoch || !this.lastCommand || c.task.command_id !== this.lastCommand) return;
+    this.sayFact('status');
+  }
+  async sayFact(query, refresh = false) {
+    const c = this.coordinator, fact = executionSpeech(c, query);
+    const generation = this.generation, key = 'fact/' + fact.key;
+    let text = fact.text;
+    if (fact.kind === 'interacted' && c.operation?.target_kind === 'lever') text = '당겼어.';
+    if (fact.kind === 'arrived') text = '다 왔어.';
+    const played = await this.deliver(key, () => ({ text }), () => executionSpeech(c, query).key === fact.key);
+    if (refresh && !played && !this.closed && generation === this.generation && this.lastKey === key &&
+        !this.output && executionSpeech(c, query).key !== fact.key) await this.sayFact(query);
+  }
+  converse(purpose) {
+    const c = this.coordinator;
+    let scope, executionKey;
+    this.deliver('conversation/' + purpose, async signal => {
+      const observed = await c.observe(signal);
+      scope = scopeOf(observed);
+      const context = c.cooperation.input('user', observed, [], []);
+      const execution = executionSpeech(c);
+      executionKey = execution.key;
+      const dialogue = c.memory.utterances.slice(-10).map(({speaker,text}) => ({speaker,text}));
+      const line = await this.turnVoice.reply({ purpose, dialogue, scene: context.observation,
+        execution: { kind: execution.kind, text: execution.text },
+        witnessed: context.witnessed_history, lift_routes: context.lift_routes }, signal);
+      if (signal.aborted || scopeOf(await c.observe(signal)) !== scope || line.mode === 'quiet') return null;
+      if (line.mode === 'status') { this.sayFact('status', true); return null; }
+      return line;
+    }, () => (!executionKey || executionSpeech(c).key === executionKey) &&
+      (!scope || !c.cooperation.lastObservation || scopeOf(c.cooperation.lastObservation) === scope));
+  }
+  async deliver(key, compose, current = () => true) {
+    if (this.closed || this.inputs.size || this.lastKey === key || !current()) return;
+    this.output?.abort('superseded');
+    const output = new AbortController(), generation = this.generation;
+    this.output = output;
+    this.lastKey = key;
+    const valid = () => !this.closed && generation === this.generation && !output.signal.aborted && current();
+    try {
+      const line = await compose(output.signal);
+      if (!line?.text?.trim() || !valid()) return;
+      this.diagnose('turn_voice.selected', { key, text: line.text, mode: line.mode ?? 'fact' });
+      const played = await this.turnVoice.speak(line.text, output.signal, valid);
+      if (!played || !valid()) return;
+      const entry = this.coordinator.memory.add({ speaker: 'assistant', source: 'confirmed_text', text: line.text });
+      this.coordinator.cooperation.receipt(entry);
+      if (line.mode === 'offer') {
+        this.coordinator.cooperation.assistant(entry);
+        this.coordinator.cooperation.kick();
+      }
+      this.diagnose('turn_voice.played', { key, utterance_id: entry.utterance_id });
+      return true;
+    } catch (error) {
+      if (!output.signal.aborted && !this.closed) this.fail(error.code ?? 'companion_speech_failed');
+    } finally {
+      if (output.signal.aborted) this.diagnose('turn_voice.interrupted', { key, reason: output.signal.reason });
+      if (this.output === output) this.output = null;
+    }
+  }
+  discardPendingRequest(reason) {
+    this.interrupt(reason);
+    for (const id of [...this.inputs.keys()]) this.release(id);
+  }
+  invalidate(code) { if (!this.closed) { this.error = code; this.dispose(); this.onInvalidated(code); } }
+  dispose() {
+    if (this.closed) return;
+    this.closed = true;
+    const c = this.coordinator;
+    c.off('request_update', this.requestListener);
+    c.off('update', this.executionListener);
+    if (!c.closed) {
+      const op = c.operation;
+      const held = op?.status === 'running' && op.phase === 'holding' && op.result?.confirmed && op.result.plate_held &&
+        ['session_id','map_instance_id','observer_id'].every(k => op[k] === c.context[k]);
+      if (!held && c.task?.source?.startsWith('voice') && !finished.has(c.task.state)) c.cancel();
+      c.cooperation.detachDialogue();
+    }
+    this.discardPendingRequest('dialogue_closed');
+    this.onDispose();
+  }
+}

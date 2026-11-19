@@ -162,15 +162,19 @@ export class NativeLiveSession extends LiveSession {
   }
 
   appendAudio(audio) {
+    if (this.captureAudio(audio)) this.send({ type: 'session.input_audio.append', audio });
+  }
+
+  captureAudio(audio) {
     if (this.state !== 'connected' || this.muted) return;
     const bytes = decodePCM(audio);
-    if (this.socket.bufferedAmount > 192000) throw new Error('audio_backpressure');
+    if (this.socket?.bufferedAmount > 192000) throw new Error('audio_backpressure');
     this.inputBytes += bytes.length;
     // VAD timestamps count PCM, not wall time. Rebase after a mute/pause
     // while retaining that continuous cursor; do not reuse a pre-mute offset.
     this.speechBaseMs ??= performance.now() - this.timelineStartedAt - (this.inputBytes - bytes.length) / 48;
     this.speech?.push(bytes);
-    this.send({ type: 'session.input_audio.append', audio });
+    return true;
   }
 
   transcriptionEvent(event) {

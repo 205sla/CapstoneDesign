@@ -6,7 +6,10 @@ param(
     [switch]$Preview
 )
 $ErrorActionPreference = 'Stop'
-Write-Output "LV_Test1016: Live dialogue + $ApiActionModel ($ApiActionReasoning) action AI, cooperative play enabled."
+if (-not $PSBoundParameters.ContainsKey('ApiKeyFile') -and -not (Test-Path -LiteralPath $ApiKeyFile) -and (Test-Path -LiteralPath 'C:\tmp\gpt-live-api-key.txt')) {
+    $ApiKeyFile = 'C:\tmp\gpt-live-api-key.txt'
+}
+Write-Output "LV_Test1016: turn-based voice + $ApiActionModel action AI, cooperative play enabled."
 # Use the same relay, cooperative memory, and model configuration as ProceduralCoop.
 # This authored map keeps its own GameMode, actors, and observation volumes; no generation seed.
 & (Join-Path $PSScriptRoot 'run-coordinator-editor.ps1') `

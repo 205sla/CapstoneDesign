@@ -45,6 +45,7 @@ export function diagnosticSourceHashes() {
     'src/coordinator/cooperative-memory.mjs', 'src/coordinator/cooperative-model.mjs', 'src/coordinator/cooperative-controller.mjs', 'src/coordinator/spatial-context.mjs',
     'src/coordinator/openai-action-model.mjs', 'src/coordinator/model-http.mjs',
     'src/coordinator/dialogue-game-context.mjs', 'src/coordinator/dialogue-context-layers.mjs', 'src/coordinator/dialogue-spatial-context.mjs',
+    'src/test1016-voice-session.mjs', 'src/coordinator/test1016-action.mjs', 'src/coordinator/test1016-dialogue.mjs',
     'src/coordinator/config.mjs', 'src/coordinator/contracts.mjs',
     'src/coordinator/coordinator.mjs', 'src/coordinator/chat-action-model.mjs', 'src/coordinator/voice-model-profile.mjs', 'src/coordinator/adapters.mjs',
     'prompts/game-live.ko.txt', 'prompts/game-delegation.ko.txt', 'prompts/game-transcription.ko.txt', 'package-lock.json'];
