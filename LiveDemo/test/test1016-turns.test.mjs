@@ -173,6 +173,25 @@ test('single-step decisions consider related turns and require an available, dis
   assert.equal((await choose(1,'repeat')).plan.steps[0].target_id,'old');
 });
 
+test('accepting a heard lever offer keeps the exact proposal and does not build a second plan', async () => {
+  const input={trigger:'user',test1016_turns:true,heard_lever_offer:'offer-id',proposal_startable_steps:['s1'],
+    ledger:{proposal:{id:'offer-id',goal:'내 쪽 레버 맡을까?',steps:[{key:'s1',target_id:'mine'}]}},
+    user_turns:[{utterance_id:'yes',text:'응, 네 쪽 부탁해.'}],dialogue:[],
+    observation:{objects:[{id:'yours'},{id:'mine'}],affordances:[{action:'interact',target_id:'mine'}]}};
+  assert.ok(canDecideTest1016Turn(input));
+  const decide=accept=>decideTest1016Turn({},input,async(_model,request)=>{
+    assert.equal(request.name,'test1016_offer_reply');
+    assert.equal(request.input.target.ref,2);
+    return {accept};
+  },{});
+  const result=await decide(true);
+  assert.equal(result.intent,'accept');assert.equal(result.plan,null);assert.equal(result.proposal_id,'offer-id');
+  assert.equal(await decide(false),null);
+  assert.ok(!canDecideTest1016Turn({...input,heard_lever_offer:'old-id'}));
+  input.observation.affordances=[];
+  assert.equal(await decide(true),null);
+});
+
 test('a newly reachable peer can resolve onward while an explicit repeat keeps its target',async()=>{
   const lever=(id,opened)=>({id,label:id,state:{kind:'lever',last_seen_scope:'B',color:'blue',newly_reachable:opened}});
   const input={user_turns:[{utterance_id:'x',text:'저 건너편도 부탁해'}],dialogue:[],

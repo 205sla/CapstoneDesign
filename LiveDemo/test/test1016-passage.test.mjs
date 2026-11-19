@@ -45,7 +45,9 @@ test('open at startup, scope changes, respawn and closing before dispatch do not
 });
 test('a player turn supersedes an invitation, and only confirmed read-only information can resume it',async t=>{
   const f=await fixture(t);await f.poll(frame(true));f.watcher.holdForSpeech(++f.d.generation);await f.poll(frame(true));
-  assert.equal(f.moves.length,0);f.watcher.resumeAfterInformation();await f.poll(frame(true));assert.equal(f.moves.length,1);
+  assert.equal(f.moves.length,0);f.watcher.pending.expires=performance.now()-1;
+  f.cooperation.busy=true;await f.poll(frame(true));assert.equal(f.moves.length,0);
+  f.cooperation.busy=false;f.watcher.resumeAfterInformation();await f.poll(frame(true));assert.equal(f.moves.length,1);
   await f.poll(frame(false));await f.poll(frame(true));f.watcher.holdForSpeech(++f.d.generation);
   f.cooperation.mapTravelPaused=true;await f.poll(frame(true));f.cooperation.mapTravelPaused=false;await f.poll(frame(true));assert.equal(f.moves.length,1);
 });

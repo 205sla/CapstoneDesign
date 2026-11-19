@@ -5,6 +5,8 @@
 #include "Components/BoxComponent.h"
 #include "NavigationSystem.h"
 #include "NavigationPath.h"
+#include "NavMesh/NavMeshPath.h"
+#include "NavMesh/RecastNavMesh.h"
 #include "UObject/UnrealType.h"
 #include "PlayerLocationSharingVolume.h"
 
@@ -345,7 +347,7 @@ bool UPuzzleLabAIComponent::HasWalkableRoute(const FVector& Destination) const
     }
     const FVector Start = Pawn->GetNavAgentLocation();
     if (FVector::DistSquared(Start, Goal.Location) <= FMath::Square(12.f)) return true;
-    const auto* Path = UNavigationSystemV1::FindPathToLocationSynchronously(Pawn, Start, Goal.Location, Pawn);
+    auto* Path = UNavigationSystemV1::FindPathToLocationSynchronously(Pawn, Start, Goal.Location, Pawn);
     if (!Path || !Path->IsValid() || Path->IsPartial())
     {
         UE_LOG(LogTest1016Route, Verbose, TEXT("No complete path %s -> %s"),*Start.ToString(),*Goal.Location.ToString()); return false;
@@ -369,13 +371,33 @@ bool UPuzzleLabAIComponent::HasWalkableRoute(const FVector& Destination) const
         }
         return false;
     };
+    // A string-pulled path keeps turning points, not the elevation changes
+    // between them. Sample the surface of the polygons this path traverses.
+    const auto NativePath = Path->GetPath();
+    const auto* Corridor = NativePath.IsValid() ? NativePath->CastPath<FNavMeshPath>() : nullptr;
+    const auto* Mesh = Corridor ? Cast<ARecastNavMesh>(NativePath->GetNavigationDataUsed()) : nullptr;
+    int32 PolyIndex = 0;
     for (int32 I = 1; I < Path->PathPoints.Num(); ++I)
     {
         const FVector A = Path->PathPoints[I-1], B = Path->PathPoints[I];
         const int32 Samples = FMath::Max(1, FMath::CeilToInt(FVector::Dist2D(A,B) / 70.f));
         for (int32 J = 1; J <= Samples; ++J)
         {
-            const FVector P = FMath::Lerp(A,B,double(J)/Samples);
+            FVector P = FMath::Lerp(A,B,double(J)/Samples);
+            if (Mesh)
+            {
+                for (int32 K = PolyIndex; K < Corridor->PathCorridor.Num(); ++K)
+                {
+                    FVector Surface;
+                    if (Mesh->GetClosestPointOnPoly(Corridor->PathCorridor[K], P, Surface)
+                        && FVector::DistSquared2D(P, Surface) < 1.)
+                    {
+                        P.Z = Surface.Z;
+                        PolyIndex = K;
+                        break;
+                    }
+                }
+            }
             if (!HasSupport(P))
             {
                 UE_LOG(LogTest1016Route, Verbose, TEXT("Unsupported path %s -> %s at %s"),

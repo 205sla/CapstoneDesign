@@ -207,11 +207,16 @@ export class Test1016Dialogue {
       const execution = executionSpeech(c);
       executionKey = execution.key;
       const dialogue = c.memory.utterances.slice(-10).map(({speaker,text}) => ({speaker,text}));
+      const levers = context.observation.objects.filter(o => o.state?.kind === 'lever' && o.state.device_active === false &&
+        context.observation.affordances.some(a => a.action === 'interact' && a.target_id === o.id));
       const line = await this.turnVoice.reply({ purpose, dialogue, scene: context.observation,
+        offerable_levers: levers.map(o => ({id:o.id, color:o.state.color, owner:o.state.interaction_actor})),
         execution: { kind: execution.kind, text: execution.text },
         witnessed: context.witnessed_history, lift_routes: context.lift_routes }, signal);
       if (signal.aborted || scopeOf(await c.observe(signal)) !== scope || line.mode === 'quiet') return null;
       if (line.mode === 'status') { this.sayFact('status', true); return null; }
+      if (line.mode === 'offer' && levers.some(o => o.id === line.offered_lever))
+        return {...line, offerObservation:observed};
       return line;
     }, () => (!executionKey || executionSpeech(c).key === executionKey) &&
       (!scope || !c.cooperation.lastObservation || scopeOf(c.cooperation.lastObservation) === scope));
@@ -232,7 +237,9 @@ export class Test1016Dialogue {
       const entry = this.coordinator.memory.add({ speaker: 'assistant', source: 'confirmed_text', text: line.text });
       this.coordinator.cooperation.receipt(entry);
       if (line.mode === 'offer') {
-        this.coordinator.cooperation.assistant(entry);
+        if (line.offerObservation)
+          this.coordinator.cooperation.rememberLeverOffer(entry,line.offered_lever,line.offerObservation);
+        else this.coordinator.cooperation.assistant(entry);
         this.coordinator.cooperation.kick();
       }
       this.diagnose('turn_voice.played', { key, utterance_id: entry.utterance_id });

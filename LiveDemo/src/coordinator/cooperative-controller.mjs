@@ -214,7 +214,8 @@ export class CooperativeController {
     const consumed=requests.filter(r=>r===task||r.utterance_ids.some(id=>answer.evidence_ids.includes(id)));
     this.users=this.users.filter(r=>!consumed.includes(r));
     for(const r of consumed)this.c.admissionNotice(r===task?'unchanged':'merged',
-      r===task && answer.turn_reply ? {turn_reply:answer.turn_reply,continued_operation_id:answer.continued_operation_id} : {},r);
+      r===task && (answer.turn_reply || this.c.config?.test1016Turns) ?
+        {turn_reply:answer.turn_reply??'talk',continued_operation_id:answer.continued_operation_id} : {},r);
     this.c.diagnose('cooperation.information_consumed',{request_ids:consumed.map(r=>r.command_id),provisional_retained:Boolean(this.provisional)});
   }
   questionInput() {
@@ -386,6 +387,16 @@ export class CooperativeController {
     this.c.diagnose('cooperation.queue_changed',{reason:'submit',command_id:task.command_id,...this.diagnosticState()});
     this.kick(); return structuredClone(task);
   }
+  rememberLeverOffer(entry,target,observation) {
+    // Called after this exact offer finished playing. It grants no authority to act.
+    const step={key:'s1',actor:'ai',action:'interact',target_id:target,activation:'immediate',
+      after:[],when:[],until:[],desired_active:true};
+    const heard=this.receipt(entry);
+    const proposal=this.memory.propose({goal:entry.text.slice(0,300),steps:[step]},evidence([heard]),observation);
+    this.offerAuthorityFloor=Math.max(this.offerAuthorityFloor,heard.order);
+    this.heardLeverOffer=proposal.id;
+    this.publish('proposed');
+  }
   assistant(entry) {
     if(this.closed || entry.speaker!=='assistant')return;
     const previous=this.assistants.get(entry.utterance_id);
@@ -459,6 +470,7 @@ export class CooperativeController {
       ...(this.provisional?{pending_request:{evaluation_id:this.provisional.evaluationId,turn_ids:this.provisional.turns.map(t=>t.utterance_id),
         source_turns:evidence(this.provisional.turns),intent:this.provisional.answer.intent,plan:this.provisional.answer.plan}}:{}),identity:{...this.c.context},ledger:{revision:this.memory.revision,proposal:planDigest(this.memory.proposal),agreement:planDigest(this.memory.agreement),roles:planDigest(this.memory.roles)},invalidated:this.invalidation,
       user_turns:evidence(turns),assistant_turns:evidence(assistantTurns),
+      heard_lever_offer: this.memory.proposal && this.memory.proposal.id===this.heardLeverOffer ? this.heardLeverOffer : null,
       operation_at_speech:this.speakingOperations?.get(turns.at(-1)?.utterance_id),
       ...(this.c.config?.test1016Turns && this.memory.agreement?.status!=='completed' &&
         this.memory.agreement?.steps.some(s=>s.when?.length || s.until?.length || s.desired_active!=null) ?
@@ -801,7 +813,8 @@ export class CooperativeController {
           if(answer.intent==='record_roles'){
             if(answer.plan)this.memory.recordRoles(answer.plan,evidence(selected),fresh);
             else this.memory.recordRoleNote(answer.role_note,evidence(selected),fresh);
-            this.publish('roles');this.c.admissionNotice('unchanged',{},task);return false;
+            this.publish('roles');this.c.admissionNotice('unchanged',
+              !answer.plan && this.c.config?.test1016Turns ? {turn_reply:'talk'} : {},task);return false;
           }
           if(answer.intent==='accept') {
             if(answer.plan!==null)fail('cooperation_acceptance_rewrite');

@@ -48,7 +48,10 @@ export class Test1016Passage {
     this.pending = {...this.pending, generation, waitingForMeaning:true, speaking:false};
   }
   resumeAfterInformation() {
-    if (this.pending?.generation === this.dialogue.generation) this.pending.waitingForMeaning=false;
+    if (this.pending?.waitingForMeaning && this.pending.generation === this.dialogue.generation) {
+      this.pending.waitingForMeaning=false;
+      this.pending.expires=performance.now()+18000;
+    }
   }
   close() { this.closed = true; clearInterval(this.timer); this.interrupt(); this.abort?.abort(); }
   async poll() {
@@ -84,7 +87,8 @@ export class Test1016Passage {
         }
         return;
       }
-      if (!next.get(event.id) || event.generation !== d.generation || performance.now() > event.expires || c.cooperation.mapTravelPaused) { this.interrupt(); return; }
+      const hearingTurn = event.waitingForMeaning && (d.inputs.size || c.cooperation.busy || c.cooperation.users?.length);
+      if (!next.get(event.id) || event.generation !== d.generation || (!hearingTurn && performance.now() > event.expires) || c.cooperation.mapTravelPaused) { this.interrupt(); return; }
       if (event.waitingForMeaning || d.inputs.size || d.output || !c.cooperation.canStartPassage() || !passageCandidate(o,event.id)) return;
       if (event.announced) {
         if (c.cooperation.startPassage(o,event.id)) {
