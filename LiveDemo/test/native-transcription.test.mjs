@@ -14,11 +14,11 @@ class Socket extends EventEmitter {
  receive(e){this.emit('message',Buffer.from(JSON.stringify(e)));}
  close(){this.readyState=3;this.emit('close');}terminate(){this.close();}
 }
-async function fixture(t,{waitForLoad=false}={}){
+async function fixture(t,{waitForLoad=false,env={}}={}){
  const runtime=new CoordinatorRuntime({env:{COORDINATOR_MODE:'mock'},actionModel:{async decide(i){return {
   ...Object.fromEntries(['schema_version','session_id','map_instance_id','request_id','task_id','task_epoch','observation_revision'].map(k=>[k,i[k]])),kind:'keep_current'};}}});
  const events=[],socket=new Socket();let worker,load,opens=0;
- const session=new NativeLiveSession({env:{COORDINATOR_MODE:'unreal'},onEvent:e=>events.push(e),
+ const session=new NativeLiveSession({env:{COORDINATOR_MODE:'unreal',...env},onEvent:e=>events.push(e),
   dialogueFactory:o=>runtime.createDialogue(o),socketFactory:()=>{opens++;queueMicrotask(()=>socket.emit('open'));return socket;},
   speechFactory:options=>worker={...options,ready:false,closed:false,resets:0,pushes:0,
    async start(){if(waitForLoad)await new Promise(r=>load=r);this.ready=true;},close(){this.closed=true;},
@@ -47,6 +47,23 @@ test('cancel during transcription connection cannot open a late Live connection'
  const rejected=assert.rejects(pending,/session_cancelled/);
  await until(()=>f.worker);await f.session.close();f.release();await rejected;
  assert.equal(f.opens,0);assert.equal(f.worker.closed,true);
+});
+
+test('human partials are presentation only; only final text reaches the game executor',async t=>{
+ const f=await fixture(t);await f.session.create('synthetic-key');f.worker.onEvent({type:'speech_start',id:1});
+ f.worker.onEvent({type:'partial_transcript',id:1,text:'레버 당겨',item_id:'p1'});
+ assert.equal(f.events.at(-1).type,'presentation.user');assert.equal(f.events.at(-1).phase,'delta');
+ assert.equal(f.runtime.coordinator.commands.size,0);assert.equal(f.runtime.dialogue.lastRequest?.text,undefined);
+ f.worker.onEvent({type:'transcript',id:1,text:'레버 당기지 마.',start_ms:0,end_ms:1000,latest:true});
+ assert.equal(f.runtime.dialogue.lastRequest.text,'레버 당기지 마.');
+ f.session.setMuted(true);assert.equal(f.events.at(-1).phase,'cancel');
+ const count=f.events.length;f.worker.onEvent({type:'partial_transcript',id:1,text:'늦은 결과'});assert.equal(f.events.length,count);
+});
+test('TV enable flag reaches the real transcription factory, disabled mode keeps completed-only transport',async t=>{
+ for(const enabled of ['0','1']){
+  const f=await fixture(t,{env:{TV_HEAD_EXPRESSIONS:enabled}});await f.session.create('synthetic-key');
+  assert.equal(f.worker.streamPartials,enabled==='1');
+ }
 });
 test('silent startup cannot speak or prime map narration; first microphone speech opens without buffering',async t=>{
  const f=await fixture(t);await f.session.create('synthetic-key');

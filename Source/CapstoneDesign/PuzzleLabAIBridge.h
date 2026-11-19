@@ -12,6 +12,8 @@ class APawn;
 class UNPCCommandComponent;
 class UCommandTargetComponent;
 class UPuzzleAgentMemoryComponent;
+class UTVHeadComponent;
+class ARainbowPuzzleMechanism;
 
 /** Volume-scoped puzzles plus an explicit player-location movement exception. */
 UCLASS()
@@ -47,6 +49,23 @@ private:
     TSharedPtr<FJsonObject> Observe(const TSharedPtr<FJsonObject>& Context);
     AActor* Resolve(const FString& Id) const;
     bool ActiveTargetValid() const;
+    bool IsTest1016() const;
+    bool OpenPassageDestination(AActor* Door, FVector& Destination) const;
+    bool HasWalkableRoute(const FVector& Destination) const;
+    FVector ApproachDestination(AActor* Target) const;
+    TMap<TWeakObjectPtr<AActor>, FVector> ObservedDoorExits;
+    bool bCrossingPassage = false;
+    bool CanBoardLift(const ARainbowPuzzleMechanism* Lift, const FString& Id, bool bUpper) const;
+    void TickLiftRide(double Now);
+    bool bRideUpper = false, bRideTogether = false, bRideBoarded = false, bRidePairBoarded = false;
+    bool bRideAtDestination = false, bRideHumanAtDestination = false;
+    TWeakObjectPtr<APawn> RidePartner;
+    TOptional<FVector> LiftExit;
+    double RideContactLostAt = 0;
+    double BoardingProgressAt = 0;
+    FVector BoardingProgressPosition = FVector::ZeroVector;
+    bool bBoardingJumpUsed = false;
+    FString LastRidePhase;
     void Arrived();
     void ReleaseHold(const FString& Status, const FString& Detail, const FString& Error = TEXT(""));
     void Finish(const FString& Status, const FString& Detail, const FString& Error = TEXT(""));
@@ -63,9 +82,11 @@ private:
     UPROPERTY(Transient) TObjectPtr<UCommandTargetComponent> MoveTarget;
     FString PendingInput, ActiveOperation, ActiveAction, ActiveEntityId;
     FAIRequestID MoveRequest;
+    bool bReportedMotion = false;
     FVector TargetAtDispatch = FVector::ZeroVector;
     double Deadline = 0, ContactDeadline = 0, NextHeartbeat = 0;
     int64 Revision = 0;
+    int32 ActiveRespawnEpoch = 0;
     bool bAwaitingContact = false;
     bool bPersistentHold = false, bHolding = false, bReleasing = false;
     FString ReleaseStatus, ReleaseDetail, ReleaseError;
@@ -81,8 +102,16 @@ class CAPSTONEDESIGN_API APuzzleLabAIBridge : public AGPTLivePrintBridge
     GENERATED_BODY()
 public:
     APuzzleLabAIBridge();
+    virtual void Tick(float DeltaSeconds) override;
     UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category="Puzzle Lab|AI")
     TObjectPtr<APawn> Companion;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Puzzle Lab|AI")
     TObjectPtr<UPuzzleLabAIComponent> PuzzleAI;
+    UPROPERTY(EditAnywhere, Category="Presentation") bool bUseTVHead = true;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<UTVHeadComponent> TVHead;
+protected:
+    virtual void BeginPlay() override;
+private:
+    TWeakObjectPtr<APawn> TVHeadCompanion;
+    bool bTVHeadEnabled = false;
 };

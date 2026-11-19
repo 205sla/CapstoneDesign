@@ -68,6 +68,9 @@ bool FPuzzleObservationSchedulingTest::RunTest(const FString& Parameters)
     if (Parsed) TestEqual(TEXT("JSON accessor returns live revision, not disk revision"),
         Parsed->GetNumberField(TEXT("state_revision")), Observer->GetCurrentStateSnapshot()->GetNumberField(TEXT("state_revision")));
 
+    // Timers created before this isolated world's first tick are pending until
+    // that tick ends. Activate them before measuring slow-frame catch-up.
+    ++GFrameCounter; World->Tick(LEVELTICK_All, 0.01f);
     Samples = 0;
     ++GFrameCounter; World->Tick(LEVELTICK_All, 0.25f);
     TestEqual(TEXT("slow frame samples once, without timer catch-up burst"), Samples, 1);

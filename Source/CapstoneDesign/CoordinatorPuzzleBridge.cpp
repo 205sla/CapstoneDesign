@@ -440,6 +440,7 @@ void UCoordinatorPuzzleComponent::ExecuteGameAction_Implementation(const FString
     ActiveOperation = OperationId; ActiveAction = CoordinatorPuzzle::Field(Requested, TEXT("action"));
     StartedAt = FPlatformTime::Seconds(); Deadline = StartedAt + 115; NextHeartbeat = StartedAt + 1;
     bHolding = false; bHeldThroughPassage = false; bDoorOpenedDuringHold = false; MoveRequest = FAIRequestID::InvalidRequest;
+    bReportedMotion = false;
     ActiveController = Controller(); ActivePlate = ResolveEntity(CoordinatorPuzzle::Field(Requested, TEXT("target_id")));
     if (ActiveAction == TEXT("wait"))
     {
@@ -455,7 +456,6 @@ void UCoordinatorPuzzleComponent::ExecuteGameAction_Implementation(const FString
     const auto Result = NPC->StartCoordinatedMove(Target);
     MoveRequest = Result.MoveId;
     if (Result.Code == EPathFollowingRequestResult::Failed) { Finish(TEXT("failed"), TEXT("AIController could not start a complete navigation path"), TEXT("move_request_failed")); return; }
-    ReportGameAction(OperationId, TEXT("running"), TEXT("moving"), TEXT(""), TEXT(""));
     if (Result.Code == EPathFollowingRequestResult::AlreadyAtGoal) MoveCompleted(MoveRequest, EPathFollowingResult::Success);
 }
 
@@ -508,6 +508,17 @@ void UCoordinatorPuzzleComponent::TickComponent(float DeltaTime, ELevelTick Tick
     if (!ActiveController.IsValid() || !ActivePlate.IsValid() || !CoordinatorPuzzle::InScope(GetWorld(), ActivePlate.Get()) || !Target || !Target->bEnabled)
     { Finish(TEXT("failed"), TEXT("Execution target left the disclosed puzzle scope"), TEXT("target_unavailable")); return; }
     if (Now >= Deadline) { Finish(TEXT("failed"), TEXT("Engine execution deadline elapsed"), TEXT("engine_execution_timeout")); return; }
+    if (!bHolding)
+    {
+        const bool bInMotion = BoundCommands.IsValid() && BoundCommands->IsCoordinatedMoveInMotion(MoveRequest);
+        if (bInMotion != bReportedMotion || Now >= NextHeartbeat)
+        {
+            bReportedMotion = bInMotion;
+            ReportGameAction(ActiveOperation, TEXT("running"), bInMotion ? TEXT("moving") : TEXT(""),
+                bInMotion ? TEXT("{\"confirmed\":true,\"detail\":\"Pawn moving on the owned path\"}") : TEXT(""), TEXT(""));
+            NextHeartbeat = Now + 1.;
+        }
+    }
     if (ActiveAction != TEXT("hold_plate")) return;
     const bool bContact = PlateHeld();
     bool Passed = false;

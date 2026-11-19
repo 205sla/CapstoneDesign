@@ -107,7 +107,7 @@ test('optional assistant timeout cannot indefinitely starve a queued user and ne
  }finally{running--;}});
  f.c.actionModel.isolatedStatelessRequests=true;f.c.config.assistantModelTimeoutMs=60;
  assistant(f.c,'내가 저 지점으로 가볼까?');await until(()=>running===1);f.c.submit({command_id:'direct',text:'저기로 가 줘.'});
- await until(()=>f.world.executions.length===1);assert.equal(peak,1);assert.ok(f.diagnostics.some(x=>x.event==='cooperation.offer_unplanned'));
+ await until(()=>f.world.executions.length===1);assert.equal(peak,1);assert.ok(f.diagnostics.some(x=>['cooperation.offer_unplanned','cooperation.assistant_yielded'].includes(x.event)));
 });
 
 for(const released of [false,true])test(`physical release claim requires contact release in addition to stopping (${released})`,async t=>{
@@ -134,7 +134,7 @@ test('speech verifier receives the same public spatial fields and observer ident
 });
 
 for(const modelFailure of [false,true])test(`failed decisions retain truthful failure class (${modelFailure?'model':'authority'})`,async t=>{
- const f=setup(t,i=>{if(modelFailure)throw Object.assign(Error('timeout'),{code:'model_timeout'});return {...request(i),evidence_ids:[]};});
+ const f=setup(t,i=>{if(modelFailure)throw Object.assign(Error('connection failed'),{code:'model_connection_failed'});return {...request(i),evidence_ids:[]};});
  f.c.submit({command_id:'failure',text:'그쪽으로 가 줘.'});await until(()=>f.c.admission?.state==='failed');
  assert.equal(f.c.admission.reason_class,modelFailure?'model_unavailable':'decision_unverified');assert.equal(f.world.executions.length,0);
 });

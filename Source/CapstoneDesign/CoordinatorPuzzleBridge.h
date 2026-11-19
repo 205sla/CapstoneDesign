@@ -59,6 +59,7 @@ private:
     TWeakObjectPtr<AActor> PassageTrigger;
     FString ActiveOperation, ActiveAction;
     FAIRequestID MoveRequest;
+    bool bReportedMotion = false;
     double StartedAt = 0, Deadline = 0, NextHeartbeat = 0;
     bool bHolding = false, bPlayerPassed = false, bHeldThroughPassage = false, bDoorOpenedDuringHold = false;
 };

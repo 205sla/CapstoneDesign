@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events';
 import { CoordinatorRuntime } from '../src/coordinator/runtime.mjs';
 import { mockObservation } from '../src/coordinator/mock.mjs';
 import { dialogueGameFacts } from '../src/coordinator/dialogue-game-context.mjs';
+import {ContextStreamDecoder} from '../scripts/context-stream-decoder.mjs';
 import { LiveSession } from '../src/live-session.mjs';
 import { NativeLiveSession } from '../src/native-live-session.mjs';
 
@@ -12,30 +13,12 @@ async function until(fn) {
   for (let i = 0; i < 200; i++) { if (fn()) return; await pause(); }
   assert.fail('condition not reached');
 }
-function snapshots(events) {
-  const parts = new Map(), bases = new Map(), complete = [];
-  for (const { content = '' } of events) {
-    const match = content.match(/^\[game_context (\d+) (\d+)\/(\d+)\]\n([\s\S]*)$/);
-    if (match) {
-      if (!parts.has(match[1])) parts.set(match[1], []);
-      parts.get(match[1])[Number(match[2]) - 1] = match[4];
-    }
-    const commit = content.match(/^\[game_context (\d+) complete\](?:\n([\s\S]+))?$/);
-    if (commit) {
-      const payload = JSON.parse(commit[2] ?? parts.get(commit[1]).join(''));
-      let scene = payload;
-      if (payload.changes) {
-        assert.ok(bases.has(String(payload.base)), 'delta has an acknowledged base');
-        scene = structuredClone(bases.get(String(payload.base)));
-        const { objects, ...fields } = payload.changes;
-        Object.assign(scene, fields);
-        for (const change of objects ?? []) Object.assign(scene.objects.find(o => o.id === change.id), change);
-      }
-      bases.set(commit[1], scene); complete.push(scene);
-    }
-  }
-  return complete;
+function decoded(events) {
+  const decoder=new ContextStreamDecoder();
+  for(const {content=''} of events)decoder.push(content);
+  return decoder;
 }
+const snapshots=events=>decoded(events).states;
 function fixture(t, env = {}) {
   const runtime = new CoordinatorRuntime({ env: { COORDINATOR_MODE: 'mock', ...env } });
   const events = [], control = { ack: true, reject: false };
@@ -78,12 +61,12 @@ test('feedback speech window defers periodic context but never blocks invalidati
   feed.canRefresh = () => true; await feed.refresh(); assert.equal(feed.status, 'accepted');
 });
 
-test('ordinary conversation refreshes door state and view; identical observations send only a heartbeat', async (t) => {
+test('ordinary conversation refreshes door state and view; identical observations revalidate without a model heartbeat', async (t) => {
   const { runtime, dialogue, feed, events } = fixture(t);
   dialogue.start(); await until(() => feed.status === 'accepted');
-  await feed.refresh();
+  const count = events.length; await feed.refresh();
   assert.equal(snapshots(events).length, 1);
-  assert.match(events.at(-1).content, /^\[game_context unchanged\]/);
+  assert.equal(events.length, count);
   runtime.world.getObservation = (context) => {
     const observation = mockObservation(context, { revision: 2 });
     observation.known_objects[1].state.open = true;
@@ -94,7 +77,7 @@ test('ordinary conversation refreshes door state and view; identical observation
   dialogue.handle({ type: 'session.input_transcript.delta', event_id: 'question', start_ms: 0, end_ms: 100, delta: '문 열렸어?' });
   await until(() => feed.revision === 2);
   assert.equal(snapshots(events).at(-1).objects.find((o) => o.kind === 'door').state.open, true);
-  assert.equal(snapshots(events).at(-1).objects[1].view_context.player_right_m, -2);
+  assert.equal(decoded(events).scene().objects[1].view_context.player_right_m, -2);
   assert.equal(dialogue.draft, null); assert.equal(runtime.coordinator.task, null);
 });
 
@@ -111,7 +94,7 @@ test('idle polling sees game changes with no user speech or action request', asy
   assert.equal(runtime.coordinator.actionModel.inputs.length, 0);
 });
 
-test('view changes send compact deltas; state field removal replaces state and object removal resets the whole map', async t => {
+test('view changes use an independent compact channel; state field removal replaces state and object removal resets the whole map', async t => {
   const { runtime, dialogue, feed, events } = fixture(t);
   dialogue.start(); await until(() => feed.status === 'accepted'); clearInterval(feed.timer);
   const observation = mockObservation(runtime.coordinator.context, { revision: 2 });
@@ -121,10 +104,11 @@ test('view changes send compact deltas; state field removal replaces state and o
   await feed.refresh();
   const update = events.slice(start);
   assert.equal(update.length, 1, 'small delta is a single complete message');
-  assert.match(update[0].content, /"base":1,"changes":/);
+  assert.match(update[0].content, /^\[game_spatial \d+ complete\]/);
+  assert.equal(snapshots(events).length,1,'rotation does not republish device state');
   assert.doesNotMatch(update[0].content, /"label"|"available_actions"/);
   assert.ok(events.every(e => !/observed_at|observation_revision|\d{4}-\d{2}-\d{2}T/.test(e.content)), 'transport metadata never enters spoken context');
-  assert.equal(snapshots(events).at(-1).objects.find(o => o.kind === 'pressure_plate').view_context.player_right_m, 1);
+  assert.equal(decoded(events).scene().objects.find(o => o.kind === 'pressure_plate').view_context.player_right_m, 1);
   observation.observation_revision++;
   observation.known_objects[0].state = { pressed: true };
   await feed.refresh();
@@ -153,7 +137,7 @@ test('rejected delta and missing optional object field recover with full snapsho
   delete observation.known_objects[0].view_context; observation.observation_revision++;
   start = events.length; await feed.refresh();
   assert.doesNotMatch(events.slice(start).map(e => e.content).join(''), /"changes":/);
-  assert.equal(snapshots(events).at(-1).objects.find(o => o.kind === 'pressure_plate').view_context, undefined);
+  assert.equal(decoded(events).scene().objects.find(o => o.kind === 'pressure_plate').view_context, undefined);
 });
 
 test('context preserves Unicode without clipping; sends complete only after every fragment ACK', async (t) => {
@@ -330,6 +314,20 @@ test('F5: full ordinary append queue reserves an invalidation slot when the comm
   await until(() => feed.snapshot().invalidation_accepted);
 });
 
+test('spatial invalidation cannot consume the slot reserved for global state invalidation',async t=>{
+  const {dialogue,feed,events,control}=fixture(t);
+  dialogue.start();await until(()=>feed.spatial.status==='accepted');clearInterval(feed.timer);
+  control.ack=false;
+  for(let i=0;i<31;i++)dialogue.append('session.thinking.append',null,`pending ${i}`);
+  assert.equal(dialogue.pending.size,31);
+  await feed.spatial.unavailable('observation_stale');
+  assert.equal(dialogue.pending.size,31);assert.ok(feed.spatial.retryTimer);
+  const invalidating=feed.unavailable('observation_disconnected');
+  assert.equal(dialogue.pending.size,32);assert.match(events.at(-1).content,/^\[game_context unavailable\]/);
+  dialogue.handle({type:'session.thinking.appended',client_event_id:events.at(-1).event_id});await invalidating;
+  assert.equal(feed.snapshot().invalidation_accepted,true);assert.equal(feed.spatial.retryTimer,null);
+});
+
 class VoiceSocket extends EventEmitter {
   readyState = 0; bufferedAmount = 0; sent = [];
   send(bytes) {
@@ -408,4 +406,22 @@ test('dialogue identifies only publicly observed self and human participants, wi
  o.agent_context={agent_id:o.known_objects[0].id};o.known_objects[1].state.role='player';
  let facts=dialogueGameFacts(o);assert.equal(facts.participants.assistant,o.known_objects[0].id);assert.deepEqual(facts.participants.human_players,[o.known_objects[1].id]);
  o.agent_context.agent_id='not-observed';facts=dialogueGameFacts(o);assert.equal(facts.participants.assistant,null);
+});
+
+test('cooperative microphone leaves a greeting social and sends facts on the first substantive turn without waiting for Live',async t=>{
+ for(const first of ['안녕, 반가워.','안녕, 여기에 뭐가 있어?']){
+  const f=fixture(t,{COORD_COOPERATIVE_PLAY:'1',COORD_DEFER_INITIAL_CONTEXT:'1'}),d=f.dialogue;
+  d.useCompletedTranscription();d.transcriptionStarted({id:'speech'});
+  assert.equal(f.feed.started,undefined);
+  d.handle({type:'session.input_transcript.delta',event_id:'first-word',delta:'안녕',start_ms:0,end_ms:120});
+  assert.equal(f.feed.started,undefined);
+  d.completedTranscript({id:'speech',text:first,start_ms:0,end_ms:240,audio_end_ms:240,latest:true});
+  if(first==='안녕, 반가워.'){
+    assert.equal(f.feed.started,undefined);
+    d.transcriptionStarted({id:'next'});
+    d.completedTranscript({id:'next',text:'무엇이 보여?',start_ms:600,end_ms:900,audio_end_ms:900,latest:true});
+  }
+  await until(()=>f.feed.status==='accepted');
+  assert.equal(snapshots(f.events).length,1);
+ }
 });

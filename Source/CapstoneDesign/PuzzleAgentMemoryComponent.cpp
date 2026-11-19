@@ -4,6 +4,8 @@
 #include "PuzzleContextVolume.h"
 #include "PuzzleDeviceComponent.h"
 #include "PuzzleConditionComponent.h"
+#include "RainbowPuzzleMechanism.h"
+#include "Components/StaticMeshComponent.h"
 #include "GameFramework/Pawn.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
@@ -31,6 +33,11 @@ namespace PuzzleAgentMemory
 }
 
 UPuzzleAgentMemoryComponent::UPuzzleAgentMemoryComponent() { PrimaryComponentTick.bCanEverTick = false; }
+TOptional<FVector> UPuzzleAgentMemoryComponent::SeenLiftStop(const FString& EntityId, bool bUpper) const
+{
+    const auto* Stops = LiftStops.Find(EntityId);
+    return Stops ? (bUpper ? Stops->Upper : Stops->Lower) : TOptional<FVector>();
+}
 void UPuzzleAgentMemoryComponent::BeginPlay() { Super::BeginPlay(); InitializeObservation(); }
 void UPuzzleAgentMemoryComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
@@ -64,6 +71,7 @@ TSharedRef<FJsonObject> UPuzzleAgentMemoryComponent::GetModelContext() const
     auto Context = MakeShared<FJsonObject>();
     Context->SetStringField(TEXT("agent_id"), AgentId);
     Context->SetStringField(TEXT("observation_session"), Session);
+    Context->SetNumberField(TEXT("respawn_epoch"), RespawnEpoch);
     Context->SetArrayField(TEXT("active_scope_ids"), PuzzleAgentMemory::Strings(ActiveScopes));
     Context->SetNumberField(TEXT("experience_sequence"), Sequence);
     Context->SetNumberField(TEXT("entity_samples_omitted"), OmittedEntities);
@@ -176,7 +184,7 @@ void UPuzzleAgentMemoryComponent::CaptureView()
     {
         Session = NewSession; AgentId = PuzzleObservationPolicy::AutomaticId(*GetOwner(), TEXT("entity-"));
         Memory.Reset(); Signatures.Reset(); CurrentIds.Reset(); ActiveScopes.Reset(); Recent.Reset(); WitnessedActions.Reset();
-        ExperienceMemory.Reset();
+        ExperienceMemory.Reset(); LiftStops.Reset();
         Sequence = OmittedEvents = OmittedEntities = ScopeRevision = 0; IoError.Reset();
         LastSnapshotWrite = -1;
         Directory = FPaths::Combine(Observer->GetSessionDirectory(), TEXT("Agents"), AgentId);
@@ -233,7 +241,28 @@ void UPuzzleAgentMemoryComponent::CaptureView()
             Actor->FindComponentByClass<UPuzzleConditionComponent>() || PuzzleObservationPolicy::IsProjectType(Actor->GetClass()) ||
             Entity->GetObjectField(TEXT("public_metadata"))->GetStringField(TEXT("kind")) != TEXT("unknown"));
         // Capture here: remembered objects must never read a live actor outside the scope.
-        const FVector Position = Actor->GetActorLocation();
+        const auto* Mechanism = Cast<ARainbowPuzzleMechanism>(Actor);
+        const bool bPlatform = Entity->GetObjectField(TEXT("public_metadata"))->GetStringField(TEXT("kind")) == TEXT("platform");
+        const FVector Position = bPlatform && Mechanism && IsValid(Mechanism->MechanismMesh)
+            ? Mechanism->MechanismMesh->GetComponentLocation() : Actor->GetActorLocation();
+        if (bPlatform && Mechanism && Mechanism->EffectColor == ERainbowPuzzleColor::Purple &&
+            Volumes.ContainsByPredicate([&](const APuzzleContextVolume* V) { return V->ContainsPoint(Position) && !V->IgnoredActors.Contains(Actor); }))
+        {
+            auto& Stops = LiftStops.FindOrAdd(Key);
+            Stops.MinZ = FMath::Min(Stops.MinZ, Position.Z);
+            Stops.MaxZ = FMath::Max(Stops.MaxZ, Position.Z);
+            if (!Mechanism->bMoving && Mechanism->bAtStart) Stops.Lower = Position;
+            if (!Mechanism->bMoving && Mechanism->bAtEnd) Stops.Upper = Position;
+            auto FormatStop = [](const TOptional<FVector>& P) -> FString {
+                return P ? FString::Printf(TEXT("(%d,%d,%d)"), FMath::RoundToInt(P->X), FMath::RoundToInt(P->Y), FMath::RoundToInt(P->Z)) : TEXT("?");
+            };
+            // Publish a stable, conservative travel range. Exact samples stay in Unreal.
+            const int32 From = FMath::CeilToInt(Stops.MinZ / 100.);
+            const int32 To = FMath::FloorToInt(Stops.MaxZ / 100.);
+            const FString Range = To > From ? FString::Printf(TEXT("; seen z=%d..%d m"), From, To) : FString();
+            Entity->SetStringField(TEXT("lift_route"), FString::Printf(TEXT("seen lower=%s upper=%s cm%s"),
+                *FormatStop(Stops.Lower), *FormatStop(Stops.Upper), *Range));
+        }
         Entity->SetArrayField(TEXT("position"), { MakeShared<FJsonValueNumber>(Position.X),
             MakeShared<FJsonValueNumber>(Position.Y), MakeShared<FJsonValueNumber>(Position.Z) });
         const auto* Device = Actor->FindComponentByClass<UPuzzleDeviceComponent>();

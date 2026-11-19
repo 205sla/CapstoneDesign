@@ -81,6 +81,7 @@ export class LiveSession {
     if (this.env.COORDINATOR_MODE && this.env.COORDINATOR_MODE !== 'off') {
       if (!this.dialogueFactory) throw new Error('game_dialogue_not_configured');
       return this.dialogueFactory({ send: (event) => this.send(event), onChange: this.onChange, liveSessionId: this.id,
+        ...(this.turnVoice ? {turnVoice:this.turnVoice} : {}),
         // Starting before the create handshake gives a conservative upper bound
         // for both WebRTC and native session timestamps, even with late packets.
         timelineNow: () => Math.max(performance.now() - this.timelineStartedAt, (this.inputBytes ?? 0) / 48),

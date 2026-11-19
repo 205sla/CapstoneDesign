@@ -34,10 +34,17 @@ namespace
             if (Detail[I] >= 0xD800 && Detail[I] <= 0xDBFF && I + 1 < Detail.Len() && Detail[I + 1] >= 0xDC00 && Detail[I + 1] <= 0xDFFF) ++I;
         }
         if (Points > 400) return false;
-        static const TSet<FString> Flags { TEXT("confirmed"), TEXT("arrived"), TEXT("plate_held"), TEXT("player_passed"), TEXT("held_until_passage"), TEXT("interaction_applied"), TEXT("stopped"), TEXT("released") };
+        static const TSet<FString> Flags { TEXT("confirmed"), TEXT("arrived"), TEXT("plate_held"), TEXT("player_passed"), TEXT("held_until_passage"), TEXT("interaction_applied"), TEXT("stopped"), TEXT("released"), TEXT("ai_boarded"), TEXT("ai_disembarked"), TEXT("pair_boarded"), TEXT("pair_at_stop") };
         for (const auto& Pair : Result->Values)
         {
             const FString Key(*Pair.Key);
+            if (Key == TEXT("observation_revision_floor"))
+            {
+                if (!Pair.Value || Pair.Value->Type != EJson::Number) return false;
+                const double Floor = Pair.Value->AsNumber();
+                if (!FMath::IsFinite(Floor) || Floor < 0 || Floor > 9007199254740991.0 || Floor != FMath::FloorToDouble(Floor)) return false;
+                continue;
+            }
             if (Key != TEXT("detail") && (!Flags.Contains(Key) || !Pair.Value || Pair.Value->Type != EJson::Boolean)) return false;
         }
         return true;
@@ -137,6 +144,10 @@ void UGPTLiveGameComponent::HandleMessage(const TSharedPtr<FJsonObject>& Message
         bValid = Target && (*Target)->IsNull() && (*Args)->Values.Num() == 1 && (*Args)->TryGetNumberField(TEXT("duration_ms"), Duration) &&
             Duration >= 1 && Duration <= 60000 && FMath::FloorToDouble(Duration) == Duration;
     }
+    else if (Name == TEXT("ride_lift"))
+        bValid = ValidId(Field(*Action, TEXT("target_id"))) && (*Args)->Values.Num() == 2 &&
+            (Field(*Args, TEXT("destination")) == TEXT("upper") || Field(*Args, TEXT("destination")) == TEXT("lower")) &&
+            (Field(*Args, TEXT("party")) == TEXT("solo") || Field(*Args, TEXT("party")) == TEXT("together"));
     double Epoch = 0, Deadline = 0;
     if (!bValid || (*Action)->Values.Num() != 3 || !(*Command)->TryGetNumberField(TEXT("task_epoch"), Epoch) || Epoch < 1 ||
         !ValidId(Field(*Command, TEXT("candidate_id"))) || !ValidId(Field(*Command, TEXT("guard_token"))) ||
@@ -160,7 +171,8 @@ bool UGPTLiveGameComponent::ReportGameAction(const FString& OperationId, const F
     if (!Op || Op->bTerminal) return false;
     const bool bTerminal = Status == TEXT("completed") || Status == TEXT("failed") || Status == TEXT("cancelled");
     if (!bTerminal && Status != TEXT("accepted") && Status != TEXT("running")) return false;
-    if (!Phase.IsEmpty() && Phase != TEXT("moving") && Phase != TEXT("holding") && Phase != TEXT("waiting_for_player") && Phase != TEXT("waiting")) return false;
+    static const TSet<FString> LiftPhases { TEXT("waiting_lift"), TEXT("boarding_lift"), TEXT("waiting_rider"), TEXT("riding_lift"), TEXT("leaving_lift") };
+    if (!Phase.IsEmpty() && Phase != TEXT("moving") && Phase != TEXT("holding") && Phase != TEXT("waiting_for_player") && Phase != TEXT("waiting") && !LiftPhases.Contains(Phase)) return false;
     TSharedPtr<FJsonObject> Result;
     if (!ResultJson.IsEmpty() && (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(ResultJson), Result) || !Result)) return false;
     // Reject invalid output before committing the terminal ledger state, so the
@@ -170,6 +182,12 @@ bool UGPTLiveGameComponent::ReportGameAction(const FString& OperationId, const F
     if ((Phase == TEXT("holding") || Phase == TEXT("waiting_for_player")) && !Flag(Result, TEXT("plate_held"))) return false;
     const TSharedPtr<FJsonObject>* Action = nullptr;
     Op->Command->TryGetObjectField(TEXT("action"), Action);
+    const bool bLift = Action && Field(*Action, TEXT("action")) == TEXT("ride_lift");
+    if (LiftPhases.Contains(Phase) && !bLift) return false;
+    if (bLift && Status == TEXT("completed") &&
+        (!Flag(Result, TEXT("ai_boarded")) || !Flag(Result, TEXT("ai_disembarked")) ||
+         (Field((*Action)->GetObjectField(TEXT("arguments")), TEXT("party")) == TEXT("together") &&
+          (!Flag(Result, TEXT("pair_boarded")) || !Flag(Result, TEXT("pair_at_stop")))))) return false;
     if (Action && Field(*Action,TEXT("action"))==TEXT("hold_plate") && bTerminal)
     {
         const TSharedPtr<FJsonObject>* Arguments=nullptr;

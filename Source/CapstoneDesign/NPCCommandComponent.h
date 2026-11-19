@@ -66,6 +66,7 @@ public:
     TArray<FString> GetTargetIds() const;
     FNPCCommandInterceptor CommandInterceptor;
     FPathFollowingRequestResult StartCoordinatedMove(UCommandTargetComponent* Target);
+    bool IsCoordinatedMoveInMotion(FAIRequestID RequestId) const;
     void CancelCoordinatedMove(FAIRequestID RequestId);
     FString LastMoveFailure;
 

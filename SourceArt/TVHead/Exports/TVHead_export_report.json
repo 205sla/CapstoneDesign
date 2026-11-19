@@ -1,0 +1,158 @@
+{
+  "generator": {
+    "script": "Tools/TVHead/build_tv_head.py",
+    "version": "1.0.0",
+    "blender": "5.2.3 LTS Release Candidate"
+  },
+  "units": "metres in Blender (scene unit scale 1.0); FBX written with apply_unit_scale -> centimetres",
+  "source_axes": {
+    "up": "+Z",
+    "screen_faces": "-Y",
+    "origin": "attachment point = bottom centre of the neck mount"
+  },
+  "fbx_settings": {
+    "axis_forward": "-Z",
+    "axis_up": "Y",
+    "apply_scale_options": "FBX_SCALE_NONE",
+    "mesh_smooth_type": "FACE",
+    "modifiers": "applied on safe duplicates"
+  },
+  "meshes": {
+    "TVHead_Shell": {
+      "vertices": 3125,
+      "faces": 2732,
+      "triangles": 6128,
+      "bounds_min_m": [
+        -0.22,
+        -0.1545,
+        0.0
+      ],
+      "bounds_max_m": [
+        0.22,
+        0.16,
+        0.39
+      ],
+      "material_slots": [
+        "M_TVHead_Plastic",
+        "M_TVHead_Bezel",
+        "M_TVHead_Trim",
+        "M_TVHead_PowerLED"
+      ],
+      "triangles_per_slot": {
+        "M_TVHead_Plastic": 2108,
+        "M_TVHead_Bezel": 1940,
+        "M_TVHead_Trim": 1728,
+        "M_TVHead_PowerLED": 352
+      },
+      "uv_layers": [
+        "UVMap"
+      ],
+      "non_manifold_edges": 96
+    },
+    "TVHead_Screen": {
+      "vertices": 825,
+      "faces": 768,
+      "triangles": 1536,
+      "bounds_min_m": [
+        -0.15,
+        -0.1335,
+        0.112
+      ],
+      "bounds_max_m": [
+        0.15,
+        -0.1235,
+        0.337
+      ],
+      "material_slots": [
+        "M_TVHead_Display"
+      ],
+      "triangles_per_slot": {
+        "M_TVHead_Display": 1536
+      },
+      "uv_layers": [
+        "UVMap"
+      ],
+      "non_manifold_edges": 112
+    }
+  },
+  "total_triangles": 7664,
+  "screen": {
+    "width": 0.3,
+    "height": 0.22499999999999998,
+    "centre": [
+      0.0,
+      0.22449999999999998
+    ],
+    "corner_radius": 0.023
+  },
+  "files": {
+    "TVHead.fbx": "2f9e720ca0bff5354b5bc5f1e0aa470c59cce72dde760287b824d4be0c3e4eaf",
+    "TVHead.glb": "3a71324c96512670317faad3d75d356283235ff2e85868b9a865b8d55b21bf28"
+  },
+  "fbx_reimport_check": {
+    "TVHead_Screen.001": {
+      "min": [
+        -0.15,
+        -0.1335,
+        0.112
+      ],
+      "max": [
+        0.15,
+        -0.1235,
+        0.337
+      ],
+      "materials": [
+        "M_TVHead_Display.001"
+      ],
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "TVHead_Shell.001": {
+      "min": [
+        -0.22,
+        -0.1545,
+        -0.0
+      ],
+      "max": [
+        0.22,
+        0.16,
+        0.39
+      ],
+      "materials": [
+        "M_TVHead_Plastic.001",
+        "M_TVHead_Bezel.001",
+        "M_TVHead_Trim.001",
+        "M_TVHead_PowerLED.001"
+      ],
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "glb_note": "Same two baked meshes as the FBX; glTF is +Y up / metres. The Blender preview display material is node-based, so its glTF material is only an approximation."
+}

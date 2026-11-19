@@ -1,6 +1,7 @@
 // Actual LV_Kyungmin with read-only dialogue context. Default Live transport is
 // an ACK fixture; explicit --key-file opts into a real, billable Live voice test.
 // Action selection is deterministic. Player overlap uses the existing test fixture.
+import {ContextStreamDecoder} from './context-stream-decoder.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -21,14 +22,11 @@ await mkdir(directory, { recursive: true });
 const report = { at: new Date().toISOString(), evidence: `actual Unreal LV_Kyungmin / ${keyFile ? 'real GPT Live, synthetic Korean speech' : 'Live ACK fixture, no voice API'} / deterministic action selector / test player teleports`,
   sources: diagnosticSourceHashes(), checks: [], snapshots: [], appends: [], transcripts: [], errors: [], model_calls: 0 };
 let child, exited = false, dialogue, live, audioTimer, lastOutput = 0, input = Buffer.alloc(0), offset = 0;
-const parts = new Map();
+const decoder=new ContextStreamDecoder();
 function captureAppend(event) {
   if (!/^session\.(thinking|commentary|instructions)\.append$/.test(event.type)) return;
-  report.appends.push(event);
-  const match = event.content.match(/^\[game_context (\d+) (\d+)\/(\d+)\]\n([\s\S]*)$/);
-  if (match) { if (!parts.has(match[1])) parts.set(match[1], []); parts.get(match[1])[Number(match[2]) - 1] = match[4]; }
-  const complete = event.content.match(/^\[game_context (\d+) complete\]$/);
-  if (complete) report.snapshots.push(JSON.parse(parts.get(complete[1]).join('')));
+  report.appends.push(event); decoder.push(event.content);
+  report.snapshots=decoder.states; report.spatial_snapshots=decoder.spatials;
 }
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(fn, timeout = 15000) {
@@ -54,6 +52,7 @@ const demo = createDemoServer({ port: 0, env: { COORDINATOR_MODE: 'unreal' }, ac
 } });
 const port = await demo.listen();
 async function playerStep(step) {
+  report.stage = `player_${step}`;
   const id = randomUUID();
   await writeFile(join(directory, 'player-command.json'), JSON.stringify({ id, step }));
   let result;
@@ -132,8 +131,8 @@ try {
     dialogue.start();
   }
   report.stage = 'first_map_context_ack';
-  await until(() => dialogue.gameContext.status === 'accepted');
-  const first = report.snapshots.at(-1);
+  await until(() => dialogue.gameContext.status === 'accepted' && dialogue.gameContext.spatial.status === 'accepted');
+  const first = decoder.scene();
   assert.equal(first.map, 'LV_Kyungmin');
   for (const id of ['ai_plate', 'player_plate', 'door_01']) assert.ok(first.objects.some((o) => o.id === id));
   assert.ok(first.initial_relations.length >= 2);
@@ -149,7 +148,7 @@ try {
   }
   const beforeView = first.objects.find((o) => o.id === 'ai_plate').view_context;
   await playerStep('change_view');
-  await until(() => JSON.stringify(report.snapshots.at(-1).objects.find((o) => o.id === 'ai_plate').view_context) !== JSON.stringify(beforeView));
+  await until(() => JSON.stringify(decoder.scene()?.objects.find((o) => o.id === 'ai_plate').view_context) !== JSON.stringify(beforeView));
   check('player camera change reaches dialogue context without an action request');
   await playerStep('restore_view');
   demo.game.submit({ command_id: randomUUID(), text: 'AI 발판을 밟고 기다려' });

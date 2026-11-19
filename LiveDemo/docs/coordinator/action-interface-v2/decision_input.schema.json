@@ -548,6 +548,91 @@
         "execution_idle": {
           "type": "boolean"
         },
+        "spatial_subjects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[A-Za-z0-9_.:-]+$"
+              },
+              "role": {
+                "enum": [
+                  "agent",
+                  "player"
+                ]
+              },
+              "position": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "direction_origin": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "forward": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "heading_source": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "pawn_forward",
+                      "player_camera"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "moving": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "role",
+              "position",
+              "direction_origin",
+              "forward",
+              "heading_source",
+              "moving"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 8
+        },
         "agent_context": {
           "type": "object",
           "properties": {
@@ -562,6 +647,11 @@
               "minLength": 1,
               "maxLength": 100,
               "pattern": "^[A-Za-z0-9_.:-]+$"
+            },
+            "respawn_epoch": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             },
             "active_scope_ids": {
               "type": "array",
@@ -690,6 +780,46 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+            },
+            "past_lift_routes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_.:-]+$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "scope": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "route": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "id",
+                  "label",
+                  "scope",
+                  "route"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 8
+            },
+            "shared_object_session": {
+              "const": true
             }
           },
           "required": [

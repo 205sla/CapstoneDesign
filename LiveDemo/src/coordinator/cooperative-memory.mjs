@@ -5,7 +5,7 @@ import { fail } from './contracts.mjs';
 const terminal = new Set(['completed', 'released', 'failed', 'cancelled']);
 const visible = (o, id) => o.known_objects.find(x => x.id === id && x.visibility === 'visible');
 export const scopeOf = o => JSON.stringify([o.map_instance_id, o.agent_context?.observation_session ?? null,
-  [...(o.agent_context?.active_scope_ids ?? [])].sort()]);
+  [...(o.agent_context?.active_scope_ids ?? [])].sort(), o.agent_context?.respawn_epoch ?? 0]);
 const publicValue = v => v === 'True' ? true : v === 'False' ? false : v;
 export function conditionHolds(condition, observation) {
   const object = visible(observation, condition.target_id);
@@ -37,6 +37,12 @@ function validateCondition(c, observation) {
 function checkTarget(step, observation) {
   const object = visible(observation, step.target_id);
   if (!object) fail('cooperation_target_unobserved');
+  if (step.action === 'ride_lift') {
+    if (step.actor !== 'ai' || object.state?.kind !== 'platform' || !object.state.lift_route ||
+        !['upper','lower'].includes(step.ride?.destination) || !['solo','together'].includes(step.ride?.party) ||
+        Object.keys(step.ride).length !== 2) fail('cooperation_lift_unavailable');
+    return object;
+  }
   if (step.action !== 'move_to' && (object.state?.interaction_actor === 'none' ||
       (step.actor === 'ai' && object.state?.interaction_actor === 'player') ||
       (step.actor === 'player' && object.state?.interaction_actor === 'ai')))
@@ -77,7 +83,7 @@ export class CooperativeMemory {
     this.archive = this.archive.slice(-32); this[slot] = null; this.revision++;
   }
   clear(reason = 'cancelled') { this.retire('proposal', reason); this.retire('agreement', reason); this.retire('roles',reason); }
-  observe(observation) {
+  observe(observation, postResultOperationId = null) {
     const scope = scopeOf(observation), invalid = [];
     for (const slot of ['proposal','agreement','roles']) {
       const plan = this[slot]; if (!plan) continue;
@@ -93,7 +99,11 @@ export class CooperativeMemory {
       }
     }
     if(this.agreement)for(const step of this.agreement.steps.filter(s=>s.status==='verifying')){
+      const floor = step.result.observation_revision_floor;
+      if (floor === undefined && postResultOperationId !== step.operation_id) continue;
+      if (observation.observation_revision <= (floor ?? step.dispatch_revision)) continue;
       const object=visible(observation,step.target_id);
+      if (typeof object?.state.device_active !== 'boolean') continue;
       if(object?.state.device_active===step.desired_active){step.status='completed';step.result.observed_goal_satisfied=true;this.revision++;}
       else {step.status='failed';step.result.reason='goal_not_observed';this.agreement.status='suspended';this.revision++;}
     }
@@ -105,9 +115,10 @@ export class CooperativeMemory {
       fail('cooperation_invalid_plan');
     const ids = new Set();
     for (const step of plan.steps) {
-      if (Object.keys(step).sort().join() !== 'action,activation,actor,after,desired_active,key,target_id,until,when' ||
+      const expectedKeys = step.action === 'ride_lift' ? 'action,activation,actor,after,desired_active,key,ride,target_id,until,when' : 'action,activation,actor,after,desired_active,key,target_id,until,when';
+      if (Object.keys(step).sort().join() !== expectedKeys ||
           !/^[a-zA-Z0-9_-]{1,40}$/.test(step.key) || ids.has(step.key) || !['ai','player'].includes(step.actor) ||
-          !['move_to','interact','hold_plate'].includes(step.action) ||
+          !['move_to','interact','hold_plate','ride_lift'].includes(step.action) ||
           !['immediate','user_signal'].includes(step.activation) ||
           !Array.isArray(step.after) || !Array.isArray(step.when) || !Array.isArray(step.until) ||
           step.after.length > 8 || step.when.length > 6 || step.until.length > 6 ||
@@ -116,6 +127,7 @@ export class CooperativeMemory {
       if (step.after.some(id => !ids.has(id))) fail('cooperation_invalid_dependency');
       if(step.after.some(id=>{const p=plan.steps.find(s=>s.key===id);return p.actor==='player'&&!p.when.length;}))fail('cooperation_unobservable_dependency');
       ids.add(step.key); checkTarget(step, observation);
+      if(step.action==='ride_lift' && !observation.available_actions.some(a=>a.action==='ride_lift' && a.target_id===step.target_id && isDeepStrictEqual(a.arguments,step.ride))) fail('cooperation_lift_unavailable');
       if (step.action !== 'interact' && step.desired_active !== null) fail('cooperation_invalid_goal');
       if (step.action !== 'hold_plate' && step.until.length) fail('cooperation_invalid_release');
       for (const c of [...step.when, ...step.until]) validateCondition(c, observation);
@@ -148,6 +160,32 @@ export class CooperativeMemory {
     const plan = this.proposal; this.proposal = null;
     plan.status = 'active'; plan.accepted_by = structuredClone(evidence); plan.expires_at = this.now() + this.agreementTtlMs;
     this.agreement = plan; this.revision++;
+    return plan;
+  }
+  acceptDelegated(id, objective, observation) {
+    // Deliberately separate from accept(): user consent predates this proposal.
+    // The controller owns the single-use grant; neither AI can mint or renew it.
+    this.observe(observation);
+    const plan=this.proposal;
+    if(!plan||plan.id!==id||plan.ambiguous)fail('cooperation_stale_proposal');
+    if(objective?.state!=='available'||objective.scope!==scopeOf(observation)||this.now()>=objective.expires_at)
+      fail('cooperation_delegation_expired');
+    const consent=objective.source_turns;
+    if(!consent?.length||consent.some(e=>e.speaker!=='user'||!e.text||!Number.isSafeInteger(e.order))||
+       plan.provenance.some(e=>!Number.isSafeInteger(e.order)||e.order<=Math.max(...consent.map(t=>t.order))))
+      fail('cooperation_delegation_evidence');
+    const step=plan.steps[0];
+    if(plan.steps.length!==1||step.actor!=='ai'||!['move_to','interact'].includes(step.action)||
+       step.activation!=='immediate'||step.after.length||step.when.length||step.until.length)
+      fail('cooperation_delegation_requires_single_step');
+    if(this.agreement&&this.agreement.status!=='completed')fail('cooperation_existing_agreement');
+    if(this.roles&&(!this.roles.steps.length||this.roles.steps.some(s=>s.target_id===step.target_id)))
+      fail('cooperation_delegation_role_conflict');
+    if(!observation.execution_idle||!observation.available_actions.some(a=>a.target_id===step.target_id&&a.action===step.action))
+      fail('cooperation_delegation_unavailable');
+    this.retire('agreement','superseded');this.proposal=null;
+    plan.status='active';plan.accepted_by=structuredClone(consent);plan.delegated_objective_id=objective.id;
+    plan.expires_at=this.now()+this.agreementTtlMs;this.agreement=plan;this.revision++;
     return plan;
   }
   authorize(plan, evidence, observation) {
@@ -206,11 +244,12 @@ export class CooperativeMemory {
     if (!step || this.agreement.steps.some(s => ['active','holding','releasing','verifying'].includes(s.status))) fail('cooperation_step_not_authorized');
     step.status = 'active'; step.operation_id = operationId;
     step.public_baseline=observation.known_objects.filter(o=>o.visibility==='visible').map(o=>({id:o.id,label:o.label,state:structuredClone(o.state)}));
+    step.dispatch_revision=observation.observation_revision;
     step.dispatched_at=this.now();this.revision++;
   }
   currentCommitment(op, observation) {
     if(!op||op.status!=='running'||op.phase!=='holding'||!op.result?.confirmed||!op.result.plate_held)return null;
-    const identity=scope=>JSON.parse(scope).slice(0,2).join('|');
+    const identity=scope=>{const [map,session,,epoch]=JSON.parse(scope);return JSON.stringify([map,session,epoch??0]);};
     const plan=[this.agreement,...this.archive.toReversed()].find(p=>p&&identity(p.scope)===identity(scopeOf(observation))&&p.steps.some(s=>s.operation_id===op.operation_id));
     const step=plan?.steps.find(s=>s.operation_id===op.operation_id);
     if(!step)return null;
@@ -260,6 +299,8 @@ export class CooperativeMemory {
     let state = step.status;
     if (op.status === 'running' && op.phase === 'holding' && op.result?.confirmed && op.result.plate_held) state = 'holding';
     if (op.result?.confirmed) {
+      if (op.status === 'completed' && step.action === 'ride_lift' && op.result.ai_boarded && op.result.ai_disembarked &&
+          (step.ride.party !== 'together' || (op.result.pair_boarded && op.result.pair_at_stop))) state='completed';
       if (op.status === 'completed' && ((step.action === 'move_to' && op.result.arrived) || (step.action === 'interact' && op.result.interaction_applied))) state = step.action==='interact'&&step.desired_active!==null?'verifying':'completed';
       if (op.status === 'cancelled' && step.action === 'hold_plate' && op.result.stopped && op.result.released) state = 'released';
       if (op.status === 'failed') state = 'failed';

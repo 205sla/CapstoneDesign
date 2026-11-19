@@ -131,13 +131,19 @@ bool FCoordinatorInitialGraphTest::RunTest(const FString& Parameters)
         }
     }
     // Automatic room observation must not also produce a full-map prior at startup.
-    auto* AutomaticVolume = World->SpawnActor<APuzzleContextVolume>();
+    // BeginPlay is a one-shot world lifecycle hook. Use a separate startup world
+    // for the automatic-volume case instead of invoking the same hook twice.
+    auto* AutomaticWorld = UWorld::CreateWorld(EWorldType::Game, false);
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(AutomaticWorld);
+    auto* AutomaticVolume = AutomaticWorld->SpawnActor<APuzzleContextVolume>();
     AutomaticVolume->bAutomaticObservation = true;
+    auto* AutomaticExporter = AutomaticWorld->GetSubsystem<UInitialLevelStateExporterSubsystem>();
     FString BeforeSkip; FFileHelper::LoadFileToString(BeforeSkip, *Path);
-    Exporter->OnWorldBeginPlay(*World);
-    TestTrue(TEXT("Automatic rooms suppress full-map prior in memory"), Exporter->GetInitialStateJson().IsEmpty());
+    AutomaticExporter->OnWorldBeginPlay(*AutomaticWorld);
+    TestTrue(TEXT("Automatic rooms suppress full-map prior in memory"), AutomaticExporter->GetInitialStateJson().IsEmpty());
     FString AfterSkip; FFileHelper::LoadFileToString(AfterSkip, *Path);
     TestEqual(TEXT("Automatic rooms do not overwrite old full-map evidence"), AfterSkip, BeforeSkip);
+    GEngine->DestroyWorldContext(AutomaticWorld); AutomaticWorld->DestroyWorld(false);
     if (bHadPrior) FFileHelper::SaveStringToFile(Prior, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
     GEngine->DestroyWorldContext(World); World->DestroyWorld(false);
     return true;

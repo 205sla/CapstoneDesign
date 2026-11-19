@@ -29,6 +29,9 @@ export function coordinatorConfig(env = {}) {
   return {
     mode, actionBackend, actionApiKeyFile:env.COORD_ACTION_API_KEY_FILE||null, modelUrl: env.ACTION_MODEL_URL || null, modelProtocol, modelId: env.ACTION_MODEL_ID || null, initialScene, modelReasoningEffort, modelProfile,
     cooperativePlay: env.COORD_COOPERATIVE_PLAY === '1',
+    test1016Turns: env.COORD_COOPERATIVE_PLAY === '1' && env.COORD_TEST1016_TURNS === '1',
+    companionRecall: number('COORD_COMPANION_RECALL', 1, 0, 1) === 1,
+    companionInitiative: number('COORD_COMPANION_INITIATIVE', 0, 0, 1) === 1,
     deferInitialContext: (env.COORD_DEFER_INITIAL_CONTEXT ?? (env.COORD_COOPERATIVE_PLAY === '1' ? '1' : '0')) === '1',
     // API completion budgets include hidden reasoning. The local model's
     // visible-output limit remains separate from the selected API allowance.
@@ -36,6 +39,7 @@ export function coordinatorConfig(env = {}) {
     preflightReplans: number('COORD_PREFLIGHT_REPLANS', 0, 0, 2),
     observationTimeoutMs: number('COORD_OBSERVATION_TIMEOUT_MS', 5000, 10, 60000),
     modelTimeoutMs: number('COORD_MODEL_TIMEOUT_MS', 120000, 10, 300000),
+    cooperativeModelTimeoutMs: number('COORD_COOPERATIVE_MODEL_TIMEOUT_MS', 30000, 10, 300000),
     assistantModelTimeoutMs: number('COORD_ASSISTANT_MODEL_TIMEOUT_MS', 15000, 10, 120000),
     executionTimeoutMs: number('COORD_EXECUTION_TIMEOUT_MS', 120000, 10, 3600000),
     cancelTimeoutMs: number('COORD_CANCEL_TIMEOUT_MS', 5000, 10, 60000),

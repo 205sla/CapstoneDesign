@@ -1,6 +1,6 @@
 param(
     [string]$EngineRoot = 'C:\Program Files\Epic Games\UE_5.8',
-    [ValidatePattern('^/Game/[A-Za-z0-9_/]+$')][string]$Map = '/Game/Maps/LV_PuzzleLab',
+    [ValidatePattern('^/Game/[A-Za-z0-9_/]+$')][string]$Map = '/Game/Maps/LV_Test1016',
     [string]$ApiKeyFile = 'C:\tmp\gpt-live-api-key.txt',
     [string]$ActionModelConfig = '',
     [switch]$CooperativePlay,
@@ -52,7 +52,9 @@ if ($ActionBackend -eq 'openai') {
     }
 }
 $modelEnvironment['COORD_ACTION_BACKEND'] = $ActionBackend
+$modelEnvironment['TV_HEAD_EXPRESSIONS'] = $(if ($env:TV_HEAD_EXPRESSIONS -eq '0') { '0' } else { '1' })
 $modelEnvironment['COORD_COOPERATIVE_PLAY'] = $(if ($CooperativePlay) { '1' } else { '0' })
+$modelEnvironment['COORD_TEST1016_TURNS'] = $(if ($CooperativePlay -and $Map -eq '/Game/Maps/LV_Test1016') { '1' } else { '0' })
 $modelEnvironment['COORD_DEFER_INITIAL_CONTEXT'] = $(if ($CooperativePlay) { '1' } else { '0' })
 $modelEnvironment['COORD_MODEL_TIMEOUT_MS'] = '120000'
 # One identifier survives PIE stop/play because each relay inherits this editor's

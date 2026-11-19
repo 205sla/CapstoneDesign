@@ -19,6 +19,8 @@ class APlayerController;
 struct FGPTLiveCaptureState;
 struct FGPTLivePlaybackState;
 namespace Audio { class FAudioCapture; }
+DECLARE_MULTICAST_DELEGATE_OneParam(FGPTLivePresentationMessage, const TSharedPtr<FJsonObject>&);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FGPTLivePlaybackProgress, int64, bool);
 
 /** Native UI/audio frontend. Credentials are never UPROPERTYs or saved settings. */
 UCLASS(ClassGroup = (GPTLive), meta = (BlueprintSpawnableComponent))
@@ -27,6 +29,10 @@ class GPTLIVEBRIDGE_API UGPTLiveVoiceComponent : public UActorComponent
     GENERATED_BODY()
 public:
     UGPTLiveVoiceComponent();
+    // Read-only presentation observers. No observer participates in dialogue/game decisions.
+    FGPTLivePresentationMessage OnPresentationMessage;
+    FGPTLivePlaybackProgress OnPlaybackProgress;
+    FSimpleMulticastDelegate OnPresentationReset;
 
     UPROPERTY(EditAnywhere, Category = "GPT Live")
     bool bShowVoicePanel = true;
@@ -51,6 +57,7 @@ public:
     void CancelTypedVoiceInput();
 
     /** Visibility only: hiding never stops the microphone, session or game task. */
+    UFUNCTION(BlueprintCallable, Category="GPT Live")
     void SetPanelVisible(bool bVisible);
     bool IsPanelVisible() const;
     /** Set by the game only when it supplies an I-key binding to reopen the panel. */
@@ -122,6 +129,8 @@ private:
     double NextConnectAt = 0, LastAudioAt = 0;
     double FirstPlaybackPacketAt = 0, LastPlaybackPacketAt = 0, NextPlaybackLogAt = 0, MaxPlaybackGapMs = 0;
     bool bPlaybackStarted = false;
+    FString OutputSource;
+    bool bOutputEnded = false;
     bool bPlaybackPaused = false;
     int64 LastVoicedByte = 0;
     int32 PlaybackReserves = 0;

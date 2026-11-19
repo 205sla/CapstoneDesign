@@ -2,12 +2,14 @@ import WebSocket from 'ws';
 import { validateApiKey } from './live-session.mjs';
 import { diagnosticEmitter } from './diagnostics.mjs';
 import { TypedVoiceInput } from './typed-voice-input.mjs';
+import { SpeechExpressionStream } from './expressions/speech-stream.mjs';
 
 // A deliberately small local protocol. Clients cannot inject Responses events,
 // tool outputs, console commands, or arbitrary Live commands through this socket.
 export function attachNativeController(ws, { broker, snapshot, publish, getLive, setLive, sessionFactory, env, game, diagnostics,
-  typedVoiceFactory = options => new TypedVoiceInput(options) }) {
+  typedVoiceFactory = options => new TypedVoiceInput(options), expressionFactory = options => new SpeechExpressionStream(options) }) {
   let ownedSession = null;
+  let expressions = null;
   let typedInput = null, inputMode = 'microphone', startGeneration = 0;
   let disposed = false;
   const diagnose = diagnosticEmitter(diagnostics, () => ({ transport: 'native' }));
@@ -34,12 +36,33 @@ export function attachNativeController(ws, { broker, snapshot, publish, getLive,
           const current = getLive();
           if (current && ['connecting', 'connected', 'closing'].includes(current.state)) throw new Error('session_already_active');
           const voiceContext=game.preflightVoice();
+          expressions?.close(); expressions = null;
           typedInput?.close('replaced'); typedInput = null; inputMode = mode;
           const generation = ++startGeneration;
+          const isCurrent = () => {
+            if(disposed || generation !== startGeneration) return false;
+            try { return JSON.stringify(game.preflightVoice()) === JSON.stringify(voiceContext); } catch { return false; }
+          };
+          if(env.TV_HEAD_EXPRESSIONS === '1') {
+            try { expressions = expressionFactory({apiKey:key,isCurrent,send:event=>{
+              if(event.type === 'expression.result' || event.type === 'expression.status')
+                diagnose('presentation.expression',event);
+              // Expressions are expendable; never close or stall the audio socket for them.
+              if(!disposed && ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 64000) ws.send(JSON.stringify(event));
+            }}); } catch { expressions = null; }
+          }
           ownedSession = sessionFactory({ broker, onChange: () => {
-            if (ownedSession && !['connecting','connected'].includes(ownedSession.state)) typedInput?.close('session_ended');
+            if(generation !== startGeneration)return;
+            if (ownedSession && !['connecting','connected'].includes(ownedSession.state)) {
+              typedInput?.close('session_ended'); expressions?.close(); expressions=null;
+            }
             publish();
-          }, onEvent: send, env,
+          }, onEvent: event => {
+            if(generation !== startGeneration)return;
+            let output=event;
+            try { if(expressions)output=expressions.handle(event); } catch { expressions?.close();expressions=null; }
+            if(output && output.type !== 'speech.source_end' && output.type !== 'presentation.user')send(output);
+          }, env,
             dialogueFactory: (options) => game.createDialogue({...options,expectedContext:voiceContext}) });
           const session = ownedSession;
           setLive(session);
@@ -61,8 +84,10 @@ export function attachNativeController(ws, { broker, snapshot, publish, getLive,
           break;
         }
         case 'voice.stop':
+          expressions?.close(); expressions=null;
           ++startGeneration; typedInput?.close('voice_stopped'); typedInput = null;
           if (ownedSession) await ownedSession.close();
+          publish();
           break;
         case 'voice.mute':
           ownedSession?.setMuted(request.muted);
@@ -95,6 +120,7 @@ export function attachNativeController(ws, { broker, snapshot, publish, getLive,
   ws.once('close', () => {
     diagnose('client.disconnected', { live_session_id: ownedSession?.id ?? null });
     disposed = true;
+    expressions?.close(); expressions=null;
     ++startGeneration; typedInput?.close('client_disconnected'); typedInput = null;
     // A crashed game/PIE stop must not leave a billable voice session alive.
     void ownedSession?.close().catch(() => {});

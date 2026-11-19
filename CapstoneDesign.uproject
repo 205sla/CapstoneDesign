@@ -19,6 +19,7 @@
 		}
 	],
 	"Plugins": [
+		{ "Name": "TVHeadExpressions", "Enabled": true },
 		{
 			"Name": "GPTLiveBridge",
 			"Enabled": true

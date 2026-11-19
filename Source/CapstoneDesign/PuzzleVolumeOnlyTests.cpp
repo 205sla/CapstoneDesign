@@ -64,6 +64,10 @@ bool FPuzzleVolumeOnlyTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Fixture actors initialized before BeginPlay"), World->AreActorsInitialized());
     // No GameMode/initial exporter, no recorder actor, no BeginIntervention or manual StartRecording.
     World->GetWorldSettings()->NotifyBeginPlay();
+    // Character initialization restores its default movement mode. This fixture
+    // has no floor; keep the observer fixed after initialization, not before it.
+    Companion->GetCharacterMovement()->DisableMovement();
+    const FVector ObserverPosition = Companion->GetActorLocation();
     TArray<TWeakObjectPtr<AActor>> BegunActors;
     for (TActorIterator<AActor> It(World); It; ++It) if (It->HasActorBegunPlay())
     {
@@ -147,6 +151,8 @@ bool FPuzzleVolumeOnlyTest::RunTest(const FString& Parameters)
     LateVolume->SetActorLocation(FVector(5000, 0, 0)); Tick(2);
     TestEqual(TEXT("Late volume does not restart recording"), Observer->SessionId, Session);
     TestEqual(TEXT("Unentered late volume is absent from layout"), Observer->Layout.Num(), 2);
+    TestTrue(TEXT("Observation-only fixture keeps the companion in its room"),
+        Companion->GetActorLocation().Equals(ObserverPosition, .1f));
     TSharedPtr<FJsonObject> Parsed;
     TestTrue(TEXT("Automatic snapshot is valid JSON"), FJsonSerializer::Deserialize(
         TJsonReaderFactory<>::Create(Observer->GetCurrentStateJson()), Parsed));

@@ -200,7 +200,7 @@ export class Coordinator extends EventEmitter {
   }
   withdraw(commandId) {
     const withdrawn=this.cooperation?.withdraw(commandId);
-    if(withdrawn){if(this.admission===withdrawn)this.admission=null;this.admissionNotice('cancelled',{reason:'withdrawn'},withdrawn);return;}
+    if(withdrawn){if(this.admission===withdrawn)this.admission=null;if(withdrawn.state!=='cancelled')this.admissionNotice('cancelled',{reason:'withdrawn'},withdrawn);return;}
     if (this.pendingClarification?.command_id === commandId) this.pendingClarification = null;
     if (this.admission?.command_id === commandId) {
       this.clearAdmission('withdrawn');
@@ -217,6 +217,7 @@ export class Coordinator extends EventEmitter {
     this.emit('request_update', structuredClone({ ...this.context, ...task }));
   }
   rememberClarification(task) {
+    if(this.cooperation){this.cooperation.rememberClarification(task);return;}
     this.pendingClarification = { command_id: task.command_id, created_at: performance.now(),
       context: { user_request: task.pending_user_turns?.map(turn => turn.text.trim()).join('\n') || task.text, question: task.question } };
   }
@@ -575,6 +576,9 @@ export class Coordinator extends EventEmitter {
           (event.result.player_passed !== true || event.result.held_until_passage !== true)) fail('hold_not_completed');
       if (event.status === 'completed' && op.action.action === 'occupy_plate' && event.result.plate_held !== true) fail('occupancy_not_confirmed');
       if (event.status === 'completed' && op.action.action === 'interact' && event.result.interaction_applied !== true) fail('interaction_not_confirmed');
+      if (event.status === 'completed' && op.action.action === 'ride_lift' &&
+          (!event.result.ai_boarded || !event.result.ai_disembarked ||
+            (op.action.arguments.party === 'together' && !(event.result.pair_boarded && event.result.pair_at_stop)))) fail('lift_arrival_unconfirmed');
       if (event.status === 'running' && ['holding', 'waiting_for_player'].includes(event.phase) && event.result?.plate_held !== true) fail('hold_not_confirmed');
       const changed = op.status !== event.status || op.phase !== event.phase || op.error !== event.error ||
         !isDeepStrictEqual(op.result, event.result);

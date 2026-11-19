@@ -1,7 +1,7 @@
 // Client-side PCM16 24 kHz turn boundaries; never an automatic speech recognizer.
 export class MicrophoneUtterances {
-  constructor({ onStart, onEnd, onReject = () => {}, silenceMs = 800, maxMs = 15000, threshold = 250 }) {
-    Object.assign(this, { onStart, onEnd, onReject, silenceMs, maxMs, threshold });
+  constructor({ onStart, onEnd, onReject = () => {}, onAudio = () => {}, silenceMs = 800, maxMs = 15000, threshold = 250 }) {
+    Object.assign(this, { onStart, onEnd, onReject, onAudio, silenceMs, maxMs, threshold });
     this.cursor = 0; this.serial = 0; this.reset();
   }
   reset() { this.rest = Buffer.alloc(0); this.pre = []; this.active = null; this.quiet = 0; this.blocked = false; }
@@ -23,6 +23,11 @@ export class MicrophoneUtterances {
       // Retain the onset PCM, but only announce sustained voice activity.
       if(!this.active.id && this.active.voiced_ms>=160) {
         this.active.id=++this.serial;this.onStart({id:this.active.id,start_ms:this.active.start_ms});
+      }
+      if(this.active.id){
+        const sent=this.active.sentFrames??0;
+        this.onAudio({id:this.active.id,audio:Buffer.concat(this.active.frames.slice(sent))});
+        this.active.sentFrames=this.active.frames.length;
       }
       if (this.cursor - this.active.start_ms >= this.maxMs) {
         this.onReject({id:this.active.id,reason:'utterance_too_long'}); this.active=null; this.blocked=true;

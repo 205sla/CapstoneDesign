@@ -240,6 +240,15 @@ FPathFollowingRequestResult UNPCCommandComponent::StartCoordinatedMove(UCommandT
     return MoveToTarget(Target);
 }
 
+bool UNPCCommandComponent::IsCoordinatedMoveInMotion(FAIRequestID RequestId) const
+{
+    if (!RequestId.IsValid() || RequestId != MoveId || !bMoving || !BoundController.IsValid()) return false;
+    const APawn* Pawn = BoundController->GetPawn();
+    const auto* Following = BoundController->GetPathFollowingComponent();
+    return Pawn && Pawn == GetOwner() && Following && Following->GetCurrentRequestId() == RequestId &&
+        Following->GetStatus() == EPathFollowingStatus::Moving && Pawn->GetVelocity().SizeSquared2D() > 1.0;
+}
+
 void UNPCCommandComponent::CancelCoordinatedMove(FAIRequestID RequestId)
 {
     if (!RequestId.IsValid() || RequestId != MoveId || !bMoving || !BoundController.IsValid()) return;

@@ -105,7 +105,8 @@ export class SessionEvidenceReader {
       if (input.observation.map_id !== 'puzzle_lab' || !context || !uuid.test(context.observation_session ?? '') ||
           !entityId.test(context.agent_id ?? '') || !Array.isArray(context.recent_experiences) ||
           context.recent_experiences.length > 16 || !Number.isSafeInteger(context.experience_sequence) ||
-          known.some((o) => o.state?.observation_session !== context.observation_session)) {
+          known.some(o => !o.state || (Object.hasOwn(o.state,'observation_session')
+            ? o.state.observation_session !== context.observation_session : context.shared_object_session !== true))) {
         result.reason = 'invalid_agent_context'; return result;
       }
       const events = [];

@@ -22,6 +22,7 @@ const args = {
   move_to: object({}),
   // Puzzle Lab: one physical interaction, or verified entry (not passage-long hold).
   interact: object({}),
+  ride_lift: object({destination:enumeration('lower','upper'),party:enumeration('solo','together')}),
   occupy_plate: object({}),
   hold_plate: { anyOf: [object({ until: { const: 'player_passed' }, exit_id: id }),
     object({ until: { const: 'cancelled' } })] },
@@ -47,8 +48,9 @@ export function validatePendingUserTurns(turns, text, ids) {
 const resultSchema = object({ confirmed: { const: true }, detail: str(400),
   arrived: { type: 'boolean' }, plate_held: { type: 'boolean' }, player_passed: { type: 'boolean' },
   held_until_passage: { type: 'boolean' }, interaction_applied: { type: 'boolean' },
-  stopped: { type: 'boolean' }, released: { type: 'boolean' } },
-  ['arrived', 'plate_held', 'player_passed', 'held_until_passage', 'interaction_applied', 'stopped', 'released']);
+  ai_boarded: {type:'boolean'}, ai_disembarked: {type:'boolean'}, pair_boarded: {type:'boolean'}, pair_at_stop: {type:'boolean'},
+  observation_revision_floor: integer(), stopped: { type: 'boolean' }, released: { type: 'boolean' } },
+  ['arrived', 'plate_held', 'player_passed', 'held_until_passage', 'interaction_applied', 'ai_boarded','ai_disembarked','pair_boarded','pair_at_stop','observation_revision_floor', 'stopped', 'released']);
 const operationSummary = object({ operation_id: id, task_id: id, task_epoch: integer(1),
   status: str(40), action: actionSchema, result: nullable(resultSchema) });
 
@@ -89,8 +91,12 @@ export const schemas = {
     available_actions: array(candidateSchema, 100),
     // Engine-owned gate: true only after it has verified there is no untracked operation.
     execution_idle: { type: 'boolean' },
+    // Measured in the same world/cm observation. Never action state or guards.
+    spatial_subjects: array(object({ id, role: enumeration('agent','player'), position: point,
+      direction_origin: nullable(point), forward: nullable(point),
+      heading_source: nullable(enumeration('pawn_forward','player_camera')), moving: {type:'boolean'} }), 8),
     // Engine-owned, per-Pawn knowledge. Absence preserves legacy map contracts.
-    agent_context: object({ agent_id: id, observation_session: id,
+    agent_context: object({ agent_id: id, observation_session: id, respawn_epoch: integer(),
       active_scope_ids: array(str(200), 100), experience_sequence: integer(),
       entity_samples_omitted: integer(), omitted_remembered_objects: integer(), omitted_experiences: integer(),
       recent_experiences: array(object({ event_id: id, type: enumeration('scope_changed', 'observation_gap',
@@ -99,8 +105,10 @@ export const schemas = {
       related_episodes: array(object({ episode_id: id, trigger_sequence: integer(1), last_sequence: integer(1),
         game_time_seconds: { type: 'number', minimum: 0 }, scope_ids: array(str(200), 100), detail: str(10000) }), 3),
       omitted_episodes: integer(),
-    }, ['related_episodes', 'omitted_episodes']),
-  }, ['agent_context']),
+      past_lift_routes: array(object({id,label:str(100),scope:str(200),route:str(300)}),8),
+      shared_object_session: {const:true},
+    }, ['related_episodes', 'omitted_episodes', 'respawn_epoch','past_lift_routes','shared_object_session']),
+  }, ['agent_context','spatial_subjects']),
   decision_response: { anyOf: [
     object({ ...taskIdentity, observation_revision: integer(), kind: { const: 'action' },
       candidate_id: id, action: actionSchema }),
@@ -109,7 +117,7 @@ export const schemas = {
   ] },
   execution_event: object({ ...identity, operation_id: id, task_id: id, task_epoch: integer(1),
     sequence: integer(1), status: enumeration('accepted', 'running', 'completed', 'failed', 'cancelled'),
-    phase: nullable(enumeration('moving', 'holding', 'waiting_for_player', 'waiting')),
+    phase: nullable(enumeration('moving', 'holding', 'waiting_for_player', 'waiting','waiting_lift','boarding_lift','waiting_rider','riding_lift','leaving_lift')),
     result: nullable(resultSchema), error: nullable(id),
   }),
 };
@@ -189,6 +197,17 @@ export function validateObservation(value, context, maxBytes) {
   if (value.observer_id !== context.observer_id || !Number.isFinite(Date.parse(value.observed_at))) fail('invalid_observation');
   if (value.coordinate_frame.kind === 'grid' && (!value.coordinate_frame.cell_size || value.coordinate_frame.cell_size.some((n) => n <= 0))) fail('invalid_coordinate_frame');
   const objects = new Map(value.known_objects.map((item) => [item.id, item]));
+  const subjectIds = new Set();
+  for (const s of value.spatial_subjects ?? []) {
+    const obj=objects.get(s.id);
+    if(value.coordinate_frame.kind!=='world'||value.coordinate_frame.unit!=='cm'||subjectIds.has(s.id))fail('invalid_spatial_subject');
+    subjectIds.add(s.id);
+    if(s.role==='agent' ? s.id!==value.agent_context?.agent_id && !(obj?.kind==='agent'&&obj.visibility==='visible')
+      : !(obj?.visibility==='visible'&&obj.state.role==='player'))fail('undisclosed_spatial_subject');
+    if(s.forward===null ? s.direction_origin!==null||s.heading_source!==null
+      : s.direction_origin===null||s.heading_source!==(s.role==='agent'?'pawn_forward':'player_camera')||
+        Math.abs(Math.hypot(...s.forward)-1)>0.001||Math.abs(s.forward[2])>0.001)fail('invalid_spatial_heading');
+  }
   if (objects.size !== value.known_objects.length || new Set(value.available_actions.map((a) => a.candidate_id)).size !== value.available_actions.length) fail('duplicate_object_or_candidate');
   for (const candidate of value.available_actions) {
     const references = [...candidate.depends_on, candidate.target_id, candidate.arguments.exit_id].filter(Boolean);
@@ -207,6 +226,10 @@ export function allowedCandidate(decision, observation) {
   if (!candidate || stableJSON(decision.action) !== stableJSON({ action: candidate.action, target_id: candidate.target_id, arguments: candidate.arguments })) fail('action_not_available');
   return candidate;
 }
+export function liftDockIdentity(object) {
+  return {id:object.id,label:object.label,kind:object.kind,visibility:object.visibility,
+    route:object.state.lift_route,scope:object.state.last_seen_scope};
+}
 // v1 explicitly discloses only the current player's location across volumes.
 // This is not permission to execute on remembered devices or other characters.
 export function isPlayerLocationMove(observation, candidate) {
@@ -224,6 +247,7 @@ export function revalidateDecision(decision, before, after) {
   const projection = (obs, candidate) => ({ candidate, frame: obs.coordinate_frame,
     objects: candidate.depends_on.map((id) => {
       const { view_context: _view, ...conditions } = obs.known_objects.find((obj) => obj.id === id);
+      if (candidate.action === 'ride_lift' && id === candidate.target_id) return liftDockIdentity(conditions);
       if (id === candidate.target_id && isPlayerLocationMove(obs, candidate)) delete conditions.position;
       return conditions;
     }) });

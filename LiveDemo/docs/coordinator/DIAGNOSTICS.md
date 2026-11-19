@@ -1,5 +1,7 @@
 # 사람 플레이 진단 로그
 
+**2026-11-12 두 채널:** `game_context`는 장치 상태, `game_spatial`은 위치·방향이다. 각각 accepted/unavailable과 관측 시각·revision을 확인한다. 상태 아래 `spatial` 상태를 별도로 표시하며 scope가 같은 관측만 결합한다. 전역 unavailable은 둘 다 무효화한다. [계약·크기/만료·재현·실패 구분](CONTEXT_CHANNELS_20261112.md).
+
 **2026-10-16 요청별 보고:** `voice.turn`의 명시적 처리 결과, `model.wire_request`의 실제 입력·지문, `model.decoded_decision`, `execution.preflight_rejected`, `model.replan_requested`를 기록한다. `npm run voice:report -- --input=<회차 폴더>`로 JSON·Markdown을 만든다. 구형 로그의 입력 대장 부재·잘린 로그는 unknown/incomplete이며 누락 0으로 표시하지 않는다. [문제 대장·명령·검증 범위](VOICE_RELIABILITY.md).
 
 **2026-10-15 네이티브 재생 계측:** 정상 음성 세션은 `Saved/VoiceDiagnostics/<guid>/playback-timing.jsonl`에 최대 10분간 출력 패킷의 경과 시각·크기·신호 최대값·큐 잔량·재생/공급 속도·빈 큐 콜백·마지막 유성 샘플 바이트 위치를 기록한다. 입력 음성, 출력 PCM, 전사, 키는 포함하지 않는다. `starved`·`starvation_refill` 로그로 실제 고갈과 복구를 구분하며 `quiet_refills`와 별도로 센다. 원시 PCM은 기존 `-GPTLiveAudioTrace` 명시 시에만 저장한다. [보정과 검증](VOICE_CLOCK_FIX_20261015.md).
