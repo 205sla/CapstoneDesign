@@ -1,6 +1,8 @@
 #include "PuzzleLabAIBridge.h"
 #include "RainbowPuzzleMechanism.h"
 #include "RainbowCoopDoorComponent.h"
+#include "PuzzleContextVolume.h"
+#include "Components/BoxComponent.h"
 #include "NavigationSystem.h"
 #include "NavigationPath.h"
 #include "UObject/UnrealType.h"
@@ -291,13 +293,45 @@ bool UPuzzleLabAIComponent::OpenPassageDestination(AActor* Door, FVector& Destin
         Out = (Center - Entrance).GetSafeNormal2D();
     }
     if (Out.IsNearlyZero() || FVector::DotProduct(Companion()->GetActorLocation() - Center, Out) > 100.f) return false;
-    Destination = Center + 520.f * Out;
-    FHitResult Floor;
+    const ACharacter* Pawn = Cast<ACharacter>(Companion());
+    if (!Pawn || !Pawn->GetCharacterMovement()) return false;
+    // A few exits lead through a long shared hallway. Use the first authored
+    // room entrance beyond the threshold, without reading its puzzle state.
+    double NearestEntry = TNumericLimits<double>::Max();
+    for (TActorIterator<APuzzleContextVolume> It(GetWorld()); It; ++It)
+    {
+        const UBoxComponent* Box = It->bUseSeparateObserverBounds ? It->ObserverBounds.Get() : It->Bounds.Get();
+        if (!It->bAutomaticObservation || !Box || FVector::DotProduct(Box->GetComponentLocation()-Center,Out)<=0) continue;
+        const FTransform Transform = Box->GetComponentTransform();
+        const FBox LocalBox(-Box->GetUnscaledBoxExtent(), Box->GetUnscaledBoxExtent());
+        const FVector From = Transform.InverseTransformPosition(Center);
+        if (LocalBox.IsInsideOrOn(From)) { NearestEntry = 0; break; }
+        const double Length = FVector::Dist(Center, Box->GetComponentLocation()) + Box->Bounds.SphereRadius;
+        FVector Hit, Normal;
+        float Time = 0;
+        if (FMath::LineExtentBoxIntersection(LocalBox,From,Transform.InverseTransformPosition(Center+Length*Out),
+            FVector::ZeroVector,Hit,Normal,Time)) NearestEntry = FMath::Min(NearestEntry, Length*Time);
+    }
+    const double Distance = NearestEntry==TNumericLimits<double>::Max() ? 520. : FMath::Max(520.,NearestEntry+350.);
+    const FVector Exit = Center + Distance * Out;
+    const FVector Lateral = FVector::CrossProduct(FVector::UpVector, Out);
+    const double Radius = Pawn->GetSimpleCollisionRadius();
     FCollisionQueryParams Params(SCENE_QUERY_STAT(Test1016PassageFloor), false, Companion());
-    if (!GetWorld()->LineTraceSingleByChannel(Floor, Destination + FVector(0,0,200), Destination - FVector(0,0,1200), ECC_Pawn, Params)
-        || Floor.ImpactNormal.Z < 0.65f) return false;
-    Destination = Floor.ImpactPoint;
-    return true;
+    Params.AddIgnoredActor(PlayerPawn());
+    // The centre of the authored connector can be the bevel of a floor tile.
+    // Pick an actual landing under the capsule, on the exit side of the door.
+    for (const FVector& Offset : {FVector::ZeroVector, Radius*Lateral, -Radius*Lateral, Radius*Out, -Radius*Out})
+    {
+        const FVector Sample = Exit + Offset;
+        FHitResult Floor;
+        if (GetWorld()->LineTraceSingleByChannel(Floor, Sample+FVector(0,0,200), Sample-FVector(0,0,1200), ECC_Pawn, Params)
+            && Pawn->GetCharacterMovement()->IsWalkable(Floor) && HasWalkableRoute(Floor.ImpactPoint))
+        {
+            Destination = Floor.ImpactPoint;
+            return true;
+        }
+    }
+    return false;
 }
 
 bool UPuzzleLabAIComponent::HasWalkableRoute(const FVector& Destination) const
@@ -459,7 +493,7 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
                     ObservedDoorExits.Add(Actor, Side>0 ? -Across : Across);
                 FVector Exit;
                 State->SetStringField(TEXT("property.bDoorOpen"), IsOpen ? TEXT("True") : TEXT("False"));
-                State->SetBoolField(TEXT("passage_walkable"), IsOpen && OpenPassageDestination(Actor,Exit) && HasWalkableRoute(Exit));
+                State->SetBoolField(TEXT("passage_walkable"), IsOpen && OpenPassageDestination(Actor,Exit));
             }
         }
         Object->SetObjectField(TEXT("state"), State);
@@ -775,7 +809,7 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
         Arrived(); return;
     }
     Destination = ApproachDestination(ActiveTarget.Get());
-    if (bCrossingPassage && (!OpenPassageDestination(ActiveTarget.Get(), Destination) || !HasWalkableRoute(Destination)))
+    if (bCrossingPassage && !OpenPassageDestination(ActiveTarget.Get(), Destination))
     {
         Finish(TEXT("failed"), TEXT("Open passage has no supported route"), TEXT("passage_unavailable")); return;
     }

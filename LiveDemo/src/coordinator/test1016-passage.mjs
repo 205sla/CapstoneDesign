@@ -60,6 +60,7 @@ export class Test1016Passage {
     try {
       const o = await c.observe(abort.signal);
       if (this.closed) return;
+      c.cooperation.observeLeverRoutes?.(o);
       const scope = scopeOf(o);
       if (scope !== this.scope) { this.gates.clear(); this.interrupt(); this.scope = scope; this.enteredAt=performance.now(); }
       const next = new Map();

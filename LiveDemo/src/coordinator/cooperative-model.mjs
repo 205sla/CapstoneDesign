@@ -94,7 +94,7 @@ world:`Only choose the next eligible step of the CURRENT accepted agreement, or 
 
 /** Same model instance, endpoint and cancellation discipline as normal action decisions. */
 export async function cooperativeDecision(model, input, { signal,evaluationId=null,current,beforePlan } = {}) {
-  if(input.trigger==='user'&&input.pending_request?.reusable&&!input.open_question){
+  if(input.trigger==='user'&&input.pending_request?.reusable&&(!input.open_question || input.test1016_turns)){
     const pending=input.pending_request,oldIds=new Set(pending.turn_ids);
     const newer=input.user_turns.filter(t=>!oldIds.has(t.utterance_id));
     if(newer.length){
@@ -104,9 +104,13 @@ export async function cooperativeDecision(model, input, { signal,evaluationId=nu
         step.activation==='immediate' && !step.after?.length && !step.when?.length && !step.until?.length &&
         step.desired_active==null && input.observation.objects.some(o=>o.id===step.target_id);
       const targets=input.observation.objects.map(o=>({id:o.id,label:o.label,kind:o.state.kind??o.kind,color:o.state.color??null,actor:o.state.interaction_actor,
+        ...(input.test1016_turns?{route:o.state.approach_route,active:o.state.device_active,
+          actions:input.observation.affordances.filter(a=>a.target_id===o.id).map(a=>a.action)}:{}),
         spatial_from:input.observation.spatial?.relations?.find(r=>r.target_id===o.id)?.from??[]}));
       let relation;
-      try {relation=await structuredModelCall({...model,timeoutMs:Math.min(model.timeoutMs??5000,5000)},{name:'cooperative_followup',
+      const comparison=Object.assign(Object.create(model),{timeoutMs:Math.min(model.timeoutMs??5000,5000)});
+      if(input.test1016_turns && model.backend==='openai') comparison.reasoningEffort='low';
+      try {relation=await structuredModelCall(comparison,{name:'cooperative_followup',
         schema:object({relation:{enum:['preserve_information',bindTarget?'restated_instruction':'preserve_reaffirmation','reassess']},
           action_unchanged:{type:'boolean'},...(bindTarget?{referred_target_id:nullable({enum:targets.map(o=>o.id)})}:{target_unchanged:{type:'boolean'}}),
           timing_unchanged:{type:'boolean'},constraints_unchanged:{type:'boolean'}}),maxTokens:200,
@@ -136,7 +140,8 @@ reassess: ANY cancellation, negation, correction, pause/resume/start signal, cha
         referred_target_id:relation?.referred_target_id??null,newer_turn_ids:newer.map(t=>t.utterance_id)});
       if(reuse)
         return {intent:'keep',basis:'information',proposal_id:null,plan:null,evidence_ids:newer.map(t=>t.utterance_id),
-          question:'',next_step:null,release:false,pending_disposition:'retain',candidate_ids:[],resolved_target_ids:[]};
+          question:'',next_step:null,release:false,pending_disposition:'retain',candidate_ids:[],resolved_target_ids:[],
+          ...(input.test1016_turns && !information ? {turn_reply:'retained'} : {})};
       if(beforePlan&&!await beforePlan())return null;
     }
   }

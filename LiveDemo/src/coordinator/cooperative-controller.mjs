@@ -8,6 +8,7 @@ import { confirmedMotion } from './execution-speech.mjs';
 
 const readOnly = a => a?.intent==='keep'&&a.basis==='information'&&a.plan===null&&a.proposal_id===null&&a.next_step===null&&!a.release;
 import { passageCandidate } from './test1016-passage.mjs';
+import { routeExplanation } from './test1016-action.mjs';
 const terminal = op => !op || ['completed','cancelled','failed'].includes(op.status);
 const evidence = turns => turns.map(({utterance_id,speaker,text,order}) => ({utterance_id,speaker,text,order}));
 // Runtime operations also own timer handles; only immutable public evidence is
@@ -121,6 +122,27 @@ export class CooperativeController {
   }
   beginVoice(id) { if(!this.voiceOrders.has(id))this.voiceOrders.set(id,++this.sequence); }
   bindVoice(id,entry) { const order=this.voiceOrders.get(id);if(order!==undefined)this.receipts.set(entry.utterance_id,order); }
+  rememberSpeakingOperation(utteranceId,operation) {
+    if (!operation) return;
+    this.speakingOperations ??= new Map();
+    this.speakingOperations.set(utteranceId,operation);
+    if (this.speakingOperations.size>64) this.speakingOperations.delete(this.speakingOperations.keys().next().value);
+  }
+  observeLeverRoutes(o) {
+    if (!this.c.config?.test1016Turns) return;
+    const epoch = JSON.stringify([o.map_instance_id,o.agent_context?.respawn_epoch]);
+    if (this.routeEpoch===epoch && this.routeRevision>=o.observation_revision) return;
+    const routes = new Map();
+    for (const item of o.known_objects) {
+      if (item.visibility!=='visible' || !item.state?.approach_route) continue;
+      const previous = this.routeEpoch===epoch && this.leverRoutes?.get(item.id);
+      const blocked = item.state.approach_route==='blocked';
+      routes.set(item.id,{blocked,opened:!blocked && Boolean(previous?.blocked || previous?.opened)});
+    }
+    this.leverRoutes=routes;
+    this.routeEpoch=epoch;
+    this.routeRevision=o.observation_revision;
+  }
   endVoice(id) { this.voiceOrders.delete(id); }
   sameRequests(requests) { return this.users.length===requests.length&&requests.every(r=>this.users.includes(r)); }
   decisionEvidence(input,observation) {
@@ -153,6 +175,7 @@ export class CooperativeController {
     return stableJSON(value);
   }
   provisionalInvalid(p,observation) {
+    if (this.c.config?.test1016Turns && p.input?.open_question?.id !== this.openQuestion?.id) return 'question_changed';
     if(p.revocation!==this.revocation||p.capturedScope!==scopeOf(observation))return 'scope_changed';
     if(performance.now()-p.returnedAt>=this.provisionalTtlMs)return 'expired';
     if(!p.requests.every(r=>this.users.includes(r)))return 'request_withdrawn';
@@ -160,6 +183,11 @@ export class CooperativeController {
     const now=this.input('user',observation,p.turns,[]);
     if(this.decisionFingerprint(this.decisionEvidence(now,observation),p.answer)!==this.decisionFingerprint(p.capturedEvidence,p.answer))return 'public_or_execution_changed';
     return null;
+  }
+  planAnswersCurrentQuestion() {
+    const p=this.provisional;
+    return this.c.config.test1016Turns && this.openQuestion && p?.input.open_question?.id===this.openQuestion.id &&
+      ['answer','supersede'].includes(p.answer.question_disposition);
   }
   storeProvisional(context) {
     this.dropProvisional('replaced');
@@ -185,7 +213,8 @@ export class CooperativeController {
     if(answer.evidence_ids.some(id=>!turns.some(t=>t.utterance_id===id)))fail('cooperation_invalid_evidence');
     const consumed=requests.filter(r=>r===task||r.utterance_ids.some(id=>answer.evidence_ids.includes(id)));
     this.users=this.users.filter(r=>!consumed.includes(r));
-    for(const r of consumed)this.c.admissionNotice(r===task?'unchanged':'merged',{},r);
+    for(const r of consumed)this.c.admissionNotice(r===task?'unchanged':'merged',
+      r===task && answer.turn_reply ? {turn_reply:answer.turn_reply,continued_operation_id:answer.continued_operation_id} : {},r);
     this.c.diagnose('cooperation.information_consumed',{request_ids:consumed.map(r=>r.command_id),provisional_retained:Boolean(this.provisional)});
   }
   questionInput() {
@@ -213,7 +242,8 @@ export class CooperativeController {
     const tasks=[...(previous?.tasks??[]),...parked].filter((t,n,a)=>a.indexOf(t)===n);
     const task=previous?.task??parked.at(-1)??{task_id:randomUUID(),task_epoch:this.c.epoch+1,command_id:randomUUID(),
       text:sourceTurns.map(t=>t.text).join('\n'),source:'voice_uncertain',utterance_ids:sourceTurns.map(t=>t.utterance_id),received_at_ms:performance.now()};
-    const question=previous?.question??(recognized?'방금 말은 들었지만 처리하지 못했어. 어떻게 이어갈지 다시 알려줘.':'마지막 말을 잘 듣지 못했어. 앞서 부탁한 일을 이어 할지, 바꿀지 알려줘.');
+    const question=previous?.question??(recognized && this.c.config.test1016Turns ? '어느 쪽부터 맡으면 될지 헷갈렸어. 하나만 짚어 줄래?' :
+      recognized?'방금 말은 들었지만 처리하지 못했어. 어떻게 이어갈지 다시 알려줘.':'마지막 말을 잘 듣지 못했어. 앞서 부탁한 일을 이어 할지, 바꿀지 알려줘.');
     this.openQuestion={...previous,id:previous?.id??randomUUID(),question,candidate_ids:previous?.candidate_ids??[],
       source_turns:structuredClone(evidence(sourceTurns)),tasks,task,floor_order:Math.max(previous?.floor_order??0,order),
       scope:previous?.scope??(this.lastObservation?scopeOf(this.lastObservation):null),createdAt:previous?.createdAt??performance.now(),
@@ -420,6 +450,7 @@ export class CooperativeController {
     return observation;
   }
   input(trigger,observation,turns,assistantTurns) {
+    this.observeLeverRoutes(observation);
     const witnessed = this.c.config?.companionRecall && witnessedInteraction(observation, cooperationTargets(this.c));
     const userFloor = Math.max(-Infinity,...turns.map(t=>t.order));
     return {trigger,test1016_turns:this.c.config?.test1016Turns===true,question_tracking:true,reference_tracking:true,execution_intent_tracking:true,delegated_objective:this.objectiveInput(),...(this.openQuestion?{open_question:this.questionInput()}:{}),
@@ -428,10 +459,14 @@ export class CooperativeController {
       ...(this.provisional?{pending_request:{evaluation_id:this.provisional.evaluationId,turn_ids:this.provisional.turns.map(t=>t.utterance_id),
         source_turns:evidence(this.provisional.turns),intent:this.provisional.answer.intent,plan:this.provisional.answer.plan}}:{}),identity:{...this.c.context},ledger:{revision:this.memory.revision,proposal:planDigest(this.memory.proposal),agreement:planDigest(this.memory.agreement),roles:planDigest(this.memory.roles)},invalidated:this.invalidation,
       user_turns:evidence(turns),assistant_turns:evidence(assistantTurns),
+      operation_at_speech:this.speakingOperations?.get(turns.at(-1)?.utterance_id),
+      ...(this.c.config?.test1016Turns && this.memory.agreement?.status!=='completed' &&
+        this.memory.agreement?.steps.some(s=>s.when?.length || s.until?.length || s.desired_active!=null) ?
+        {test1016_complex_agreement:true} : {}),
       dialogue:this.c.memory.utterances.filter(u=>trigger!=='user'||u.speaker!=='assistant'||this.receipts.get(u.utterance_id)<userFloor)
         .slice(-24).sort((a,b)=>Number.isFinite(a.start_ms)&&Number.isFinite(b.start_ms)?a.start_ms-b.start_ms:0).map(u=>({utterance_id:u.utterance_id,speaker:u.speaker,text:u.text})),
       observation:{execution_idle:observation.execution_idle,coordinate_frame:observation.coordinate_frame,spatial:spatialFacts(observation),objects:observation.known_objects.filter(o=>o.visibility==='visible')
-        .map(({id,label,kind,state,position,view_context})=>({id,label,kind,state,position,view_context})),
+        .map(({id,label,kind,state,position,view_context})=>({id,label,kind,state:this.leverRoutes?.get(id)?.opened ? {...state,newly_reachable:true} : state,position,view_context})),
         affordances:observation.available_actions.map(({action,target_id,arguments:args})=>({action,target_id,arguments:args}))},
       current_execution:this.c.operation?{operation_id:this.c.operation.operation_id,action:this.c.operation.action,status:this.c.operation.status,
         phase:this.c.operation.phase,result:this.c.operation.result,replaceable_by_user:true}:null,
@@ -481,7 +516,7 @@ export class CooperativeController {
         }
         if(d.task)this.c.admissionNotice('failed',{error:'cooperation_deferred_authority_expired'},d.task);
       }
-      if(this.provisional&&(!this.openQuestion||this.provisional.answer.intent==='ask')&&this.sameRequests(this.provisional.requests)){
+      if(this.provisional&&(!this.openQuestion||this.provisional.answer.intent==='ask'||this.planAnswersCurrentQuestion())&&this.sameRequests(this.provisional.requests)){
         const p=this.provisional,fresh=await this.observe();
         if(this.c.voiceInputs.size)return;
         const reason=this.provisionalInvalid(p,fresh);
@@ -536,7 +571,7 @@ export class CooperativeController {
         if(reason)this.dropProvisional(reason);
       }
       const input=this.input(trigger,observation,turns,assistantTurns);
-      if(trigger==='user'&&this.provisional&&!this.openQuestion&&this.provisional.answer.plan?.steps.length)
+      if(trigger==='user'&&this.provisional&&(!this.openQuestion||this.planAnswersCurrentQuestion())&&this.provisional.answer.plan?.steps.length)
         input.pending_request.reusable=true;
       if(trigger==='assistant'){
         const lastUserOrder=Math.max(0,...this.c.memory.utterances.filter(t=>t.speaker==='user').map(t=>this.receipts.get(t.utterance_id)??0));
@@ -859,7 +894,9 @@ export class CooperativeController {
       (step.action!=='hold_plate'||a.arguments.until==='cancelled'));
     if(!candidate){
       this.memory.agreement.status='suspended';this.publish('candidate_unavailable');
-      if(userTask)this.c.admissionNotice('asking',{question:'맡은 대상에 지금 접근하거나 조작할 수 없어. 다른 방법을 같이 볼까?'},userTask);
+      const object=observation.known_objects.find(o=>o.id===step.target_id && o.visibility==='visible');
+      if(userTask)this.c.admissionNotice('asking',{question:(this.c.config.test1016Turns && routeExplanation(object)) ||
+        '맡은 대상에 지금 접근하거나 조작할 수 없어. 다른 방법을 같이 볼까?'},userTask);
       return;
     }
     if((step.attempts??0)>=2){this.memory.agreement.status='suspended';this.publish('dispatch_exhausted');

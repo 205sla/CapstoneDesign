@@ -23,6 +23,7 @@ export class Test1016Dialogue {
     onDispose = () => {}, onInvalidated = () => {}, config }) {
     Object.assign(this, { coordinator, turnVoice, diagnose, onChange, onDispose, onInvalidated, config });
     this.inputs = new Map();
+    this.operationsAtOnset = new Map();
     this.seen = new Set();
     this.generation = 0;
     this.requestListener = event => this.requestUpdate(event);
@@ -51,6 +52,10 @@ export class Test1016Dialogue {
   transcriptionStarted({ id }) {
     if (this.closed || this.seen.has(id) || this.inputs.has(id)) return;
     this.interrupt('user_speech');
+    const op=this.coordinator.operation;
+    if (op && ['accepted','running'].includes(op.status) && ['move_to','interact'].includes(op.action?.action))
+      this.operationsAtOnset.set(id,{operation_id:op.operation_id,action:{action:op.action.action,target_id:op.action.target_id},
+        target_kind:op.target_kind,goal:this.coordinator.task?.task_id===op.task_id ? this.coordinator.task.text : undefined});
     this.inputs.set(id, null);
     this.coordinator.holdVoiceInput(id);
   }
@@ -61,10 +66,12 @@ export class Test1016Dialogue {
         source: 'live_transcript', start_ms: event.start_ms, end_ms: event.end_ms });
       this.inputs.set(event.id, entry);
       this.coordinator.cooperation.bindVoice(event.id, entry);
+      this.coordinator.cooperation.rememberSpeakingOperation(entry.utterance_id,this.operationsAtOnset.get(event.id));
       this.schedule();
     } catch (error) { this.rejectTranscription({ id: event.id, reason: error.code ?? 'invalid_transcript' }); }
   }
   release(id) {
+    this.operationsAtOnset.delete(id);
     this.inputs.delete(id);
     this.seen.add(id);
     if (this.seen.size > this.config.maxTranscriptEvents) this.seen.delete(this.seen.values().next().value);
@@ -125,8 +132,15 @@ export class Test1016Dialogue {
       () => this.coordinator.cooperation.openQuestion?.id === q.id);
   }
   requestUpdate(event) {
-    if (this.closed || this.inputs.size || !this.lastCommand || event.command_id !== this.lastCommand) return;
+    if (this.closed || this.inputs.size || !this.lastCommand) return;
     const q = this.coordinator.cooperation.openQuestion;
+    if (event.command_id !== this.lastCommand) {
+      if (event.state==='asking' && q?.input_failure?.reason==='model_timeout' && event.question_id===q.id &&
+          !this.output && this.coordinator.cooperation.users.some(r=>r.command_id===this.lastCommand))
+        this.deliver('timeout/'+q.id,()=>({text:'아까 부탁은 아직 해결 못 했어. 방금 말한 것부터 볼게.'}),
+          ()=>this.coordinator.cooperation.openQuestion?.id===q.id);
+      return;
+    }
     if (['asking','failed','awaiting_intent'].includes(event.state)) this.passage?.interrupt();
     if (event.state === 'unchanged' && ['quiet','talk','status'].includes(event.turn_reply)) this.passage?.resumeAfterInformation();
     if (event.state === 'asking' && q) this.ask(q);
@@ -136,7 +150,14 @@ export class Test1016Dialogue {
       this.deliver('failed/' + event.command_id, () => ({ text: '이번 부탁은 처리하지 못했어.' }));
     else if (event.state === 'awaiting_intent') this.converse('offer');
     else if (event.state === 'unchanged' && event.reason !== 'clarification_resolved') {
-      if (event.turn_reply === 'status') this.sayFact('status', true);
+      if (event.turn_reply === 'continuing') {
+        if (this.coordinator.operation?.operation_id!==event.continued_operation_id) return;
+        this.lastCommand=this.coordinator.task?.command_id;
+        this.sayFact('status',true);
+      } else if (event.turn_reply === 'retained') {
+        const task=this.coordinator.cooperation.provisional?.task;
+        if (task) this.lastCommand=task.command_id;
+      } else if (event.turn_reply === 'status') this.sayFact('status', true);
       else if (event.turn_reply !== 'quiet') this.converse('reply');
     }
   }
@@ -149,7 +170,8 @@ export class Test1016Dialogue {
     if (moving && this.announcedOperation !== moving.operation_id) {
       this.announcedOperation = moving.operation_id;
       const role = moving.action.action === 'interact' && moving.target_kind === 'lever';
-      const text = role ? '내가 맡을게.' : '응, 가고 있어.';
+      const opened = role && c.cooperation.leverRoutes?.get(moving.action.target_id)?.opened;
+      const text = opened ? '이제 저쪽까지 갈 수 있네. 내가 갈게.' : role ? '내가 맡을게.' : '응, 가고 있어.';
       const line = {operation:moving.operation_id,started:false};
       if (role) this.roleLine=line;
       line.done=this.deliver('moving/'+moving.operation_id, () => ({text}), () =>
@@ -169,6 +191,8 @@ export class Test1016Dialogue {
     let text = fact.text;
     if (fact.kind === 'interacted' && c.operation?.target_kind === 'lever') text = '당겼어.';
     if (fact.kind === 'arrived') text = '다 왔어.';
+    if (fact.kind === 'failed' && c.operation?.error==='movement_failed') text = '가다가 길이 막혀서 멈췄어. 다른 쪽으로 가 볼까?';
+    if (fact.kind === 'failed' && c.operation?.error==='passage_unavailable') text = '문 앞까지 길은 보이는데, 건너편에 설 자리를 못 찾겠어.';
     const played = await this.deliver(key, () => ({ text }), () => executionSpeech(c, query).key === fact.key);
     if (refresh && !played && !this.closed && generation === this.generation && this.lastKey === key &&
         !this.output && executionSpeech(c, query).key !== fact.key) await this.sayFact(query);

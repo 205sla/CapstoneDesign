@@ -11,15 +11,32 @@ const step={key:'s1',actor:'ai',action:'move_to',target_id:'fixture_exit',activa
 const ask=i=>({...base,intent:'ask',basis:'ambiguous_reference',question:'어느 지점인가요?',candidate_ids:['fixture_plate','fixture_exit'],evidence_ids:[i.user_turns.at(-1).utterance_id],pending_disposition:'unresolved',question_disposition:'retain'});
 const info=i=>({...base,evidence_ids:[i.user_turns.at(-1).utterance_id],pending_disposition:'retain',question_disposition:'retain'});
 const request=i=>({...base,intent:'request',basis:'direct',plan:{goal:'inspect waypoint',steps:[step]},evidence_ids:[i.user_turns.at(-1).utterance_id],next_step:'s1',pending_disposition:'supersede',question_disposition:'answer'});
-function setup(t,decide){
+function setup(t,decide,settings={}){
  const context={session_id:'pending',map_instance_id:'courtyard',observer_id:'partner'},world=new MockWorld(),inputs=[],events=[];
  let observation=()=>mockObservation(context);
  world.getObservation=async()=>{const o=observation();o.available_actions[1].target_id='fixture_exit';o.available_actions[1].depends_on=['fixture_exit'];return o;};
  const c=new Coordinator({context,observationProvider:{getObservation:world.getObservation,subscribe:()=>()=>{}},actionExecutor:world,
- actionModel:{cooperate:async(i,o)=>{inputs.push(i);return decide(i,o);}},config:coordinatorConfig({COORD_COOPERATIVE_PLAY:'1'}),onDiagnostic:(event,data)=>events.push({event,data})});
+ actionModel:{cooperate:async(i,o)=>{inputs.push(i);return decide(i,o);}},config:coordinatorConfig({COORD_COOPERATIVE_PLAY:'1',...settings}),onDiagnostic:(event,data)=>events.push({event,data})});
  t.after(()=>c.close());return {c,world,inputs,events,setObservation:fn=>observation=fn};
 }
 function say(c,text){const e=c.memory.add({speaker:'assistant',text,status:'confirmed'});c.cooperation.assistant(e);return e;}
+test('Test1016 can resume an answer to the same open question after a repeated request during planning',async t=>{
+ let resolveAnswer;
+ const f=setup(t,i=>{
+   if(!i.open_question)return ask(i);
+   if(i.pending_request){assert.equal(i.pending_request.reusable,true);return info(i);}
+   return new Promise(resolve=>{resolveAnswer=()=>resolve(request(i));});
+ },{COORD_TEST1016_TURNS:'1'});
+ f.c.submit({command_id:'ambiguous',text:'저쪽 길로 가 줘.'});
+ await until(()=>f.c.cooperation.openQuestion);
+ f.c.submit({command_id:'point',text:'출구 쪽으로.'});await until(()=>resolveAnswer);
+ f.c.holdVoiceInput('more');resolveAnswer();await until(()=>f.c.cooperation.provisional);
+ f.c.submit({command_id:'again',text:'응, 그 출구야.'});f.c.releaseVoiceInput('more');
+ await until(()=>f.world.executions.length===1);
+ assert.ok(f.events.some(e=>e.event==='cooperation.provisional_resumed'));
+ assert.equal(f.c.cooperation.openQuestion,null);
+ assert.equal(f.inputs.filter(i=>i.trigger==='user').length,3);
+});
 test('a clue arriving before a drafted question is spoken joins the original request without authorizing the draft',async t=>{
  let finish;
  const f=setup(t,i=>!finish?new Promise(r=>{finish=()=>r(ask(i));}):request(i));

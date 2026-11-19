@@ -160,15 +160,40 @@ test('an on-time clarification survives inference past its deadline and a late r
   c.releaseVoiceInput('hold');
 });
 
-test('single-step decision requires one user turn, an available affordance and a distinct onward device', async () => {
+test('single-step decisions consider related turns and require an available, distinct onward device', async () => {
   const input={trigger:'user',test1016_turns:true,ledger:{},user_turns:[{text:'다음 것 부탁해',utterance_id:'u'}],dialogue:[],
     observation:{objects:[{id:'old',label:'handle'},{id:'new',label:'switch'}],affordances:[{action:'interact',target_id:'old'}]},
     recent_results:[{status:'completed',result:{confirmed:true,interaction_applied:true},action:{action:'interact',target_id:'old'}}]};
   assert.ok(canDecideTest1016Turn(input));
-  assert.ok(!canDecideTest1016Turn({...input, user_turns:[...input.user_turns,...input.user_turns]}));
+  assert.ok(canDecideTest1016Turn({...input, user_turns:[...input.user_turns,{text:'건너편 말이야',utterance_id:'next'}]}));
   assert.ok(!canDecideTest1016Turn({...input,open_question:{id:'q'}}));
   const choose=(target,relation)=>decideTest1016Turn({},input,async()=>({kind:'interact',target,relation,question:''}),{});
   assert.equal((await choose(1,'onward')).intent,'ask');
   assert.equal((await choose(2,'specified')).intent,'ask');
   assert.equal((await choose(1,'repeat')).plan.steps[0].target_id,'old');
+});
+
+test('a newly reachable peer can resolve onward while an explicit repeat keeps its target',async()=>{
+  const lever=(id,opened)=>({id,label:id,state:{kind:'lever',last_seen_scope:'B',color:'blue',newly_reachable:opened}});
+  const input={user_turns:[{utterance_id:'x',text:'저 건너편도 부탁해'}],dialogue:[],
+    observation:{objects:[lever('here',false),lever('there',true)],affordances:['here','there'].map(target_id=>({target_id,action:'interact'}))},
+    recent_results:[{status:'completed',action:{action:'interact',target_id:'here'},result:{confirmed:true,interaction_applied:true}}]};
+  const choose=relation=>decideTest1016Turn({},input,async()=>({kind:'interact',target:1,relation}),{});
+  assert.equal((await choose('onward')).plan.steps[0].target_id,'there');
+  assert.equal((await choose('repeat')).plan.steps[0].target_id,'here');
+  input.operation_at_speech={operation_id:'walking',action:{action:'interact',target_id:'here'}};
+  input.current_execution={...input.operation_at_speech,status:'completed'};
+  assert.equal((await choose('specified')).turn_reply,'continuing');
+  assert.equal((await choose('onward')).plan.steps[0].target_id,'there');
+});
+
+test('a named lever owner constrains the target, while pointing to a player lever explains the role',async()=>{
+  const lever=(id,actor)=>({id,label:id,state:{kind:'lever',color:'green',interaction_actor:actor,last_seen_scope:'C'}});
+  const input={user_turns:[{text:'동료 전용 초록색 부탁해',utterance_id:'u'}],dialogue:[],
+    observation:{objects:[lever('player','player'),lever('partner','ai')],affordances:[{target_id:'partner',action:'interact'}]}};
+  const choose=lever_owner=>decideTest1016Turn({},input,async()=>({kind:'interact',target:1,relation:'specified',lever_owner}),{});
+  assert.equal((await choose('ai')).plan.steps[0].target_id,'partner');
+  assert.match((await choose('player')).question,/네 쪽/);
+  input.observation.objects.push(lever('another','ai'));
+  assert.equal((await choose('ai')).intent,'ask');
 });
