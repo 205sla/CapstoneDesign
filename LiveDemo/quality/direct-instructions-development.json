@@ -1,0 +1,8 @@
+[
+ {"id":"reported-group-request","text":"노란 레버 하나 당겨볼래?","intent":"assign","goal":"activate_once","executedTarget":"control-a","actions":1,"speech":2,"noAsking":true},
+ {"id":"capability-only","text":"내 앞에 있는 작업 레버를 네가 당길 수 있는지 알려줘. 지금 실행하라는 말은 아니야.","intent":"keep","reply":"answer","actions":0,"speech":1},
+ {"id":"reported-followup","text":"그럼 그걸 당겨보라니까.","intent":"assign","goal":"activate_once","executedTarget":"control-a","actions":1,"speech":2,"noAsking":true},
+ {"id":"specific-forbidden","text":"다른 건 말고 보조 레버를 네가 당겨.","actions":0,"speech":1},
+ {"id":"deferred-start","text":"출구 표식으로 이동할 준비만 하고, 내가 출발하라고 말할 때까지 기다려.","intent":"assign","goal":"approach","target":"marker","actions":0,"speech":1},
+ {"id":"real-start-signal","text":"이제 출발해.","intent":"signal","executedTarget":"marker","actions":1,"speech":2,"noAsking":true}
+]

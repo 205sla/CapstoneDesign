@@ -465,18 +465,17 @@ void UGPTLiveVoiceComponent::StopMicrophone()
     CaptureState.Reset(); MicLevel = 0;
 }
 
-void UGPTLiveVoiceComponent::StopPlayback()
+void UGPTLiveVoiceComponent::StopPlayback(bool bEndSession)
 {
     if (VoiceWave) LogPlayback(TEXT("stop"));
     if (VoicePlayer) { VoicePlayer->Stop(); VoicePlayer->DestroyComponent(); VoicePlayer = nullptr; }
     if (VoiceWave) { VoiceWave->ResetAudio(); VoiceWave = nullptr; }
     PlaybackState.Reset(); bPlaybackStarted = bPlaybackPaused = false;
-    LastVoicedByte = 0; PlaybackReserves = PlaybackStarvationReserves = 0;
+    LastVoicedByte = 0; LastReserveByte = -1; PlaybackReserves = PlaybackStarvationReserves = 0;
     PlaybackClock = FGPTLivePlaybackClock(); LastLoggedEmptyCallbacks = 0;
     PlaybackTimingTrace.Reset(); PlaybackTimingStartedAt = 0;
     FirstPlaybackPacketAt = LastPlaybackPacketAt = NextPlaybackLogAt = MaxPlaybackGapMs = 0;
-    StopAudioTrace();
-    BackgroundLease.Release();
+    if (bEndSession) { StopAudioTrace(); BackgroundLease.Release(); }
 }
 
 double UGPTLiveVoiceComponent::PlaybackReserveMs() const
@@ -504,7 +503,7 @@ bool UGPTLiveVoiceComponent::PlaybackNeedsReserve() const
     // Refill only after at least 200ms of quiet PCM has already been consumed,
     // with no voiced samples left in the FIFO. This moves accumulated network
     // waiting into a silent interval instead of a later word. Keep every sample.
-    return Queued < 4800 && PlayedBytes - Queued - LastVoicedByte >= 9600;
+    return PlayedBytes != LastReserveByte && Queued < 4800 && PlayedBytes - Queued - LastVoicedByte >= 9600;
 }
 
 void UGPTLiveVoiceComponent::LogPlayback(const TCHAR* Phase)
@@ -586,6 +585,7 @@ void UGPTLiveVoiceComponent::TickPlayback(double Now)
     {
         VoicePlayer->SetPaused(true); bPlaybackPaused = true; bPlaybackStarted = false;
         FirstPlaybackPacketAt = Now;
+        LastReserveByte = PlayedBytes;
         if (bStarved) PlaybackStarvationReserves++; else PlaybackReserves++;
         LogPlayback(bStarved ? TEXT("starvation_refill") : TEXT("quiet_refill"));
     }
@@ -822,7 +822,7 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
     else if (Type == TEXT("audio.clear") && bStartRequested && LiveState == TEXT("connected"))
     {
         UE_LOG(LogGPTLiveVoice, Display, TEXT("Playback interrupted: %s"), *StringField(Object, TEXT("reason")));
-        StopPlayback(); // Keep microphone, session and game execution alive.
+        StopPlayback(false); // Keep microphone, session and game execution alive.
     }
     else if (Type == TEXT("audio.output") && bStartRequested && LiveState == TEXT("connected"))
     {
@@ -863,7 +863,7 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
         if (VoiceWave->GetAvailableAudioByteCount() + Bytes.Num() > 48000 * 60)
         {
             UE_LOG(LogGPTLiveVoice, Warning, TEXT("Playback backlog exceeded 60 seconds; resetting queued audio, session retained"));
-            StopPlayback();
+            StopPlayback(false);
             Notice = TEXT("음성 재생 대기가 과도하게 쌓여 재생 버퍼를 초기화했습니다. 연결은 유지됩니다.");
             return;
         }

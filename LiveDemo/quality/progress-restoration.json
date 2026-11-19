@@ -1,0 +1,8 @@
+[
+  {"id":"move-receipt-and-result","text":"북쪽 표식으로 걸어가 줘.","intent":"assign","goal":"approach","target":"marker","actions":1,"speech":2},
+  {"id":"completion-answer","text":"이동은 끝났어?","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"interaction-receipt-and-result","text":"구리 손잡이를 한번 작동시켜.","intent":"assign","goal":"activate_once","target":"handle","actions":1,"speech":2},
+  {"id":"hold-receipt-and-contact","text":"초록 발판 위에서 계속 버텨 줘.","intent":"assign","goal":"maintain_contact","target":"green","actions":1,"holding":true,"speech":2},
+  {"id":"holding-question","text":"지금 뭘 하고 있는 거야?","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"cancel-receipt-and-release","text":"이제 그 역할 취소하고 멈춰.","intent":"cancel","actions":0,"cancel":true,"speech":2}
+]

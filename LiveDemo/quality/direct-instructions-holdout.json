@@ -1,0 +1,14 @@
+[
+ {"id":"delegated-choice","text":"파란 버튼 중 네가 누를 수 있는 것 하나만 골라서 눌러 줘.","intent":"assign","goal":"activate_once","actions":1,"speech":2,"noAsking":true},
+ {"id":"polite-specific","text":"이번엔 동쪽 버튼을 눌러 줄 수 있을까?","intent":"assign","goal":"activate_once","target":"switch-27","executedTarget":"switch-27","actions":1,"speech":2,"noAsking":true},
+ {"id":"capability-contrast","text":"서쪽 버튼도 네 권한으로 조작이 가능한지 설명만 해 줘.","intent":"keep","reply":"answer","actions":0,"speech":1},
+ {"id":"contextual-acceptance","text":"좋아. 그러면 방금 그 버튼을 눌러 줘.","intent":"assign","goal":"activate_once","target":"switch-91","executedTarget":"switch-91","actions":1,"speech":2,"noAsking":true},
+ {"id":"negative-contrast","text":"입구 버튼은 누르지 마.","intent":"keep","actions":0,"speech":0},
+ {"id":"explicit-user-only","text":"입구 버튼만 눌러 줘. 다른 버튼으로 바꾸지는 마.","actions":0,"speech":1},
+ {"id":"approach-allowed","text":"그럼 누르지는 말고 입구 버튼 옆까지 가 줘.","intent":"assign","goal":"approach","target":"switch-54","executedTarget":"switch-54","actions":1,"speech":2,"noAsking":true},
+ {"id":"genuine-ambiguity","text":"버튼 하나를 맡기려고 해. 아직 어느 건지 정하지 않았고 아무거나 고르라는 뜻도 아니야.","intent":"ask","actions":0,"speech":1},
+ {"id":"report-command","text":"내 정리는 다 끝났으니 아치 표식으로 이동해.","intent":"assign","goal":"approach","target":"waypoint-72","executedTarget":"waypoint-72","actions":1,"speech":2,"noAsking":true},
+ {"id":"hold-request","text":"보라 발판을 네가 누른 채로 있어 줄래?","intent":"assign","goal":"maintain_contact","target":"pad-38","actions":1,"holding":true,"speech":2,"noAsking":true},
+ {"id":"hold-state-question","text":"지금 맡은 역할이 뭔지 알려 줘.","intent":"keep","reply":"answer","actions":0,"speech":1},
+ {"id":"explicit-release-join","text":"이제 밟던 곳에서 내려와도 돼. 내 곁으로 와.","intent":"assign","goal":"approach","target":"partner-19","executedTarget":"partner-19","actions":1,"release":true,"speech":2,"noAsking":true}
+]

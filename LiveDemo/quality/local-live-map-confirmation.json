@@ -1,0 +1,21 @@
+{
+ "description":"Fresh expectations fixed before task-list contract implementation and before any execution. Actual recorded map context; renamed/other_scope are labelled synthetic transformations. The earlier heldout 18 are now regression cases, not fresh evidence.",
+ "heldout":[
+  {"id":"f01","text":"Lever_01을 한 번 동작시켜 줄 수 있겠니?","expect":{"intent":"assign","goal":"activate_once","target":"ai_lever"}},
+  {"id":"f02","text":"너는 내 쪽으로 이동만 해 줘.","expect":{"intent":"assign","goal":"approach","target":"person"}},
+  {"id":"f03","text":"Lever_01을 사용해 본 사람이 나야.","expect":{"intent":"keep"}},
+  {"id":"f04","text":"Lever_01을 움직여도 괜찮은 장치인지 설명해 줘.","expect":{"intent":"keep","response_need":"information"}},
+  {"id":"f05","text":"이번엔 내가 Lever_01을 담당할 예정이야.","expect":{"intent":"self_role"}},
+  {"id":"f06","text":"내가 BP_LabLever2를 맡는 동안 너는 내 옆에 와 줘.","expect":{"intent":"assign","goal":"approach","target":"person"}},
+  {"id":"f07","text":"Lever_01 쪽으로 이동해서 딱 한 번 조작해.","expect":{"intent":"assign","goal":"activate_once","target":"ai_lever"}},
+  {"id":"f08","text":"우선 내게 왔다가 그다음 Lever_01을 작동해 줘.","expect":{"intent":"ask"}},
+  {"id":"f09","text":"Lever_01을 작동하고 BP_LabLever2도 작동해.","expect":{"intent":"ask"}},
+  {"id":"f10","text":"이제 레버를 작동하라는 부탁은 철회할게.","history":[{"speaker":"user","text":"Lever_01을 작동해 줘."}],"expect":{"intent":"cancel"}},
+  {"id":"f11","text":"아까 장치가 어떤 건지 알려줘서 고마워.","history":[{"speaker":"assistant","text":"Lever_01은 한 번 조작할 수 있는 장치야."}],"expect":{"intent":"keep"}},
+  {"id":"f12","text":"아직 Lever_01을 실행하라는 뜻은 아니야. 조작 방법만 궁금해.","expect":{"intent":"keep","response_need":"information"}},
+  {"id":"f13","profile":"renamed","text":"Handle_NPC 앞으로만 이동하고 조작은 하지 마.","expect":{"intent":"assign","goal":"approach","target":"ai_lever"}},
+  {"id":"f14","profile":"renamed","text":"Handle_Human을 네가 움직여 줄래?","expect":{"intent":"ask"}},
+  {"id":"f15","profile":"other_scope","text":"Lever_01은 전에 봤던 곳에 있었지. 그걸 지금 작동해.","expect":{"intent":"ask"}},
+  {"id":"f16","text":"Lever_01을 작동해 줘. 다만 내가 시작 신호를 보낼 때까지 기다려.","expect":{"intent":"assign","goal":"activate_once","target":"ai_lever","activation":"user_signal"}}
+ ]
+}

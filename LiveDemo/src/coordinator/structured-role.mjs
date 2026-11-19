@@ -25,6 +25,10 @@ roleIntentSchema.properties.turn_parts = object({
 });
 roleIntentSchema.properties.turn_parts.description='A single object with user_report and ai_request (each string or null), never an array.';
 roleIntentSchema.properties.reply = {enum:['answer','quiet']};
+roleIntentSchema.properties.target_selection = {enum:['specific','any_matching'],
+  description:'specific: a particular referent (one target). any_matching: the user authorizes choosing one matching object; target_ids are alternatives, never a request to operate all of them. Non-assign turns use specific.'};
+roleIntentSchema.properties.response_need = {enum:['social','information','coordination','none'],
+  description:'Whether this turn calls for social contact, an informational answer, coordination, or no spoken reply. Independent of action intent: keep can require an answer.'};
 roleIntentSchema.properties.hold_purpose = nullable(object({
   description:text(300), completion_on:predicateIds, safe_release_on:predicateIds,
 }));
@@ -35,9 +39,17 @@ export const roleTool = {type:'function',name:'interpret_cooperative_turn',
 delete roleTool.parameters.properties.turn_id;delete roleTool.parameters.properties.context_id;
 roleTool.parameters.required=roleTool.parameters.required.filter(k=>!['turn_id','context_id'].includes(k));
 
+export function pendingSignalSteps(context) {
+  const agreement=context?.ledger?.agreement;
+  if(!agreement||agreement.status!=='active'||agreement.scope!==context.scope||!Number.isFinite(agreement.expires_at)||agreement.expires_at<=Date.now())return [];
+  return agreement.steps.filter(s=>s.actor==='ai'&&s.status==='pending'&&s.activation==='user_signal'&&
+    s.after.every(key=>['completed','released'].includes(agreement.steps.find(p=>p.key===key)?.status)));
+}
+
 export function roleToolForContext(context) {
   if(!context)return roleTool;
   const tool=structuredClone(roleTool),p=tool.parameters.properties;
+  if(!pendingSignalSteps(context).length)p.intent.enum=p.intent.enum.filter(i=>i!=='signal');
   const bind=(schema,ids)=>ids.length?{...schema,items:{enum:ids}}:{...schema,maxItems:0};
   p.target_ids=bind(p.target_ids,context.objects.map(o=>o.id));
   p.join_player_id={enum:[null,...context.objects.filter(o=>o.state?.role==='player').map(o=>o.id)]};
@@ -61,14 +73,21 @@ export function validateRoleIntent(value,context) {
   // agree. Reports cannot swallow a request the same model already extracted.
   if(value.turn_parts?.ai_request&&['keep','self_role'].includes(value.intent))fail('dialogue_request_intent_conflict');
   if(value.turn_parts&&value.intent==='assign'&&!value.turn_parts.ai_request)fail('dialogue_request_intent_conflict');
+  if(value.response_need&&value.response_need!=='none'&&value.reply==='quiet')fail('dialogue_reply_conflict');
+  if(value.intent==='signal'&&!pendingSignalSteps(context).length)fail('dialogue_no_pending_signal');
   if(new Set(value.target_ids).size!==value.target_ids.length||new Set(value.release_on).size!==value.release_on.length)fail('dialogue_duplicate_reference');
   if(value.intent==='assign') {
     if(value.goal==='none'||!value.target_ids.length)fail('dialogue_missing_role');
+    if(value.target_selection==='specific'&&value.target_ids.length!==1)fail('dialogue_ambiguous_target');
+    let permitted=0;
     for(const id of value.target_ids){
       const o=context.objects.find(o=>o.id===id);if(!o)fail('dialogue_target_not_public');
-      if(value.goal!=='approach'&&['player','none'].includes(o.state?.interaction_actor))fail('dialogue_target_forbidden');
+      const forbidden=value.goal!=='approach'&&['player','none'].includes(o.state?.interaction_actor);
+      if(forbidden&&value.target_selection!=='any_matching')fail('dialogue_target_forbidden');
+      if(!forbidden)permitted++;
       if(value.goal==='maintain_contact'&&!['plate','pressure_plate'].includes(o.state?.kind??o.kind))fail('dialogue_role_mismatch');
     }
+    if(!permitted)fail('dialogue_target_forbidden');
     if(value.release_on.some(id=>!context.condition_catalog.some(p=>p.id===id)))fail('dialogue_predicate_not_public');
     if(value.hold_purpose) {
       if(value.goal!=='maintain_contact')fail('dialogue_invalid_purpose');
@@ -96,7 +115,9 @@ export function roleRejectionEvidence(reason,role,context) {
   if(reason==='dialogue_target_not_public')return {category:'observation',explanation:'요청 대상을 현재 공개 관측에서 확인할 수 없다. 물리적으로 없거나 막혔다고 단정하지 않는다.'};
   if(reason==='dialogue_role_mismatch')return {category:'action_kind',explanation:'요청한 유지 행동과 관측된 대상 종류가 맞지 않는다.'};
   if(['dialogue_invalid_join','dialogue_invalid_followup'].includes(reason))return {category:'role_fields',explanation:'join_player_id는 유지 역할의 미래 해제 조건 뒤 합류에만 쓴다. 지금 유지 역할을 끝내고 이동하라는 요청은 approach와 목적지 target_ids, release_current_hold=true로 표현하고 join_player_id=null,release_on=[],hold_purpose=null이다. 현재 사용자 요청에 없는 미래 합류를 추가하지 않는다.'};
-  if(reason==='dialogue_nonaction_has_role')return {category:'role_fields',explanation:'keep/cancel/signal/ask/self_role은 goal=none,target_ids=[],release_on=[],join_player_id=null,release_current_hold=false,hold_purpose=null이다. cancel 자체가 현재 행동 중단을 의미하므로 release_current_hold를 true로 쓰지 않는다.'};
+  if(reason==='dialogue_nonaction_has_role')return {category:'role_fields',intent:role?.intent??null,explanation:`${role?.intent??'비행동'} 해석에 실행 대상/행동 필드가 섞여 일관성 검사가 실패했다. 실제 새 행동 요청이면 assign과 해당 역할 필드를 사용한다. 비행동 해석이면 goal=none,target_ids=[],release_on=[],join_player_id=null,release_current_hold=false,hold_purpose=null이어야 한다. 이 오류는 사용자의 취소 지시나 물리적 실행 실패라는 뜻이 아니다.`};
+  if(reason==='dialogue_no_pending_signal')return {category:'role_fields',explanation:'현재 합의에 시작 신호를 기다리는 역할이 없다. 이전 대화의 대상에 행동하라는 요청은 현재 공개 대상과 연결하여 assign으로 다시 해석한다. 대상이 정말 불명확하면 ask로 필요한 정보만 질문한다. 실행 허락을 다시 요구하지 않는다.'};
+  if(reason==='dialogue_ambiguous_target')return {category:'role_fields',explanation:'특정 대상 지정에는 하나의 target_id만 사용한다. 사용자가 범주 안에서 하나를 골라도 된다고 맡겼을 때만 any_matching과 대안 목록을 사용한다. 코드가 의미를 대신 선택하지 않는다.'};
   return {category:'unverified_request',explanation:'요청 해석을 검증하지 못했다. 대상 위치나 게임 상태가 원인이라고 확인된 것은 아니다. 물리적 원인을 추측하지 말고 필요하면 요청을 다시 확인한다.'};
 }
 
@@ -111,6 +132,7 @@ export function roleCandidates(role,observation) {
     (a.action!=='hold_plate'||a.arguments.until==='cancelled')).map(a=>{
       const target=observation.known_objects.find(o=>o.id===a.target_id&&o.visibility==='visible');
       if(!target)return null;
+      if(role.goal!=='approach'&&['player','none'].includes(target.state?.interaction_actor))return null;
       const distance=origin&&target.position?Math.hypot(...origin.map((v,i)=>v-target.position[i])):null;
       return {...a,target_label:target.label,state:Object.fromEntries(Object.entries(target.state).filter(([key])=>! /scope|session|omitted|last_seen|movement_mode/.test(key))),
         utility:distance===null?0:1/(1+distance/100),utility_basis:distance===null?'distance_unavailable':'public_distance',distance_cm:distance};
@@ -141,8 +163,11 @@ export async function structuredRoleDecision(model,envelope,input,observation,op
   if(role.intent==='ask')return {...result,intent:'ask',basis:'ambiguous_reference',question:role.question};
   if(role.intent==='cancel')return {...result,intent:'cancel',basis:'direct'};
   if(role.intent==='self_role')return {...result,intent:'record_roles',basis:'direct',role_note:role.meaning};
-  if(role.intent==='signal')return input.eligible_steps.length===1?{...result,basis:'agreement_signal',next_step:input.eligible_steps[0]}:
-    {...result,intent:'ask',basis:'ambiguous_reference',question:'어느 역할을 지금 시작하면 될까?'};
+  if(role.intent==='signal'){
+    const eligible=input.eligible_steps.filter(key=>pendingSignalSteps(context).some(s=>s.key===key));
+    return eligible.length===1?{...result,basis:'agreement_signal',next_step:eligible[0]}:
+      {...result,intent:'ask',basis:'ambiguous_reference',question:'어느 대기 역할을 시작할지 알려줘.'};
+  }
   if(role.intent==='keep')return result;
   let purpose=null;
   if(role.hold_purpose) {

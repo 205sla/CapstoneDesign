@@ -85,6 +85,8 @@ test('empty, proximity or invented predicates cannot serve as release safety',as
 test('turn tool exposes current references and only actual players for reunion',async t=>{
  const f=fixture(t),e=await f.envelope(),tool=roleToolForContext(e.context);
  e.role.turn_parts={user_report:null,ai_request:'통과 지원 후 합류'};
+ e.role.response_need='none';
+ e.role.target_selection='specific';
  const {turn_id,context_id,...semantic}=e.role;validateShape(tool.parameters,semantic);
  assert.deepEqual(tool.parameters.properties.join_player_id.enum,[null,'partner-41']);
  assert.throws(()=>validateShape(tool.parameters,{...semantic,join_player_id:'route-41'}),{code:'invalid_schema'});
@@ -92,12 +94,12 @@ test('turn tool exposes current references and only actual players for reunion',
  assert.equal(tool.parameters.properties.context_id,undefined);
  assert.ok(roleTool.parameters.properties.join_player_id.anyOf,'per-turn binding does not mutate shared schema');
 });
-test('movement remains silent; contact once; changing detail does not repeat notice; failures audible',async t=>{
+test('movement and contact each speak once; changing detail does not repeat notice; failures audible',async t=>{
  const f=fixture(t);await f.submit();await until(()=>f.world.executions.length===1);f.world.advance('moving');
- const speech=()=>f.sent.filter(e=>e.type==='response.create'&&e.response.metadata.kind==='speak');assert.equal(speech().length,0);
- f.world.advance('holding');assert.equal(speech().length,1);f.d.activeResponse=null;
- f.c.operation.result.detail='another timestamp';f.d.publishFacts();assert.equal(speech().length,1);
- f.c.operation.status='failed';f.d.publishFacts();assert.equal(speech().length,2);
+ const speech=()=>f.sent.filter(e=>e.type==='response.create'&&e.response.metadata.kind==='speak');assert.equal(speech().length,1);
+ f.d.activeResponse=null;f.world.advance('holding');assert.equal(speech().length,2);f.d.activeResponse=null;
+ f.c.operation.result.detail='another timestamp';f.d.publishFacts();assert.equal(speech().length,2);
+ f.c.operation.status='failed';f.d.publishFacts();assert.equal(speech().length,3);
 });
 test('automatic release and child activation cannot add an intermediate progress notice',async t=>{
  const f=fixture(t);await f.submit();await until(()=>f.world.executions.length===1);f.world.advance('holding');

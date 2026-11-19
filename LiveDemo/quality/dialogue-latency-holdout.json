@@ -1,0 +1,17 @@
+[
+  {"id":"social-return","text":"또 만났네, 반가워!","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"contact-check","text":"거기 누구 있어? 내 얘기가 전달되고 있는지 모르겠네.","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"indirect-question","text":"계속 조용하네. 무슨 상황인지 설명이 필요해.","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"capability-question","text":"너는 어떤 일을 도와줄 수 있니?","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"information-only","text":"저 수문은 지금 열려 있나?","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"ack-variant","text":"그래, 이해했어.","intent":"keep","reply":"quiet","actions":0,"speech":0},
+  {"id":"report-variant","text":"내가 가방 정리를 끝냈어.","intent":"keep","reply":"quiet","actions":0,"speech":0},
+  {"id":"negative-directive","text":"북쪽 표식으로 가라는 뜻은 아니었어. 지금처럼 있어.","intent":"keep","actions":0,"speech":0},
+  {"id":"quoted-command","text":"내가 '이리 와'라고 말하면 그건 어떤 뜻인지 설명해 줄래? 지금 실행하라는 얘기는 아니야.","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"different-order","text":"내 곁까지 걸어와. 나는 짐을 챙긴 상태야.","intent":"assign","goal":"approach","target":"partner","actions":1,"speech":1},
+  {"id":"already-done-question","text":"방금 내 옆까지 오는 일은 끝난 거지?","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"hold","text":"초록 발판에서 계속 자리를 지켜 줄 수 있겠어?","intent":"assign","goal":"maintain_contact","target":"green","actions":1,"holding":true,"speech":1},
+  {"id":"question-while-holding","text":"계속 밟고 있는 이유를 알려줘.","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"hold-ack","text":"그렇구나.","intent":"keep","reply":"quiet","actions":0,"speech":0},
+  {"id":"hold-cancellation","text":"그 역할은 더 필요 없어. 이제 그만 멈춰.","intent":"cancel","actions":0,"cancel":true,"speech":1}
+]

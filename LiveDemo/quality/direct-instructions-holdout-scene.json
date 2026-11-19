@@ -1,0 +1,8 @@
+{"objects":[
+ {"id":"switch-27","label":"동쪽 버튼","state":{"kind":"button","color":"blue","interaction_actor":"ai","device_active":false}},
+ {"id":"switch-91","label":"서쪽 버튼","state":{"kind":"button","color":"blue","interaction_actor":"both","device_active":true}},
+ {"id":"switch-54","label":"입구 버튼","state":{"kind":"button","color":"blue","interaction_actor":"player","device_active":false}},
+ {"id":"pad-38","label":"보라 발판","state":{"kind":"plate","color":"purple","interaction_actor":"ai","device_active":false}},
+ {"id":"waypoint-72","label":"아치 표식","state":{"kind":"marker"}},
+ {"id":"partner-19","label":"플레이어","state":{"kind":"character","role":"player"}}
+],"actions":[{"action":"interact","target_id":"switch-27","arguments":{}},{"action":"interact","target_id":"switch-91","arguments":{}},{"action":"move_to","target_id":"switch-54","arguments":{}},{"action":"hold_plate","target_id":"pad-38","arguments":{"until":"cancelled"}},{"action":"move_to","target_id":"waypoint-72","arguments":{}},{"action":"move_to","target_id":"partner-19","arguments":{}}]}

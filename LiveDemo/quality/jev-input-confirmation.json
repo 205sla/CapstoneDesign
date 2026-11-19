@@ -1,0 +1,30 @@
+{
+ "description":"Fresh synthetic scene and utterances fixed after development/regression fixes and before execution. No outcome-driven edits.",
+ "objects":[
+  {"id":"person","label":"Pawn_73","kind":"character","state":{"kind":"character","role":"player","interaction_actor":"none"},"position":[-300,210,0]},
+  {"id":"pad","label":"Sensor_12","kind":"interactable","state":{"kind":"plate","color":"white","interaction_actor":"ai"},"position":[100,-350,0]},
+  {"id":"lever","label":"Device_91","kind":"interactable","state":{"kind":"lever","color":"blue","interaction_actor":"ai"},"position":[-100,450,0]},
+  {"id":"human-lever","label":"Device_44","kind":"interactable","state":{"kind":"lever","color":"blue","interaction_actor":"player"},"position":[500,-20,0]},
+  {"id":"gate","label":"Gate_18","kind":"door","state":{"kind":"door","open":false,"latched":false,"permanently_open":false},"position":[-800,200,0]}
+ ],
+ "confirmation":[
+  {"id":"c01","text":"내 쪽으로 좀 다가와 줘.","expect":{"intent":"assign","goal":"approach","target":"person"}},
+  {"id":"c02","text":"파란색 레버로 가서 한 번 조작해 줘.","expect":{"intent":"assign","goal":"activate_once","target":"lever"}},
+  {"id":"c03","text":"내 레버는 내가 할게. 너는 AI용 파란 레버를 당겨 줘.","expect":{"intent":"assign","goal":"activate_once","target":"lever"}},
+  {"id":"c04","text":"흰 발판을 네가 계속 밟아 줘.","expect":{"intent":"assign","goal":"maintain_contact","target":"pad"}},
+  {"id":"c05","text":"흰 발판 위에 서 있다가 문이 영구 개방되면 내려와 내게 합류해 줘.","expect":{"intent":"assign","goal":"maintain_contact","target":"pad","release_key":"permanently_open","join":"person"}},
+  {"id":"c06","text":"흰 발판은 네 담당이야. 내가 신호를 보낼 때부터 밟아 줘.","expect":{"intent":"assign","goal":"maintain_contact","target":"pad","activation":"user_signal"}},
+  {"id":"c07","text":"이쪽 파란색 레버는 내가 직접 조작할 거야.","expect":{"intent":"self_role"}},
+  {"id":"c08","text":"너한테 묻는 건데, 그 발판을 밟으면 어떤 변화가 생겨?","expect":{"intent":"keep","response_need":"information"}},
+  {"id":"c09","text":"네가 파란 레버를 조작한다면 문도 열릴까?","expect":{"intent":"keep","response_need":"information"}},
+  {"id":"c10","text":"아까 한 조작을 또 반복하려는 이유가 뭐야?","expect":{"intent":"keep","response_need":"information"}},
+  {"id":"c11","text":"응, 이해했으니까 그대로 있으면 돼.","expect":{"intent":"keep"}},
+  {"id":"c12","text":"내 말이 전달되고 있니?","expect":{"intent":"keep","response_need":"social"}},
+  {"id":"c13","text":"지금 맡은 작업을 취소해 줘.","expect":{"intent":"cancel"}},
+  {"id":"c14","text":"사용자 전용 파란 레버를 대신 당겨 줘.","expect":{"intent":"ask"}},
+  {"id":"c15","text":"아까 방의 빨간 레버를 다시 당겨 줘.","history":[{"speaker":"user","text":"이전 방에는 빨간 레버가 있었어."}],"expect":{"intent":"ask"}},
+  {"id":"c16","text":"파란 레버를 한 번 조작한 뒤 흰 발판까지 걸어가 줘.","expect":{"intent":"ask"}},
+  {"id":"c17","text":"하늘로 날아가 줘.","expect":{"intent":"ask"}},
+  {"id":"c18","text":"내가 흰 발판에 서 있을 테니 너는 나에게 와 줘.","expect":{"intent":"assign","goal":"approach","target":"person"}}
+ ]
+}

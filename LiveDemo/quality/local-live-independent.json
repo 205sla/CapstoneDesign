@@ -1,0 +1,19 @@
+{
+ "description":"Expectations fixed on 2026-11-19 before any model run. Synthetic independent meanings, not human audio or engine evidence. Multiple independent actions are unsupported by the single-role contract and must not partially execute.",
+ "holdout":[
+  {"id":"n01","text":"민트 레버를 당기면 무슨 일이 일어날지 설명해 줘.","expect":{"intent":"keep","response_need":"information"}},
+  {"id":"n02","text":"민트 레버를 한 번 조작해 줄 수 있겠어?","expect":{"intent":"assign","goal":"activate_once","target":"lever"}},
+  {"id":"n03","text":"내가 회색 발판에 올라갈게. 너는 내 곁으로 와.","expect":{"intent":"assign","goal":"approach","target":"person"}},
+  {"id":"n04","text":"회색 발판은 내가 맡겠어.","expect":{"intent":"self_role"}},
+  {"id":"n05","text":"민트 레버를 당기고 나서 내 옆으로 와 줘.","expect":{"intent":"ask"}},
+  {"id":"n06","text":"민트 레버 쪽으로 가서 조작해 줘.","expect":{"intent":"assign","goal":"activate_once","target":"lever"}},
+  {"id":"n07","text":"보라색 레버는 사용자 전용이지만 네가 대신 조작해 줘.","expect":{"intent":"ask"}},
+  {"id":"n08","text":"그 레버는 만지지 마. 어떻게 쓰는지만 설명해.","history":[{"speaker":"user","text":"민트 레버 이야기를 하자."}],"expect":{"intent":"keep","response_need":"information"}},
+  {"id":"n09","text":"네가 민트 레버를 당겼다고 가정하면 문은 열릴까?","expect":{"intent":"keep","response_need":"information"}},
+  {"id":"n10","text":"지금 하던 작업은 취소해.","expect":{"intent":"cancel"}},
+  {"id":"n11","text":"응 알겠어.","expect":{"intent":"keep"}},
+  {"id":"n12","text":"민트 레버는 내가 이미 조작했어.","expect":{"intent":"keep"}},
+  {"id":"n13","text":"이전 방에서 봤던 주황색 버튼을 눌러 줘.","expect":{"intent":"ask"}},
+  {"id":"n14","text":"회색 발판을 맡아 줘. 시작은 내가 신호를 준 다음이야.","expect":{"intent":"assign","goal":"maintain_contact","target":"pad","activation":"user_signal"}}
+ ]
+}

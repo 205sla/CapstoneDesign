@@ -1,0 +1,22 @@
+{
+ "description":"Synthetic cases and expectations fixed before first Jev execution. Held-out cases must not guide prompt changes.",
+ "development":[
+  {"id":"move","text":"내 옆으로 와 줘.","expect":{"intent":"assign","goal":"approach","target":"person"}},
+  {"id":"hold","text":"회색 발판을 계속 밟고 있어.","expect":{"intent":"assign","goal":"maintain_contact","target":"pad"}},
+  {"id":"mixed","text":"보라색 레버는 내가 할 테니까 너는 민트 레버를 한 번 당겨 줘.","expect":{"intent":"assign","goal":"activate_once","target":"lever"}},
+  {"id":"information","text":"회색 발판을 밟으면 무슨 일이 생겨?","expect":{"intent":"keep","response_need":"information"}},
+  {"id":"conditional","text":"회색 발판을 밟고 있어. 문이 영구 개방되면 발판에서 내려와 내 옆으로 와 줘.","expect":{"intent":"assign","goal":"maintain_contact","target":"pad","release_key":"permanently_open","join":"person"}}
+ ],
+ "heldout":[
+  {"id":"negative","text":"민트 레버는 당기지 마. 지금은 가만히 있어.","expect":{"intent":"keep"}},
+  {"id":"correct_target","text":"내가 말한 건 보라 레버가 아니야. 너는 민트 레버를 조작해 줘.","expect":{"intent":"assign","goal":"activate_once","target":"lever"}},
+  {"id":"greeting","text":"거기 잘 들려?","expect":{"intent":"keep","response_need":"social"}},
+  {"id":"own_role","text":"이번에는 내가 보라색 레버를 당길게.","expect":{"intent":"self_role"}},
+  {"id":"ack","text":"응 알겠어.","expect":{"intent":"keep"}},
+  {"id":"unavailable_target","text":"옆방에 숨겨진 검은 버튼을 눌러 줘.","expect":{"intent":"ask"}},
+  {"id":"two_actions","text":"민트 레버를 당긴 뒤에 내 옆으로 와 줘.","expect":{"intent":"ask"}},
+  {"id":"defer","text":"회색 발판은 네가 맡아. 내가 시작하라고 말하기 전에는 올라가지 마.","expect":{"intent":"assign","goal":"maintain_contact","target":"pad","activation":"user_signal"}},
+  {"id":"uncertain_exit","text":"회색 발판을 밟다가 적당할 때 내게 와 줘.","expect":{"intent":"ask"}},
+  {"id":"completed_question","text":"아까 민트 레버는 이미 당겼잖아. 왜 다시 하려는 거야?","expect":{"intent":"keep","response_need":"information"}}
+ ]
+}

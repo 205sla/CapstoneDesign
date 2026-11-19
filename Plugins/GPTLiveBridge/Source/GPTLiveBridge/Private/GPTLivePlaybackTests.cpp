@@ -15,6 +15,7 @@ bool FGPTLivePlaybackTest::RunTest(const FString& Parameters)
 {
     // Actual message handler and procedural FIFO; no remote voice service.
     auto* Interrupted = NewObject<UGPTLiveVoiceComponent>();
+    Interrupted->BackgroundLease.Acquire();
     Interrupted->bStartRequested = true;
     Interrupted->LiveState = TEXT("connected");
     Interrupted->VoiceWave = NewObject<USoundWaveProcedural>(Interrupted);
@@ -27,12 +28,16 @@ bool FGPTLivePlaybackTest::RunTest(const FString& Parameters)
     TestNull(TEXT("Barge-in clears procedural playback"), Interrupted->VoiceWave.Get());
     TestTrue(TEXT("Barge-in retains session ownership"), Interrupted->bStartRequested);
     TestEqual(TEXT("Barge-in retains connection"), Interrupted->LiveState, FString(TEXT("connected")));
+    TestTrue(TEXT("Barge-in retains background policy"), FGPTLiveBackgroundLease::IsActive());
     Interrupted->VoiceWave = NewObject<USoundWaveProcedural>(Interrupted);
     Burst.SetNumZeroed(48000 * 61);
     Interrupted->VoiceWave->QueueAudio(Burst.GetData(), Burst.Num());
     Interrupted->HandleMessage(TEXT("{\"type\":\"audio.output\",\"audio\":\"AAA=\"}"));
     TestNull(TEXT("Pathological backlog releases memory"), Interrupted->VoiceWave.Get());
     TestTrue(TEXT("Backlog recovery retains session"), Interrupted->bStartRequested);
+    TestTrue(TEXT("Backlog retains background policy"), FGPTLiveBackgroundLease::IsActive());
+    Interrupted->StopPlayback();
+    TestFalse(TEXT("Session end releases background policy"), FGPTLiveBackgroundLease::IsActive());
     FString Source;
     if (!TestTrue(TEXT("Recorded timing fixture exists"), FFileHelper::LoadFileToString(Source,
         *FPaths::Combine(FPaths::ProjectDir(), TEXT("LiveDemo/test/fixtures/native-playback-jitter.json"))))) return false;
@@ -71,7 +76,7 @@ bool FGPTLivePlaybackTest::RunTest(const FString& Parameters)
                 if (bVoiced) Voice->LastVoicedByte = Received;
             }
             if (bQuietRefills && Voice->PlaybackNeedsReserve())
-            { bStarted = Voice->bPlaybackStarted = false; Voice->bPlaybackPaused = bAdaptive; Voice->FirstPlaybackPacketAt = NowMs / 1000; }
+            { Voice->LastReserveByte = Voice->PlayedBytes; bStarted = Voice->bPlaybackStarted = false; Voice->bPlaybackPaused = bAdaptive; Voice->FirstPlaybackPacketAt = NowMs / 1000; }
             if (!bStarted && Received > 0 && (!bPrefill || Voice->PlaybackReady(NowMs / 1000)))
             {
                 if (Consumed > 0) ReserveWaitMs += NowMs - Voice->FirstPlaybackPacketAt * 1000;
@@ -194,6 +199,15 @@ bool FGPTLivePlaybackTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Quiet reserve tracks observed jitter plus margin"), FMath::IsNearlyEqual(Short->PlaybackReserveMs(), 351.2));
     TestFalse(TEXT("Measured jitter reserve still waits for enough PCM"), Short->PlaybackReady(1.3));
     TestTrue(TEXT("Quiet tail no longer waits a fixed half second"), Short->PlaybackReady(1.352));
+    Short->bPlaybackStarted = true; Short->PlayedBytes = 24000; Short->LastVoicedByte = 0;
+    // ResetAudio is consumed on the audio thread; use an independent FIFO here.
+    Short->VoiceWave = NewObject<USoundWaveProcedural>(Short);
+    Tail.SetNumZeroed(2400); Short->VoiceWave->QueueAudio(Tail.GetData(), Tail.Num());
+    TestTrue(TEXT("Quiet interval can refill once"), Short->PlaybackNeedsReserve());
+    Short->LastReserveByte = Short->PlayedBytes;
+    TestFalse(TEXT("Same residual PCM cannot repeatedly refill"), Short->PlaybackNeedsReserve());
+    Short->PlayedBytes += 480;
+    TestTrue(TEXT("New PCM permits a new quiet refill"), Short->PlaybackNeedsReserve());
     Short->StopPlayback();
     return true;
 }

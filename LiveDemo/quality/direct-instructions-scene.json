@@ -1,0 +1,5 @@
+{"objects":[
+ {"id":"control-a","label":"작업 레버","state":{"kind":"lever","color":"yellow","interaction_actor":"ai","device_active":false},"view_context":{"player_distance_m":2,"player_forward_m":2,"player_right_m":0}},
+ {"id":"control-b","label":"보조 레버","state":{"kind":"lever","color":"yellow","interaction_actor":"player","device_active":false},"view_context":{"player_distance_m":20,"player_forward_m":-15,"player_right_m":12}},
+ {"id":"marker","label":"출구 표식","state":{"kind":"marker"}}
+],"actions":[{"action":"interact","target_id":"control-a","arguments":{}},{"action":"move_to","target_id":"control-b","arguments":{}},{"action":"move_to","target_id":"marker","arguments":{}}]}

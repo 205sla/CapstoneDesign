@@ -46,6 +46,9 @@ export function diagnosticSourceHashes() {
     'src/coordinator/openai-action-model.mjs', 'src/coordinator/model-http.mjs',
     'src/coordinator/dialogue-game-context.mjs', 'src/coordinator/config.mjs', 'src/coordinator/contracts.mjs',
     'src/coordinator/coordinator.mjs', 'src/coordinator/chat-action-model.mjs', 'src/coordinator/voice-model-profile.mjs', 'src/coordinator/adapters.mjs',
+    'src/jev-live/session.mjs','src/jev-live/decision.mjs','src/jev-live/local-chat-decision.mjs','src/jev-live/llama-prefill.mjs',
+    'scripts/run-jev-live.mjs','scripts/run-local-decision-server.ps1',
+    'src/coordinator/structured-role.mjs','src/coordinator/realtime-role-dialogue.mjs','src/request-timeline.mjs',
     'prompts/game-live.ko.txt', 'prompts/game-delegation.ko.txt', 'prompts/game-transcription.ko.txt', 'package-lock.json'];
   return Object.fromEntries(paths.map((path) => {
     try { return [path, createHash('sha256').update(readFileSync(new URL(`../${path}`, import.meta.url))).digest('hex')]; }

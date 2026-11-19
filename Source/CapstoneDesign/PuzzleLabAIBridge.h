@@ -50,7 +50,7 @@ private:
     void Arrived();
     void ReleaseHold(const FString& Status, const FString& Detail, const FString& Error = TEXT(""));
     void Finish(const FString& Status, const FString& Detail, const FString& Error = TEXT(""));
-    bool CanReachInteraction(AActor* Target) const;
+    bool CanReachInteraction(AActor* Target, APawn* Pawn) const;
     UFUNCTION() void MoveCompleted(FAIRequestID RequestId, EPathFollowingResult::Type Result);
 
     TSharedPtr<FJsonObject> LastContext, InputContext;
@@ -63,6 +63,9 @@ private:
     UPROPERTY(Transient) TObjectPtr<UCommandTargetComponent> MoveTarget;
     FString PendingInput, ActiveOperation, ActiveAction, ActiveEntityId;
     FAIRequestID MoveRequest;
+    FVector MoveStartLocation = FVector::ZeroVector;
+    bool bMeasureFirstMove = false;
+    void RecordFirstMove();
     FVector TargetAtDispatch = FVector::ZeroVector;
     double Deadline = 0, ContactDeadline = 0, NextHeartbeat = 0;
     int64 Revision = 0;

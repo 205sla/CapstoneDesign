@@ -9,7 +9,10 @@ import {coordinatorConfig} from '../src/coordinator/config.mjs';
 import {MockWorld,mockObservation} from '../src/coordinator/mock.mjs';
 import {ChatActionModel} from '../src/coordinator/chat-action-model.mjs';
 const fresh=process.argv.includes('--fresh'),heldout=fresh||process.argv.includes('--holdout');
-const cases=fresh?[
+const casesIndex=process.argv.indexOf('--cases');
+const sceneIndex=process.argv.indexOf('--scene');
+const scene=sceneIndex>=0?JSON.parse(await readFile(process.argv[sceneIndex+1],'utf8')):null;
+const cases=casesIndex>=0?JSON.parse(await readFile(process.argv[casesIndex+1],'utf8')):fresh?[
  {id:'fresh-hold',text:'초록 발판은 네가 눌러 두면 좋겠어.',intent:'assign',goal:'maintain_contact',target:'green',actions:1,holding:true,speech:1},
  {id:'fresh-negative-during-hold',text:'난 수문을 살펴보는 중이야. 이쪽으로 이동할 필요는 없어. 지금 역할은 그대로 해.',intent:'keep',actions:0,speech:0},
  {id:'fresh-report-and-replacement',text:'수문 점검은 마쳤고 내가 돌아왔어. 누르던 발판은 놓아도 돼. 북쪽 표식으로 가 줘.',intent:'assign',goal:'approach',target:'marker',actions:1,release:true,speech:1},
@@ -63,6 +66,8 @@ const observe=async()=>{
  o.available_actions=['partner','marker','white'].map(id=>({...structuredClone(move),candidate_id:'move-'+id,target_id:id,depends_on:[id]}));
  o.available_actions.push({...structuredClone(hold),candidate_id:'hold-green',target_id:'green',depends_on:['green'],arguments:{until:'cancelled'}},
  {...structuredClone(move),candidate_id:'interact-handle',action:'interact',target_id:'handle',depends_on:['handle'],arguments:{}});
+ if(scene){o.known_objects=scene.objects.map(x=>({...structuredClone(template),...structuredClone(x)}));
+  o.available_actions=scene.actions.map(x=>({...structuredClone(move),candidate_id:`${x.action}:${x.target_id}`,depends_on:[x.target_id],...structuredClone(x)}));}
  o.execution_idle=!c?.operation||['completed','cancelled','failed'].includes(c.operation.status);if(!o.execution_idle)o.available_actions=[];
  return o;
 };
@@ -93,10 +98,12 @@ try{
     world.report('cancelled',null,{confirmed:true,stopped:true,released:true,detail:'mock release confirmed'});
    }
    if(x.actions){await until(()=>world.executions.length>count||c.admission?.state==='asking','dispatch');assert.equal(world.executions.length-count,x.actions);
+    if(x.executedTarget)assert.equal(world.executions.at(-1).action.target_id,x.executedTarget);
     if(x.holding)world.advance('holding');else world.report('completed',null,{confirmed:true,arrived:true,...(x.goal==='activate_once'?{interaction_applied:true}:{}),detail:'mock completion'});
    }
    await until(()=>idle()&&c.admission?.state!=='assessing','settled');await pause(300);await until(idle,'settled notices');
    assert.equal(world.executions.length-count,x.actions);
+   if(x.noAsking)assert.equal(events.slice(start).some(e=>e.name==='dialogue.engine_fact'&&e.data.request?.state==='asking'),false,'unexpected clarification');
    result.ok=true;
   }catch(e){result.error=e.message;try{await until(idle,'failed case response');}catch{}}
   result.speeches=events.slice(start).filter(e=>e.name==='dialogue.response_done'&&e.data.metadata?.kind==='speak'&&e.data.status==='completed')

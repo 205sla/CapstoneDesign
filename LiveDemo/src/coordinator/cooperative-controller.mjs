@@ -59,6 +59,10 @@ export class CooperativeController {
   beginVoice(id) { if(!this.voiceOrders.has(id))this.voiceOrders.set(id,++this.sequence); }
   bindVoice(id,entry) { const order=this.voiceOrders.get(id);if(order!==undefined)this.receipts.set(entry.utterance_id,order); }
   endVoice(id) { this.voiceOrders.delete(id); }
+  invalidateEvaluation(reason) {
+    this.generation++;this.evaluationController?.abort();
+    this.c.diagnose('cooperation.evaluation_invalidated',{reason,...this.diagnosticState()});
+  }
   parkUndispatched() {
     const task=this.c.task,a=task?.cooperative;
     if(!a || !this.c.current(task) || !['received','observing','deciding','checking','blocked'].includes(task.state) || !terminal(this.c.operation))return;
@@ -74,12 +78,16 @@ export class CooperativeController {
     return removed[0];
   }
   submit(request) {
-    if(this.users.length>=8)fail('cooperation_pending_capacity');
-    this.generation++; this.c.intentGeneration++;this.parkUndispatched();
+    // Only a validated role from the dialogue AI can take this path. It has no
+    // action fields and does not amend the pending action's authority.
+    const informational=request.structured_role?.role.intent==='keep';
+    if(informational)validateRoleIntent(request.structured_role.role,request.structured_role.context);
+    if(!informational&&this.users.length>=8)fail('cooperation_pending_capacity');
+    if(!informational){this.generation++; this.c.intentGeneration++;this.parkUndispatched();}
     // Retire interpretation, not the owned physical action. Keep all queued
     // user evidence (an information question may preserve the old request).
     // A read-only offer is allowed to finish for an overlapping acceptance.
-    if(this.currentTrigger!=='assistant')this.evaluationController?.abort();
+    if(!informational&&this.currentTrigger!=='assistant')this.evaluationController?.abort();
     const task={task_id:randomUUID(),task_epoch:this.c.epoch+1,command_id:request.command_id,text:request.text,
       source:request.source,utterance_ids:[...request.utterance_ids],state:'assessing',received_at_ms:performance.now()};
     if(request.structured_role)task.structured_role=structuredClone(request.structured_role);
@@ -87,8 +95,16 @@ export class CooperativeController {
     this.c.memory.bind(task.utterance_ids,task.task_id);
     this.c.commands.set(task.command_id,task);
     this.c.commandSubmissions.set(task.command_id,{text:task.text,turns:structuredClone(request.pending_user_turns??null)});
-    this.users.push(task);
     for(const id of task.utterance_ids){const turn=this.c.memory.utterances.find(u=>u.utterance_id===id);if(turn)this.receipt(turn);}
+    if(informational){
+      // Keep the active request visible to status questions. Preserve this
+      // turn's evidence and single-use receipt without scheduling another AI.
+      if(!this.users.length&&!this.busy)this.c.admission=task;
+      this.c.admissionNotice('unchanged',{},task);
+      this.c.diagnose('cooperation.information_preserved',{command_id:task.command_id,...this.diagnosticState()});
+      this.kick();return structuredClone(task);
+    }
+    this.users.push(task);
     this.c.admission=task; this.c.admissionNotice('assessing',{},task);
     this.c.diagnose('cooperation.queue_changed',{reason:'submit',command_id:task.command_id,...this.diagnosticState()});
     this.kick(); return structuredClone(task);
@@ -96,7 +112,7 @@ export class CooperativeController {
   submitRole(envelope) {
     validateRoleIntent(envelope.role,envelope.context);
     if(this.c.closed||this.closed)fail('session_closed');
-    if(this.c.operation?.status==='unknown')fail('execution_outcome_unknown');
+    if(this.c.operation?.status==='unknown'&&envelope.role.intent!=='keep')fail('execution_outcome_unknown');
     const command_id=`role-${envelope.role.turn_id}`;
     if(this.c.commands.has(command_id))fail('dialogue_turn_already_consumed');
     if(this.c.commands.size>=this.c.config.maxCommands)fail('session_command_capacity');
@@ -257,11 +273,13 @@ export class CooperativeController {
       const evaluationId=randomUUID(),evaluatedAt=performance.now(),capturedScope=scopeOf(observation);
       this.currentEvaluationId=evaluationId;
       this.c.diagnose('cooperation.evaluation_started',{evaluation_id:evaluationId,trigger,captured_generation:generation,captured_scope:capturedScope,
+        task_id:task?.task_id??null,utterance_ids:task?.utterance_ids??[],
         ...this.diagnosticState(),input:structuredClone(input)});
       let answer;
       const controller=this.evaluationController=new AbortController();
+      const retainDuringSpeech=trigger==='user'&&task?.structured_role?.role.intent==='assign';
       const current=()=>!this.closed&&!this.c.closed&&revocation===this.revocation&&
-        (trigger==='assistant'||(generation===this.generation&&!this.c.voiceInputs.size));
+        (trigger==='assistant'||(generation===this.generation&&(retainDuringSpeech||!this.c.voiceInputs.size)));
       const beforePlan=async()=>{
         if(!current())return false;
         const now=await this.observe();return current()&&scopeOf(now)===capturedScope;
@@ -281,10 +299,23 @@ export class CooperativeController {
       }
       const outcome={evaluation_id:evaluationId,trigger,generation,captured_generation:generation,elapsed_ms:Math.round(performance.now()-evaluatedAt)};
       if(!reactiveAgreement)this.c.diagnose('cooperation.evaluation_returned',{...outcome,answer:answer?structuredClone(answer):null,...this.diagnosticState()});
+      // A speech onset stops playback immediately, but its meaning is unknown.
+      // Retain at most this one result until interpretation settles; never
+      // dispatch during speech. A replacing/cancelling turn aborts this wait.
+      if(retainDuringSpeech&&current()&&this.c.voiceInputs.size){
+        this.c.diagnose('cooperation.evaluation_waiting_for_intent',{...outcome,...this.diagnosticState()});
+        await this.c.waitForVoiceInput(AbortSignal.any([controller.signal,this.c.shutdown.signal]));
+      }
       if(this.closed || revocation!==this.revocation || (trigger!=='assistant'&&(generation!==this.generation || this.c.voiceInputs.size))){this.c.diagnose('cooperation.stale_response',{
         ...this.diagnosticState(),...outcome,current_generation:this.generation,controller_closed:this.closed,
         reasons:[...(this.closed?['controller_closed']:[]),...(generation!==this.generation?['generation_changed']:[]),...(this.c.voiceInputs.size?['voice_input_pending']:[])]});continue;}
-      const fresh=await this.observe();
+      let fresh=await this.observe();
+      // Speech can begin while the fresh snapshot is in flight as well.
+      while(retainDuringSpeech&&current()&&this.c.voiceInputs.size){
+        await this.c.waitForVoiceInput(AbortSignal.any([controller.signal,this.c.shutdown.signal]));
+        if(!current())break;
+        fresh=await this.observe();
+      }
       if(revocation!==this.revocation || (trigger!=='assistant'&&generation!==this.generation) || scopeOf(fresh)!==scopeOf(observation)) {
         this.c.diagnose('cooperation.stale_response',{...this.diagnosticState(),...outcome,current_generation:this.generation,reason:'scope_or_intent_changed',
           captured_scope:capturedScope,current_scope:scopeOf(fresh),reasons:[...(generation!==this.generation?['generation_changed']:[]),...(scopeOf(fresh)!==capturedScope?['scope_changed']:[])]});continue;

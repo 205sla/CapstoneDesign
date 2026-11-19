@@ -157,6 +157,7 @@ test('VAD preserves a 500ms mid-sentence pause and ignores keyboard clicks',()=>
   const s=new MicrophoneUtterances({onStart:e=>starts.push(e),onEnd:e=>ends.push(e)});
   s.push(frames(200,1200));s.push(frames(500));assert.equal(ends.length,0);
   s.push(frames(300,1200));s.push(frames(820));assert.equal(ends.length,1);assert.equal(ends[0].end_ms,1000);
+  assert.equal(ends[0].silence_ms,800);
   s.push(frames(40,1200));s.push(frames(820));assert.equal(starts.length,1);
 });
 

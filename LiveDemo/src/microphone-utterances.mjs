@@ -29,7 +29,7 @@ export class MicrophoneUtterances {
       } else if (this.quiet >= this.silenceMs) {
         const a = this.active; this.active=null;
         if(a.voiced_ms < 160) this.onReject({id:a.id,reason:'speech_too_short'});
-        else this.onEnd({id:a.id,start_ms:a.start_ms,end_ms:this.cursor-this.quiet,audio:Buffer.concat(a.frames)});
+        else this.onEnd({id:a.id,start_ms:a.start_ms,end_ms:this.cursor-this.quiet,silence_ms:this.quiet,audio:Buffer.concat(a.frames)});
       }
     }
   }

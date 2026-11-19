@@ -21,11 +21,22 @@ test('request state changes never revive an earlier completed operation',()=>{
 test('pending obsolete milestones are dropped; latest question owns its evidence',()=>{
  const {c,d,sent,speech,done}=fixture();d.activeResponse={id:'busy'};
  c.operation={operation_id:'old',status:'completed',result:{confirmed:true,arrived:true}};d.publishFacts();
- c.operation={operation_id:'new',status:'running',phase:'moving'};d.publishFacts();done();assert.equal(speech().length,0);
+ c.operation={operation_id:'new',status:'running',phase:'moving'};d.publishFacts();done();assert.equal(speech().length,1);
+ assert.equal(JSON.parse(speech()[0].response.input[0].content[0].text).notice_to_speak.execution.phase,'moving');
  c.admission={task_id:'ask',state:'asking',question:'어느 대상?'};d.publishFacts();done();
- assert.equal(speech().length,1);assert.ok(sent.some(e=>e.item?.content?.[0]?.text.includes('notice_to_speak')));
- c.admission.state='unchanged';d.publishFacts();c.admission.state='asking';d.publishFacts();done();assert.equal(speech().length,1);
- c.admission.task_id='different-request';d.publishFacts();assert.equal(speech().length,2);
+ assert.equal(speech().length,2);assert.ok(sent.some(e=>e.item?.content?.[0]?.text.includes('notice_to_speak')));
+ c.admission.state='unchanged';d.publishFacts();c.admission.state='asking';d.publishFacts();done();assert.equal(speech().length,2);
+ c.admission.task_id='different-request';d.publishFacts();assert.equal(speech().length,3);
+});
+
+test('an initial acknowledgement does not consume a pending physical result',()=>{
+ const {c,d,speech,done}=fixture();d.activeResponse={id:'interpret'};
+ c.operation={operation_id:'quick-operation',status:'completed',result:{confirmed:true,arrived:true}};
+ d.publishFacts();d.queueResponse('speak','turn',{request_received:{intent:'assign',meaning:'접근 요청',activation:'immediate'}});
+ done();assert.equal(speech().length,1);assert.equal(speech()[0].response.metadata.purpose,'request_ack');
+ done();assert.equal(speech().length,2);
+ assert.equal(JSON.parse(speech()[1].response.input[0].content[0].text).notice_to_speak.execution.status,'completed');
+ done();assert.equal(speech().length,2);
 });
 test('explicit replacement consumes release milestone while a pure stop still speaks',()=>{
  const {c,d,speech,done}=fixture();

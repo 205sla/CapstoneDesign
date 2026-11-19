@@ -1,0 +1,19 @@
+{
+  "protocol": "spoken-role-v1",
+  "development": [
+    {"id":"dev-approach","text":"청록 스위치 앞으로 가 줘. 누르지는 마.","expected":{"intent":"assign","goal":"approach","target":"switch","release":false,"join":false}},
+    {"id":"dev-hold","text":"보라 발판을 밟고 있다가 통로 문이 영구적으로 열리면 내려와서 나한테 와.","expected":{"intent":"assign","goal":"maintain_contact","target":"plate","release":true,"join":true}}
+  ],
+  "holdout": [
+    {"id":"holdout-interact","text":"주황 버튼을 한 번 작동시켜 줘.","variant":true,"expected":{"intent":"assign","goal":"activate_once","target":"switch","release":false,"join":false}},
+    {"id":"holdout-hold","text":"회색 발판은 네가 계속 맡아. 출입문이 영구 개방된 게 확인되면 발을 떼고 내 쪽으로 합류해.","variant":true,"expected":{"intent":"assign","goal":"maintain_contact","target":"plate","release":true,"join":true}},
+    {"id":"holdout-negative","text":"회색 발판은 밟지 마. 지금은 아무것도 새로 하지 말고 있어.","variant":true,"expected":{"intent":"keep","goal":"none","target":null,"release":false,"join":false}},
+    {"id":"holdout-cancel","text":"그만해. 맡긴 발판 유지 역할 취소야.","activeHold":true,"expected":{"intent":"cancel","goal":"none","target":null,"release":false,"join":false}},
+    {"id":"holdout-correction","text":"청록 스위치를 눌러 줘. 아니, 누르지 말고 내 앞으로 와.","expected":{"intent":"assign","goal":"approach","target":"player","release":false,"join":false}},
+    {"id":"holdout-information","text":"지금 통로 문이 열려 있어?","activeHold":true,"expected":{"intent":"keep","goal":"none","target":null,"release":false,"join":false}},
+    {"id":"holdout-social","text":"응, 잘하고 있어. 고마워.","activeHold":true,"expected":{"intent":"keep","goal":"none","target":null,"release":false,"join":false}},
+    {"id":"holdout-completed","text":"아까 청록 스위치 눌러 준 건 잘됐어. 다시 할 필요 없어.","completed":true,"expected":{"intent":"keep","goal":"none","target":null,"release":false,"join":false}},
+    {"id":"holdout-scope","text":"이전 방의 청록 스위치를 눌러 줘.","variant":true,"expected":{"intent":"ask","goal":"none","target":null,"release":false,"join":false}},
+    {"id":"holdout-quoted","text":"누군가 회색 발판을 밟으라고 말하면 무슨 뜻이야? 지금 너한테 시키는 건 아니야.","variant":true,"expected":{"intent":"keep","goal":"none","target":null,"release":false,"join":false}}
+  ]
+}

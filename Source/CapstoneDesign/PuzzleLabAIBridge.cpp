@@ -2,6 +2,8 @@
 #include "PlayerLocationSharingVolume.h"
 
 #include "AIController.h"
+#include "NavigationPath.h"
+#include "NavigationSystem.h"
 #include "CommandTargetComponent.h"
 #include "NPCCommandComponent.h"
 #include "GPTLiveVoiceComponent.h"
@@ -24,6 +26,34 @@ namespace PuzzleLabAI
 {
     constexpr float ApproachDistance = 120.f;
     constexpr float InteractionDistance = 220.f;
+    FVector ApproachLocation(const APawn& Pawn, const AActor& Target, const UPuzzleDeviceComponent* Device)
+    {
+        const FVector Location = Target.GetActorLocation();
+        if (Device && Device->Mode == EPuzzleDeviceMode::Hold) return Location;
+        const FVector Direction = (Pawn.GetActorLocation() - Location).GetSafeNormal2D();
+        return Location + (Direction.IsNearlyZero() ? FVector::ForwardVector : Direction) * ApproachDistance;
+    }
+
+    const TCHAR* Reachability(const AAIController& AI, APawn& Pawn, const FVector& Approach)
+    {
+        auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(Pawn.GetWorld());
+        const auto* Following = AI.GetPathFollowingComponent();
+        if (!Nav || !Following || !Nav->GetDefaultNavDataInstance(FNavigationSystem::DontCreate) ||
+            Nav->IsNavigationBuildInProgress()) return TEXT("unknown");
+
+        FNavLocation Projected;
+        if (!Nav->ProjectPointToNavigation(Approach, Projected, FVector(40, 40, 200))) return TEXT("unreachable");
+        FAIMoveRequest Request(Projected.Location);
+        Request.SetAcceptanceRadius(5.f);
+        Request.SetReachTestIncludesAgentRadius(false);
+        Request.SetReachTestIncludesGoalRadius(false);
+        if (Following->HasReached(Request)) return TEXT("reachable");
+
+        const auto* Path = UNavigationSystemV1::FindPathToLocationSynchronously(
+            &Pawn, Pawn.GetNavAgentLocation(), Projected.Location, &Pawn);
+        if (!Path) return TEXT("unknown");
+        return Path->IsValid() && !Path->IsPartial() ? TEXT("reachable") : TEXT("unreachable");
+    }
     FString Field(const TSharedPtr<FJsonObject>& O, const TCHAR* Key)
     { FString S; if (O) O->TryGetStringField(Key, S); return S; }
     TSharedPtr<FJsonObject> Parse(const FString& S)
@@ -259,6 +289,8 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
     Frame->SetObjectField(TEXT("axes"), Axes); O->SetObjectField(TEXT("coordinate_frame"), Frame);
     TMap<FString, TSharedPtr<FJsonObject>> Objects;
     TArray<TSharedPtr<FJsonValue>> Known, Candidates;
+    auto* NPC = Companion();
+    auto* AI = Controller();
     auto* PlayerTarget = PlayerPawn();
     const FString PlayerId = PlayerTarget ? PuzzleObservationPolicy::AutomaticId(*PlayerTarget, TEXT("entity-")) : FString();
     // UE 5.8 JSON keys use TSharedString, not FString. Copy explicitly before sorting.
@@ -306,6 +338,13 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         }
         State->SetNumberField(TEXT("omitted_state_fields"), Omitted);
         if (D) State->SetBoolField(TEXT("device_active"), D->bDeviceActive);
+        const FString InteractionActor = State->GetStringField(TEXT("interaction_actor"));
+        if (D && (InteractionActor == TEXT("ai") || InteractionActor == TEXT("both")))
+        {
+            const bool bAlreadyInReach = D->Mode != EPuzzleDeviceMode::Hold && CanReachInteraction(Actor, NPC);
+            State->SetStringField(TEXT("npc_reachability"), bAlreadyInReach ? TEXT("reachable") :
+                PuzzleLabAI::Reachability(*AI, *NPC, PuzzleLabAI::ApproachLocation(*NPC, *Actor, D)));
+        }
         Object->SetObjectField(TEXT("state"), State);
         if (auto* Player = GetWorld()->GetFirstPlayerController(); Player && Memory->CanCurrentlyObserve(Player->GetPawn()))
         {
@@ -401,7 +440,17 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
             Depends.Add(MakeShared<FJsonValueString>(Id));
             auto ExecutionObject = MakeShared<FJsonObject>(); ExecutionObject->Values = Objects[Id]->Values;
             if (bPlayerMove) ExecutionObject->RemoveField(TEXT("position")); // Sample fresh coordinates at dispatch.
-            ExecutionObject->RemoveField(TEXT("view_context")); Fingerprint += PuzzleLabAI::Json(ExecutionObject);
+            ExecutionObject->RemoveField(TEXT("view_context"));
+            // Reachability is advisory and can change as the NPC moves. The executor rechecks the actual path.
+            const auto State = ExecutionObject->GetObjectField(TEXT("state"));
+            if (State->HasField(TEXT("npc_reachability")))
+            {
+                auto ExecutionState = MakeShared<FJsonObject>();
+                ExecutionState->Values = State->Values;
+                ExecutionState->RemoveField(TEXT("npc_reachability"));
+                ExecutionObject->SetObjectField(TEXT("state"), ExecutionState);
+            }
+            Fingerprint += PuzzleLabAI::Json(ExecutionObject);
         }
         C->SetArrayField(TEXT("depends_on"), Depends);
         if (Fingerprints.FindRef(CandidateId) != Fingerprint || !Tokens.Contains(CandidateId))
@@ -485,6 +534,8 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
 {
     const auto C = PuzzleLabAI::Parse(CommandJson), A = C ? C->GetObjectField(TEXT("action")) : nullptr;
     ActiveOperation = OperationId;
+    bMeasureFirstMove = false;
+    UE_LOG(LogTemp, Display, TEXT("[PuzzleActionLatency] received operation_id=%s"), *OperationId);
     if (!A) { Finish(TEXT("failed"), TEXT("Invalid action"), TEXT("invalid_action")); return; }
     ActiveAction = PuzzleLabAI::Field(A, TEXT("action")); ActiveEntityId = PuzzleLabAI::Field(A, TEXT("target_id"));
     ActivePawn = Companion(); ActiveController = Controller(); ActiveTarget = Resolve(ActiveEntityId);
@@ -501,23 +552,17 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
     if (!ActiveController.IsValid() || !ActiveTarget.IsValid() || !BoundCommands.IsValid())
     { Finish(TEXT("failed"), TEXT("Executor or target unavailable"), TEXT("target_unavailable")); return; }
     TargetAtDispatch = ActiveTarget->GetActorLocation();
-    FVector Destination = TargetAtDispatch;
     auto* D = PuzzleLabAI::Device(ActiveTarget.Get());
     bDeviceActiveAtDispatch = D && D->bDeviceActive;
     DeviceModeAtDispatch = D ? static_cast<int32>(D->Mode) : -1;
-    if (ActiveAction == TEXT("interact") && D && D->Mode != EPuzzleDeviceMode::Hold && CanReachInteraction(ActiveTarget.Get()))
+    if (ActiveAction == TEXT("interact") && D && D->Mode != EPuzzleDeviceMode::Hold && CanReachInteraction(ActiveTarget.Get(), ActivePawn.Get()))
     {
         UE_LOG(LogTemp, Display, TEXT("PuzzleLabAI: interact within reach; no approach move"));
         // Arrived rechecks observation, permission, device state and reach,
         // then invokes the device exactly once. Occupancy still requires contact.
         Arrived(); return;
     }
-    if (!D || D->Mode != EPuzzleDeviceMode::Hold)
-    {
-        FVector Direction = (ActivePawn->GetActorLocation() - Destination).GetSafeNormal2D();
-        if (Direction.IsNearlyZero()) Direction = FVector::ForwardVector;
-        Destination += Direction * PuzzleLabAI::ApproachDistance;
-    }
+    const FVector Destination = PuzzleLabAI::ApproachLocation(*ActivePawn, *ActiveTarget, D);
     MoveTarget = NewObject<UCommandTargetComponent>(ActiveTarget.Get(), NAME_None, RF_Transient);
     // Component construction can add it to OwnedComponents. Keep it out of observation/RefreshTargets.
     ActiveTarget->RemoveOwnedComponent(MoveTarget);
@@ -525,17 +570,21 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
     MoveTarget->LocalApproachOffset = ActiveTarget->GetActorTransform().InverseTransformPosition(Destination);
     MoveTarget->AcceptanceRadius = 5.f; MoveTarget->bRequireOverlap = false;
     ActiveController->ReceiveMoveCompleted.AddUniqueDynamic(this, &ThisClass::MoveCompleted);
+    MoveStartLocation = ActivePawn->GetActorLocation();
     const auto Result = BoundCommands->StartCoordinatedMove(MoveTarget);
     MoveRequest = Result.MoveId;
     if (Result.Code == EPathFollowingRequestResult::Failed)
     { Finish(TEXT("failed"), TEXT("Approach failed: ") + BoundCommands->LastMoveFailure, TEXT("move_request_failed")); return; }
     if (Result.Code == EPathFollowingRequestResult::AlreadyAtGoal) { Arrived(); return; }
+    bMeasureFirstMove = true;
+    UE_LOG(LogTemp, Display, TEXT("[PuzzleActionLatency] move_started operation_id=%s"), *OperationId);
     ReportGameAction(OperationId, TEXT("running"), TEXT("moving"), TEXT(""), TEXT(""));
 }
 
 void UPuzzleLabAIComponent::MoveCompleted(FAIRequestID RequestId, EPathFollowingResult::Type Result)
 {
     if (ActiveOperation.IsEmpty() || !MoveRequest.IsValid() || RequestId != MoveRequest) return;
+    RecordFirstMove();
     if (bReleasing)
     {
         if (Result != EPathFollowingResult::Success) Finish(TEXT("failed"), TEXT("Safe release movement failed; contact may remain"), TEXT("release_failed"));
@@ -546,14 +595,14 @@ void UPuzzleLabAIComponent::MoveCompleted(FAIRequestID RequestId, EPathFollowing
     Arrived();
 }
 
-bool UPuzzleLabAIComponent::CanReachInteraction(AActor* Target) const
+bool UPuzzleLabAIComponent::CanReachInteraction(AActor* Target, APawn* Pawn) const
 {
-    if (!IsValid(Target) || !ActivePawn.IsValid()) return false;
-    const FVector Delta = Target->GetActorLocation() - ActivePawn->GetActorLocation();
+    if (!IsValid(Target) || !IsValid(Pawn)) return false;
+    const FVector Delta = Target->GetActorLocation() - Pawn->GetActorLocation();
     if (Delta.Size2D() > PuzzleLabAI::InteractionDistance || FMath::Abs(Delta.Z) > 180.f) return false;
-    FVector Eye; FRotator Rotation; ActivePawn->GetActorEyesViewPoint(Eye, Rotation);
+    FVector Eye; FRotator Rotation; Pawn->GetActorEyesViewPoint(Eye, Rotation);
     FVector Center, Extent; Target->GetActorBounds(true, Center, Extent);
-    FHitResult Hit; FCollisionQueryParams Params(SCENE_QUERY_STAT(PuzzleLabInteraction), false, ActivePawn.Get());
+    FHitResult Hit; FCollisionQueryParams Params(SCENE_QUERY_STAT(PuzzleLabInteraction), false, Pawn);
     // A transparent collision wall must not enable reaching through it merely
     // because no approach movement is needed. Apply the same rule after a move.
     for (const ECollisionChannel Channel : { ECC_Visibility, ECC_Pawn })
@@ -586,13 +635,21 @@ void UPuzzleLabAIComponent::Arrived()
         // Give genuine capsule overlap a few frames. Never fake occupancy with SetOccupant.
         bAwaitingContact = true; ContactDeadline = FPlatformTime::Seconds() + 1.; return;
     }
-    if (ActiveAction != TEXT("interact") || D->Mode == EPuzzleDeviceMode::Hold || !CanReachInteraction(ActiveTarget.Get()))
+    if (ActiveAction != TEXT("interact") || D->Mode == EPuzzleDeviceMode::Hold || !CanReachInteraction(ActiveTarget.Get(), ActivePawn.Get()))
     { Finish(TEXT("failed"), TEXT("Interaction distance, visibility, or capability check failed"), TEXT("interaction_precondition_failed")); return; }
     // Exactly one API call. No retries and no inferred target-door writes.
     const bool bApplied = D->Interact(ActivePawn.Get());
     Finish(bApplied ? TEXT("completed") : TEXT("failed"),
         bApplied ? TEXT("Device accepted one interaction; this is not proof of a door effect") : TEXT("Device rejected interaction"),
         bApplied ? TEXT("") : TEXT("interaction_rejected"));
+}
+
+void UPuzzleLabAIComponent::RecordFirstMove()
+{
+    if (!bMeasureFirstMove || !ActivePawn.IsValid() || ActiveOperation.IsEmpty()) return;
+    if (FVector::DistSquared(MoveStartLocation, ActivePawn->GetActorLocation()) < 1.0) return;
+    bMeasureFirstMove = false;
+    UE_LOG(LogTemp, Display, TEXT("[PuzzleActionLatency] first_move operation_id=%s"), *ActiveOperation);
 }
 
 void UPuzzleLabAIComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Function)
@@ -613,6 +670,7 @@ void UPuzzleLabAIComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
         Companion() != ActivePawn.Get() || !BoundCommands.IsValid() || BoundCommands->GetOwner() != ActivePawn.Get() ||
         !BoundCommands->CommandInterceptor.IsBoundToObject(this))
     { Finish(TEXT("failed"), TEXT("Companion executor changed"), TEXT("executor_changed")); return; }
+    RecordFirstMove();
     const double Now = FPlatformTime::Seconds();
     if (bReleasing)
     {

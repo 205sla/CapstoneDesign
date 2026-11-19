@@ -66,6 +66,17 @@ bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("No authored wiring"), Text.Contains(TEXT("TargetDoor")) || Text.Contains(TEXT("PulseSeconds")) || Text.Contains(TEXT("initial_scene")));
     if (Observation)
     {
+        bool bLeverReachability = false;
+        for (const auto& Value : Observation->GetArrayField(TEXT("known_objects")))
+        {
+            const auto Object = Value->AsObject();
+            const auto State = Object->GetObjectField(TEXT("state"));
+            if (Object->GetStringField(TEXT("id")) == LeverId)
+                bLeverReachability = State->HasField(TEXT("npc_reachability"));
+            if (Object->GetStringField(TEXT("kind")) == TEXT("agent"))
+                TestFalse(TEXT("Untagged companion has no reachability field"), State->HasField(TEXT("npc_reachability")));
+        }
+        TestTrue(TEXT("Tagged lever has reachability information"), bLeverReachability);
         TSharedPtr<FJsonObject> Interact;
         bool bPlate = false, bInvalidHold = false, bUncheckedPlateMove = false, bLeverApproach = false;
         for (const auto& Value : Observation->GetArrayField(TEXT("available_actions")))
@@ -147,8 +158,8 @@ bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Exactly one interaction per operation"), Interactions, 2);
     const auto CanReach = [&](FVector Location)
     {
-        Lever->SetActorLocation(Location); Bridge->PuzzleAI->ActivePawn = Pawn;
-        return Bridge->PuzzleAI->CanReachInteraction(Lever);
+        Lever->SetActorLocation(Location);
+        return Bridge->PuzzleAI->CanReachInteraction(Lever, Pawn);
     };
     TestTrue(TEXT("Horizontal reach boundary allowed"), CanReach(FVector(220, 0, 0)));
     TestFalse(TEXT("Beyond horizontal reach rejected"), CanReach(FVector(221, 0, 0)));

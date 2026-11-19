@@ -258,12 +258,13 @@ FPathFollowingRequestResult UNPCCommandComponent::MoveToTarget(UCommandTargetCom
     if (!Pawn->GetController()) Pawn->SpawnDefaultController();
     AAIController* AI = Cast<AAIController>(Pawn->GetController());
     UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+    const FVector RequestedApproach = Target->GetApproachLocation();
     FNavLocation Projected;
-    if (!AI || !AI->GetPathFollowingComponent() || !Nav || !Nav->ProjectPointToNavigation(Target->GetApproachLocation(), Projected, FVector(40, 40, 200)))
+    if (!AI || !AI->GetPathFollowingComponent() || !Nav || !Nav->ProjectPointToNavigation(RequestedApproach, Projected, FVector(40, 40, 200)))
     {
         LastMoveFailure = TEXT("nav_projection_failed");
         UE_LOG(LogTemp, Display, TEXT("NPC navigation: %s start=%s requested=%s controller=%d nav=%d"),
-            *LastMoveFailure, *Pawn->GetNavAgentLocation().ToString(), *Target->GetApproachLocation().ToString(), AI != nullptr, Nav != nullptr);
+            *LastMoveFailure, *Pawn->GetNavAgentLocation().ToString(), *RequestedApproach.ToString(), AI != nullptr, Nav != nullptr);
         SetStatus(TEXT("대상 근처에 이동 가능한 NavMesh가 없습니다. 기존 행동을 유지합니다.")); return {};
     }
     FAIMoveRequest Request(Projected.Location);
@@ -277,12 +278,19 @@ FPathFollowingRequestResult UNPCCommandComponent::MoveToTarget(UCommandTargetCom
     const bool bAlreadyAtGoal = AI->GetPathFollowingComponent()->HasReached(Request);
     if (!bAlreadyAtGoal)
     {
-        UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(this, Pawn->GetNavAgentLocation(), Projected.Location, Pawn);
+        const FVector Start = Pawn->GetNavAgentLocation();
+        UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(this, Start, Projected.Location, Pawn);
         if (!Path || !Path->IsValid() || Path->IsPartial())
         {
             LastMoveFailure = Path && Path->IsPartial() ? TEXT("path_partial") : TEXT("path_invalid");
-            UE_LOG(LogTemp, Display, TEXT("NPC navigation: %s start=%s projected=%s points=%d valid=%d partial=%d"),
-                *LastMoveFailure, *Pawn->GetNavAgentLocation().ToString(), *Projected.Location.ToString(), Path ? Path->PathPoints.Num() : 0,
+            const bool bHasPathPoints = Path && !Path->PathPoints.IsEmpty();
+            const FString LastPoint = bHasPathPoints ? Path->PathPoints.Last().ToString() : TEXT("none");
+            const FString GoalGap = bHasPathPoints
+                ? FString::Printf(TEXT("%.1f"), FVector::Dist(Path->PathPoints.Last(), Projected.Location))
+                : TEXT("none");
+            UE_LOG(LogTemp, Display, TEXT("NPC navigation: %s start=%s requested=%s projected=%s last=%s goal_gap_cm=%s points=%d valid=%d partial=%d"),
+                *LastMoveFailure, *Start.ToString(), *RequestedApproach.ToString(), *Projected.Location.ToString(), *LastPoint, *GoalGap,
+                Path ? Path->PathPoints.Num() : 0,
                 Path && Path->IsValid(), Path && Path->IsPartial());
             SetStatus(TEXT("대상까지 완전한 경로가 없습니다. 기존 행동을 유지합니다.")); return {};
         }

@@ -1,0 +1,8 @@
+[
+  {"id":"greeting","text":"안녕, 같이 해보자.","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"connection","text":"내 목소리 들려?","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"state-question","text":"너 지금 뭐 하고 있어?","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"ack","text":"응 알겠어.","intent":"keep","reply":"quiet","actions":0,"speech":0},
+  {"id":"plain-report","text":"나는 입구에 도착했어.","intent":"keep","reply":"quiet","actions":0,"speech":0},
+  {"id":"mixed-command","text":"내 준비는 끝났어. 북쪽 표식으로 이동해.","intent":"assign","goal":"approach","target":"marker","actions":1,"speech":1}
+]

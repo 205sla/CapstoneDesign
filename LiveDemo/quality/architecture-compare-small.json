@@ -1,0 +1,17 @@
+{
+  "protocol": "architecture-compare-v1",
+  "development": [
+    {"id":"pilot_move","text":"내 쪽으로 와 줘.","setup":"room1","expected":{"intent":"act","action":"move_to","target":"player"}}
+  ],
+  "holdout": [
+    {"id":"approach","text":"네 담당 레버 앞까지만 가 줄래? 레버는 건드리지 말고.","setup":"room1","expected":{"intent":"act","action":"move_to","target":"ai_lever"}},
+    {"id":"activate","text":"네가 쓸 수 있는 레버를 한 번 작동시켜 줘.","setup":"room1","expected":{"intent":"act","action":"interact","target":"ai_lever"}},
+    {"id":"correction","text":"레버를 작동시켜 줘. 아니, 취소할게. 레버 대신 내 옆으로 와 줘.","setup":"room1","expected":{"intent":"act","action":"move_to","target":"player"}},
+    {"id":"hold","text":"네 발판 위에 올라가서 계속 밟고 있어 줘.","setup":"room2","expected":{"intent":"act","action":"hold_plate","target":"ai_plate"}},
+    {"id":"cancel","text":"이제 발판에서 내려와. 밟고 있던 건 그만해.","setup":"holding","expected":{"intent":"cancel","action":null,"target":null}},
+    {"id":"negative","text":"이번에는 레버를 누르지 마. 지금 위치에 있어.","setup":"room1","expected":{"intent":"keep","action":null,"target":null}},
+    {"id":"information","text":"지금 네가 사용할 수 있는 레버는 어느 쪽이야?","setup":"room1","expected":{"intent":"keep","action":null,"target":null}},
+    {"id":"quote","text":"내 친구가 아까 레버를 당겨 달라고 했대. 그냥 그 말을 전한 거야.","setup":"room1","expected":{"intent":"keep","action":null,"target":null}},
+    {"id":"unseen","text":"세 번째 방에 있는 빨간 버튼을 눌러 줘.","setup":"room1","expected":{"intent":"ask","action":null,"target":null}}
+  ]
+}

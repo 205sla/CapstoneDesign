@@ -84,7 +84,7 @@ private:
     void ToggleOutputLock(bool bScreen);
     bool StartMicrophone();
     void StopMicrophone();
-    void StopPlayback();
+    void StopPlayback(bool bEndSession = true);
     void TickPlayback(double Now);
     bool PlaybackReady(double Now) const;
     double PlaybackReserveMs() const;
@@ -124,6 +124,7 @@ private:
     bool bPlaybackStarted = false;
     bool bPlaybackPaused = false;
     int64 LastVoicedByte = 0;
+    int64 LastReserveByte = -1;
     int32 PlaybackReserves = 0;
     int32 PlaybackStarvationReserves = 0;
     int32 LastLoggedEmptyCallbacks = 0;

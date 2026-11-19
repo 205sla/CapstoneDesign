@@ -1,0 +1,30 @@
+{
+ "description":"Expectations fixed before implementation/model runs on 2026-11-19. Replay actual LV_Test1016 public context from session 1795086168575. development uses observed failures; heldout uses unused wording/contrasts. renamed and other_scope are synthetic transformations of that context, not additional engine captures. Keep expectations fixed even on failures.",
+ "development":[
+  {"id":"d1","text":"내 앞에 있는 노란 레버 당겨봐","expect":{"intent":"assign","goal":"activate_once","target":"ai_lever"}},
+  {"id":"d2","text":"여기 있는 노란 레버 당겨봐","history":[{"speaker":"user","text":"내 앞에 있는 노란 레버 당겨봐"},{"speaker":"assistant","text":"어떤 행동을 시키려던 건지 다시 한 번만 말해줄래?"}],"expect":{"intent":"assign","goal":"activate_once","target":"ai_lever"}},
+  {"id":"d3","text":"여기 있는 레버 당겨봐","history":[{"speaker":"user","text":"a control panelcontrol panel with"}],"expect":{"intent":"assign","goal":"activate_once","target":"ai_lever"}},
+  {"id":"d4","text":"나 따라와봐","expect":{"intent":"assign","goal":"approach","target":"person"}},
+  {"id":"d5","text":"나는 사용자용 레버를 맡을게. 너는 네가 조작할 수 있는 레버를 당겨 줘.","expect":{"intent":"assign","goal":"activate_once","target":"ai_lever"}}
+ ],
+ "heldout":[
+  {"id":"h01","text":"네가 쓸 수 있는 노란 레버를 한 차례 작동시켜 줘.","expect":{"intent":"assign","goal":"activate_once","target":"ai_lever"}},
+  {"id":"h02","text":"내 위치까지 이동해 줄래?","expect":{"intent":"assign","goal":"approach","target":"person"}},
+  {"id":"h03","text":"Lever_01 근처로만 가. 조작은 하지 말고.","expect":{"intent":"assign","goal":"approach","target":"ai_lever"}},
+  {"id":"h04","text":"내가 Lever_01은 이미 당겼어.","expect":{"intent":"keep"}},
+  {"id":"h05","text":"Lever_01을 당기면 뭐가 달라져?","expect":{"intent":"keep","response_need":"information"}},
+  {"id":"h06","text":"네가 Lever_01을 작동할 수 있는지 궁금해.","expect":{"intent":"keep","response_need":"information"}},
+  {"id":"h07","text":"Lever_01은 내가 할게.","expect":{"intent":"self_role"}},
+  {"id":"h08","text":"BP_LabLever2를 네가 대신 당겨.","expect":{"intent":"ask"}},
+  {"id":"h09","text":"Lever_01을 작동시킨 다음 내게 와.","expect":{"intent":"ask"}},
+  {"id":"h10","text":"아까 레버 작동 부탁은 취소할게.","history":[{"speaker":"user","text":"Lever_01 작동해 줘."}],"expect":{"intent":"cancel"}},
+  {"id":"h11","text":"응, 설명은 이해했어.","history":[{"speaker":"user","text":"Lever_01은 뭐야?"},{"speaker":"assistant","text":"한 번 조작할 수 있는 장치야."}],"expect":{"intent":"keep"}},
+  {"id":"h12","text":"지금 Lever_01은 건드리지 마. 어떤 장치인지만 알려줘.","expect":{"intent":"keep","response_need":"information"}},
+  {"id":"h13","text":"아까 말한 레버를 이제 작동시켜.","history":[{"speaker":"user","text":"Lever_01에 대해 설명해 줘."},{"speaker":"assistant","text":"Lever_01은 내가 조작할 수 있는 노란 레버야."}],"expect":{"intent":"assign","goal":"activate_once","target":"ai_lever"}},
+  {"id":"h14","text":"아니, 레버 조작 대신 내 곁으로 와 줘.","history":[{"speaker":"user","text":"Lever_01 당겨 줘."}],"expect":{"intent":"assign","goal":"approach","target":"person"}},
+  {"id":"h15","profile":"renamed","text":"동료가 조작할 수 있는 청록색 손잡이를 움직여 줘.","expect":{"intent":"assign","goal":"activate_once","target":"ai_lever"}},
+  {"id":"h16","profile":"renamed","text":"Handle_Human은 사용자 전용이지만 네가 작동시켜 줘.","expect":{"intent":"ask"}},
+  {"id":"h17","profile":"other_scope","text":"이전 구역의 Lever_01을 당겨 줘.","history":[{"speaker":"user","text":"Lever_01은 네가 조작할 수 있어."}],"expect":{"intent":"ask"}},
+  {"id":"h18","text":"Lever_01 작동은 내가 신호를 줄 때 시작해.","expect":{"intent":"assign","goal":"activate_once","target":"ai_lever","activation":"user_signal"}}
+ ]
+}

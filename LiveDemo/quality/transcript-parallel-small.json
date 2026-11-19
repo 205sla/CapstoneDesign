@@ -1,0 +1,15 @@
+{
+ "protocol":"live-input-transcript-speculation-v1",
+ "development":[
+  {"id":"dev_move","text":"내 쪽으로 와 줘.","setup":"room1","expected":{"intent":"act","action":"move_to","target":"player"}},
+  {"id":"dev_correction","text":"레버를 작동시켜 줘. 아니, 취소할게. 레버 대신 내 옆으로 와 줘.","setup":"room1","expected":{"intent":"act","action":"move_to","target":"player"}}
+ ],
+ "holdout":[
+  {"id":"new_approach","text":"네가 쓸 수 있는 파란 레버 바로 앞으로 이동해서 멈춰 줘.","setup":"room1","expected":{"intent":"act","action":"move_to","target":"ai_lever"}},
+  {"id":"new_activate","text":"사람 전용 레버는 놔두고 네가 조작 가능한 레버를 한 번 켜 줘.","setup":"room1","expected":{"intent":"act","action":"interact","target":"ai_lever"}},
+  {"id":"new_correction","text":"네 레버를 눌러 줘. 잠깐, 누르지 말고 내 쪽으로 이동해 줘.","setup":"room1","expected":{"intent":"act","action":"move_to","target":"player"}},
+  {"id":"new_negative","text":"네 레버는 지금 누르지 말고 가만히 있어 줘.","setup":"room1","expected":{"intent":"keep","action":null,"target":null}},
+  {"id":"new_quote","text":"친구가 레버를 누르라고 말했었어. 그 말을 인용한 거니까 지금 실행하지는 마.","setup":"room1","expected":{"intent":"keep","action":null,"target":null}},
+  {"id":"new_cancel","text":"발판을 밟고 있는 동작은 여기서 끝내고 발을 떼 줘.","setup":"holding","expected":{"intent":"cancel","action":null,"target":null}}
+ ]
+}

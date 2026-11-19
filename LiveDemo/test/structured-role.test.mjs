@@ -70,6 +70,18 @@ test('late action scores after explicit cancellation cannot execute',async t=>{
 test('same semantic turn is single-use',async t=>{
  const f=fixture(t);await f.submit('duplicate');assert.rejects(f.submit('duplicate'),{code:'dialogue_turn_already_consumed'});await until(()=>f.world.executions.length===1);assert.equal(f.calls.length,1);
 });
+
+test('orphan start signal is repaired by the same dialogue AI before any acknowledgement or execution',async t=>{
+ const f=fixture(t);f.dialogue.speechStarted('orphan');await f.dialogue.committed('orphan');f.dialogue.activeResponse=null;
+ const e=await f.role('orphan',{intent:'signal',goal:'none',target_ids:[],release_on:[],join_player_id:null});
+ e.role.context_id=f.dialogue.turns.get('orphan').context.context_id;
+ await f.dialogue.acceptCall({call_id:'invalid-signal',name:'interpret_cooperative_turn',arguments:JSON.stringify(e.role)},'orphan');
+ assert.equal(f.dialogue.turns.get('orphan').repair_attempted,true);assert.equal(f.world.executions.length,0);
+ assert.equal(f.sent.filter(x=>x.type==='response.create'&&x.response.metadata.kind==='speak').length,0);
+ f.dialogue.activeResponse=null;const corrected=await f.role('orphan');corrected.role.context_id=e.role.context_id;
+ await f.dialogue.acceptCall({call_id:'corrected-assignment',name:'interpret_cooperative_turn',arguments:JSON.stringify(corrected.role)},'orphan');
+ await until(()=>f.world.executions.length===1);assert.equal(f.calls.length,1);
+});
 test('dialogue audio turn requires a full current tool call, never a transcript/assistant promise',async t=>{
  const f=fixture(t);f.dialogue.speechStarted('audio1');await f.dialogue.committed('audio1');
  assert.ok(f.c.voiceInputs.size);assert.equal(f.world.executions.length,0);
@@ -105,12 +117,16 @@ test('ordinary JSON response is not accepted as a tool call; interpretation requ
  await f.dialogue.handle({type:'response.done',response:{id:'r1',status:'completed',metadata:{kind:'interpret',turn_id:'json-only'},output:[{type:'message',content:[{type:'output_text',text:'{}'}]}]}});
  assert.equal(f.world.executions.length,0);assert.equal(f.c.voiceInputs.size,0);
 });
-test('accepting a role cannot produce a progress voice response while local selection is pending',async t=>{
+test('accepting a role acknowledges before local selection finishes without claiming execution',async t=>{
  let finish;const f=fixture(t,{score:i=>new Promise(r=>finish=()=>r({scores:i.candidates.map(c=>({candidate_id:c.candidate_id,suitable:true,suitability:90}))}))});
  f.dialogue.speechStarted('voice');await f.dialogue.committed('voice');f.dialogue.activeResponse=null;
  const turn=f.dialogue.turns.get('voice'),e=await f.role('voice');
  await f.dialogue.acceptCall({call_id:'call-voice',name:'interpret_cooperative_turn',arguments:JSON.stringify({...e.role,context_id:turn.context.context_id})},'voice');
- await until(()=>finish);assert.equal(f.sent.filter(e=>e.type==='response.create'&&e.response.metadata.kind==='speak').length,0);
+ await until(()=>finish);const speech=f.sent.filter(e=>e.type==='response.create'&&e.response.metadata.kind==='speak');
+ assert.equal(speech.length,1);assert.equal(speech[0].response.metadata.purpose,'request_ack');
+ assert.equal(f.world.executions.length,0);
+ const evidence=JSON.parse(speech[0].response.input[0].content[0].text).notice_to_speak;
+ assert.equal(evidence.request_received.intent,'assign');assert.equal(evidence.execution,undefined);
  finish();await until(()=>f.world.executions.length===1);
 });
 test('ending dialogue preserves confirmed dependent hold; explicit game cancel still releases it',async t=>{

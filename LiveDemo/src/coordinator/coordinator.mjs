@@ -325,6 +325,8 @@ export class Coordinator extends EventEmitter {
     this.task=task;this.pending=true;
     if(userTask)this.commands.set(userTask.command_id,task);
     this.memory.bind(task.utterance_ids,task.task_id);
+    this.diagnose('request.execution_bound',{task_id:task.task_id,source_task_id:userTask?.task_id??null,
+      command_id:task.command_id,utterance_ids:task.utterance_ids,agreement_id:authorization.agreement_id??null});
     this.notice('received');this.kick();
   }
   kick() {

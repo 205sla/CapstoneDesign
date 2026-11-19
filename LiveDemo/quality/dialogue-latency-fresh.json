@@ -1,0 +1,10 @@
+[
+  {"id":"call-for-attention","text":"저기, 잠깐 이야기 좀 하자.","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"idle-work-question","text":"지금 맡아서 진행하고 있는 작업이 있는지 알려줄래?","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"connection-request","text":"음성 전달 상태가 괜찮은지 대답해 줘.","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"report-question-combination","text":"나는 정리를 마쳤어. 너는 아직 아무것도 시작 안 한 상태야?","intent":"keep","reply":"answer","actions":0,"speech":1},
+  {"id":"ack-other","text":"좋아, 이해됐어.","intent":"keep","reply":"quiet","actions":0,"speech":0},
+  {"id":"report-other","text":"내 쪽 짐은 모두 옮겨 놓았어.","intent":"keep","reply":"quiet","actions":0,"speech":0},
+  {"id":"new-interaction","text":"그럼 구리 손잡이 한번 작동시켜 줄래?","intent":"assign","goal":"activate_once","target":"handle","actions":1,"speech":1},
+  {"id":"completion-question","text":"손잡이 조작은 이미 처리됐는지 궁금해.","intent":"keep","reply":"answer","actions":0,"speech":1}
+]
