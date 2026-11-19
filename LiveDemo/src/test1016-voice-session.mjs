@@ -20,7 +20,7 @@ export class Test1016VoiceSession extends NativeLiveSession {
       await this.speech.start(key);
       if(this.state!=='connecting') throw new Error('session_cancelled');
       this.client=this.clientFactory({apiKey:key,maxRetries:0,timeout:20000,logLevel:'off'});
-      this.turnVoice={reply:(data,signal)=>this.reply(data,signal),speak:(line,signal,valid)=>this.speak(line,signal,valid)};
+      this.turnVoice={reply:(data,signal)=>this.reply(data,signal),speak:(line,signal,valid,onStart)=>this.speak(line,signal,valid,onStart)};
       this.id=randomUUID();this.executor=this.createExecutor();
       this.update('connected');
       return this.snapshot();
@@ -45,7 +45,7 @@ export class Test1016VoiceSession extends NativeLiveSession {
     if(!['reply','status','quiet','offer'].includes(line.mode)||typeof line.text!=='string'||line.text.length>400) throw new Error('invalid_dialogue');
     return line;
   }
-  async speak(text,signal,valid) {
+  async speak(text,signal,valid,onStart) {
     const response=await this.client.audio.speech.create({model:'gpt-4o-mini-tts',voice:'marin',input:text,response_format:'pcm',
       instructions:'함께 게임하는 또래 친구처럼 자연스럽고 편한 한국어 반말 억양. 주어진 말만 읽고 추임새를 덧붙이지 않는다.'},{signal});
     if(!response.body) throw new Error('missing_speech_pcm');
@@ -55,6 +55,7 @@ export class Test1016VoiceSession extends NativeLiveSession {
       if(signal.aborted||!valid())return false;
       if(!began){
         began=true;
+        onStart?.();
         this.onEvent({type:'transcript',speaker:'ai',delta:text,...identity});
       }
       this.onEvent({type:'audio.output',audio:bytes.toString('base64'),...identity});
@@ -79,7 +80,12 @@ export class Test1016VoiceSession extends NativeLiveSession {
       if(!received||received%2)throw new Error('invalid_speech_pcm');
       if(remainder.length&&!await play(remainder))return false;
       complete=true;return true;
-    } finally {if(began)this.onEvent({type:'speech.source_end',response_id:id,cancelled:!complete});}
+    } finally {
+      if(began){
+        this.onEvent({type:'audio.output_end',source_id:identity.source_id,cancelled:!complete});
+        this.onEvent({type:'speech.source_end',response_id:id,cancelled:!complete});
+      }
+    }
   }
   setMuted(muted) {
     if(typeof muted!=='boolean')throw new Error('invalid_mute');

@@ -174,6 +174,12 @@ bool FGPTLivePlaybackTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Quiet reserve tracks observed jitter plus margin"), FMath::IsNearlyEqual(Short->PlaybackReserveMs(), 351.2));
     TestFalse(TEXT("Measured jitter reserve still waits for enough PCM"), Short->PlaybackReady(1.3));
     TestTrue(TEXT("Quiet tail no longer waits a fixed half second"), Short->PlaybackReady(1.352));
+    Short->OutputSource = TEXT("turn:0");
+    Short->HandleMessage(TEXT("{\"type\":\"audio.output_end\",\"source_id\":\"old:0\",\"cancelled\":false}"));
+    TestFalse(TEXT("A stale end marker cannot drain the current voice"), Short->bOutputEnded);
+    Short->HandleMessage(TEXT("{\"type\":\"audio.output_end\",\"source_id\":\"turn:0\",\"cancelled\":false}"));
+    TestTrue(TEXT("A finished utterance releases its short tail immediately"), Short->PlaybackReady(1.001));
+    TestFalse(TEXT("A finished tail cannot repeatedly pause for more packets"), Short->PlaybackNeedsReserve());
     Short->StopPlayback();
     return true;
 }

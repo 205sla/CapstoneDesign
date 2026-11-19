@@ -129,6 +129,8 @@ private:
     double NextConnectAt = 0, LastAudioAt = 0;
     double FirstPlaybackPacketAt = 0, LastPlaybackPacketAt = 0, NextPlaybackLogAt = 0, MaxPlaybackGapMs = 0;
     bool bPlaybackStarted = false;
+    FString OutputSource;
+    bool bOutputEnded = false;
     bool bPlaybackPaused = false;
     int64 LastVoicedByte = 0;
     int32 PlaybackReserves = 0;

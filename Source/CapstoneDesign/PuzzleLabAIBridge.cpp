@@ -1,5 +1,9 @@
 #include "PuzzleLabAIBridge.h"
 #include "RainbowPuzzleMechanism.h"
+#include "RainbowCoopDoorComponent.h"
+#include "NavigationSystem.h"
+#include "NavigationPath.h"
+#include "UObject/UnrealType.h"
 #include "PlayerLocationSharingVolume.h"
 
 #include "AIController.h"
@@ -24,6 +28,8 @@
 #include "Misc/DateTime.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogTest1016Route, Log, All);
 
 namespace PuzzleLabAI
 {
@@ -241,9 +247,110 @@ AActor* UPuzzleLabAIComponent::Resolve(const FString& Id) const
 bool UPuzzleLabAIComponent::ActiveTargetValid() const
 {
     if (const auto* Memory = AgentMemory(); Memory && Memory->GetRespawnEpoch() != ActiveRespawnEpoch) return false;
+    if (bCrossingPassage)
+    {
+        // The destination is across the observation boundary. Keep only this
+        // owned door and recheck its real state while the pawn crosses.
+        const AActor* Door = ActiveTarget.Get();
+        const auto* Open = Door ? FindFProperty<FBoolProperty>(Door->GetClass(), TEXT("bDoorOpen")) : nullptr;
+        return Open && Open->GetPropertyValue_InContainer(Door) && !Door->IsHidden()
+            && FVector::DistSquared(TargetAtDispatch, Door->GetActorLocation()) <= FMath::Square(10.f);
+    }
     if (!ActiveTarget.IsValid() || Resolve(ActiveEntityId) != ActiveTarget.Get() || ActiveTarget->IsHidden()) return false;
     if (bPlayerLocationMove) return ActiveAction == TEXT("move_to") && ActiveTarget.Get() == PlayerPawn();
     return FVector::DistSquared(TargetAtDispatch, ActiveTarget->GetActorLocation()) <= FMath::Square(10.f);
+}
+
+bool UPuzzleLabAIComponent::IsTest1016() const
+{
+    return GetWorld()->GetMapName().EndsWith(TEXT("LV_Test1016"));
+}
+
+FVector UPuzzleLabAIComponent::ApproachDestination(AActor* Target) const
+{
+    FVector Point = Target->GetActorLocation();
+    const auto* Device = PuzzleLabAI::Device(Target);
+    if (!Device || Device->Mode != EPuzzleDeviceMode::Hold)
+    {
+        FVector TowardPawn = (Companion()->GetActorLocation() - Point).GetSafeNormal2D();
+        Point += (TowardPawn.IsNearlyZero() ? FVector::ForwardVector : TowardPawn) * PuzzleLabAI::ApproachDistance;
+    }
+    return Point;
+}
+
+bool UPuzzleLabAIComponent::OpenPassageDestination(AActor* Door, FVector& Destination) const
+{
+    const auto* Pair = Door->FindComponentByClass<URainbowCoopDoorComponent>();
+    const auto* Open = FindFProperty<FBoolProperty>(Door->GetClass(), TEXT("bDoorOpen"));
+    if (!Open || !Open->GetPropertyValue_InContainer(Door)) return false;
+    const FVector Center = Door->GetActorLocation();
+    FVector Out = ObservedDoorExits.FindRef(Door);
+    if (Pair && IsValid(Pair->PlayerLever) && IsValid(Pair->AILever))
+    {
+        const FVector Entrance = (Pair->PlayerLever->GetActorLocation() + Pair->AILever->GetActorLocation()) * 0.5;
+        Out = (Center - Entrance).GetSafeNormal2D();
+    }
+    if (Out.IsNearlyZero() || FVector::DotProduct(Companion()->GetActorLocation() - Center, Out) > 100.f) return false;
+    Destination = Center + 520.f * Out;
+    FHitResult Floor;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(Test1016PassageFloor), false, Companion());
+    if (!GetWorld()->LineTraceSingleByChannel(Floor, Destination + FVector(0,0,200), Destination - FVector(0,0,1200), ECC_Pawn, Params)
+        || Floor.ImpactNormal.Z < 0.65f) return false;
+    Destination = Floor.ImpactPoint;
+    return true;
+}
+
+bool UPuzzleLabAIComponent::HasWalkableRoute(const FVector& Destination) const
+{
+    auto* Pawn = Companion();
+    auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+    FNavLocation Goal;
+    if (!Pawn || !Nav || !Nav->ProjectPointToNavigation(Destination, Goal, FVector(40,40,200)))
+    {
+        UE_LOG(LogTest1016Route, Verbose, TEXT("No projection at %s"), *Destination.ToString()); return false;
+    }
+    const FVector Start = Pawn->GetNavAgentLocation();
+    if (FVector::DistSquared(Start, Goal.Location) <= FMath::Square(12.f)) return true;
+    const auto* Path = UNavigationSystemV1::FindPathToLocationSynchronously(Pawn, Start, Goal.Location, Pawn);
+    if (!Path || !Path->IsValid() || Path->IsPartial())
+    {
+        UE_LOG(LogTest1016Route, Verbose, TEXT("No complete path %s -> %s"),*Start.ToString(),*Goal.Location.ToString()); return false;
+    }
+    // A baked nav polygon can span a retracted bridge. Check current floor
+    // collision along the actual polyline, including bends and the destination.
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(Test1016RouteFloor), false, Pawn);
+    Params.AddIgnoredActor(PlayerPawn());
+    const float FootRadius = FMath::Clamp(Pawn->GetSimpleCollisionRadius() * 0.8f, 10.f, 40.f);
+    const auto HasSupport = [&](const FVector& P)
+    {
+        // Recast already validated slope and step height. The extra query is
+        // for an absent floor. A walkable stair mesh can present a steep bevel
+        // to a centre ray while supporting the actual capsule on either side.
+        for (const FVector& Offset : {FVector::ZeroVector, FVector(FootRadius,0,0), FVector(-FootRadius,0,0),
+                                      FVector(0,FootRadius,0), FVector(0,-FootRadius,0)})
+        {
+            FHitResult Floor;
+            if (GetWorld()->LineTraceSingleByChannel(Floor,P+Offset+FVector(0,0,55),P+Offset-FVector(0,0,85),ECC_Pawn,Params)
+                && Floor.ImpactNormal.Z > 0.1f) return true;
+        }
+        return false;
+    };
+    for (int32 I = 1; I < Path->PathPoints.Num(); ++I)
+    {
+        const FVector A = Path->PathPoints[I-1], B = Path->PathPoints[I];
+        const int32 Samples = FMath::Max(1, FMath::CeilToInt(FVector::Dist2D(A,B) / 70.f));
+        for (int32 J = 1; J <= Samples; ++J)
+        {
+            const FVector P = FMath::Lerp(A,B,double(J)/Samples);
+            if (!HasSupport(P))
+            {
+                UE_LOG(LogTest1016Route, Verbose, TEXT("Unsupported path %s -> %s at %s"),
+                    *Start.ToString(), *Goal.Location.ToString(), *P.ToString());
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObject>& Context)
@@ -333,6 +440,28 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         }
         State->SetNumberField(TEXT("omitted_state_fields"), Omitted);
         if (D) State->SetBoolField(TEXT("device_active"), D->bDeviceActive);
+        if (IsTest1016() && PuzzleLabAI::Field(State,TEXT("kind")) == TEXT("lever"))
+        {
+            const bool InReach = CanReachInteraction(Actor);
+            State->SetStringField(TEXT("approach_route"), InReach ? TEXT("in_reach") :
+                HasWalkableRoute(ApproachDestination(Actor)) ? TEXT("walkable") : TEXT("blocked"));
+        }
+        if (IsTest1016() && PuzzleLabAI::Field(State,TEXT("kind")) == TEXT("door"))
+        {
+            if (const auto* Open = FindFProperty<FBoolProperty>(Actor->GetClass(), TEXT("bDoorOpen")))
+            {
+                const bool IsOpen = Open->GetPropertyValue_InContainer(Actor);
+                // Test1016 double-door panels span local X. Record the observed
+                // entrance side before opening, including rotated instances.
+                const FVector Across = Actor->GetActorRightVector().GetSafeNormal2D();
+                const double Side = FVector::DotProduct(Companion()->GetActorLocation() - Actor->GetActorLocation(), Across);
+                if (!IsOpen && !ObservedDoorExits.Contains(Actor) && FMath::Abs(Side)>100.f)
+                    ObservedDoorExits.Add(Actor, Side>0 ? -Across : Across);
+                FVector Exit;
+                State->SetStringField(TEXT("property.bDoorOpen"), IsOpen ? TEXT("True") : TEXT("False"));
+                State->SetBoolField(TEXT("passage_walkable"), IsOpen && OpenPassageDestination(Actor,Exit) && HasWalkableRoute(Exit));
+            }
+        }
         Object->SetObjectField(TEXT("state"), State);
         if (auto* Player = GetWorld()->GetFirstPlayerController(); Player && Memory->CanCurrentlyObserve(Player->GetPawn()))
         {
@@ -480,6 +609,14 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         {
             if (PlayerTarget && Id == PlayerId) { Add(TEXT("move_to"), Id); continue; }
             auto* Actor = Resolve(Id); auto* D = PuzzleLabAI::Device(Actor);
+            const auto CurrentState = Objects[Id]->GetObjectField(TEXT("state"));
+            bool Passage = false;
+            if (CurrentState->TryGetBoolField(TEXT("passage_walkable"), Passage))
+            {
+                if (Passage) Add(TEXT("move_to"), Id);
+                continue;
+            }
+            if (PuzzleLabAI::Field(CurrentState, TEXT("approach_route")) == TEXT("blocked")) continue;
             if (auto* Lift = Cast<ARainbowPuzzleMechanism>(Actor))
                 for (bool bUpper : {false, true})
                     if (CanBoardLift(Lift, Id, bUpper))
@@ -491,7 +628,8 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
             // A Hold device's destination is its trigger center: even a plain
             // move physically occupies it. Publish one entry action so the
             // model cannot omit the real-contact check by choosing move_to.
-            if (!D || D->Mode != EPuzzleDeviceMode::Hold) Add(TEXT("move_to"), Id);
+            if ((!D || D->Mode != EPuzzleDeviceMode::Hold) && (PuzzleLabAI::Field(CurrentState, TEXT("approach_route")) != TEXT("in_reach")
+                || HasWalkableRoute(ApproachDestination(Actor)))) Add(TEXT("move_to"), Id);
             if (D && PuzzleLabAI::AllowsAI(Actor)) Add(D->Mode == EPuzzleDeviceMode::Hold ?
                 (Actor->IsA<AProceduralCoopDevice>() ? TEXT("hold_plate") : TEXT("occupy_plate")) : TEXT("interact"), Id);
         }
@@ -594,6 +732,9 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
     if (!A) { Finish(TEXT("failed"), TEXT("Invalid action"), TEXT("invalid_action")); return; }
     ActiveAction = PuzzleLabAI::Field(A, TEXT("action")); ActiveEntityId = PuzzleLabAI::Field(A, TEXT("target_id"));
     ActivePawn = Companion(); ActiveController = Controller(); ActiveTarget = Resolve(ActiveEntityId);
+    bCrossingPassage = IsTest1016() && ActiveAction == TEXT("move_to") && ActiveTarget.IsValid()
+        && PuzzleObservationMetadata::Read(*ActiveTarget.Get()).Kind == TEXT("door")
+        && FindFProperty<FBoolProperty>(ActiveTarget->GetClass(),TEXT("bDoorOpen"));
     bPlayerLocationMove = ActiveAction == TEXT("move_to") && ActiveTarget.IsValid() && ActiveTarget.Get() == PlayerPawn();
     MoveRequest = FAIRequestID::InvalidRequest; bAwaitingContact = false;
     bReportedMotion = false;
@@ -633,11 +774,10 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
         // then invokes the device exactly once. Occupancy still requires contact.
         Arrived(); return;
     }
-    if (!D || D->Mode != EPuzzleDeviceMode::Hold)
+    Destination = ApproachDestination(ActiveTarget.Get());
+    if (bCrossingPassage && (!OpenPassageDestination(ActiveTarget.Get(), Destination) || !HasWalkableRoute(Destination)))
     {
-        FVector Direction = (ActivePawn->GetActorLocation() - Destination).GetSafeNormal2D();
-        if (Direction.IsNearlyZero()) Direction = FVector::ForwardVector;
-        Destination += Direction * PuzzleLabAI::ApproachDistance;
+        Finish(TEXT("failed"), TEXT("Open passage has no supported route"), TEXT("passage_unavailable")); return;
     }
     MoveTarget = NewObject<UCommandTargetComponent>(ActiveTarget.Get(), NAME_None, RF_Transient);
     // Component construction can add it to OwnedComponents. Keep it out of observation/RefreshTargets.
@@ -669,12 +809,13 @@ void UPuzzleLabAIComponent::MoveCompleted(FAIRequestID RequestId, EPathFollowing
 
 bool UPuzzleLabAIComponent::CanReachInteraction(AActor* Target) const
 {
-    if (!IsValid(Target) || !ActivePawn.IsValid()) return false;
-    const FVector Delta = Target->GetActorLocation() - ActivePawn->GetActorLocation();
+    auto* Pawn = Companion();
+    if (!IsValid(Target) || !Pawn) return false;
+    const FVector Delta = Target->GetActorLocation() - Pawn->GetActorLocation();
     if (Delta.Size2D() > PuzzleLabAI::InteractionDistance || FMath::Abs(Delta.Z) > 180.f) return false;
-    FVector Eye; FRotator Rotation; ActivePawn->GetActorEyesViewPoint(Eye, Rotation);
+    FVector Eye; FRotator Rotation; Pawn->GetActorEyesViewPoint(Eye, Rotation);
     FVector Center, Extent; Target->GetActorBounds(true, Center, Extent);
-    FHitResult Hit; FCollisionQueryParams Params(SCENE_QUERY_STAT(PuzzleLabInteraction), false, ActivePawn.Get());
+    FHitResult Hit; FCollisionQueryParams Params(SCENE_QUERY_STAT(PuzzleLabInteraction), false, Pawn);
     // A transparent collision wall must not enable reaching through it merely
     // because no approach movement is needed. Apply the same rule after a move.
     for (const ECollisionChannel Channel : { ECC_Visibility, ECC_Pawn })

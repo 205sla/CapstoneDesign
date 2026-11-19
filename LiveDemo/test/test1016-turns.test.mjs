@@ -35,6 +35,7 @@ test('streamed TTS starts before the whole sentence arrives and preserves split 
   emitNext();assert.equal(await output,true);
   assert.deepEqual(Buffer.concat(events.filter(e=>e.type==='audio.output').map(e=>Buffer.from(e.audio,'base64'))),original);
   assert.equal(events.at(-1).cancelled,false);
+  assert.deepEqual(events.at(-2),{type:'audio.output_end',source_id:events[1].source_id,cancelled:false});
   assert.equal(events[0].source_id,events[1].source_id);
 });
 
@@ -60,12 +61,12 @@ test('a new onset interrupts synthesis and an unplayed offer grants no authority
   let signal;
   const f = fixture(t, { reply: async () => ({ mode:'offer', text:'내가 발판 맡을까?' }),
     speak: async (_line, s) => { signal=s; wake(); await new Promise(r => s.addEventListener('abort',r,{once:true})); return false; } });
-  f.dialogue.transcriptionStarted({id:'one'}); f.final('one','안녕!');
+  f.dialogue.converse('offer');
   await started;
   f.dialogue.transcriptionStarted({id:'two'});
   assert.ok(signal.aborted);
   await wait(10);
-  assert.deepEqual(f.c.memory.utterances.map(u => u.speaker), ['user']);
+  assert.deepEqual(f.c.memory.utterances.map(u => u.speaker), []);
   assert.equal(f.c.cooperation.assistants.size, 0);
 });
 
@@ -120,6 +121,30 @@ test('an arrival during speech synthesis replaces an unplayed moving answer with
     phase:'moving',status:'running',result:{confirmed:true}};
   await f.dialogue.sayFact('motion',true);
   assert.deepEqual(heard,['다 왔어.']);
+});
+
+test('a completed interaction lets a spoken role acknowledgment finish before announcing the result', async t=>{
+  const lines=[];let release,started;
+  const audible=new Promise(r=>{started=r;});
+  const f=fixture(t,{speak:async(text,signal,valid,onStart)=>{
+    if(!valid())return false;
+    onStart?.();lines.push(text);
+    if(text==='내가 맡을게.'){started();await new Promise(r=>{release=r;});}
+    return !signal.aborted&&valid();
+  }});
+  const c=f.c;c.epoch=1;c.task={command_id:'action',task_id:'t',task_epoch:1,state:'running'};
+  c.operation={...c.context,task_id:'t',task_epoch:1,operation_id:'op',target_kind:'lever',action:{action:'interact',target_id:'lever',arguments:{}},
+    status:'running',phase:'moving',result:{confirmed:true}};
+  f.dialogue.lastCommand='action';c.emit('update',c.task);await audible;
+  c.operation.status='completed';c.operation.result={confirmed:true,interaction_applied:true};c.task.state='completed';c.emit('update',c.task);
+  assert.deepEqual(lines,['내가 맡을게.']);release();await wait(10);
+  assert.deepEqual(lines,['내가 맡을게.','당겼어.']);
+});
+
+test('a greeting attached to a request speaks immediately and retains the entire instruction for the action model',async t=>{
+  const f=fixture(t);f.dialogue.transcriptionStarted({id:'mixed'});f.final('mixed','반가워! 다음 신호까지는 기다려 줘.');
+  await wait(350);assert.equal(f.spoken[0],'반가워! 같이 해보자.');
+  assert.ok(f.inputs.some(i=>i.user_turns.some(u=>u.text==='반가워! 다음 신호까지는 기다려 줘.')));
 });
 
 test('an on-time clarification survives inference past its deadline and a late reply does not revive it', t => {

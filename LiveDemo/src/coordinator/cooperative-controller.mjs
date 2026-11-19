@@ -7,6 +7,7 @@ import { spatialFacts } from './spatial-context.mjs';
 import { confirmedMotion } from './execution-speech.mjs';
 
 const readOnly = a => a?.intent==='keep'&&a.basis==='information'&&a.plan===null&&a.proposal_id===null&&a.next_step===null&&!a.release;
+import { passageCandidate } from './test1016-passage.mjs';
 const terminal = op => !op || ['completed','cancelled','failed'].includes(op.status);
 const evidence = turns => turns.map(({utterance_id,speaker,text,order}) => ({utterance_id,speaker,text,order}));
 // Runtime operations also own timer handles; only immutable public evidence is
@@ -305,6 +306,10 @@ export class CooperativeController {
   parkUndispatched() {
     const task=this.c.task,a=task?.cooperative;
     if(!a || !this.c.current(task) || !['received','observing','deciding','checking','blocked'].includes(task.state) || !terminal(this.c.operation))return;
+    if(this.memory.agreement?.map_event){
+      this.c.invalidate(task);this.c.pending=false;this.memory.retire('agreement','user_interrupted_passage');
+      this.c.notice('cancelled',{reason:'user_interrupted_passage'},task);return;
+    }
     this.deferred={key:a.step_key,agreement_id:a.agreement_id,revocation:this.revocation,task};
     this.c.invalidate(task);this.c.pending=false;task.state='parked';
     this.c.diagnose('cooperation.step_parked',{agreement_id:a.agreement_id,step_key:a.step_key,revocation:this.revocation});
@@ -379,6 +384,7 @@ export class CooperativeController {
     if(!this.worldTimer){this.worldTimer=setTimeout(()=>{this.worldTimer=null;this.kick();},700);this.worldTimer.unref?.();}
   }
   cancel(reason='cancelled') {
+    if(reason==='cancelled') this.mapTravelPaused=true;
     this.revokeObjective(reason);
     this.evaluationController?.abort();
     this.dropProvisional(reason);this.clearQuestion(reason);
@@ -709,6 +715,8 @@ export class CooperativeController {
       }
     }
     if(trigger==='user'&&!this.resolveQuestion(answer,turns,fresh,task))return false;
+    if(trigger==='user' && ['cancel','pause'].includes(answer.intent)) this.mapTravelPaused=true;
+    if(trigger==='user' && ['request','revise','resume','accept','objective'].includes(answer.intent)) this.mapTravelPaused=false;
       if(trigger==='world' && (answer.intent!=='keep' || answer.plan!==null || answer.proposal_id!==null || answer.evidence_ids.length))fail('cooperation_world_authority');
       if(trigger==='user') {
         if(answer.turn_reply)task.turn_reply=answer.turn_reply;
@@ -820,6 +828,27 @@ export class CooperativeController {
     return false;
   }
 
+  canStartPassage() {
+    const c=this.c, ledger=this.memory;
+    return c.config?.test1016Turns && !this.closed && !c.closed && !this.mapTravelPaused && !this.busy &&
+      !c.pumping && !c.modelUnsettled && !c.voiceInputs.size && !this.users.length && !this.deferred && !this.provisional &&
+      !this.openQuestion && !ledger.proposal && (!ledger.agreement || ledger.agreement.status==='completed') &&
+      terminal(c.operation);
+  }
+  startPassage(observation,id) {
+    if (!this.canStartPassage() || !observation.execution_idle || !passageCandidate(observation,id)) return false;
+    const step={key:'cross',actor:'ai',action:'move_to',target_id:id,activation:'immediate',
+      after:[],when:[],until:[],desired_active:null};
+    const plan={goal:'열린 문을 지나 다음 구역으로 합류',steps:[step]};
+    this.memory.validatePlan(plan,observation);
+    this.memory.retire('agreement','completed_before_passage');
+    const agreement=this.memory.make(plan,[],observation,'active');
+    agreement.map_event={kind:'door_opened',id,observation_revision:observation.observation_revision};
+    this.memory.agreement=agreement;this.memory.revision++;
+    this.c.diagnose('passage.started',agreement.map_event);
+    this.dispatch(agreement.steps[0],observation);
+    return true;
+  }
   dispatch(step,observation,userTask=null) {
     if(step.action==='interact' && step.desired_active!==null && observation.known_objects.find(o=>o.id===step.target_id)?.state.device_active===step.desired_active) {
       step.status='completed';step.result={observed_goal_satisfied:true};this.memory.revision++;this.publish('already_satisfied');this.memory.finish();

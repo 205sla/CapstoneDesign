@@ -49,6 +49,12 @@ private:
     TSharedPtr<FJsonObject> Observe(const TSharedPtr<FJsonObject>& Context);
     AActor* Resolve(const FString& Id) const;
     bool ActiveTargetValid() const;
+    bool IsTest1016() const;
+    bool OpenPassageDestination(AActor* Door, FVector& Destination) const;
+    bool HasWalkableRoute(const FVector& Destination) const;
+    FVector ApproachDestination(AActor* Target) const;
+    TMap<TWeakObjectPtr<AActor>, FVector> ObservedDoorExits;
+    bool bCrossingPassage = false;
     bool CanBoardLift(const ARainbowPuzzleMechanism* Lift, const FString& Id, bool bUpper) const;
     void TickLiftRide(double Now);
     bool bRideUpper = false, bRideTogether = false, bRideBoarded = false, bRidePairBoarded = false;

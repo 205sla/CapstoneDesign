@@ -472,6 +472,7 @@ void UGPTLiveVoiceComponent::StopPlayback()
     if (VoicePlayer) { VoicePlayer->Stop(); VoicePlayer->DestroyComponent(); VoicePlayer = nullptr; }
     if (VoiceWave) { VoiceWave->ResetAudio(); VoiceWave = nullptr; }
     PlaybackState.Reset(); bPlaybackStarted = bPlaybackPaused = false;
+    OutputSource.Reset(); bOutputEnded = false;
     LastVoicedByte = 0; PlaybackReserves = PlaybackStarvationReserves = 0;
     PlaybackClock = FGPTLivePlaybackClock(); LastLoggedEmptyCallbacks = 0;
     PlaybackTimingTrace.Reset(); PlaybackTimingStartedAt = 0;
@@ -495,12 +496,12 @@ bool UGPTLiveVoiceComponent::PlaybackReady(double Now) const
     // Live has no output-audio-done event to wait for.
     const double ReserveMs = PlaybackReserveMs();
     return VoiceWave && VoiceWave->GetAvailableAudioByteCount() > 0 &&
-        (VoiceWave->GetAvailableAudioByteCount() >= ReserveMs * 48.0 || (Now - FirstPlaybackPacketAt) * 1000 >= ReserveMs);
+        (bOutputEnded || VoiceWave->GetAvailableAudioByteCount() >= ReserveMs * 48.0 || (Now - FirstPlaybackPacketAt) * 1000 >= ReserveMs);
 }
 
 bool UGPTLiveVoiceComponent::PlaybackNeedsReserve() const
 {
-    if (!VoiceWave || !bPlaybackStarted) return false;
+    if (!VoiceWave || !bPlaybackStarted || bOutputEnded) return false;
     const int32 Queued = VoiceWave->GetAvailableAudioByteCount();
     // Refill only after at least 200ms of quiet PCM has already been consumed,
     // with no voiced samples left in the FIFO. This moves accumulated network
@@ -826,8 +827,22 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
     {
         OnPresentationMessage.Broadcast(Object);
     }
+    else if (Type == TEXT("audio.output_end") && VoiceWave)
+    {
+        FString Source;
+        if (Object->TryGetStringField(TEXT("source_id"), Source) && !Source.IsEmpty() && Source == OutputSource)
+        {
+            bOutputEnded = true;
+            bool Cancelled = false;
+            if (Object->TryGetBoolField(TEXT("cancelled"), Cancelled) && Cancelled) VoiceWave->ResetAudio();
+            TickPlayback(FPlatformTime::Seconds());
+        }
+    }
     else if (Type == TEXT("audio.output") && bStartRequested && LiveState == TEXT("connected"))
     {
+        OutputSource.Reset();
+        Object->TryGetStringField(TEXT("source_id"), OutputSource);
+        bOutputEnded = false;
         TArray<uint8> Bytes;
         const FString Encoded = StringField(Object, TEXT("audio"));
         if (Encoded.Len() > 64000 || !FBase64::Decode(Encoded, Bytes) || Bytes.IsEmpty() || Bytes.Num() % 2) return;
