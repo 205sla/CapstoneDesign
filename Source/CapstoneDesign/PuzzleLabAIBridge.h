@@ -76,6 +76,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UCommandTargetComponent> MoveTarget;
     FString PendingInput, ActiveOperation, ActiveAction, ActiveEntityId;
     FAIRequestID MoveRequest;
+    bool bReportedMotion = false;
     FVector TargetAtDispatch = FVector::ZeroVector;
     double Deadline = 0, ContactDeadline = 0, NextHeartbeat = 0;
     int64 Revision = 0;

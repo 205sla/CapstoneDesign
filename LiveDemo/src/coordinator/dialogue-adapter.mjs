@@ -3,7 +3,7 @@ import { fail } from './contracts.mjs';
 import { diagnosticCode } from '../diagnostics.mjs';
 import { DialogueGameContext, publicLabKind } from './dialogue-game-context.mjs';
 import { VoiceTurnBuffer } from './voice-turn-buffer.mjs';
-import { executionStatusQuestion, executionSpeech } from './execution-speech.mjs';
+import { currentMotion, executionStatusQuestion, executionSpeech } from './execution-speech.mjs';
 import { SpeechNotice } from './speech-notice.mjs';
 import { companionFactMessages } from './companion-facts.mjs';
 
@@ -367,10 +367,15 @@ export class GameDialogueAdapter {
     if(!this.speechBoundaries.some(b=>b.id===id)){
       this.speechBoundaries.push({id,at:Number.isFinite(start_ms)?start_ms:this.audioNow()});
       this.speechBoundaries=this.speechBoundaries.slice(-32);
-      if(this.config.cooperativePlay && this.userHasSpoken){
+      if(this.config.cooperativePlay){
         // The audio model hears the user before the completed transcript reaches
         // action selection. A new turn cannot borrow the previous turn's target.
-        this.append('session.thinking.append',null,'companion_turn {"speaker":"player","new_action_target":null,"new_action_started":false}');
+        const moving = currentMotion(this.coordinator);
+        this.updateMotionInstruction(moving);
+        const body = moving ? {motion:'moving',operation_id:moving.operation_id,target:moving.target_label} :
+          {motion:'no_confirmed_movement'};
+        const turn = {speaker:'player',new_action_target:null,new_action_started:false,body};
+        for (const message of companionFactMessages('companion_turn',turn)) this.append('session.thinking.append',null,message);
       }
     }
     // start() applies the configured initial scene policy for this session.
@@ -513,7 +518,7 @@ export class GameDialogueAdapter {
     const fact=executionSpeech(this.coordinator);
     const verified = !targetMismatch && !actionMismatch && (claim === 'submitted' ? submitted : currentRequest && (claim === 'completed' ?
       ['arrived','interacted','occupied','passed','waited'].includes(fact.kind) :
-      operation.status==='running'&&['moving','holding','running'].includes(fact.kind)));
+      claim === 'executing' ? Boolean(currentMotion(this.coordinator)) : operation.status === 'running'));
     if (verified) return;
     const key = `${user?.utterance_id ?? 'no-user'}:${claim}`;
     if (this.groundingNotices.has(key)) return;
@@ -837,6 +842,22 @@ export class GameDialogueAdapter {
       }
     },true);
   }
+  updateMotionInstruction(moving) {
+    const operationId=moving?.operation_id??null;
+    if (this.motionInstruction === operationId) return;
+    this.motionInstruction=operationId;
+    // Only trusted physical transitions can grant this speaking permission.
+    // A rejected append is retried with the current state on the next turn.
+    const instruction=moving
+      ? '지금 내 캐릭터가 실제로 걷고 있다. 이번 이동에 관해 상대가 물으면 짧게 답해도 된다. 이 지시 때문에 먼저 말하지 않는다.'
+      : '지금 내 발걸음이 확인된 작업은 없다. 다음 출발 확인 전에는 내가 어딘가로 가고 있다고 말하지 않는다. 질문이나 대화는 평소처럼 이어간다. 이 지시를 소리 내어 읽거나 먼저 설명하지 않는다.';
+    this.append('session.instructions.append',null,instruction,accepted=>{
+      if (!accepted && this.motionInstruction===operationId) {
+        this.motionInstruction=undefined;
+        this.diagnose('speech.motion_instruction_unconfirmed',{moving:!!moving});
+      }
+    },true);
+  }
   update(event, { settledProgress = false } = {}) {
     if(this.transcriptionAuthority&&this.config.deferInitialContext&&!this.gameContext.started)return;
     if (this.closed || this.stopping) return;
@@ -849,6 +870,7 @@ export class GameDialogueAdapter {
       (this.coordinator.cooperation?.users.length||this.coordinator.voiceInputs.size))return;
     const id = this.taskDelegations.get(event.task_id) ?? null;
     const op = this.coordinator.operation;
+    if (this.transcriptionAuthority && this.coordinator.config?.cooperativePlay) this.updateMotionInstruction(currentMotion(this.coordinator));
     if (op?.task_id === event.task_id && op.task_epoch === event.task_epoch) {
       // A quiet fact gives Live the selected intention before physical progress.
       // Repeated holding heartbeats must not become repeated conversational turns.
@@ -858,7 +880,7 @@ export class GameDialogueAdapter {
       // Short motion phases can finish before Live speaks their quiet update.
       // Coalesce ONLY routine transient progress; action/engine logs and all
       // actual output remain intact. Queries still read the immediate state.
-      if(this.transcriptionAuthority&&this.coordinator.config?.cooperativePlay&&event.state==='running'&&
+      if(this.transcriptionAuthority&&this.coordinator.config?.cooperativePlay&&event.state==='running'&&fact.kind!=='ready'&&
           !['holding','waiting_for_player'].includes(op.phase)&&!settledProgress){
         if(this.lastCompanionContext!==key&&this.progressContextKey!==key){
           this.progressContextKey=key;
@@ -872,7 +894,8 @@ export class GameDialogueAdapter {
       }
       if (this.lastCompanionContext !== key) {
         const data = { operation_id:op.operation_id,task_epoch:op.task_epoch,actor:'ai', action: op.action.action, target: op.target_label, kind: op.target_kind ?? null,
-          status: event.state, phase: op.phase ?? null, fact: fact.kind };
+          status: event.state, phase: op.phase==='moving' && !currentMotion(this.coordinator)?null:op.phase ?? null, fact: fact.kind,
+          motion:currentMotion(this.coordinator)?'moving':'no_confirmed_movement' };
         if(event.state==='running' && !['holding','waiting_for_player','waiting_rider','waiting_lift'].includes(op.phase))
           data.speak_on='user_status_query';
         if(op.action.action==='ride_lift') Object.assign(data,{...op.action.arguments,

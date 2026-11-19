@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {ChatActionModel} from '../src/coordinator/chat-action-model.mjs';
-import {executionSpeech} from '../src/coordinator/execution-speech.mjs';
+import {currentMotion,executionSpeech,executionStatusQuestion,spokenExecutionFact} from '../src/coordinator/execution-speech.mjs';
 import {GameDialogueAdapter} from '../src/coordinator/dialogue-adapter.mjs';
 import {EventEmitter} from 'node:events';
 import {cases,contextInput} from '../quality/companion-context-cases.mjs';
@@ -44,7 +44,11 @@ function state() {
 test('intention and acceptance do not become motion, contact or completion evidence',()=>{
   const c=state();assert.equal(executionSpeech(c).kind,'dispatching');
   c.operation.status='accepted';assert.equal(executionSpeech(c).kind,'ready');
-  c.operation.status='running';assert.equal(executionSpeech(c).kind,'moving');
+  c.operation.status='running';assert.equal(executionSpeech(c).kind,'ready');
+  c.operation.phase='moving';assert.equal(executionSpeech(c,'motion').kind,'ready');
+  c.operation.result={confirmed:true};assert.equal(executionSpeech(c,'motion').kind,'moving');
+  c.operation.phase=null;assert.equal(executionSpeech(c,'motion').kind,'ready');
+  c.operation.result=null;
   c.operation.status='completed';assert.equal(executionSpeech(c).kind,'unknown');
   c.operation.result={confirmed:true,arrived:true};assert.equal(executionSpeech(c).kind,'arrived');
   c.operation.map_instance_id='another-map';assert.equal(executionSpeech(c).kind,'unknown');
@@ -58,6 +62,26 @@ test('persistent holding cannot become passage completion or confirmed release w
   c.operation.status='cancelled';c.operation.result={confirmed:true,stopped:true};
   assert.equal(executionSpeech(c).kind,'unknown');
   c.operation.result.released=true;assert.equal(executionSpeech(c).kind,'stopped');
+});
+test('movement belongs to the current pawn and task until stop, cancellation or replacement',()=>{
+  for (const change of [
+    c => { c.operation.observer_id = 'other'; }, c => { c.operation.session_id = 'another'; },
+    c => { c.task.task_id = 'new'; }, c => { c.epoch = 2; }, c => { c.operation.cancelRequested = true; },
+    c => { c.operation.phase = null; }, c => { c.task.state = 'failed'; }, c => { c.closed = true; }
+  ]) {
+    const c=state();
+    Object.assign(c.operation,{status:'running',phase:'moving',result:{confirmed:true}});
+    assert.equal(currentMotion(c),c.operation);
+    change(c);
+    assert.equal(currentMotion(c),null);
+    assert.notEqual(executionSpeech(c,'motion').kind,'moving');
+  }
+  assert.equal(executionStatusQuestion('너 지금 가고 있어?'),'motion');
+  assert.equal(executionStatusQuestion('아직도 걷는 중이야? 오른쪽으로 가 줘.'),null);
+  assert.equal(executionStatusQuestion('지금 가고 있어.'),null);
+  assert.equal(spokenExecutionFact('moving','아니, 안 가고 있어.'),false);
+  assert.equal(spokenExecutionFact('moving','이동 중은 아니야.'),false);
+  assert.equal(spokenExecutionFact('idle','아직 움직이진 않았어.',{query:'motion'}),true);
 });
 test('both dialogue paths receive complete quiet intent data and deduplicate holding heartbeats',t=>{
   for(const transcribed of [true,false]) {
@@ -98,9 +122,9 @@ test('cooperative execution remains grounded across ASR request boundaries; acce
  c.task.cooperative={agreement_id:'agreement',step_key:'step'};
  const sent=[],events=[],d=new GameDialogueAdapter({coordinator:c,send:e=>sent.push(e),config:{maxHistory:30,maxUtterances:30,appendTimeoutMs:5000},onDiagnostic:(event,data)=>events.push({event,data})});
  t.after(()=>d.dispose());d.open.set('assistant',{text:'지금 네 쪽으로 이동 중이야.'});
- c.operation.status='running';c.operation.phase='moving';d.checkSpokenState();assert.equal(sent.length,0);
+ c.operation.status='running';c.operation.phase='moving';c.operation.result={confirmed:true};d.checkSpokenState();assert.equal(sent.length,0);
  c.operation.status='accepted';d.checkSpokenState();assert.equal(sent.length,1);
- d.groundingNotices.clear();sent.length=0;c.operation.status='completed';d.open.get('assistant').text='도착했어.';
+ d.groundingNotices.clear();sent.length=0;c.operation.status='completed';c.operation.result=null;d.open.get('assistant').text='도착했어.';
  d.checkSpokenState();assert.equal(sent.length,1,'terminal label alone cannot confirm arrival');
  d.groundingNotices.clear();sent.length=0;c.operation.result={confirmed:true,arrived:true};d.checkSpokenState();assert.equal(sent.length,0);
  c.operation.map_instance_id='old-map';d.checkSpokenState();assert.equal(sent.length,1,'stale identity cannot ground a claim');
@@ -114,9 +138,14 @@ test('short physical progress coalesces into completion while sustained motion a
  t.after(()=>d.dispose());d.transcriptionAuthority=true;
  const update=(status,phase=null,result=null)=>{c.operation.status=status;c.operation.phase=phase;c.operation.result=result;c.task.state=status;d.update({task_id:'t',task_epoch:1,state:status,phase});};
  const facts=()=>sent.filter(x=>x.content.startsWith('companion_execution ')).map(x=>JSON.parse(x.content.slice(20)).fact);
- update('running','moving');await clock.advance(800);update('completed',null,{confirmed:true,arrived:true});await clock.advance(500);
+ update('running','moving',{confirmed:true});await clock.advance(800);update('completed',null,{confirmed:true,arrived:true});await clock.advance(500);
  assert.deepEqual(facts(),['arrived']);assert.ok(sent.some(x=>x.type==='session.commentary.append'));
- c.operation={...c.operation,operation_id:'next',result:null};update('running','moving');await clock.advance(1300);assert.equal(facts().at(-1),'moving');
+ c.operation={...c.operation,operation_id:'next',result:null};update('running','moving',{confirmed:true});await clock.advance(1300);assert.equal(facts().at(-1),'moving');
+ const instructions=()=>sent.filter(x=>x.type==='session.instructions.append');
+ const afterStart=instructions().length;
+ update('running','moving',{confirmed:true});assert.equal(instructions().length,afterStart);
+ update('running',null);assert.equal(facts().at(-1),'ready');
+ assert.equal(instructions().length,afterStart+1,'revoke speech permission immediately when the pawn stops');
  c.operation.action={action:'hold_plate',target_id:'target',arguments:{until:'cancelled'}};update('running','holding',{confirmed:true,plate_held:true});assert.equal(facts().at(-1),'holding');
  c.task.state='completed';
 });

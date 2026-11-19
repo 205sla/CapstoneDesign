@@ -4,13 +4,14 @@ import { CooperativeMemory, scopeOf, conditionsHold } from './cooperative-memory
 import { auditCompanionClaims } from './companion-claims.mjs';
 import { cooperationTargets, witnessedInteraction, liftRoutes } from './companion-context.mjs';
 import { spatialFacts } from './spatial-context.mjs';
+import { confirmedMotion } from './execution-speech.mjs';
 
 const readOnly = a => a?.intent==='keep'&&a.basis==='information'&&a.plan===null&&a.proposal_id===null&&a.next_step===null&&!a.release;
 const terminal = op => !op || ['completed','cancelled','failed'].includes(op.status);
 const evidence = turns => turns.map(({utterance_id,speaker,text,order}) => ({utterance_id,speaker,text,order}));
 // Runtime operations also own timer handles; only immutable public evidence is
 // serializable and relevant to the speech boundary.
-const executionEvidence=op=>op?structuredClone(Object.fromEntries(['operation_id','action','target_label','status','phase','result'].map(k=>[k,op[k]??null]))):null;
+const executionEvidence=op=>op?structuredClone(Object.fromEntries(['operation_id','action','target_label','status','phase','result','cancelRequested'].map(k=>[k,op[k]??null]))):null;
 const planDigest=plan=>plan?{id:plan.id,status:plan.status,goal:plan.goal,...(Object.hasOwn(plan,'ambiguous')?{ambiguous:plan.ambiguous}:{}),
   steps:plan.steps.map(({key,actor,action,target_id,target_label,activation,status,after,ride})=>({key,actor,action,target_id,target_label,activation,status,after,...(ride?{ride}:{})}))}:null;
 const holdSafetyEvidence=input=>({operation:input.current_execution?.operation_id,
@@ -658,7 +659,10 @@ export class CooperativeController {
             op.result?.confirmed===true&&op.result.plate_held===true;
           const confirmed=op=>contactArrival(op)||(matches(op)&&op.result?.confirmed===true&&
             (claim.action==='move_to'?op.result.arrived===true:claim.action==='interact'?op.result.interaction_applied===true:claim.action==='ride_lift'?op.result.ai_disembarked===true:claim.action==='release_hold'?op.result.stopped===true&&op.result.released===true:op.result.plate_held===true));
-          const grounded=claim.phase==='in_progress'?matches(op)&&op.status==='running'&&op.result?.confirmed===true:
+          const movingToTarget=confirmedMotion(op) && (claim.target_id===null || claim.target_id===op.action.target_id);
+          const progress=claim.action==='move_to'?movingToTarget:
+            matches(op)&&op?.status==='running'&&op.phase!=='moving'&&op.result?.confirmed===true&&!op.cancelRequested;
+          const grounded=claim.phase==='in_progress'?progress:
             confirmed(op)||(turn.results_at_speech??[]).some(confirmed);
           const globallyIdle=turn.idle_at_speech===true&&terminal(op)&&op?.status!=='unknown';
           if(!grounded){const data={claim,text:turn.text,execution_at_speech:op,evaluation_id:evaluationId,globally_idle:globallyIdle};

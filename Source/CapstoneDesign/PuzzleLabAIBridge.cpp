@@ -596,6 +596,7 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
     ActivePawn = Companion(); ActiveController = Controller(); ActiveTarget = Resolve(ActiveEntityId);
     bPlayerLocationMove = ActiveAction == TEXT("move_to") && ActiveTarget.IsValid() && ActiveTarget.Get() == PlayerPawn();
     MoveRequest = FAIRequestID::InvalidRequest; bAwaitingContact = false;
+    bReportedMotion = false;
     bPersistentHold = ActiveAction == TEXT("hold_plate") && A->GetObjectField(TEXT("arguments"))->GetStringField(TEXT("until")) == TEXT("cancelled") && ActiveTarget.IsValid() && ActiveTarget->IsA<AProceduralCoopDevice>();
     bHolding = bReleasing = false;
     Deadline = FPlatformTime::Seconds() + 60; NextHeartbeat = FPlatformTime::Seconds() + 1;
@@ -650,7 +651,7 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
     if (Result.Code == EPathFollowingRequestResult::Failed)
     { Finish(TEXT("failed"), TEXT("Approach failed: ") + BoundCommands->LastMoveFailure, TEXT("move_request_failed")); return; }
     if (Result.Code == EPathFollowingRequestResult::AlreadyAtGoal) { Arrived(); return; }
-    ReportGameAction(OperationId, TEXT("running"), TEXT("moving"), TEXT(""), TEXT(""));
+    // The bridge already acknowledged the command. Tick reports actual pawn motion.
 }
 
 void UPuzzleLabAIComponent::MoveCompleted(FAIRequestID RequestId, EPathFollowingResult::Type Result)
@@ -782,9 +783,13 @@ void UPuzzleLabAIComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
         return;
     }
     if (Now >= Deadline) { Finish(TEXT("failed"), TEXT("Movement deadline exceeded"), TEXT("movement_timeout")); return; }
-    if (Now >= NextHeartbeat)
+    const bool bInMotion = BoundCommands->IsCoordinatedMoveInMotion(MoveRequest);
+    if (bInMotion != bReportedMotion || Now >= NextHeartbeat)
     {
-        ReportGameAction(ActiveOperation, TEXT("running"), TEXT("moving"), TEXT(""), TEXT("")); NextHeartbeat = Now + 1.;
+        bReportedMotion = bInMotion;
+        ReportGameAction(ActiveOperation, TEXT("running"), bInMotion ? TEXT("moving") : TEXT(""),
+            bInMotion ? TEXT("{\"confirmed\":true,\"detail\":\"Pawn moving on the owned path\"}") : TEXT(""), TEXT(""));
+        NextHeartbeat = Now + 1.;
     }
 }
 

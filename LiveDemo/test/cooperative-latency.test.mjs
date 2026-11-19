@@ -25,8 +25,9 @@ function input(){const u={utterance_id:'u0',speaker:'user',text:'Approach the co
 function modelFixture(responses){const calls=[];return {calls,model:{model:'fixture',backend:'local',reasoningEffort:null,diagnose:()=>{},timeoutMs:1000,
  fetch:async(_url,opts)=>{calls.push(JSON.parse(opts.body));const r=responses.shift();if(r instanceof Error)throw r;
  return new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content:JSON.stringify(r)}}]}),{status:200});},url:'http://127.0.0.1:1/v1/chat/completions'}};}
-for(const relation of ['preserve_information','preserve_reaffirmation'])test(`small comparison ${relation} consumes newer turns only; no plan call`,async()=>{
- const f=modelFixture([{relation,...flags}]),a=await cooperativeDecision(f.model,input());
+for(const relation of ['preserve_information','restated_instruction'])test(`small comparison ${relation} consumes newer turns only; no plan call`,async()=>{
+ const {target_unchanged,...unchanged}=flags;
+ const f=modelFixture([{relation,...unchanged,referred_target_id:relation==='preserve_information'?null:'fixture_exit'}]),a=await cooperativeDecision(f.model,input());
  assert.equal(f.calls.length,1);assert.equal(f.calls[0].response_format.json_schema.name,'cooperative_followup');
  assert.deepEqual(JSON.parse(f.calls[0].messages[1].content).newer_user_turns.map(t=>t.utterance_id),['u1']);
  assert.equal(JSON.parse(f.calls[0].messages[1].content).public_targets[0].color,'teal');
@@ -34,10 +35,29 @@ for(const relation of ['preserve_information','preserve_reaffirmation'])test(`sm
 });
 for(const mode of ['different_target','timeout','uncertain'])test(`comparison ${mode} falls back without authorizing the old plan`,async()=>{
  const frame={intent:'cancel',basis:'direct',timing:'none',meaning:'Cancel the request',question:'',evidence_ids:['u1'],next_step:null,candidate_ids:[],resolved_target_ids:[],pending_disposition:'withdraw'};
- const r=mode==='timeout'?Error('transport timeout'):{relation:mode==='uncertain'?'reassess':'preserve_reaffirmation',...flags,target_unchanged:mode!=='different_target'};
+ const i=input();
+ i.observation.objects.push({...i.observation.objects[0],id:'other',label:'Second exit'});
+ const {target_unchanged,...unchanged}=flags;
+ const r=mode==='timeout'?Error('transport timeout'):{relation:mode==='uncertain'?'reassess':'restated_instruction',...unchanged,referred_target_id:mode==='uncertain'?null:'other'};
  const f=modelFixture([r,frame]);if(mode==='timeout')f.model.isolatedStatelessRequests=true;
- const a=await cooperativeDecision(f.model,input());
+ const a=await cooperativeDecision(f.model,i);
  assert.equal(f.calls.length,2);assert.equal(a.intent,'cancel');assert.equal(a.pending_disposition,'withdraw');assert.equal(a.plan,null);
+});
+test('a same-ID restatement cannot override a changed timing or actor constraint',async()=>{
+ for (const key of ['timing_unchanged','constraints_unchanged','action_unchanged']) {
+  const {target_unchanged,...unchanged}=flags;
+  const compare={relation:'restated_instruction',...unchanged,[key]:false,referred_target_id:'fixture_exit'};
+  const f=modelFixture([compare]);
+  const a=await cooperativeDecision(f.model,input(),{beforePlan:async()=>false});
+  assert.equal(a,null);assert.equal(f.calls.length,1);
+ }
+});
+test('conditional plans retain their full-plan comparison contract',async()=>{
+ const i=input();i.pending_request.plan.steps=[{...step,activation:'user_signal'}];
+ const f=modelFixture([{relation:'preserve_reaffirmation',...flags}]);
+ const a=await cooperativeDecision(f.model,i);
+ assert.equal(a.pending_disposition,'retain');
+ assert.ok(f.calls[0].response_format.json_schema.schema.properties.target_unchanged);
 });
 test('an unreconciled remote comparison cannot start another model request',async()=>{
  const e=Object.assign(Error('unknown remote'),{remoteWorkUnconfirmed:true}),f=modelFixture([e]);
