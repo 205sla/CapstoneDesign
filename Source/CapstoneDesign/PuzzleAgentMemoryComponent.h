@@ -31,6 +31,7 @@ public:
     TSharedRef<FJsonObject> GetModelContext() const;
     // A stage return revokes physical plans without erasing the Pawn's discoveries.
     void RecordStageRespawn() { ++RespawnEpoch; }
+    void RecordPhysicalRelocation(const FString& Cause, const FVector& From, const FVector& To);
     int32 GetRespawnEpoch() const { return RespawnEpoch; }
     TOptional<FVector> SeenLiftStop(const FString& EntityId, bool bUpper) const;
     // Disable disk writes in isolated native tests, never via gameplay input.
@@ -48,6 +49,9 @@ private:
     FString Session, AgentId, Directory, IoError;
     int32 Sequence = 0, OmittedEvents = 0, OmittedEntities = 0, ScopeRevision = 0;
     int32 RespawnEpoch = 0;
+    FVector LastViewPosition = FVector::ZeroVector;
+    double LastViewTime = -1;
+    int32 LastViewEpoch = 0;
     bool bValidSample = false;
     TWeakObjectPtr<UPuzzleObservationSubsystem> Observer;
     TSet<FString> CurrentIds, WitnessedActions;

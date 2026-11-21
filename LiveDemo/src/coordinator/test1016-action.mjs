@@ -76,11 +76,14 @@ export async function decideTest1016Turn(model, input, call, options) {
       evidence_ids:input.user_turns.map(t=>t.utterance_id),question:'',release:false,candidate_ids:[],resolved_target_ids:[step.target_id]};
   }
   const guidance = `최신 부탁이 앞선 부탁을 정정하면 최신 것을 따른다. 이어지는 설명·반복·같은 목표를 한 번의 행동으로 해석한다. 두 독립적인 일, 조건, 명시한 대기·취소, 아직 풀리지 않은 여러 뜻은 detailed. 확인 질문에 답하거나 새 부탁으로 바꿨다면 clarification으로 구분한다. 건너편이나 새로 이어진 길을 가리키면 onward다. 방금 써서 켜진 발밑 레버와 같은 방에 새로 접근 가능해진 다른 레버가 있으면 후자를 고른다. 가로막힌 특정 목표도 번호를 명시해 주면 게임이 이유를 말한다. blocked만 보고 위험물이나 다리가 원인이라고 추측하지 않는다. 친구가 해낸 일을 알려 주거나 계획을 공유하면 talk로 짧게 반응할 수 있다.`;
-  const continuity = 'acting_on은 실제로 맡은 가장 최근 행동이다. 가고 있거나 방금 끝낸 일에 대해 “응 그거 부탁해”처럼 같은 부탁을 확인하면 continue와 그 ref를 반환한다. 예전에 못 갔던 비슷한 색 대상보다 현재 합의한 대상을 기준으로 대명사를 해석한다. 완료 후 일부러 한 번 더 작동시키라는 뜻이면 interact + repeat, 다른 곳이나 조건이면 해당 새 뜻을 따른다. lever_owner는 사람이 말로 특정한 레버 담당자다. 내가 하라는 지시 자체만으로는 unspecified다. 동료 전용 또는 내 전용 레버라는 단서는 거리보다 우선한다. 특정 레버를 당겨 달라는 부탁에는 경로가 막혀 있어도 interact와 그 ref를 내라. 실행기가 이유를 말한다. 정보 질문은 talk다.';
+  const continuity = 'acting_on은 실제로 맡은 가장 최근 행동이다. 가고 있거나 방금 끝낸 일에 대해 “응 그거 부탁해”처럼 같은 부탁을 확인하면 continue와 그 ref를 반환한다. 예전에 못 갔던 비슷한 색 대상보다 현재 합의한 대상을 기준으로 대명사를 해석한다. 완료 후 일부러 한 번 더 작동시키라는 뜻이면 interact + repeat, 다른 곳이나 조건이면 해당 새 뜻을 따른다. lever_owner는 사람이 말로 특정한 레버 담당자다. 내가 하라는 지시 자체만으로는 unspecified다. 동료 전용 또는 내 전용 레버라는 단서는 거리보다 우선한다. 특정 레버를 당겨 달라는 부탁에는 경로가 막혀 있어도 interact와 그 ref를 내라. 실행기가 이유를 말한다. 정보 질문은 talk다. 현재 위치를 묻거나 이전 보고를 정정하는 말, 예상과 다른 결과의 원인을 묻는 말도 talk다. 과거 완료 기록을 현재 위치의 증거로 사용하지 않는다.';
   const reports='latest 전체가 플레이어 자신이 하는 일과 눈앞의 결과를 알려 주는 말뿐이면 report다. 음성 전사가 여러 조각으로 끊겨도 전체를 본다. 내 행동을 부탁하거나 수락하는 말, 신호·대기·취소·역할 조건이 하나라도 있으면 report를 쓰지 않는다.';
-  const choice=await call(compactModel,{name:'test1016_turn',policy:[policy,guidance,continuity,reports].join('\n'),schema,maxTokens:260,input:{
+  const choice=await call(compactModel,{name:'test1016_turn',policy:[policy,guidance,continuity,reports,
+    'witnessed_episodes는 과거 사건, transfer_hypotheses는 같은 종류/색의 새 대상에 대한 미검증 비교다. 현재 연결이나 성공으로 단정하지 않고 현재 공개 후보와 사용자 허용 범위를 따른다.'].join('\n'),schema,maxTokens:260,input:{
     latest:input.user_turns.map(t=>t.text), preceding:input.dialogue.filter(t=>!input.user_turns.some(u=>u.utterance_id===t.utterance_id)).slice(-4).map(t=>[t.speaker,t.text]),
     targets,views_format:['subject','meters','bearing_degrees'],objective:input.delegated_objective?.goal ?? null,
+    witnessed_episodes:input.witnessed_episodes??[],transfer_hypotheses:input.transfer_hypotheses??[],
+    agentic_memory:input.agentic_memory??null,
     clarification:question ? {question:question.question,context:question.source_turns?.slice(-3).map(t=>t.text)} : null,
     acting_on:relevant ? {action:relevant.action.action,ref:objects.findIndex(o=>o.id===relevant.action.target_id)+1,
       status:input.current_execution?.status,target_kind:relevant.target_kind,active_when_player_spoke:Boolean(inFlight),

@@ -1,0 +1,12 @@
+{
+  "enabled": true,
+  "run_id": "2026-11-21T06-19-14-929Z-25796-8e756cf5",
+  "directory": "C:\\Users\\kevin\\OneDrive\\Desktop\\Capstone\\CapstoneDesign\\Saved\\VisualSevenStages\\2026-11-21T06-19-14-909Z\\diagnostics\\2026-11-21T06-19-14-929Z-25796-8e756cf5",
+  "file": "C:\\Users\\kevin\\OneDrive\\Desktop\\Capstone\\CapstoneDesign\\Saved\\VisualSevenStages\\2026-11-21T06-19-14-909Z\\diagnostics\\2026-11-21T06-19-14-929Z-25796-8e756cf5\\events-001.jsonl",
+  "events_written": 1008,
+  "dropped_events": 0,
+  "truncated_events": 0,
+  "capped": false,
+  "closed": true,
+  "error": null
+}

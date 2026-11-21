@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { fail, stableJSON, liftDockIdentity } from './contracts.mjs';
 import { CooperativeMemory, scopeOf, conditionsHold } from './cooperative-memory.mjs';
 import { auditCompanionClaims } from './companion-claims.mjs';
-import { cooperationTargets, witnessedInteraction, liftRoutes } from './companion-context.mjs';
+import { cooperationTargets, witnessedInteraction, witnessedInteractions, transferHypotheses, liftRoutes } from './companion-context.mjs';
+import {AgenticPuzzleMemory} from './agentic-puzzle-memory.mjs';
 import { spatialFacts } from './spatial-context.mjs';
 import { confirmedMotion } from './execution-speech.mjs';
 
@@ -25,6 +26,8 @@ const holdSafetyEvidence=input=>({operation:input.current_execution?.operation_i
 export class CooperativeController {
   constructor(coordinator,{schedule=true}={}) {
     this.c = coordinator; this.memory = new CooperativeMemory(); this.generation = 0;
+    if(coordinator.config?.agenticMemory && coordinator.config.companionRecall)
+      this.agentMemory=new AgenticPuzzleMemory({diagnose:(event,data)=>coordinator.diagnose(event,data),persist:coordinator.config.mode==='unreal'});
     this.users = []; this.assistants = new Map(); this.processedAssistants = new Map(); this.worldDirty = false;
     this.auditOnlyAssistants=new Map();this.lastAssistantMeaningOrder=0;
     this.provisional=null;this.openQuestion=null;this.provisionalTtlMs=45000;this.questionTtlMs=60000;this.auditedAssistants=new Map();
@@ -449,6 +452,7 @@ export class CooperativeController {
     // operation completed can resolve its postcondition; cached eligible() reads cannot.
     const verifying = this.memory.agreement?.steps.find(step => step.status === 'verifying');
     const observation=await this.c.observe();
+    this.agentMemory?.observe(observation);
     if (this.lastObservation && (this.lastObservation.agent_context?.respawn_epoch ?? 0) !== (observation.agent_context?.respawn_epoch ?? 0)) {
       this.cancel('stage_respawn');
     } else if(this.lastObservation&&scopeOf(this.lastObservation)!==scopeOf(observation)){this.revokeObjective('scope_changed');this.revocation++;this.deferred=null;this.evaluationController?.abort();this.dropProvisional('scope_changed',true);this.clearQuestion('scope_changed');}
@@ -462,10 +466,14 @@ export class CooperativeController {
   }
   input(trigger,observation,turns,assistantTurns) {
     this.observeLeverRoutes(observation);
+    this.agentMemory?.observe(observation);
     const witnessed = this.c.config?.companionRecall && witnessedInteraction(observation, cooperationTargets(this.c));
+    const episodes = this.c.config?.companionRecall ? witnessedInteractions(observation) : [];
     const userFloor = Math.max(-Infinity,...turns.map(t=>t.order));
     return {trigger,test1016_turns:this.c.config?.test1016Turns===true,question_tracking:true,reference_tracking:true,execution_intent_tracking:true,delegated_objective:this.objectiveInput(),...(this.openQuestion?{open_question:this.questionInput()}:{}),
       ...(witnessed ? {witnessed_history:witnessed} : {}),
+      ...(episodes.length ? {witnessed_episodes:episodes,transfer_hypotheses:transferHypotheses(observation,episodes)} : {}),
+      ...(this.agentMemory ? {agentic_memory:this.agentMemory.export(turns.map(t=>t.text).join(' '))} : {}),
       lift_routes:liftRoutes(observation),
       ...(this.provisional?{pending_request:{evaluation_id:this.provisional.evaluationId,turn_ids:this.provisional.turns.map(t=>t.utterance_id),
         source_turns:evidence(this.provisional.turns),intent:this.provisional.answer.intent,plan:this.provisional.answer.plan}}:{}),identity:{...this.c.context},ledger:{revision:this.memory.revision,proposal:planDigest(this.memory.proposal),agreement:planDigest(this.memory.agreement),roles:planDigest(this.memory.roles)},invalidated:this.invalidation,

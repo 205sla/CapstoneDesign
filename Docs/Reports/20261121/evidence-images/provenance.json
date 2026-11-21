@@ -1,0 +1,63 @@
+{
+  "source": "LiveDemo/src/coordinator/agentic-puzzle-memory.mjs",
+  "runner": "LiveDemo/scripts/test1016-seven-stage-engine.mjs",
+  "source_capture_method": "Local HTML rendering with headless browser. No OS screen or new engine run captured.",
+  "images": [
+    {
+      "name": "01-note-generation",
+      "label": "원본 코드 발췌  ·  agentic-puzzle-memory.mjs  ·  L60–71",
+      "width": 1440,
+      "height": 637,
+      "provenance": "Browser-rendered exact source excerpt or field-selected real saved data. Not Computer Use or Unreal gameplay screenshot."
+    },
+    {
+      "name": "02-memory-selection",
+      "label": "원본 코드 발췌  ·  agentic-puzzle-memory.mjs  ·  L123–134",
+      "width": 1440,
+      "height": 671,
+      "provenance": "Browser-rendered exact source excerpt or field-selected real saved data. Not Computer Use or Unreal gameplay screenshot."
+    },
+    {
+      "name": "07-core-implementation",
+      "label": "원본 코드 발췌  ·  agentic-puzzle-memory.mjs",
+      "width": 1440,
+      "height": 440,
+      "provenance": "Browser-rendered exact source excerpt or field-selected real saved data. Not Computer Use or Unreal gameplay screenshot."
+    },
+    {
+      "name": "03-real-model-test",
+      "label": "원본 코드 발췌  ·  test1016-seven-stage-engine.mjs",
+      "width": 1440,
+      "height": 533,
+      "provenance": "Browser-rendered exact source excerpt or field-selected real saved data. Not Computer Use or Unreal gameplay screenshot."
+    },
+    {
+      "name": "04-memory-record",
+      "label": "실제 저장 데이터 발췌  ·  agentic-memory-final.json",
+      "width": 1060,
+      "height": 869,
+      "provenance": "Browser-rendered exact source excerpt or field-selected real saved data. Not Computer Use or Unreal gameplay screenshot."
+    },
+    {
+      "name": "08-memory-fields",
+      "label": "실제 기억의 핵심 필드  ·  experience:54",
+      "width": 1000,
+      "height": 563,
+      "provenance": "Browser-rendered exact source excerpt or field-selected real saved data. Not Computer Use or Unreal gameplay screenshot."
+    },
+    {
+      "name": "05-observed-dialogue",
+      "label": "실제 시험 로그 발췌  ·  Stage_02 / next",
+      "width": 1440,
+      "height": 489,
+      "provenance": "Browser-rendered exact source excerpt or field-selected real saved data. Not Computer Use or Unreal gameplay screenshot."
+    },
+    {
+      "name": "06-semantic-links",
+      "label": "실제 저장 데이터 발췌  ·  experience:54 / version 7",
+      "width": 1440,
+      "height": 461,
+      "provenance": "Browser-rendered exact source excerpt or field-selected real saved data. Not Computer Use or Unreal gameplay screenshot."
+    }
+  ]
+}

@@ -50,6 +50,9 @@ void APuzzleStageRespawnManager::RespawnBoth()
     auto* AIPoint = CurrentStage->AIRespawnPoint.Get();
     if (!IsValid(PlayerPoint) || !IsValid(AIPoint)) return;
     TGuardValue<bool> Guard(bRespawning, true);
+    UE_LOG(LogTemp, Display, TEXT("PuzzleRespawn: stage=%s player=%s companion=%s fall_z=%.1f player_fell=%d companion_fell=%d"),
+        *CurrentStage->GetName(), *Player->GetActorLocation().ToString(), *Companion->GetActorLocation().ToString(),
+        FallZ, Player->GetActorLocation().Z < FallZ, Companion->GetActorLocation().Z < FallZ);
     if (auto* Commands = Companion->FindComponentByClass<UNPCCommandComponent>()) Commands->StopCommand();
     auto ReturnTo = [](ACharacter* Character, ATargetPoint* Point)
     {
@@ -68,6 +71,8 @@ void APuzzleStageRespawnManager::RespawnBoth()
     };
     const bool bPlayerReturned = ReturnTo(Player, PlayerPoint);
     const bool bCompanionReturned = IsValid(Companion) && IsValid(AIPoint) && ReturnTo(Companion, AIPoint);
+    UE_LOG(LogTemp, Display, TEXT("PuzzleRespawn: returned player=%d at=%s companion=%d at=%s"),
+        bPlayerReturned, *Player->GetActorLocation().ToString(), bCompanionReturned, *Companion->GetActorLocation().ToString());
     if ((bPlayerReturned || bCompanionReturned) && IsValid(Companion))
     {
         if (auto* Memory = Companion->FindComponentByClass<UPuzzleAgentMemoryComponent>())

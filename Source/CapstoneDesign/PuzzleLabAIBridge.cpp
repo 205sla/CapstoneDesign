@@ -357,8 +357,25 @@ bool UPuzzleLabAIComponent::HasWalkableRoute(const FVector& Destination) const
     FCollisionQueryParams Params(SCENE_QUERY_STAT(Test1016RouteFloor), false, Pawn);
     Params.AddIgnoredActor(PlayerPawn());
     const float FootRadius = FMath::Clamp(Pawn->GetSimpleCollisionRadius() * 0.8f, 10.f, 40.f);
+    TArray<TPair<FTransform, FVector>> RunningHazards;
+    for (TActorIterator<ARainbowPuzzleMechanism> It(GetWorld()); It; ++It)
+        if (It->bHazardRunning && IsValid(It->SafetyVolume) && AgentMemory() && AgentMemory()->CanCurrentlyObserve(*It))
+        {
+            const FTransform Shape = It->SafetyVolume->GetComponentTransform();
+            const FVector Scale = Shape.GetScale3D().GetAbs();
+            if (Scale.GetMin() > SMALL_NUMBER)
+                RunningHazards.Emplace(Shape, It->SafetyVolume->GetUnscaledBoxExtent() +
+                    FVector(Pawn->GetSimpleCollisionRadius(), Pawn->GetSimpleCollisionRadius(), Pawn->GetSimpleCollisionHalfHeight()) / Scale);
+        }
     const auto HasSupport = [&](const FVector& P)
     {
+        const FVector Body = P + FVector(0, 0, Pawn->GetSimpleCollisionHalfHeight());
+        for (const auto& Hazard : RunningHazards)
+            if (FBox(-Hazard.Value, Hazard.Value).IsInsideOrOn(Hazard.Key.InverseTransformPosition(Body)))
+            {
+                UE_LOG(LogTest1016Route, Verbose, TEXT("Route crosses observed running hazard at %s"), *P.ToString());
+                return false;
+            }
         // Recast already validated slope and step height. The extra query is
         // for an absent floor. A walkable stair mesh can present a steep bevel
         // to a centre ray while supporting the actual capsule on either side.
@@ -835,12 +852,19 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
     {
         Finish(TEXT("failed"), TEXT("Open passage has no supported route"), TEXT("passage_unavailable")); return;
     }
+    if (IsTest1016() && !HasWalkableRoute(Destination))
+    {
+        Finish(TEXT("failed"), TEXT("Current route is incomplete, unsupported, or crosses an observed running hazard"), TEXT("route_unavailable")); return;
+    }
     MoveTarget = NewObject<UCommandTargetComponent>(ActiveTarget.Get(), NAME_None, RF_Transient);
     // Component construction can add it to OwnedComponents. Keep it out of observation/RefreshTargets.
     ActiveTarget->RemoveOwnedComponent(MoveTarget);
     MoveTarget->DisplayName = ActiveTarget->GetActorNameOrLabel();
     MoveTarget->LocalApproachOffset = ActiveTarget->GetActorTransform().InverseTransformPosition(Destination);
     MoveTarget->AcceptanceRadius = 5.f; MoveTarget->bRequireOverlap = false;
+    UE_LOG(LogTemp, Display, TEXT("PuzzleLabAI move: operation=%s action=%s pawn=%s target=%s destination=%s player_move=%d"),
+        *ActiveOperation, *ActiveAction, *ActivePawn->GetActorLocation().ToString(),
+        *ActiveTarget->GetActorLocation().ToString(), *Destination.ToString(), bPlayerLocationMove);
     ActiveController->ReceiveMoveCompleted.AddUniqueDynamic(this, &ThisClass::MoveCompleted);
     const auto Result = BoundCommands->StartCoordinatedMove(MoveTarget);
     MoveRequest = Result.MoveId;
@@ -888,6 +912,17 @@ void UPuzzleLabAIComponent::Arrived()
     { Finish(TEXT("failed"), TEXT("Target moved or left the observation scope"), TEXT("target_changed")); return; }
     if (ActiveAction == TEXT("move_to"))
     {
+        const FVector Actual = ActivePawn.IsValid() ? ActivePawn->GetActorLocation() : FVector::ZeroVector;
+        const FVector Goal = bPlayerLocationMove ? ActiveTarget->GetActorLocation() :
+            (IsValid(MoveTarget) ? MoveTarget->GetApproachLocation() : TargetAtDispatch);
+        UE_LOG(LogTemp, Display, TEXT("PuzzleLabAI arrival: operation=%s pawn=%s goal=%s distance=%.1f player_move=%d"),
+            *ActiveOperation, *Actual.ToString(), *Goal.ToString(), FVector::Dist(Actual, Goal), bPlayerLocationMove);
+        if (!ActivePawn.IsValid() || FVector::Dist2D(Actual, Goal) > (bPlayerLocationMove ? 300.f : 150.f) ||
+            FMath::Abs(Actual.Z - Goal.Z) > 200.f)
+        {
+            Finish(TEXT("failed"), TEXT("Path completion did not confirm current physical arrival"), TEXT("arrival_not_confirmed"));
+            return;
+        }
         Finish(TEXT("completed"), bPlayerLocationMove ? TEXT("Arrived near player position sampled at dispatch; not continuous following") :
             TEXT("Arrived at approach point; no interaction was invoked")); return;
     }
@@ -932,7 +967,7 @@ void UPuzzleLabAIComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
         !BoundCommands->CommandInterceptor.IsBoundToObject(this))
     { Finish(TEXT("failed"), TEXT("Companion executor changed"), TEXT("executor_changed")); return; }
     if (const auto* Memory = AgentMemory(); Memory && Memory->GetRespawnEpoch() != ActiveRespawnEpoch)
-    { Finish(TEXT("failed"), TEXT("Both characters returned to a stage checkpoint"), TEXT("stage_respawn")); return; }
+    { Finish(TEXT("failed"), TEXT("Physical location reset invalidated the previous operation"), TEXT("stage_respawn")); return; }
     const double Now = FPlatformTime::Seconds();
     if (ActiveAction == TEXT("ride_lift")) { TickLiftRide(Now); return; }
     if (bReleasing)

@@ -53,7 +53,40 @@ namespace PuzzleExperience
         auto Out = MakeShared<FJsonObject>();
         for (const TCHAR* Key : { TEXT("episode_id"), TEXT("trigger_sequence"), TEXT("last_sequence"), TEXT("game_time_seconds"), TEXT("scope_ids") })
             Out->SetField(Key, Episode->Values[Key]);
-        Out->SetStringField(TEXT("detail"), Encode(Episode.ToSharedRef()));
+        // Keep the full archive intact; the model needs changed values rather
+        // than eight repeated, mostly unchanged scene snapshots per action.
+        auto Compact = MakeShared<FJsonObject>(); Compact->Values = Episode->Values;
+        TArray<TSharedPtr<FJsonValue>> Before, Changes;
+        for (const auto& Value : Episode->GetArrayField(TEXT("observed_before")))
+        {
+            const auto Raw = Value->AsObject(); auto Item = MakeShared<FJsonObject>();
+            for (const TCHAR* Key : { TEXT("entity_id"), TEXT("metadata"), TEXT("device_active") })
+                if (Raw->HasField(Key)) Item->SetField(Key, Raw->Values[Key]);
+            Before.Add(MakeShared<FJsonValueObject>(Item));
+        }
+        for (const auto& Value : Episode->GetArrayField(TEXT("changes")))
+        {
+            const auto Raw = Value->AsObject(); auto Item = MakeShared<FJsonObject>(); Item->Values = Raw->Values;
+            const auto A = Raw->GetObjectField(TEXT("before")), B = Raw->GetObjectField(TEXT("after"));
+            for (const TCHAR* Side : { TEXT("before"), TEXT("after") })
+            {
+                const auto Source = Raw->GetObjectField(Side); auto Snapshot = MakeShared<FJsonObject>();
+                Snapshot->Values = Source->Values; auto Fields = MakeShared<FJsonObject>();
+                for (const auto& Pair : Source->GetObjectField(TEXT("state"))->Values)
+                {
+                    const FString Key(*Pair.Key);
+                    FString Old, New;
+                    const bool bOld = A->GetObjectField(TEXT("state"))->TryGetStringField(Key, Old);
+                    const bool bNew = B->GetObjectField(TEXT("state"))->TryGetStringField(Key, New);
+                    if (bOld != bNew || Old != New) Fields->SetField(Key, Pair.Value);
+                }
+                Snapshot->SetObjectField(TEXT("state"), Fields); Item->SetObjectField(Side, Snapshot);
+            }
+            Changes.Add(MakeShared<FJsonValueObject>(Item));
+        }
+        Compact->SetArrayField(TEXT("observed_before"), Before);
+        Compact->SetArrayField(TEXT("changes"), Changes);
+        Out->SetStringField(TEXT("detail"), Encode(Compact));
         return Out;
     }
 }
@@ -189,18 +222,28 @@ TArray<TSharedPtr<FJsonValue>> FPuzzleExperienceMemory::Select(
         if (!Score) continue;
         bool bSameScope = false;
         for (const auto& Scope : Episode->GetArrayField(TEXT("scope_ids"))) bSameScope |= Scopes.Contains(Scope->AsString());
-        if (!bSameScope) Score += 2;
+        if (bSameScope) Score += 2;
         Matches.Add({ I, Score });
     }
     Matches.Sort([](const FMatch& A, const FMatch& B) { return A.Score != B.Score ? A.Score > B.Score : A.Index > B.Index; });
     TArray<TSharedPtr<FJsonValue>> Out;
+    TSet<FString> Groups;
+    TSet<int32> Selected;
     int32 Characters = 0;
+    // First cover distinct device categories. Two old same-colour levers must
+    // not crowd out the only witnessed example of another visible category.
+    for (int32 Pass = 0; Pass < 2 && Out.Num() < 3; ++Pass)
     for (const auto& Match : Matches)
     {
+        if (Selected.Contains(Match.Index)) continue;
+        const auto Tags = Episodes[Match.Index]->GetObjectField(TEXT("target_metadata"));
+        const FString Group = Tags->GetStringField(TEXT("kind")) + TEXT(":") + Tags->GetStringField(TEXT("color"));
+        if (Pass == 0 && Groups.Contains(Group)) continue;
         auto Item = PuzzleExperience::Envelope(Episodes[Match.Index]);
         const int32 Length = Item->GetStringField(TEXT("detail")).Len();
         if (Length > 10000 || Characters + Length > 14000) continue;
         Out.Add(MakeShared<FJsonValueObject>(Item)); Characters += Length;
+        Groups.Add(Group); Selected.Add(Match.Index);
         if (Out.Num() == 3) break;
     }
     return Out; // Relevance order; each episode carries its own chronological event IDs.

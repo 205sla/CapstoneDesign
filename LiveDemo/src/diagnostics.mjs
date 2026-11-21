@@ -47,6 +47,8 @@ export function diagnosticSourceHashes() {
     'src/coordinator/dialogue-game-context.mjs', 'src/coordinator/dialogue-context-layers.mjs', 'src/coordinator/dialogue-spatial-context.mjs',
     'src/coordinator/test1016-passage.mjs',
     'src/test1016-voice-session.mjs', 'src/coordinator/test1016-action.mjs', 'src/coordinator/test1016-dialogue.mjs',
+    'src/coordinator/companion-grounding.mjs', 'src/coordinator/companion-context.mjs',
+    'src/coordinator/agentic-puzzle-memory.mjs', 'src/coordinator/companion-experience-policy.mjs',
     'src/coordinator/config.mjs', 'src/coordinator/contracts.mjs',
     'src/coordinator/coordinator.mjs', 'src/coordinator/chat-action-model.mjs', 'src/coordinator/voice-model-profile.mjs', 'src/coordinator/adapters.mjs',
     'prompts/game-live.ko.txt', 'prompts/game-delegation.ko.txt', 'prompts/game-transcription.ko.txt', 'package-lock.json'];

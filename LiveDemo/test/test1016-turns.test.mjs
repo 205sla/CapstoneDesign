@@ -22,6 +22,17 @@ function fixture(t, voice = {}) {
   return { c: runtime.coordinator, dialogue, inputs, spoken, final };
 }
 
+test('slow assessment reports actual pending state once and never survives a new utterance', async t=>{
+  const f=fixture(t);f.dialogue.assessmentDelayMs=10;
+  f.dialogue.lastCommand='slow';f.c.admission={state:'assessing'};f.c.cooperation.busy=true;
+  f.dialogue.scheduleAssessment('slow');await wait(30);
+  assert.deepEqual(f.spoken,['부탁을 확인하고 있어. 아직 시작하진 않았어.']);
+  f.dialogue.scheduleAssessment('slow');await wait(30);assert.equal(f.spoken.length,1);
+  f.dialogue.lastCommand='later';f.dialogue.scheduleAssessment('later');
+  f.dialogue.transcriptionStarted({id:'interrupt'});await wait(30);assert.equal(f.spoken.length,1);
+  f.c.cooperation.busy=false;
+});
+
 test('streamed TTS starts before the whole sentence arrives and preserves split PCM samples', async () => {
   let emitNext, firstPacket;
   const next = new Promise(r=>{emitNext=r;}), first = new Promise(r=>{firstPacket=r;});

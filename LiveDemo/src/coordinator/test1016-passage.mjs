@@ -62,6 +62,7 @@ export class Test1016Passage {
     this.abort = abort;
     try {
       const o = await c.observe(abort.signal);
+      c.cooperation.agentMemory?.observe(o);
       if (this.closed) return;
       c.cooperation.observeLeverRoutes?.(o);
       const scope = scopeOf(o);

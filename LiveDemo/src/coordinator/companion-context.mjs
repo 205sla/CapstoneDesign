@@ -45,6 +45,54 @@ const publicChanges = new Map([
 const flag = value => value === true || value === 'True' ? true :
   value === false || value === 'False' ? false : null;
 
+// Historical evidence may outlive the object's current observation. It never
+// grants an action candidate or asserts that an old effect is still present.
+export function witnessedInteractions(observation) {
+  const c = observation.agent_context;
+  if (!c) return [];
+  const objects = new Map(observation.known_objects.map(o=>[o.id,o]));
+  const facts = [];
+  for (const episode of c.related_episodes ?? []) {
+    let record;
+    try { record=JSON.parse(episode.detail); } catch { continue; }
+    const a=record?.action, result=record?.action_result;
+    if (record?.episode_id!==episode.episode_id || record.semantics!=='witnessed_action_window_not_causal_proof' ||
+        a?.origin!=='interaction' || result?.outcome!=='accepted' || result.entity_id!==a.entity_id ||
+        result.action_event_id!==a.action_event_id || !a.action_event_id?.startsWith(c.observation_session+':')) continue;
+    const metadata=record.target_metadata ?? objects.get(a.entity_id)?.state;
+    if (!metadata || metadata.valid===false) continue;
+    const changes=[];
+    for (const change of record.changes ?? []) {
+      if (change.entity_id===a.entity_id) continue;
+      for (const [key,field] of publicChanges) {
+        const before=flag(change.before?.state?.[key]), after=flag(change.after?.state?.[key]);
+        if (before!==null && after!==null && before!==after)
+          changes.push({target_id:change.entity_id,kind:change.after?.metadata?.kind,
+            color:change.after?.metadata?.color,field,before,after});
+      }
+    }
+    facts.push({event:episode.episode_id,at_game_s:episode.game_time_seconds,scope_ids:episode.scope_ids,
+      target_id:a.entity_id,kind:metadata.kind,color:metadata.color,
+      by:a.instigator_id===c.agent_id?'ai':objects.get(a.instigator_id)?.state?.role==='player'?'player':'unknown',
+      changes:changes.slice(0,8),semantics:'past_cooccurrence_not_causal_proof_not_current_state'});
+  }
+  return facts.slice(0,3);
+}
+
+export function transferHypotheses(observation, episodes) {
+  const hypotheses=[];
+  for (const object of observation.known_objects) {
+    if (object.visibility!=='visible' || !object.state?.kind || !object.state?.color || object.state.color==='unknown') continue;
+    const sources=episodes.filter(e=>e.target_id!==object.id && e.kind===object.state.kind && e.color===object.state.color && e.changes.length);
+    if (!sources.length) continue;
+    hypotheses.push({target_id:object.id,kind:object.state.kind,color:object.state.color,
+      status:'untested_on_this_target',basis:'same_public_kind_and_color_not_verified_wiring',
+      examples:sources.map(e=>({episode_id:e.event,scope_ids:e.scope_ids,observed_changes:e.changes}))});
+    if(hypotheses.length===6)break;
+  }
+  return hypotheses;
+}
+
 export function witnessedInteraction(observation, focus = new Set()) {
   const context = observation.agent_context;
   if (!context?.related_episodes?.length) return null;

@@ -84,6 +84,27 @@ bool FPuzzleExperienceMemoryTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("No changes after leaving added to old episode"), Memory.Select(Seen, Current, RoomB)[0]->AsObject()->GetStringField(TEXT("detail")), Selected[0]->AsObject()->GetStringField(TEXT("detail")));
     }
     TestEqual(TEXT("Unknown rooms cannot trigger global retrieval"), Memory.Select(Seen, {}, {}).Num(), 0);
+    {
+        FPuzzleExperienceMemory Diverse;
+        auto OtherColor = PuzzleExperienceTest::Entity(TEXT("lever"));
+        OtherColor->GetObjectField(TEXT("public_metadata"))->SetStringField(TEXT("color"), TEXT("blue"));
+        Seen.Add(TEXT("other_color"), OtherColor);
+        TSet<FString> Both { TEXT("new_lever"), TEXT("other_color") };
+        Diverse.Record(PuzzleExperienceTest::Event(1, TEXT("action"), PuzzleExperienceTest::Action(TEXT("other_color"), TEXT("a:1"))), Seen, Both, RoomA);
+        for (int32 I = 2; I < 6; ++I)
+            Diverse.Record(PuzzleExperienceTest::Event(I, TEXT("action"), PuzzleExperienceTest::Action(TEXT("new_lever"), FString::FromInt(I))), Seen, Both, RoomA);
+        const auto Retrieved = Diverse.Select(Seen, Both, RoomB);
+        bool bOtherColor = false;
+        for (const auto& Value : Retrieved)
+        {
+            TSharedPtr<FJsonObject> Detail;
+            FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Value->AsObject()->GetStringField(TEXT("detail"))), Detail);
+            bOtherColor |= Detail->GetObjectField(TEXT("target_metadata"))->GetStringField(TEXT("color")) == TEXT("blue");
+        }
+        TestTrue(TEXT("Recent same-colour duplicates cannot evict another visible category"), bOtherColor);
+        TestEqual(TEXT("Retrieval remains within the wire contract"), Retrieved.Num(), 3);
+        TestEqual(TEXT("Projection leaves the full archive intact"), Diverse.Export().Num(), 5);
+    }
     for (int32 I = 209; I < 280; ++I)
         Memory.Record(PuzzleExperienceTest::Event(I, TEXT("action"), PuzzleExperienceTest::Action(TEXT("new_lever"), FString::FromInt(I))), Seen, Current, RoomB);
     TestEqual(TEXT("Archive bounded"), Memory.Export().Num(), 64);

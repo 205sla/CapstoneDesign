@@ -1,0 +1,3615 @@
+{
+  "before": [
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "협동 AI의 경험 기억 기능 개발",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "캡스톤디자인 주차 진행 보고",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "01",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "이전 경험을 현재의 설명과\n역할 제안에 연결",
+          "left": 65.0,
+          "top": 290.0,
+          "width": 1140.0,
+          "height": 160.0,
+          "size": 50.0,
+          "bold": true,
+          "color": "#173B58"
+        },
+        {
+          "text": "이번 주: 기억 기능 구현 및 실제 게임 통합 검증\n다음 단계: 동일 조건 비교와 협동 행동 안정화",
+          "left": 68.0,
+          "top": 510.0,
+          "width": 1120.0,
+          "height": 95.0,
+          "size": 27.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "이번 주 진행 요약",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "기억 기능을 게임에 연결하고, 활용 사례와 남은 문제를 확인",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "02",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 260.0,
+          "width": 1152.0,
+          "height": 330.0,
+          "widths": [
+            230.0,
+            922.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "구분",
+                "size": 21.0,
+                "bold": true,
+                "color": "#ffffff",
+                "fill": "#173b58"
+              },
+              {
+                "text": "이번 주 진행 내용",
+                "size": 21.0,
+                "bold": true,
+                "color": "#ffffff",
+                "fill": "#173b58"
+              }
+            ],
+            [
+              {
+                "text": "구현",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#ffffff"
+              },
+              {
+                "text": "경험 노트 생성·연결·갱신과 질문별 검색 구현",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#ffffff"
+              }
+            ],
+            [
+              {
+                "text": "통합 검증",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#eaf0f6"
+              },
+              {
+                "text": "7개 스테이지에서 46개 질문으로 회상·역할 제안 확인",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#eaf0f6"
+              }
+            ],
+            [
+              {
+                "text": "확인한 성과",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#ffffff"
+              },
+              {
+                "text": "과거 장치 효과를 현재의 설명과 역할 제안에 활용",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#ffffff"
+              }
+            ],
+            [
+              {
+                "text": "남은 과제",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#eaf0f6"
+              },
+              {
+                "text": "기억 누락·구역 혼동과 대기·출발 제어 개선",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#eaf0f6"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "주차 목표: 기록한 경험을 협동에 활용",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142d48"
+        },
+        {
+          "text": "기록은 쌓였지만, 필요한 경험이 답변에 항상 전달되지는 않는 문제 파악",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "03",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "기존 기록: 행동 에피소드 59개, 경험 사건 22,037건",
+          "left": 72.0,
+          "top": 265.0,
+          "width": 1120.0,
+          "height": 80.0,
+          "size": 27.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "문제: 앞 방에서 확인한 장치 효과를 다음 방에서 모른다고 응답",
+          "left": 72.0,
+          "top": 356.0,
+          "width": 1120.0,
+          "height": 80.0,
+          "size": 27.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "개선: 질문과 현재 상황에 맞는 과거 경험을 찾아 전달",
+          "left": 72.0,
+          "top": 447.0,
+          "width": 1120.0,
+          "height": 80.0,
+          "size": 27.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "목표: 과거 경험에 근거해 설명하고, 실행 가능한 역할을 제안",
+          "left": 72.0,
+          "top": 538.0,
+          "width": 1120.0,
+          "height": 80.0,
+          "size": 27.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "주차 목표: 경험 기억 기능 추가",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142d48"
+        },
+        {
+          "text": "기존 대화 AI·행동 AI 구조를 유지하면서 기억 관리 기능을 연결",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "04",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 260.0,
+          "width": 1152.0,
+          "height": 330.0,
+          "widths": [
+            240.0,
+            912.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "단계",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "처리 내용",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              }
+            ],
+            [
+              {
+                "text": "경험 수집",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "장치 조작과 전후 변화를 원본 사실로 보존",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "기억 정리",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "맥락·키워드로 노트를 만들고 관련 경험을 연결",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "검색·활용",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "현재 질문에 맞는 기억을 대화와 행동 판단에 전달",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "근거 관리",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "관측 사실과 AI 해석을 분리하고 원본 기록을 추적",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "검증 범위와 개발 확인 결과",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "기능 검사, 기존 기록 재생, 실제 엔진 시험을 구분해 확인",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "05",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "코드 검사 통과는 실제 협동 성공률을 뜻하지 않음. 구역 시작 배치와 클리어도 별도 기록",
+          "left": 65.0,
+          "top": 625.0,
+          "width": 1145.0,
+          "height": 42.0,
+          "size": 17.0,
+          "bold": false,
+          "color": "#64748B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 270.0,
+          "width": 1152.0,
+          "height": 285.0,
+          "widths": [
+            260.0,
+            430.0,
+            462.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "검증 구분",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "규모",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "확인 내용",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              }
+            ],
+            [
+              {
+                "text": "코드 검사",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "전체 807개 / 후속 64개 통과",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "기능·회귀 검사",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "기존 경험 재생",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "에피소드 59개 → 노트 59개",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "효과 포함 노트 54개",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "실제 게임 시험",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "7개 구역 / 질문 46개",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "경험 회상·적용·역할 분담",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "시험 결과: 응답과 기억 활용 기록",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "질문에 답한 여부와 기억을 정확히 사용했는지는 구분이 필요하다.",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "06",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 255.0,
+          "width": 1152.0,
+          "height": 335.0,
+          "widths": [
+            400.0,
+            290.0,
+            462.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "지표",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "이번 시험 결과",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "해석",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              }
+            ],
+            [
+              {
+                "text": "실질 텍스트 응답",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "45 / 46개 질문",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "응답 생성 여부",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "관련 기억 검색 ID 기록",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "31개 질문",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "관련 기억을 검색한 기록",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "기억 사용 ID 기록",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "21개 질문",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "기억을 사용한 기록",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "질문 구간 실제 실행",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "완료 8건 / 실패 1건",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "질문 수와 다른 집계 단위",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        },
+        {
+          "text": "성과: 과거 경험을 역할 제안에 연결",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142d48"
+        },
+        {
+          "text": "과거의 장치 효과를 설명하고, 다음 행동을 나누는 사례를 확인했다",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "07",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "과거 경험",
+          "left": 72.0,
+          "top": 275.0,
+          "width": 1100.0,
+          "height": 45.0,
+          "size": 25.0,
+          "bold": true,
+          "color": "#417A87"
+        },
+        {
+          "text": "주황 레버 조작 후 다리가 생긴 경험을 회상",
+          "left": 72.0,
+          "top": 328.0,
+          "width": 1120.0,
+          "height": 65.0,
+          "size": 32.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "현재의 역할 제안",
+          "left": 72.0,
+          "top": 430.0,
+          "width": 1100.0,
+          "height": 45.0,
+          "size": 25.0,
+          "bold": true,
+          "color": "#417A87"
+        },
+        {
+          "text": "플레이어는 다리를 건너 다음 레버를 조작하고,\nAI는 주변 변화를 확인하도록 제안",
+          "left": 72.0,
+          "top": 482.0,
+          "width": 1120.0,
+          "height": 100.0,
+          "size": 32.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "2구역에서 experience:54 검색·사용 기록 확인. 대화 정책도 함께 바뀌어 기억 기능만의 효과는 미분리",
+          "left": 65.0,
+          "top": 625.0,
+          "width": 1145.0,
+          "height": 42.0,
+          "size": 17.0,
+          "bold": false,
+          "color": "#64748B"
+        }
+      ],
+      "tables": [],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "응답 시간과 결과 해석 범위",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "이번 시험은 첫 실질 텍스트까지 중앙값 8.89초, 최대 21.32초",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "09",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "시험 입력과 측정 지점이 달라 속도 개선율을 계산할 수 없다.\n사람 협동감과 전 구간 자력 클리어는 이번 평가 범위에 포함하지 않았다.",
+          "left": 70.0,
+          "top": 535.0,
+          "width": 1130.0,
+          "height": 80.0,
+          "size": 24.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 270.0,
+          "width": 1152.0,
+          "height": 230.0,
+          "widths": [
+            240.0,
+            490.0,
+            422.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "구분",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "기록",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "측정 기준",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              }
+            ],
+            [
+              {
+                "text": "이번 시험",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "중앙값 8.89초 / 최대 21.32초",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "텍스트 응답 45건",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "이전 시험",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "대표 질문 7건: 4.79–7.13초",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "전사 확정부터 첫 음성 전송",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "다음 주 계획",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "기억 기능의 효과를 분리하고, 협동 행동을 안정화한다",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "10",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 255.0,
+          "width": 1152.0,
+          "height": 335.0,
+          "widths": [
+            280.0,
+            460.0,
+            412.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "개선·검증 항목",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "수행 계획",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "판정 기준",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              }
+            ],
+            [
+              {
+                "text": "기억 효과 비교",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "같은 조건에서 A-MEM OFF / ON",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "회상 정확도·근거 일치",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "협동 행동 제어",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "역할 수락과 출발 신호 분리",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "대기·출발·정지 준수",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "기억 누락·혼동",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "위치 교환·구역 출처 재현",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "효과 기억·출처 정확도",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "응답 성능",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "검색과 정리 지연 별도 계측",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "p50/p95·호출·토큰·비용",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "부록 A. 도입 전후 시험 조건",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "시험 조건이 달라 전후 수치를 성능 향상률로 직접 비교하지 않는다",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "11",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "같은 맵 LV_Test1016 사용. 실행 건수의 집계 범위가 달라 완료율 비교에 사용하지 않음",
+          "left": 65.0,
+          "top": 625.0,
+          "width": 1145.0,
+          "height": 42.0,
+          "size": 17.0,
+          "bold": false,
+          "color": "#64748B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 250.0,
+          "width": 1152.0,
+          "height": 355.0,
+          "widths": [
+            230.0,
+            461.0,
+            461.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "항목",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "도입 전",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "이번 시험",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              }
+            ],
+            [
+              {
+                "text": "시간",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "약 25분 16초",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "약 10분 43초",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "입력",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "사람 음성 전사 71건",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "ASR 이후 텍스트 질문 46개",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "진행 방식",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "사용자 플레이, 파랑 설정 누락 중단",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "7개 구역 배치·플레이어 역할 보조",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "변경 사항",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "기존 검색·대화 정책",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "기억 기능 + 공통 경험 대화 정책",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "실행 집계",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "세션 전체 완료 19 / 19건",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "질문 구간 완료 8건 / 실패 1건",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "부록 B. 구역별 검증 구성",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "장치가 반복 등장하는 상황에서 과거 경험의 회상과 적용을 확인했다",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "12",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "질문 총 46개. 각 구역의 시작 배치 성공은 스테이지 클리어와 별도",
+          "left": 65.0,
+          "top": 625.0,
+          "width": 1145.0,
+          "height": 42.0,
+          "size": 17.0,
+          "bold": false,
+          "color": "#64748B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 240.0,
+          "width": 1152.0,
+          "height": 370.0,
+          "widths": [
+            180.0,
+            180.0,
+            792.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "구역",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "질문 수",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "주요 확인 항목",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              }
+            ],
+            [
+              {
+                "text": "1",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "4",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "역할 분담·문 열기",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "2",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "7",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "이전 방 회상·다리 효과",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "3",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "6",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "위험 장치·안전 역할",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "4",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "6",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "복합 장치 순서·합류",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "5",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "7",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "대기·탑승·출발·정지",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "6",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "7",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "위치 교환 후 역할 재조정",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "7",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "9",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "새 리프트·과거 경험 활용",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "부록 C. 수집 데이터와 기억 저장",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "원본 로그를 보존하면서 검색에 사용할 기억 노트를 추가했다",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "13",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 250.0,
+          "width": 1152.0,
+          "height": 355.0,
+          "widths": [
+            470.0,
+            300.0,
+            382.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "항목",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "이전 약 25분",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "이번 약 11분",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              }
+            ],
+            [
+              {
+                "text": "관측 JSONL",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "87.10 MB",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "39.22 MB",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "AI 경험 JSONL",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "121.16 MB",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "96.74 MB",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "진단 로그",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "9.79 MB",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "11.50 MB",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "경험 사건 / 행동 에피소드",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "22,037건 / 59개",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "17,651건 / 14개",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "검색용 기억 저장",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "없음",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "노트 13개·방 묶음 9개 / 59.47 KB",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    }
+  ],
+  "after": [
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "협동 AI의 경험 기억 기능 개발",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "캡스톤디자인 주차 진행 보고",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "01",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "이전 경험을 현재의 설명과\n역할 제안에 연결",
+          "left": 65.0,
+          "top": 290.0,
+          "width": 1140.0,
+          "height": 160.0,
+          "size": 50.0,
+          "bold": true,
+          "color": "#173B58"
+        },
+        {
+          "text": "이번 주: 기억 기능 구현 및 실제 게임 통합 검증\n다음 단계: 동일 조건 비교와 협동 행동 안정화",
+          "left": 68.0,
+          "top": 510.0,
+          "width": 1120.0,
+          "height": 95.0,
+          "size": 27.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "이번 주 진행 요약",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "기억 기능을 게임에 연결하고, 활용 사례와 남은 문제를 확인",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "02",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 260.0,
+          "width": 1152.0,
+          "height": 330.0,
+          "widths": [
+            230.0,
+            922.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "구분",
+                "size": 21.0,
+                "bold": true,
+                "color": "#ffffff",
+                "fill": "#173b58"
+              },
+              {
+                "text": "이번 주 진행 내용",
+                "size": 21.0,
+                "bold": true,
+                "color": "#ffffff",
+                "fill": "#173b58"
+              }
+            ],
+            [
+              {
+                "text": "구현",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#ffffff"
+              },
+              {
+                "text": "경험 노트 생성·연결·갱신과 질문별 검색 구현",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#ffffff"
+              }
+            ],
+            [
+              {
+                "text": "통합 검증",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#eaf0f6"
+              },
+              {
+                "text": "7개 스테이지에서 46개 질문으로 회상·역할 제안 확인",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#eaf0f6"
+              }
+            ],
+            [
+              {
+                "text": "확인한 성과",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#ffffff"
+              },
+              {
+                "text": "과거 장치 효과를 현재의 설명과 역할 제안에 활용",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#ffffff"
+              }
+            ],
+            [
+              {
+                "text": "남은 과제",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#eaf0f6"
+              },
+              {
+                "text": "기억 누락·구역 혼동과 대기·출발 제어 개선",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364b",
+                "fill": "#eaf0f6"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "주차 목표: 기록한 경험을 협동에 활용",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142d48"
+        },
+        {
+          "text": "기록은 쌓였지만, 필요한 경험이 답변에 항상 전달되지는 않는 문제 파악",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "03",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "기존: 행동 에피소드 59개,\n경험 사건 22,037건 수집",
+          "left": 72.0,
+          "top": 270.0,
+          "width": 545.0,
+          "height": 78.0,
+          "size": 25.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "문제: 앞 방에서 확인한 효과를\n다음 방에서는 모른다고 응답",
+          "left": 72.0,
+          "top": 357.0,
+          "width": 545.0,
+          "height": 78.0,
+          "size": 25.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "개선: 질문에 맞는 과거 경험과\n관측한 변화를 함께 전달",
+          "left": 72.0,
+          "top": 444.0,
+          "width": 545.0,
+          "height": 78.0,
+          "size": 25.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "목표: 경험에 근거한 설명과\n실행 가능한 역할 제안",
+          "left": 72.0,
+          "top": 531.0,
+          "width": 545.0,
+          "height": 78.0,
+          "size": 25.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        },
+        {
+          "text": "실제 기록: AI 주황 레버 조작 뒤\n다리 활성화 false → true",
+          "left": 665.0,
+          "top": 596.0,
+          "width": 550.0,
+          "height": 64.0,
+          "size": 23.0,
+          "bold": true,
+          "color": "#087F8C"
+        }
+      ],
+      "tables": [],
+      "images": [
+        {
+          "path": "C:\\Users\\kevin\\OneDrive\\Desktop\\Capstone\\CapstoneDesign\\Docs\\Reports\\20261121\\evidence-images\\08-memory-fields.png",
+          "left": 660.0,
+          "top": 270.0,
+          "width": 550.0,
+          "height": 310.0
+        }
+      ]
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "주차 목표: 경험 기억 기능 추가",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142d48"
+        },
+        {
+          "text": "기존 대화 AI·행동 AI 구조를 유지하면서 기억 관리 기능을 연결",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "04",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        },
+        {
+          "text": "상단: 사실·맥락·키워드·연결·버전 보관     하단: 유효한 기억 ID를 최대 3개 선택",
+          "left": 66.0,
+          "top": 628.0,
+          "width": 1130.0,
+          "height": 36.0,
+          "size": 22.0,
+          "bold": true,
+          "color": "#087F8C"
+        }
+      ],
+      "tables": [],
+      "images": [
+        {
+          "path": "C:\\Users\\kevin\\OneDrive\\Desktop\\Capstone\\CapstoneDesign\\Docs\\Reports\\20261121\\evidence-images\\07-core-implementation.png",
+          "left": 64.0,
+          "top": 260.0,
+          "width": 1152.0,
+          "height": 352.0
+        }
+      ]
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "검증 범위와 개발 확인 결과",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "기능 검사, 기존 기록 재생, 실제 엔진 시험을 구분해 확인",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "05",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "코드 검사 통과는 실제 협동 성공률을 뜻하지 않음. 구역 시작 배치와 클리어도 별도 기록",
+          "left": 65.0,
+          "top": 625.0,
+          "width": 1145.0,
+          "height": 42.0,
+          "size": 17.0,
+          "bold": false,
+          "color": "#64748B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 270.0,
+          "width": 1152.0,
+          "height": 285.0,
+          "widths": [
+            260.0,
+            430.0,
+            462.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "검증 구분",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "규모",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "확인 내용",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              }
+            ],
+            [
+              {
+                "text": "코드 검사",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "전체 807개 / 후속 64개 통과",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "기능·회귀 검사",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "기존 경험 재생",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "에피소드 59개 → 노트 59개",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "효과 포함 노트 54개",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "실제 게임 시험",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "7개 구역 / 질문 46개",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "경험 회상·적용·역할 분담",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "시험 결과: 응답과 기억 활용 기록",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "질문에 답한 여부와 기억을 정확히 사용했는지는 구분이 필요하다.",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "06",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 255.0,
+          "width": 1152.0,
+          "height": 335.0,
+          "widths": [
+            400.0,
+            290.0,
+            462.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "지표",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "이번 시험 결과",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "해석",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              }
+            ],
+            [
+              {
+                "text": "실질 텍스트 응답",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "45 / 46개 질문",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "응답 생성 여부",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "관련 기억 검색 ID 기록",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "31개 질문",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "관련 기억을 검색한 기록",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "기억 사용 ID 기록",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "21개 질문",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "기억을 사용한 기록",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "질문 구간 실제 실행",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "완료 8건 / 실패 1건",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "질문 수와 다른 집계 단위",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        },
+        {
+          "text": "성과: 과거 경험을 역할 제안에 연결",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142d48"
+        },
+        {
+          "text": "과거의 장치 효과를 설명하고, 다음 행동을 나누는 사례를 확인했다",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "07",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "주황 경험 experience:54의 검색·사용 기록. 대화 정책도 함께 바뀌어 기억 기능만의 효과는 미분리",
+          "left": 66.0,
+          "top": 630.0,
+          "width": 1125.0,
+          "height": 36.0,
+          "size": 18.0,
+          "bold": false,
+          "color": "#64748B"
+        }
+      ],
+      "tables": [],
+      "images": [
+        {
+          "path": "C:\\Users\\kevin\\OneDrive\\Desktop\\Capstone\\CapstoneDesign\\Docs\\Reports\\20261121\\evidence-images\\05-observed-dialogue.png",
+          "left": 100.0,
+          "top": 250.0,
+          "width": 1080.0,
+          "height": 367.0
+        }
+      ]
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "응답 시간과 결과 해석 범위",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "이번 시험은 첫 실질 텍스트까지 중앙값 8.89초, 최대 21.32초",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "08",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "시험 입력과 측정 지점이 달라 속도 개선율을 계산할 수 없다.\n사람 협동감과 전 구간 자력 클리어는 이번 평가 범위에 포함하지 않았다.",
+          "left": 70.0,
+          "top": 535.0,
+          "width": 1130.0,
+          "height": 80.0,
+          "size": 24.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 270.0,
+          "width": 1152.0,
+          "height": 230.0,
+          "widths": [
+            240.0,
+            490.0,
+            422.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "구분",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "기록",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "측정 기준",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              }
+            ],
+            [
+              {
+                "text": "이번 시험",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "중앙값 8.89초 / 최대 21.32초",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "텍스트 응답 45건",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "이전 시험",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "대표 질문 7건: 4.79–7.13초",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "전사 확정부터 첫 음성 전송",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "다음 주 계획",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "기억 기능의 효과를 분리하고, 협동 행동을 안정화한다",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "09",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 255.0,
+          "width": 1152.0,
+          "height": 335.0,
+          "widths": [
+            280.0,
+            460.0,
+            412.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "개선·검증 항목",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "수행 계획",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "판정 기준",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              }
+            ],
+            [
+              {
+                "text": "기억 효과 비교",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "같은 조건에서 A-MEM OFF / ON",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "회상 정확도·근거 일치",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "협동 행동 제어",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "역할 수락과 출발 신호 분리",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "대기·출발·정지 준수",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "기억 누락·혼동",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "위치 교환·구역 출처 재현",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "효과 기억·출처 정확도",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "응답 성능",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "검색과 정리 지연 별도 계측",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "p50/p95·호출·토큰·비용",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "부록 A. 도입 전후 시험 조건",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "시험 조건이 달라 전후 수치를 성능 향상률로 직접 비교하지 않는다",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "10",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "같은 맵 LV_Test1016 사용. 실행 건수의 집계 범위가 달라 완료율 비교에 사용하지 않음",
+          "left": 65.0,
+          "top": 625.0,
+          "width": 1145.0,
+          "height": 42.0,
+          "size": 17.0,
+          "bold": false,
+          "color": "#64748B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 250.0,
+          "width": 1152.0,
+          "height": 355.0,
+          "widths": [
+            230.0,
+            461.0,
+            461.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "항목",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "도입 전",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "이번 시험",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              }
+            ],
+            [
+              {
+                "text": "시간",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "약 25분 16초",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "약 10분 43초",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "입력",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "사람 음성 전사 71건",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "ASR 이후 텍스트 질문 46개",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "진행 방식",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "사용자 플레이, 파랑 설정 누락 중단",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "7개 구역 배치·플레이어 역할 보조",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "변경 사항",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "기존 검색·대화 정책",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "기억 기능 + 공통 경험 대화 정책",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "실행 집계",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "세션 전체 완료 19 / 19건",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "질문 구간 완료 8건 / 실패 1건",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "부록 B. 구역별 검증 구성",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "장치가 반복 등장하는 상황에서 과거 경험의 회상과 적용을 확인했다",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "11",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "질문 총 46개. 각 구역의 시작 배치 성공은 스테이지 클리어와 별도",
+          "left": 65.0,
+          "top": 625.0,
+          "width": 1145.0,
+          "height": 42.0,
+          "size": 17.0,
+          "bold": false,
+          "color": "#64748B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 240.0,
+          "width": 1152.0,
+          "height": 370.0,
+          "widths": [
+            180.0,
+            180.0,
+            792.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "구역",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "질문 수",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "주요 확인 항목",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              }
+            ],
+            [
+              {
+                "text": "1",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "4",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "역할 분담·문 열기",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "2",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "7",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "이전 방 회상·다리 효과",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "3",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "6",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "위험 장치·안전 역할",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "4",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "6",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "복합 장치 순서·합류",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "5",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "7",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "대기·탑승·출발·정지",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "6",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "7",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "위치 교환 후 역할 재조정",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "7",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "9",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "새 리프트·과거 경험 활용",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    },
+    {
+      "background": "#f7f9fc",
+      "shapes": [
+        {
+          "text": "부록 C. 수집 데이터와 기억 저장",
+          "left": 60.0,
+          "top": 88.0,
+          "width": 1160.0,
+          "height": 80.0,
+          "size": 40.0,
+          "bold": true,
+          "color": "#142D48"
+        },
+        {
+          "text": "원본 로그를 보존하면서 검색에 사용할 기억 노트를 추가했다",
+          "left": 62.0,
+          "top": 177.0,
+          "width": 1150.0,
+          "height": 65.0,
+          "size": 23.0,
+          "bold": false,
+          "color": "#526379"
+        },
+        {
+          "text": "12",
+          "left": 1170.0,
+          "top": 673.0,
+          "width": 60.0,
+          "height": 25.0,
+          "size": 15.0,
+          "bold": false,
+          "color": "#24364B"
+        },
+        {
+          "text": "CAPSTONE DESIGN ",
+          "left": 60.0,
+          "top": 28.0,
+          "width": 1150.0,
+          "height": 30.0,
+          "size": 16.0,
+          "bold": true,
+          "color": "#24364B"
+        }
+      ],
+      "tables": [
+        {
+          "left": 64.0,
+          "top": 250.0,
+          "width": 1152.0,
+          "height": 355.0,
+          "widths": [
+            470.0,
+            300.0,
+            382.0
+          ],
+          "rows": [
+            [
+              {
+                "text": "항목",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "이전 약 25분",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              },
+              {
+                "text": "이번 약 11분",
+                "size": 21.0,
+                "bold": true,
+                "color": "#FFFFFF",
+                "fill": "#173B58"
+              }
+            ],
+            [
+              {
+                "text": "관측 JSONL",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "87.10 MB",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "39.22 MB",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "AI 경험 JSONL",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "121.16 MB",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "96.74 MB",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "진단 로그",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "9.79 MB",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "11.50 MB",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ],
+            [
+              {
+                "text": "경험 사건 / 행동 에피소드",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "22,037건 / 59개",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              },
+              {
+                "text": "17,651건 / 14개",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#EAF0F6"
+              }
+            ],
+            [
+              {
+                "text": "검색용 기억 저장",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "없음",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              },
+              {
+                "text": "노트 13개·방 묶음 9개 / 59.47 KB",
+                "size": 21.0,
+                "bold": false,
+                "color": "#24364B",
+                "fill": "#FFFFFF"
+              }
+            ]
+          ]
+        }
+      ],
+      "images": []
+    }
+  ]
+}

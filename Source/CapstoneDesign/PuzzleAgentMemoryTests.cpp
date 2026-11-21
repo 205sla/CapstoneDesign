@@ -143,6 +143,14 @@ bool FPuzzleAgentMemoryTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Kind removal does not erase learned experience"), Memory->GetView()->GetArrayField(TEXT("action_episodes")).Num(), EpisodesBeforeTagRemoval);
     LeverA->Tags.Add(TEXT("Observation.Kind.Lever")); Memory->RefreshObservation();
     TestTrue(TEXT("Restoring Kind tag resumes fresh observation"), Memory->CanCurrentlyObserve(LeverA));
+    const int32 BeforeRelocation = Memory->GetRespawnEpoch();
+    Pawn->SetActorLocation(Pawn->GetActorLocation() + FVector(100, 0, 0)); Memory->RefreshObservation();
+    TestEqual(TEXT("Ordinary walking does not revoke physical plans"), Memory->GetRespawnEpoch(), BeforeRelocation);
+    Pawn->SetActorLocation(Pawn->GetActorLocation() + FVector(3000, 0, 0)); Memory->RefreshObservation();
+    TestEqual(TEXT("Unannounced BP relocation revokes physical plans"), Memory->GetRespawnEpoch(), BeforeRelocation + 1);
+    Memory->RecordStageRespawn();
+    Pawn->SetActorLocation(Pawn->GetActorLocation() - FVector(3000, 0, 0)); Memory->RefreshObservation();
+    TestEqual(TEXT("An explicit stage return is not counted twice"), Memory->GetRespawnEpoch(), BeforeRelocation + 2);
     Observer->StopRecording();
     TestFalse(TEXT("Stopped sample unusable"), Memory->GetView()->GetBoolField(TEXT("sample_valid")));
     TestEqual(TEXT("Stopped snapshot has no current entities"), Memory->GetView()->GetObjectField(TEXT("entities"))->Values.Num(), 0);

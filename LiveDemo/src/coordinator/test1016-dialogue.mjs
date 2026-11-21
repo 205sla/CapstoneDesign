@@ -4,6 +4,8 @@ import { scopeOf } from './cooperative-memory.mjs';
 import { currentMotion, executionSpeech, executionStatusQuestion } from './execution-speech.mjs';
 import { Test1016Passage } from './test1016-passage.mjs';
 import { cancelText } from './voice-turn-buffer.mjs';
+import { groundedArrival, playerSeparation } from './companion-grounding.mjs';
+import { witnessedInteractions, transferHypotheses } from './companion-context.mjs';
 
 const greetingWords = /^(?:(?:안녕(?:하세요)?|반가워(?:요)?|hello|hi)(?:[,.!?。！？\s]+|$))+/iu;
 const finished = new Set(['completed', 'failed', 'cancelled', 'unknown']);
@@ -41,6 +43,7 @@ export class Test1016Dialogue {
 
   interrupt(reason) {
     clearTimeout(this.timer);
+    clearTimeout(this.assessmentTimer);
     this.generation++;
     if (reason === 'user_speech') this.passage?.holdForSpeech(this.generation);
     else this.passage?.interrupt();
@@ -126,6 +129,19 @@ export class Test1016Dialogue {
     } catch (error) { this.fail(error.code ?? 'turn_submit_failed'); }
     finally { for (const [id] of cohort) this.release(id); }
     afterRelease?.();
+    if (this.lastCommand) this.scheduleAssessment(this.lastCommand);
+  }
+  scheduleAssessment(command) {
+    clearTimeout(this.assessmentTimer);
+    const generation=this.generation;
+    this.assessmentTimer=setTimeout(()=>{
+      if (this.closed || this.inputs.size || this.output || generation!==this.generation || this.lastCommand!==command ||
+          this.coordinator.admission?.state!=='assessing' ||
+          !(this.coordinator.cooperation.busy || this.coordinator.modelUnsettled)) return;
+      this.deliver('assessing/'+command,()=>({text:'부탁을 확인하고 있어. 아직 시작하진 않았어.'}),
+        ()=>this.coordinator.admission?.state==='assessing' && this.lastCommand===command);
+    },this.assessmentDelayMs??3000);
+    this.assessmentTimer.unref?.();
   }
   ask(q) {
     this.deliver('question/' + q.id, () => ({ text: q.question }),
@@ -141,6 +157,8 @@ export class Test1016Dialogue {
           ()=>this.coordinator.cooperation.openQuestion?.id===q.id);
       return;
     }
+    clearTimeout(this.assessmentTimer);
+    if (event.state==='assessing') this.scheduleAssessment(this.lastCommand);
     if (['asking','failed','awaiting_intent'].includes(event.state)) this.passage?.interrupt();
     if (event.state === 'unchanged' && ['quiet','talk','status'].includes(event.turn_reply)) this.passage?.resumeAfterInformation();
     if (event.state === 'asking' && q) this.ask(q);
@@ -157,7 +175,7 @@ export class Test1016Dialogue {
       } else if (event.turn_reply === 'retained') {
         const task=this.coordinator.cooperation.provisional?.task;
         if (task) this.lastCommand=task.command_id;
-      } else if (event.turn_reply === 'status') this.sayFact('status', true);
+      } else if (event.turn_reply === 'status') this.converse('status');
       else if (event.turn_reply !== 'quiet') this.converse('reply');
     }
   }
@@ -186,16 +204,23 @@ export class Test1016Dialogue {
     }
   }
   async sayFact(query, refresh = false) {
-    const c = this.coordinator, fact = executionSpeech(c, query);
+    const c = this.coordinator;
+    const generationAtRead = this.generation;
+    let observed;
+    try { observed = await c.observe(); }
+    catch { /* Missing current geometry must not resurrect a past arrival. */ }
+    if (this.closed || this.inputs.size || generationAtRead !== this.generation) return;
+    const original = executionSpeech(c, query);
+    const fact = groundedArrival(original, c.operation, observed);
     const generation = this.generation, key = 'fact/' + fact.key;
     let text = fact.text;
     if (fact.kind === 'interacted' && c.operation?.target_kind === 'lever') text = '당겼어.';
     if (fact.kind === 'arrived') text = '다 왔어.';
     if (fact.kind === 'failed' && c.operation?.error==='movement_failed') text = '가다가 길이 막혀서 멈췄어. 다른 쪽으로 가 볼까?';
     if (fact.kind === 'failed' && c.operation?.error==='passage_unavailable') text = '문 앞까지 길은 보이는데, 건너편에 설 자리를 못 찾겠어.';
-    const played = await this.deliver(key, () => ({ text }), () => executionSpeech(c, query).key === fact.key);
+    const played = await this.deliver(key, () => ({ text }), () => executionSpeech(c, query).key === original.key);
     if (refresh && !played && !this.closed && generation === this.generation && this.lastKey === key &&
-        !this.output && executionSpeech(c, query).key !== fact.key) await this.sayFact(query);
+        !this.output && executionSpeech(c, query).key !== original.key) await this.sayFact(query);
   }
   converse(purpose) {
     const c = this.coordinator;
@@ -204,15 +229,29 @@ export class Test1016Dialogue {
       const observed = await c.observe(signal);
       scope = scopeOf(observed);
       const context = c.cooperation.input('user', observed, [], []);
-      const execution = executionSpeech(c);
-      executionKey = execution.key;
+      const original = executionSpeech(c);
+      const execution = groundedArrival(original,c.operation,observed);
+      executionKey = original.key;
       const dialogue = c.memory.utterances.slice(-10).map(({speaker,text}) => ({speaker,text}));
       const levers = context.observation.objects.filter(o => o.state?.kind === 'lever' && o.state.device_active === false &&
         context.observation.affordances.some(a => a.action === 'interact' && a.target_id === o.id));
-      const line = await this.turnVoice.reply({ purpose, dialogue, scene: context.observation,
+      const witnessed = this.config.companionRecall ? witnessedInteractions(observed) : [];
+      const agentic = c.cooperation.agentMemory ? await c.cooperation.agentMemory.prepare(observed,{
+        query:dialogue.filter(t=>t.speaker==='user').slice(-2).map(t=>t.text).join(' '),signal,
+        organize:this.turnVoice.organizeMemory?.bind(this.turnVoice)}) : null;
+      const payload = { purpose, dialogue, scene: context.observation,
         offerable_levers: levers.map(o => ({id:o.id, color:o.state.color, owner:o.state.interaction_actor})),
         execution: { kind: execution.kind, text: execution.text },
-        witnessed: context.witnessed_history, lift_routes: context.lift_routes }, signal);
+        current_player_separation:playerSeparation(observed),
+        recent_observation_events:(observed.agent_context?.recent_experiences??[]).filter(e=>e.type==='observation_gap').slice(-2),
+        witnessed: context.witnessed_history, witnessed_episodes:witnessed,
+        ...(agentic ? {agentic_memory:agentic} : {}),
+        transfer_hypotheses:transferHypotheses(observed,witnessed),
+        lift_routes: context.lift_routes };
+      this.diagnose('turn_voice.context',{purpose,observation_revision:observed.observation_revision,
+        episode_ids:[...new Set([...witnessed.map(e=>e.event),...(agentic?.notes??[]).map(n=>n.id)])],payload_bytes:Buffer.byteLength(JSON.stringify(payload)),payload});
+      const line = await this.turnVoice.reply(payload, signal);
+      this.diagnose('turn_voice.evidence',{purpose,offered_episode_ids:[...new Set([...witnessed.map(e=>e.event),...(agentic?.notes??[]).map(n=>n.id)])],used_episode_ids:line.evidence_ids??[]});
       if (signal.aborted || scopeOf(await c.observe(signal)) !== scope || line.mode === 'quiet') return null;
       if (line.mode === 'status') { this.sayFact('status', true); return null; }
       if (line.mode === 'offer' && levers.some(o => o.id === line.offered_lever))
@@ -230,9 +269,16 @@ export class Test1016Dialogue {
     const valid = () => !this.closed && generation === this.generation && !output.signal.aborted && current();
     try {
       const line = await compose(output.signal);
-      if (!line?.text?.trim() || !valid()) return;
+      if (!line?.text?.trim() || !valid()) {
+        this.diagnose('turn_voice.not_delivered',{key,reason:output.signal.aborted?'interrupted':
+          !current()?'context_changed':'empty_or_quiet'});
+        return;
+      }
       this.diagnose('turn_voice.selected', { key, text: line.text, mode: line.mode ?? 'fact' });
-      const played = await this.turnVoice.speak(line.text, output.signal, valid, onStart);
+      const played = await this.turnVoice.speak(line.text, output.signal, valid, () => {
+        this.diagnose('turn_voice.audio_started',{key});
+        onStart?.();
+      });
       if (!played || !valid()) return;
       const entry = this.coordinator.memory.add({ speaker: 'assistant', source: 'confirmed_text', text: line.text });
       this.coordinator.cooperation.receipt(entry);

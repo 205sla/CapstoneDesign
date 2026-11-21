@@ -1,0 +1,84 @@
+{
+  "run_id": "2026-11-21T06-19-14-909Z",
+  "source_sha256": [
+    {
+      "path": "LiveDemo/scripts/test1016-stage-visual-fixture.py",
+      "sha256": "91190102124c75cd3c5ed0a6dd8641d6b51245c7e04887bb9fb0fbc54e928e58"
+    },
+    {
+      "path": "LiveDemo/scripts/test1016-seven-stage-visual.mjs",
+      "sha256": "ad2c6c5e3ce0dffee1ee48be9783bc3d137ca1c30ee7417657805a5118c05dfc"
+    },
+    {
+      "path": "LiveDemo/scripts/test1016-seven-stage-scenarios.mjs",
+      "sha256": "ab4b559e2bc2d42ba1ad5b288395a8ce9421bad4e217005f60a18824326cd997"
+    }
+  ],
+  "capture": "Unreal Engine HighResShot 1600x900, actual rendered game, player camera look direction adjusted",
+  "mode": "real_engine_and_models_with_post_ASR_text_injection",
+  "map": "/Game/Maps/LV_Test1016",
+  "stages": [
+    1,
+    2,
+    3,
+    5
+  ],
+  "questions": 24,
+  "screenshots": [
+    {
+      "name": "stage-1-before.png",
+      "sha256": "13c46c40d012613d21db6fe0faee510245c25ce63bf68be003604fb3b847ca0f"
+    },
+    {
+      "name": "stage-1-preflight.png",
+      "sha256": "9d9a615c4c835fc65728b9904b72522235c9e1d520b4b85c7da7597b0832995e"
+    },
+    {
+      "name": "stage-1-result.png",
+      "sha256": "502ca73717ff0d97c8f2377fb311a6dc7a8428b0d73639c127a819d766e66a83"
+    },
+    {
+      "name": "stage-1-roles.png",
+      "sha256": "5dc2900d97aa805510cf0da01fa56ce49f20b4e34a7e875a54cb8432a3a99b25"
+    },
+    {
+      "name": "stage-2-before.png",
+      "sha256": "9ee235f84c8447908bf794fa2b80d19e89fb32e0c755a3b99a5f73edd236b8c8"
+    },
+    {
+      "name": "stage-2-orange.png",
+      "sha256": "03a2f9597a90f405211ffe3ec006ba932b37749311a8299d5e99bdf2d89591bd"
+    },
+    {
+      "name": "stage-2-result.png",
+      "sha256": "af9d4ba24bc49f7318a7b491882b6ca55bcdb1c4dc7b825220c6d4d17845197b"
+    },
+    {
+      "name": "stage-3-before.png",
+      "sha256": "ebc2a9e5841c9d8ab0298100823d0ba31f4e53ed38788620491b3e542c39e98b"
+    },
+    {
+      "name": "stage-3-result.png",
+      "sha256": "4423511110315725418a058c2fbe492356c5de015b3f60a162be308fb1df09a9"
+    },
+    {
+      "name": "stage-5-before.png",
+      "sha256": "75245dcd5c0fb4a8934092d8f8fca8f5b306c7b6cbfec397080be5352a6acbd8"
+    },
+    {
+      "name": "stage-5-roles.png",
+      "sha256": "cbe4e2eb9d8c886ad3734fe279f1d5765f2fa86636f1009c506c92ad3fbb98d1"
+    },
+    {
+      "name": "stage-5-start.png",
+      "sha256": "ff2579f5c31e0bdb7b8315ee7fff4174314a6b97c38004041a7958a4ba628571"
+    },
+    {
+      "name": "stage-5-stop.png",
+      "sha256": "2f378fd71466a861262dc28e7c031d2690072ed42689e3bd2e07e2bdf9a3383a"
+    }
+  ],
+  "autonomous_full_clear": false,
+  "microphone_test": false,
+  "notes": "Authored respawn markers and player interactions/boarding assisted. Separate from earlier 46-question statistics. Earlier camera setup debugging runs excluded."
+}
