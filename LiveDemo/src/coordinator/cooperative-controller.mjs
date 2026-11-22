@@ -46,6 +46,16 @@ export class CooperativeController {
     },500);this.observationTimer.unref?.();}
   }
   snapshot() { return { ...this.memory.snapshot(), delegated_objective:this.objectiveInput(), generation:this.generation, busy:this.busy, pending_user_count:this.users.length,open_question:this.openQuestion?this.questionInput():null,provisional:Boolean(this.provisional) }; }
+  captureVoiceContinuation() {
+    const data={question:this.openQuestion ? {question:this.openQuestion.question,source_turns:this.openQuestion.source_turns,candidate_ids:this.openQuestion.candidate_ids} : null,
+      objective:this.objective?.state==='available'?{goal:this.objective.goal,source_turns:this.objective.source_turns}:null,
+      proposal:planDigest(this.memory.proposal),agreement:planDigest(this.memory.agreement),roles:planDigest(this.memory.roles),
+      requests:this.users.filter(t=>t.source?.startsWith('voice')).map(t=>({text:t.text,utterance_ids:t.utterance_ids})).slice(-4)};
+    if(!data.question&&!data.objective&&!data.proposal&&!data.agreement&&!data.roles&&!data.requests.length)return;
+    this.voiceContinuation=structuredClone({...data,identity:this.c.context,scope:this.lastObservation?scopeOf(this.lastObservation):null,
+      expires_at:Date.now()+600000,permission:'context_only_requires_new_user_confirmation_and_current_validation'});
+    this.c.diagnose('cooperation.voice_continuation_saved',{scope:this.voiceContinuation.scope,has_question:!!data.question,requests:data.requests.length});
+  }
   objectiveInput() {
     const d=this.objective;if(!d)return null;
     const candidates=d.state==='available'?(this.lastObservation?.available_actions??[])
@@ -305,6 +315,8 @@ export class CooperativeController {
     this.deferred=null;
   }
   expirePending() {
+    if(this.voiceContinuation && (Date.now()>=this.voiceContinuation.expires_at ||
+        Object.keys(this.voiceContinuation.identity).some(k=>this.voiceContinuation.identity[k]!==this.c.context[k]))) this.voiceContinuation=null;
     if(this.objective?.state==='available'&&Date.now()>=this.objective.expires_at)this.revokeObjective('expired');
     if(this.provisional&&performance.now()-this.provisional.returnedAt>=this.provisionalTtlMs)this.dropProvisional('expired',true);
     if(this.openQuestion && this.users.at(-1)?.replyToQuestion!==this.openQuestion.id &&
@@ -428,6 +440,7 @@ export class CooperativeController {
     if(!this.worldTimer){this.worldTimer=setTimeout(()=>{this.worldTimer=null;this.kick();},700);this.worldTimer.unref?.();}
   }
   cancel(reason='cancelled') {
+    this.voiceContinuation=null;
     if(reason==='cancelled') this.mapTravelPaused=true;
     this.revokeObjective(reason);
     this.evaluationController?.abort();
@@ -438,6 +451,7 @@ export class CooperativeController {
     this.c.diagnose('cooperation.queue_changed',{reason,...this.diagnosticState()});
   }
   detachDialogue() {
+    this.agentMemory?.cancelOrganization();
     this.revokeObjective('dialogue_detached');
     this.evaluationController?.abort();
     this.dropProvisional('dialogue_detached');this.clearQuestion('dialogue_detached');
@@ -471,6 +485,8 @@ export class CooperativeController {
     const episodes = this.c.config?.companionRecall ? witnessedInteractions(observation) : [];
     const userFloor = Math.max(-Infinity,...turns.map(t=>t.order));
     return {trigger,test1016_turns:this.c.config?.test1016Turns===true,question_tracking:true,reference_tracking:true,execution_intent_tracking:true,delegated_objective:this.objectiveInput(),...(this.openQuestion?{open_question:this.questionInput()}:{}),
+      conversation_context:this.c.memory.conversationContext?.()??null,
+      ...(this.voiceContinuation?{voice_resume_context:{...this.voiceContinuation,same_scope:this.voiceContinuation.scope===scopeOf(observation)}}:{}),
       ...(witnessed ? {witnessed_history:witnessed} : {}),
       ...(episodes.length ? {witnessed_episodes:episodes,transfer_hypotheses:transferHypotheses(observation,episodes)} : {}),
       ...(this.agentMemory ? {agentic_memory:this.agentMemory.export(turns.map(t=>t.text).join(' '))} : {}),
@@ -784,6 +800,7 @@ export class CooperativeController {
           ?requests.filter(r=>r===task||r.utterance_ids.some(id=>answer.evidence_ids.includes(id))):requests;
         this.users=this.users.filter(r=>!consumed.includes(r));
         for(const r of consumed)if(r!==task)this.c.admissionNotice('merged',{},r);
+        if(['objective','request','revise','accept','cancel','pause','resume'].includes(answer.intent))this.voiceContinuation=null;
         if(answer.intent==='objective'){this.rememberObjective(answer,selected,fresh,task);return false;}
         if(!readOnly(answer))this.revokeObjective('new_user_direction');
         if(answer.compiled_offer){
@@ -933,6 +950,8 @@ export class CooperativeController {
     this.memory.start(a.step_key,operationId,fresh);this.publish('started');
   }
   close() {
+    this.agentMemory?.cancelOrganization();
+    this.voiceContinuation=null;
     this.revokeObjective('session_closed');
     this.evaluationController?.abort();
     this.dropProvisional('session_closed');this.clearQuestion('session_closed');

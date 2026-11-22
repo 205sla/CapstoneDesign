@@ -7,6 +7,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "PuzzleObservationSubsystem.h"
+#include "PuzzleAgentMemoryComponent.h"
 
 bool UPuzzleCharacterLibrary::SwapPlayerAndAI(const UObject* WorldContextObject, ACharacter* AICharacter)
 {
@@ -15,6 +16,8 @@ bool UPuzzleCharacterLibrary::SwapPlayerAndAI(const UObject* WorldContextObject,
         || Player->GetWorld() != AICharacter->GetWorld() || !Cast<AAIController>(AICharacter->GetController())) return false;
     const FVector PlayerPosition = Player->GetActorLocation();
     const FVector AIPosition = AICharacter->GetActorLocation();
+    auto* Memory = AICharacter->FindComponentByClass<UPuzzleAgentMemoryComponent>();
+    const bool bObservedPlayer = Memory && Memory->CanCurrentlyObserve(Player);
     UWorld* World = Player->GetWorld();
     Cast<AAIController>(AICharacter->GetController())->StopMovement();
     for (ACharacter* Character : { Player, AICharacter })
@@ -39,6 +42,9 @@ bool UPuzzleCharacterLibrary::SwapPlayerAndAI(const UObject* WorldContextObject,
     }
     bSwapped = bSwapped && IsValid(Player) && IsValid(AICharacter)
         && Player->GetActorLocation().Equals(AIPosition, .1f) && AICharacter->GetActorLocation().Equals(PlayerPosition, .1f);
+    if (bSwapped && Memory)
+        Memory->RecordPhysicalRelocation(TEXT("runtime_position_exchange"), AIPosition, AICharacter->GetActorLocation(),
+            bObservedPlayer ? Player : nullptr, PlayerPosition);
     if (IsValid(World))
         if (auto* Observer = World->GetSubsystem<UPuzzleObservationSubsystem>()) Observer->SampleNow();
     return bSwapped;

@@ -112,6 +112,31 @@ void FPuzzleExperienceMemory::Record(const TSharedRef<FJsonObject>& Event,
     if (Type == TEXT("scope_changed") || Type == TEXT("observation_gap")) { Close(Type); return; }
     const auto Data = Event->GetObjectField(TEXT("data"));
     const int32 Sequence = FCString::Atoi(*Event->GetStringField(TEXT("event_id")).RightChop(11));
+    if (Type == TEXT("action_result"))
+    {
+        // Results correlate by action ID, even when a relocation retired its window.
+        // Never reopen that window or attribute later scene changes to it.
+        for (int32 I = Episodes.Num() - 1; I >= 0; --I)
+            if (Episodes[I]->GetObjectField(TEXT("action"))->GetStringField(TEXT("action_event_id")) == Data->GetStringField(TEXT("action_event_id")))
+            {
+                if (!Episodes[I]->HasField(TEXT("action_result")))
+                {
+                    Episodes[I]->SetObjectField(TEXT("action_result"), Data);
+                    Episodes[I]->SetNumberField(TEXT("last_sequence"), Sequence);
+                }
+                return;
+            }
+        return;
+    }
+    if (Type == TEXT("physical_relocation"))
+    {
+        if (Active && Data->HasTypedField<EJson::Array>(TEXT("changes")))
+        {
+            Active->SetArrayField(TEXT("physical_changes"), Data->GetArrayField(TEXT("changes")));
+            Active->SetNumberField(TEXT("last_sequence"), Sequence);
+        }
+        return;
+    }
     if (Type == TEXT("action"))
     {
         Close(TEXT("next_action"));
@@ -152,12 +177,6 @@ void FPuzzleExperienceMemory::Record(const TSharedRef<FJsonObject>& Event,
         return;
     }
     if (!Active) return;
-    if (Type == TEXT("action_result") && Data->GetStringField(TEXT("action_event_id")) ==
-        Active->GetObjectField(TEXT("action"))->GetStringField(TEXT("action_event_id")))
-    {
-        Active->SetObjectField(TEXT("action_result"), Data);
-        Active->SetNumberField(TEXT("last_sequence"), Sequence);
-    }
     if (Type != TEXT("entity_changed") || !Data->HasField(TEXT("before"))) return;
     const auto RawBefore = Data->GetObjectField(TEXT("before")), RawAfter = Data->GetObjectField(TEXT("after"));
     TSet<FString> ChangedKeys;

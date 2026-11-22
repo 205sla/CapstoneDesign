@@ -336,21 +336,23 @@ bool UPuzzleLabAIComponent::OpenPassageDestination(AActor* Door, FVector& Destin
     return false;
 }
 
-bool UPuzzleLabAIComponent::HasWalkableRoute(const FVector& Destination) const
+bool UPuzzleLabAIComponent::HasWalkableRoute(const FVector& Destination, FString* Failure) const
 {
+    if (Failure) Failure->Reset();
+    auto Reject = [Failure](const TCHAR* Code) { if (Failure) *Failure = Code; return false; };
     auto* Pawn = Companion();
     auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
     FNavLocation Goal;
     if (!Pawn || !Nav || !Nav->ProjectPointToNavigation(Destination, Goal, FVector(40,40,200)))
     {
-        UE_LOG(LogTest1016Route, Verbose, TEXT("No projection at %s"), *Destination.ToString()); return false;
+        UE_LOG(LogTest1016Route, Verbose, TEXT("No projection at %s"), *Destination.ToString()); return Reject(TEXT("route_projection_failed"));
     }
     const FVector Start = Pawn->GetNavAgentLocation();
     if (FVector::DistSquared(Start, Goal.Location) <= FMath::Square(12.f)) return true;
     auto* Path = UNavigationSystemV1::FindPathToLocationSynchronously(Pawn, Start, Goal.Location, Pawn);
     if (!Path || !Path->IsValid() || Path->IsPartial())
     {
-        UE_LOG(LogTest1016Route, Verbose, TEXT("No complete path %s -> %s"),*Start.ToString(),*Goal.Location.ToString()); return false;
+        UE_LOG(LogTest1016Route, Verbose, TEXT("No complete path %s -> %s"),*Start.ToString(),*Goal.Location.ToString()); return Reject(TEXT("route_path_incomplete"));
     }
     // A baked nav polygon can span a retracted bridge. Check current floor
     // collision along the actual polyline, including bends and the destination.
@@ -374,7 +376,7 @@ bool UPuzzleLabAIComponent::HasWalkableRoute(const FVector& Destination) const
             if (FBox(-Hazard.Value, Hazard.Value).IsInsideOrOn(Hazard.Key.InverseTransformPosition(Body)))
             {
                 UE_LOG(LogTest1016Route, Verbose, TEXT("Route crosses observed running hazard at %s"), *P.ToString());
-                return false;
+                return Reject(TEXT("route_running_hazard"));
             }
         // Recast already validated slope and step height. The extra query is
         // for an absent floor. A walkable stair mesh can present a steep bevel
@@ -386,7 +388,7 @@ bool UPuzzleLabAIComponent::HasWalkableRoute(const FVector& Destination) const
             if (GetWorld()->LineTraceSingleByChannel(Floor,P+Offset+FVector(0,0,55),P+Offset-FVector(0,0,85),ECC_Pawn,Params)
                 && Floor.ImpactNormal.Z > 0.1f) return true;
         }
-        return false;
+        return Reject(TEXT("route_floor_missing"));
     };
     // A string-pulled path keeps turning points, not the elevation changes
     // between them. Sample the surface of the polygons this path traverses.
@@ -516,8 +518,10 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         if (IsTest1016() && PuzzleLabAI::Field(State,TEXT("kind")) == TEXT("lever"))
         {
             const bool InReach = CanReachInteraction(Actor);
-            State->SetStringField(TEXT("approach_route"), InReach ? TEXT("in_reach") :
-                HasWalkableRoute(ApproachDestination(Actor)) ? TEXT("walkable") : TEXT("blocked"));
+            FString Failure;
+            const bool Walkable = InReach || HasWalkableRoute(ApproachDestination(Actor), &Failure);
+            State->SetStringField(TEXT("approach_route"), InReach ? TEXT("in_reach") : Walkable ? TEXT("walkable") : TEXT("blocked"));
+            if (!Walkable) State->SetStringField(TEXT("route_reason"), Failure);
         }
         if (IsTest1016() && PuzzleLabAI::Field(State,TEXT("kind")) == TEXT("door"))
         {
@@ -680,7 +684,16 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         Add(TEXT("wait"), TEXT(""));
         for (const FString& Id : Keys) if (Objects.Contains(Id))
         {
-            if (PlayerTarget && Id == PlayerId) { Add(TEXT("move_to"), Id); continue; }
+            if (PlayerTarget && Id == PlayerId)
+            {
+                FString Failure;
+                const bool Walkable = !IsTest1016() || HasWalkableRoute(ApproachDestination(PlayerTarget), &Failure);
+                const auto PlayerState = Objects[Id]->GetObjectField(TEXT("state"));
+                if (IsTest1016()) PlayerState->SetStringField(TEXT("approach_route"), Walkable ? TEXT("walkable") : TEXT("blocked"));
+                if (Walkable) Add(TEXT("move_to"), Id);
+                else PlayerState->SetStringField(TEXT("route_reason"), Failure);
+                continue;
+            }
             auto* Actor = Resolve(Id); auto* D = PuzzleLabAI::Device(Actor);
             const auto CurrentState = Objects[Id]->GetObjectField(TEXT("state"));
             bool Passage = false;
@@ -852,9 +865,12 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
     {
         Finish(TEXT("failed"), TEXT("Open passage has no supported route"), TEXT("passage_unavailable")); return;
     }
-    if (IsTest1016() && !HasWalkableRoute(Destination))
+    FString RouteFailure;
+    if (IsTest1016() && !HasWalkableRoute(Destination, &RouteFailure))
     {
-        Finish(TEXT("failed"), TEXT("Current route is incomplete, unsupported, or crosses an observed running hazard"), TEXT("route_unavailable")); return;
+        UE_LOG(LogTest1016Route, Display, TEXT("Rejected operation=%s reason=%s start=%s destination=%s"),
+            *ActiveOperation, *RouteFailure, *ActivePawn->GetActorLocation().ToString(), *Destination.ToString());
+        Finish(TEXT("failed"), RouteFailure, TEXT("route_unavailable")); return;
     }
     MoveTarget = NewObject<UCommandTargetComponent>(ActiveTarget.Get(), NAME_None, RF_Transient);
     // Component construction can add it to OwnedComponents. Keep it out of observation/RefreshTargets.
@@ -913,7 +929,7 @@ void UPuzzleLabAIComponent::Arrived()
     if (ActiveAction == TEXT("move_to"))
     {
         const FVector Actual = ActivePawn.IsValid() ? ActivePawn->GetActorLocation() : FVector::ZeroVector;
-        const FVector Goal = bPlayerLocationMove ? ActiveTarget->GetActorLocation() :
+        const FVector Goal = bPlayerLocationMove ? TargetAtDispatch :
             (IsValid(MoveTarget) ? MoveTarget->GetApproachLocation() : TargetAtDispatch);
         UE_LOG(LogTemp, Display, TEXT("PuzzleLabAI arrival: operation=%s pawn=%s goal=%s distance=%.1f player_move=%d"),
             *ActiveOperation, *Actual.ToString(), *Goal.ToString(), FVector::Dist(Actual, Goal), bPlayerLocationMove);

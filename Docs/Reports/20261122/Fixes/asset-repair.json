@@ -1,0 +1,56 @@
+[
+  {
+    "path": "Content\\Platformer_8_Underworld\\Blueprints\\Components\\BML_Platformer.uasset",
+    "expected": "7e9d7f55ca5fc8f68a275044dd45f3799e1d5e1484e4c54a4a9288d5849023ee",
+    "actual": "7e9d7f55ca5fc8f68a275044dd45f3799e1d5e1484e4c54a4a9288d5849023ee",
+    "bytes": 18564
+  },
+  {
+    "path": "Content\\Platformer_8_Underworld\\Blueprints\\Components\\Common\\BML_Platformer.uasset",
+    "expected": "67f68909158392392412adf864076024f04a81eaaa14c0901f8d7454f09f0cab",
+    "actual": "67f68909158392392412adf864076024f04a81eaaa14c0901f8d7454f09f0cab",
+    "bytes": 18578
+  },
+  {
+    "path": "Content\\Platformer_8_Underworld\\Blueprints\\Components\\BP_AngleRotator.uasset",
+    "expected": "788dfce9305fafe2eafbacb0a4ae409918512432fd5dee61cd487b2cc2d9fcb6",
+    "actual": "788dfce9305fafe2eafbacb0a4ae409918512432fd5dee61cd487b2cc2d9fcb6",
+    "bytes": 96281
+  },
+  {
+    "path": "Content\\Platformer_8_Underworld\\Blueprints\\Components\\Common\\BP_DeformatorBase.uasset",
+    "expected": "c88789d1a774ba35c0473157aee54e407d71b11352d675a1aee680c94ac9badc",
+    "actual": "c88789d1a774ba35c0473157aee54e407d71b11352d675a1aee680c94ac9badc",
+    "bytes": 94796
+  },
+  {
+    "path": "Content\\Platformer_8_Underworld\\Blueprints\\Components\\BP_DeformatorBase.uasset",
+    "expected": "594259868aa35444a5ca043d6c3d3eeaecc5c0b3dfdd35f68c0732d6e13493db",
+    "actual": "594259868aa35444a5ca043d6c3d3eeaecc5c0b3dfdd35f68c0732d6e13493db",
+    "bytes": 94775
+  },
+  {
+    "path": "Content\\Platformer_8_Underworld\\Blueprints\\Components\\BP_Mover.uasset",
+    "expected": "04888790568baafde4411c5f242c19fb39f798be0341eb506b0c49f6c0125d35",
+    "actual": "04888790568baafde4411c5f242c19fb39f798be0341eb506b0c49f6c0125d35",
+    "bytes": 85906
+  },
+  {
+    "path": "Content\\Platformer_8_Underworld\\Blueprints\\Components\\BP_Mover_Betwean.uasset",
+    "expected": "b0b3ad19b4b098ec61fe7ecb679720df2cceb667edfb259b808da35f95e9d6c6",
+    "actual": "b0b3ad19b4b098ec61fe7ecb679720df2cceb667edfb259b808da35f95e9d6c6",
+    "bytes": 63648
+  },
+  {
+    "path": "Content\\Platformer_8_Underworld\\Blueprints\\Components\\BP_Rotator.uasset",
+    "expected": "439bdd073d6ec4801d34ecf8ba63d3f8af1fb380ceab374ee47bcddce09114b4",
+    "actual": "439bdd073d6ec4801d34ecf8ba63d3f8af1fb380ceab374ee47bcddce09114b4",
+    "bytes": 85931
+  },
+  {
+    "path": "Content\\Platformer_8_Underworld\\Blueprints\\Components\\BP_Scaler.uasset",
+    "expected": "3d23f46d567c8054a4ab3f0d8d7bbab98a331a9e60478eccd3a6be978b7fd74b",
+    "actual": "3d23f46d567c8054a4ab3f0d8d7bbab98a331a9e60478eccd3a6be978b7fd74b",
+    "bytes": 60652
+  }
+]

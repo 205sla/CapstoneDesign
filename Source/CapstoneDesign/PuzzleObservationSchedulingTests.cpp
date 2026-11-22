@@ -36,6 +36,7 @@ bool FPuzzleObservationSchedulingTest::RunTest(const FString& Parameters)
     World->GetWorldSettings()->NotifyBeginPlay();
     TestTrue(TEXT("start recording"), Observer->StartRecording(0.05f));
     const FString Path = Observer->GetSessionDirectory() / TEXT("CurrentState.json");
+    Observer->FlushDiagnosticFiles();
     FString InitialFile;
     TestTrue(TEXT("first snapshot written immediately"), FFileHelper::LoadFileToString(InitialFile, *Path));
     const auto InitialSnapshot = Observer->GetCurrentStateSnapshot();
@@ -76,6 +77,7 @@ bool FPuzzleObservationSchedulingTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("slow frame samples once, without timer catch-up burst"), Samples, 1);
     for (int32 I = 0; I < 4; ++I) { ++GFrameCounter; World->Tick(LEVELTICK_All, 0.25f); }
     FString PeriodicFile;
+    Observer->FlushDiagnosticFiles();
     TestTrue(TEXT("periodic snapshot readable after deadline"), FFileHelper::LoadFileToString(PeriodicFile, *Path));
     TestNotEqual(TEXT("ordinary disk snapshot refreshes after one game second"), PeriodicFile, InitialFile);
 
@@ -84,6 +86,7 @@ bool FPuzzleObservationSchedulingTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("second immediate toggle accepted"), Device->Interact(Lever));
     TestFalse(TEXT("two toggles restore inactive state"), Device->bDeviceActive);
     FString Events;
+    Observer->FlushDiagnosticFiles();
     TestTrue(TEXT("event journal readable"), FFileHelper::LoadFileToString(Events,
         *(Observer->GetSessionDirectory() / TEXT("Observations.jsonl"))));
     TArray<FString> Lines; Events.ParseIntoArrayLines(Lines);

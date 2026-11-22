@@ -12,23 +12,22 @@ export function passageCandidate(o, id) {
     && o.available_actions.some(a => a.action === 'move_to' && a.target_id === id);
 }
 
-const colorWords = {red:'빨간',orange:'주황',yellow:'노란',green:'초록',blue:'파란',purple:'보라'};
-export function roomClue(observation) {
-  const levers = observation.known_objects.filter(o => o.visibility === 'visible' && o.state?.kind === 'lever' && o.state.approach_route);
-  const usable = levers.filter(o => ['ai','either','both'].includes(o.state.interaction_actor) &&
-    observation.available_actions.some(a => a.target_id === o.id && a.action === 'interact'));
-  for (const here of usable) {
-    if (here.state.device_active === true) continue;
-    const color = colorWords[here.state.color], name = color ? color+' 레버' : '레버';
-    const peers = levers.filter(o => o.state.color === here.state.color && o.state.last_seen_scope === here.state.last_seen_scope);
-    if (usable.filter(o => peers.includes(o)).length !== 1) continue;
-    const others = peers.filter(o => o.id !== here.id);
-    if (others.some(o => o.state.interaction_actor === 'ai' && o.state.approach_route === 'blocked'))
-      return name+'가 더 있네. 지금 내가 걸어갈 수 있는 건 하나야.';
-    if (others.some(o => o.state.interaction_actor === 'player' && o.state.device_active === false))
-      return name+'가 하나씩 있네. 하나는 네 거고 하나는 내 거야.';
+// Player ownership is a possible request for help, never proof of the player's route.
+export function cooperationOpportunity(o) {
+  const ai = [], player = [], blocked = [];
+  const interactable = new Set(o.available_actions.filter(a => a.action === 'interact').map(a => a.target_id));
+  for (const object of o.known_objects) {
+    const state = object.state;
+    if (object.visibility !== 'visible' || state?.kind !== 'lever' || state.device_active !== false) continue;
+    if (state.interaction_actor === 'player') player.push(object.id);
+    if (['ai','both','either'].includes(state.interaction_actor)) {
+      if (interactable.has(object.id)) ai.push(object.id);
+      else if (state.approach_route === 'blocked') blocked.push(object.id);
+    }
   }
-  return null;
+  if (!ai.length && !player.length && !blocked.length) return null;
+  ai.sort(); player.sort(); blocked.sort();
+  return {ai, player, blocked, key:JSON.stringify([scopeOf(o), ai, player, blocked])};
 }
 
 // Closed -> open is a witnessed game event. First sight, remembered doors
@@ -37,7 +36,7 @@ export class Test1016Passage {
   constructor(dialogue) {
     this.dialogue = dialogue;
     this.gates = new Map();
-    this.mentioned = new Set();
+    this.mentioned = dialogue.coordinator.cooperation.mentionedOpportunities ??= new Set();
     this.timer = setInterval(() => this.poll(), 650);
     this.timer.unref();
     void this.poll();
@@ -66,7 +65,7 @@ export class Test1016Passage {
       if (this.closed) return;
       c.cooperation.observeLeverRoutes?.(o);
       const scope = scopeOf(o);
-      if (scope !== this.scope) { this.gates.clear(); this.interrupt(); this.scope = scope; this.enteredAt=performance.now(); }
+      if (scope !== this.scope) { this.gates.clear(); this.interrupt(); this.scope = scope; }
       const next = new Map();
       for (const door of doors(o)) {
         const open = isOpen(door);
@@ -77,14 +76,29 @@ export class Test1016Passage {
       this.gates = next;
       const event = this.pending;
       if (!event) {
-        if (performance.now()-this.enteredAt>2200 && !d.inputs.size && !d.output &&
-            o.execution_idle && c.cooperation.canStartPassage()) {
-          const clue=roomClue(o);
-          const clueKey=JSON.stringify([o.map_instance_id,o.agent_context?.respawn_epoch,clue]);
-          if (clue && !this.mentioned.has(clueKey)) {
-            this.mentioned.add(clueKey);
-            await d.deliver('room/'+scope,()=>({text:clue}));
-          }
+        const opportunity = cooperationOpportunity(o);
+        if (opportunity?.key !== this.opportunityKey) {
+          this.opportunityKey = opportunity?.key;
+          this.changedAt = performance.now();
+        }
+        const available = () => !this.closed && !this.pending && !d.inputs.size &&
+          !c.cooperation.voiceContinuation && !c.cooperation.memory?.roles &&
+          c.cooperation.objective?.state !== 'available' && c.cooperation.canStartPassage();
+        if (opportunity && !d.output && o.execution_idle && available() &&
+            performance.now() - this.changedAt > 2200 && performance.now() >= (this.nextInitiativeAt ?? 0) &&
+            !this.mentioned.has(opportunity.key)) {
+          this.mentioned.add(opportunity.key);
+          if (this.mentioned.size > 128) this.mentioned.delete(this.mentioned.values().next().value);
+          this.nextInitiativeAt = performance.now() + 15000;
+          // Keep sampling while the model speaks. A door opening takes priority.
+          const generation = d.generation;
+          let began = false;
+          const current = () => available() && this.opportunityKey === opportunity.key;
+          void Promise.resolve(d.converse('initiative', opportunity, current, () => { began = true; }))
+            .then(played => {
+              // Yield to the microphone. An unheard, interrupted turn can be reconsidered.
+              if (!played && !began && generation !== d.generation) this.mentioned.delete(opportunity.key);
+            });
         }
         return;
       }

@@ -43,6 +43,8 @@ public:
     FString GetSessionDirectory() const { return SessionDirectory; }
     UFUNCTION(BlueprintPure, Category="Puzzle|Observation")
     FString GetCurrentStateJson() const;
+    // Explicit offline/test barrier; ordinary samples never wait for disk.
+    void FlushDiagnosticFiles();
     // Internal read-only snapshot; consumers must not mutate nested JSON values.
     // Agent memory still applies its own live-volume disclosure gate.
     TSharedPtr<const class FJsonObject> GetCurrentStateSnapshot() const { return CurrentStateSnapshot; }
@@ -89,6 +91,7 @@ private:
     double LastSlowSampleLog = -1;
     FString SessionRootOverride;
     FString LastValidationError;
+    TSharedPtr<class FPuzzleFileWriter, ESPMode::ThreadSafe> FileWriter;
     TMap<FString, FEntity> Entities;
     // A bounded ledger; unresolved attempts are reported, never silently evicted.
     TMap<FString, FString> PendingActions;

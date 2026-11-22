@@ -23,5 +23,16 @@ export class DialogueMemory {
     for (const entry of ranked) if (entry.u.text.length <= remaining) { selected.push(entry); remaining -= entry.u.text.length; }
     return structuredClone(selected.sort((a, b) => a.i - b.i).map((entry) => entry.u));
   }
-  clear() { this.utterances.length = 0; }
+  conversationContext() {
+    return this.conversation ? structuredClone({...this.conversation,
+      semantics:'attributed_conversation_summary_not_engine_evidence_or_execution_permission'}) : null;
+  }
+  rememberConversation(value, dialogue) {
+    if(!value || typeof value.text!=='string' || value.text.length>900 || !Array.isArray(value.source_ids) || value.source_ids.length>24) return;
+    const allowed=new Set([...(this.conversation?.source_ids??[]),...dialogue.map(t=>t.utterance_id).filter(Boolean)]);
+    if(value.source_ids.some(id=>typeof id!=='string'||!allowed.has(id))) return;
+    // An empty summary intentionally withdraws old goals after a correction/cancel.
+    this.conversation={text:value.text,source_ids:[...new Set(value.source_ids)]};
+  }
+  clear() { this.utterances.length = 0; this.conversation=null; }
 }

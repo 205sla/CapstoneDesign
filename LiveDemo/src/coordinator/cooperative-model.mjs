@@ -261,7 +261,7 @@ target_question 항목이 있을 때는 여러 대상 중 어느 것인지 묻�
   // effort for the subsequent planner and every authority/condition check.
   const meaningModel = input.test1016_turns && model.backend==='openai' && ['medium','high','xhigh'].includes(model.reasoningEffort)
     ? Object.assign(Object.create(model),{reasoningEffort:'low'}) : model;
-  const frame=await structuredModelCall(meaningModel,{name:'cooperative_meaning',schema,policy:spatialPolicy+memoryPolicy+'\n'+companionExperiencePolicy+'\n'+policy+(assistant?'':'\n'+referencePolicy)+'\n현재 역할을 끝내라는 말만 있으면 cancel, 내려온 뒤 다른 곳으로 오라는 새 역할까지 명확하면 revise와 hold_transition=release_explicit로 전체 의도를 보존한다.',maxTokens:assistant?700+200*(input.audit_turns?.length??0):700,input:{speaker:input.trigger,audit_only:Boolean(input.audit_only),
+  const frame=await structuredModelCall(meaningModel,{name:'cooperative_meaning',schema,policy:spatialPolicy+memoryPolicy+'\n'+companionExperiencePolicy+'\n'+policy+(assistant?'':'\n'+referencePolicy)+'\n현재 역할을 끝내라는 말만 있으면 cancel, 내려온 뒤 다른 곳으로 오라는 새 역할까지 명확하면 revise와 hold_transition=release_explicit로 전체 의도를 보존한다.\n대상을 AI가 고르도록 맡긴 포괄적인 허가는 objective다. request/revise는 사용자의 말과 문맥으로 resolved_target_ids를 먼저 확정한다. 대상을 모르면 ask이며 뒤 계획 단계에 추측을 맡기지 않는다. conversation_context는 과거 대화의 해석이고 실행 허가가 아니다. voice_resume_context는 음성 재연결 전에 멈춘 협의다. 최신 사용자 발화로 재확인/정정/취소를 판정하고 현재 대상·권한·경로로 새로 검증한다. same_scope=false면 이전 대상을 그대로 재개하지 않는다.',maxTokens:assistant?700+200*(input.audit_turns?.length??0):700,input:{speaker:input.trigger,audit_only:Boolean(input.audit_only),
     ...(assistant?{audit_utterances:input.audit_turns??[]}:{}),reference_tracking:referenceTracking,
     pending_request:input.pending_request??null,open_question:input.open_question??null,
     ...(input.witnessed_history ? {witnessed_history:input.witnessed_history} : {}),
@@ -270,6 +270,7 @@ target_question 항목이 있을 때는 여러 대상 중 어느 것인지 묻�
     ...(input.lift_routes?.length ? {observed_lift_routes:input.lift_routes} : {}),
     execution_intent_tracking:intentions,delegated_objective:input.delegated_objective??null,roles:brief(input.ledger.roles),available_actions:input.observation.affordances,
     prior_dialogue:input.dialogue.filter(t=>!turns.some(u=>u.utterance_id===t.utterance_id)),proposal:brief(input.ledger.proposal),agreement:brief(input.ledger.agreement),
+    conversation_context:input.conversation_context??null,voice_resume_context:input.voice_resume_context??null,
     invalidated:input.invalidated,current_execution:input.current_execution,recent_results:input.recent_results,
     pending_offers:pendingOffers,ongoing_commitment:input.ongoing_commitment??null,release_permitted:input.release_permitted,
     ...(holding?{public_state:input.observation.objects}:{}),
@@ -318,6 +319,11 @@ target_question 항목이 있을 때는 여러 대상 중 어느 것인지 묻�
     result.next_step=input.proposal_startable_steps[0];
   if(frame.intent==='self_role')return {...result,plan:null,next_step:null,role_note:frame.meaning};
   if(frame.intent==='objective')return {...result,plan:null,next_step:null,objective_goal:frame.meaning};
+  // An unbound request is not evidence that a later planner may choose a referent.
+  // Open delegation belongs to objective; an ambiguous reference needs an answer.
+  if(referenceTracking && ['request','revise'].includes(result.intent) && !frame.resolved_target_ids.length)
+    return {...result,intent:'ask',basis:'ambiguous_reference',plan:null,next_step:null,
+      question:frame.question || '어떤 대상을 맡으면 될까?',candidate_ids:frame.candidate_ids??[]};
   // Alternatives are an unresolved offer, never an executable multi-action plan.
   // Keep the model's meaning and original provenance; compile only after a clear choice.
   if(frame.intent==='offer_choices')return {...result,plan:{goal:frame.meaning,steps:[]},next_step:null};

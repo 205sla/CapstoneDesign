@@ -13,16 +13,26 @@ import {referenceModel} from './cooperative-reference-model.mjs';
 import {scenarios} from './test1016-seven-stage-scenarios.mjs';
 
 const arg=n=>process.argv.find(a=>a.startsWith('--'+n+'='))?.slice(n.length+3);
+const localInitiative=process.argv.includes('--local-initiative');
+const initiativeTest=localInitiative || process.argv.includes('--initiative');
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const out=resolve(arg('output')??join(root,'Saved','AutomatedSevenStages',new Date().toISOString().replace(/[:.]/g,'-')));
 const keyFile=arg('key-file')??join(process.env.USERPROFILE,'Downloads','GPTliveKey.txt');
 await mkdir(out,{recursive:true});
-const report={started_at:new Date().toISOString(),mode:'real_engine_and_models_with_post_ASR_text_injection',
+const report={started_at:new Date().toISOString(),mode:localInitiative?'real_engine_scripted_local_models':'real_engine_and_models_with_post_ASR_text_injection',
  map:'/Game/Maps/LV_Test1016',microphone_test:false,speech_playback_test:false,autonomous_full_clear:false,
  owned_process_only:true,amem:arg('amem')!=='0',stages:[],questions:[],fixture_inputs:[],execution:[],spoken:[],errors:[]};
 const diagnostics=new GameplayDiagnostics({directory:join(out,'diagnostics'),metadata:{fixture:report.mode,
  source_sha256:diagnosticSourceHashes(),amem:report.amem}});
-const model=await referenceModel({keyFile,model:'gpt-6.1-terra',reasoningEffort:'high',timeoutMs:60000,
+const model=localInitiative ? {cooperate:async input=>{
+ const proposal=input.ledger.proposal;
+ if(input.trigger==='user' && proposal && input.heard_lever_offer===proposal.id) {
+  const step=proposal.steps[0];
+  return {intent:'accept',basis:'proposal_acceptance',proposal_id:proposal.id,plan:null,next_step:step.key,
+   evidence_ids:input.user_turns.map(t=>t.utterance_id),question:'',release:false,candidate_ids:[],resolved_target_ids:[step.target_id]};
+ }
+ return {intent:'keep',basis:'none',proposal_id:null,plan:null,next_step:null,evidence_ids:[],question:'',release:false};
+}} : await referenceModel({keyFile,model:'gpt-6.1-terra',reasoningEffort:'high',timeoutMs:60000,
  onDiagnostic:(e,d)=>diagnostics.record(e,d)});
 const demo=createDemoServer({port:0,actionModel:model,diagnostics,env:{COORDINATOR_MODE:'unreal',
  COORD_COOPERATIVE_PLAY:'1',COORD_TEST1016_TURNS:'1',COORD_AGENTIC_MEMORY:report.amem?'1':'0',
@@ -96,14 +106,44 @@ try {
  report.preflight=await fixture('inspect');
  await save();
  if(!process.argv.includes('--preflight')) {
-  report.swap_setup=await fixture('configure_swap');
-  const voice=new Test1016VoiceSession({});
-  voice.client=new OpenAI({apiKey:(await readFile(keyFile,'utf8')).trim(),maxRetries:0,timeout:20000,logLevel:'off'});
-  dialogue=demo.game.createDialogue({turnVoice:{reply:(d,s)=>voice.reply(d,s),organizeMemory:(d,s)=>voice.organizeMemory(d,s),
+  if (!initiativeTest) report.swap_setup=await fixture('configure_swap');
+  const voice=localInitiative ? {reply:async data=>{
+   const ai=data.initiative?.ai_targets[0], player=data.initiative?.player_targets[0];
+   if(player)return {mode:'help',help_target:player,offered_lever:null,text:'네 쪽 레버를 한번 확인해 줄래?'};
+   if(ai)return {mode:'offer',offered_lever:ai,help_target:null,text:'그럼 내가 내 쪽 레버를 맡아볼까?'};
+   return {mode:'quiet',text:''};
+  }} : new Test1016VoiceSession({});
+  if (!localInitiative) voice.client=new OpenAI({apiKey:(await readFile(keyFile,'utf8')).trim(),maxRetries:0,timeout:20000,logLevel:'off'});
+  dialogue=demo.game.createDialogue({turnVoice:{reply:async(d,s)=>{const line=await voice.reply(d,s);
+    if(initiativeTest && d.initiative)(report.initiatives??=[]).push({scene:d.initiative,line});
+    return line;},organizeMemory:voice.organizeMemory?.bind(voice),
    speak:async(text,signal,valid)=>{if(signal.aborted||!valid())return false;
     lastActivity=Date.now();report.spoken.push({at:Date.now(),text,delivery:'captured_text_not_audio'});
     await pause(300);return !signal.aborted&&valid();}}});
-  for(const scenario of scenarios) {
+  if (initiativeTest) {
+   await until(()=>report.spoken.length && !dialogue.output,45000,'first_unprompted_turn');
+   if(report.execution.length || report.questions.length)throw Error('unrequested_action');
+   let first=report.initiatives?.[0];
+   if(first?.line.mode==='help' && first.scene.player_targets.includes(first.line.help_target)) {
+    const o=await c.observe();
+    await fixture('player_interact',{actor:o.known_objects.find(x=>x.id===first.line.help_target).label});
+   }
+   await until(()=>c.cooperation.memory.proposal && !dialogue.output,45000,'heard_role_offer');
+   const proposal=c.cooperation.memory.proposal;
+   const target=proposal.steps[0].target_id;
+   const offered=report.initiatives.find(x=>x.line.mode==='offer' && x.line.offered_lever===target);
+   if (!offered || report.execution.length)throw Error('unheard_or_already_executed_offer');
+   const commands=[];
+   c.on('execution_command',command=>commands.push(command));
+   await ask(1,'accept_spontaneous_offer','응, 그렇게 나눠서 하자.');
+   const interactions=commands.filter(command=>command.action.action==='interact');
+   const applied=report.execution.find(event=>event.operation_id===interactions[0]?.operation_id &&
+    event.status==='completed' && event.result?.interaction_applied===true);
+   report.accepted_role={target,commands:interactions,completion:applied};
+   if(interactions.length!==1 || interactions[0].action.target_id!==target || !applied)
+    throw Error('accepted_offer_did_not_complete');
+   report.initiative_verified=true;
+  } else for(const scenario of scenarios) {
    const scope='Stage_'+String(scenario.stage).padStart(2,'0');
    const stage={number:scenario.stage,scope,expected_colors:scenario.colors,started_at:new Date().toISOString()};report.stages.push(stage);
    console.log('BEGIN',scope);
@@ -132,7 +172,7 @@ try {
   }
  }
  report.finished_at=new Date().toISOString();
- report.ok=process.argv.includes('--preflight')?true:report.stages.length===7&&report.stages.every(s=>s.completed)&&report.questions.length>0;
+ report.ok=initiativeTest?report.initiative_verified===true:process.argv.includes('--preflight')?true:report.stages.length===7&&report.stages.every(s=>s.completed)&&report.questions.length>0;
 }catch(error){report.ok=false;report.fatal=error.stack;}
 finally{
  dialogue?.dispose();await save();

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { fail } from './contracts.mjs';
 import { scopeOf } from './cooperative-memory.mjs';
 import { currentMotion, executionSpeech, executionStatusQuestion } from './execution-speech.mjs';
-import { Test1016Passage } from './test1016-passage.mjs';
+import { Test1016Passage, cooperationOpportunity } from './test1016-passage.mjs';
 import { cancelText } from './voice-turn-buffer.mjs';
 import { groundedArrival, playerSeparation } from './companion-grounding.mjs';
 import { witnessedInteractions, transferHypotheses } from './companion-context.mjs';
@@ -28,6 +28,7 @@ export class Test1016Dialogue {
     this.operationsAtOnset = new Map();
     this.seen = new Set();
     this.generation = 0;
+    this.announcedQuestions = new Set();
     this.requestListener = event => this.requestUpdate(event);
     this.executionListener = event => this.executionUpdate(event);
     coordinator.on('request_update', this.requestListener);
@@ -144,8 +145,17 @@ export class Test1016Dialogue {
     this.assessmentTimer.unref?.();
   }
   ask(q) {
-    this.deliver('question/' + q.id, () => ({ text: q.question }),
-      () => this.coordinator.cooperation.openQuestion?.id === q.id);
+    const identity = JSON.stringify([q.id, q.question]);
+    if (this.announcedQuestions?.has(identity)) return;
+    this.announcedQuestions ??= new Set();
+    this.announcedQuestions.add(identity);
+    if (this.announcedQuestions.size > 64) this.announcedQuestions.delete(this.announcedQuestions.values().next().value);
+    let began=false;
+    void this.deliver('question/' + q.id, () => ({ text: q.question }),
+      () => this.coordinator.cooperation.openQuestion?.id === q.id,()=>{began=true;}).then(played => {
+        // A question interrupted before delivery may be asked once again.
+        if (!played && !began) this.announcedQuestions.delete(identity);
+      });
   }
   requestUpdate(event) {
     if (this.closed || this.inputs.size || !this.lastCommand) return;
@@ -216,49 +226,68 @@ export class Test1016Dialogue {
     let text = fact.text;
     if (fact.kind === 'interacted' && c.operation?.target_kind === 'lever') text = '당겼어.';
     if (fact.kind === 'arrived') text = '다 왔어.';
-    if (fact.kind === 'failed' && c.operation?.error==='movement_failed') text = '가다가 길이 막혀서 멈췄어. 다른 쪽으로 가 볼까?';
+    if (fact.kind === 'failed' && c.operation?.error==='movement_failed') text = '이동이 중단됐어. 무엇이 막았는지는 아직 확인하지 못했어.';
+    if (fact.kind === 'failed' && c.operation?.error==='route_unavailable') text = '지금 위치에서는 안전하게 갈 경로를 확인하지 못했어. 다른 접근 방법을 같이 확인하자.';
+    if (fact.kind === 'failed' && c.operation?.error==='arrival_not_confirmed') text = '이동은 끝났지만 목표 지점 도착을 확인하지 못했어.';
     if (fact.kind === 'failed' && c.operation?.error==='passage_unavailable') text = '문 앞까지 길은 보이는데, 건너편에 설 자리를 못 찾겠어.';
     const played = await this.deliver(key, () => ({ text }), () => executionSpeech(c, query).key === original.key);
     if (refresh && !played && !this.closed && generation === this.generation && this.lastKey === key &&
         !this.output && executionSpeech(c, query).key !== original.key) await this.sayFact(query);
   }
-  converse(purpose) {
+  converse(purpose, opportunity, current = () => true, onStart) {
     const c = this.coordinator;
     let scope, executionKey;
-    this.deliver('conversation/' + purpose, async signal => {
-      const observed = await c.observe(signal);
+    return this.deliver('conversation/' + purpose + (opportunity ? '/' + opportunity.key : ''), async signal => {
+      let observed = await c.observe(signal);
       scope = scopeOf(observed);
-      const context = c.cooperation.input('user', observed, [], []);
       const original = executionSpeech(c);
       const execution = groundedArrival(original,c.operation,observed);
       executionKey = original.key;
-      const dialogue = c.memory.utterances.slice(-10).map(({speaker,text}) => ({speaker,text}));
-      const levers = context.observation.objects.filter(o => o.state?.kind === 'lever' && o.state.device_active === false &&
-        context.observation.affordances.some(a => a.action === 'interact' && a.target_id === o.id));
+      const dialogue = c.memory.utterances.slice(-10).map(({speaker,text,utterance_id}) => ({speaker,text,utterance_id}));
       const witnessed = this.config.companionRecall ? witnessedInteractions(observed) : [];
       const agentic = c.cooperation.agentMemory ? await c.cooperation.agentMemory.prepare(observed,{
         query:dialogue.filter(t=>t.speaker==='user').slice(-2).map(t=>t.text).join(' '),signal,
-        organize:this.turnVoice.organizeMemory?.bind(this.turnVoice)}) : null;
-      const payload = { purpose, dialogue, scene: context.observation,
-        offerable_levers: levers.map(o => ({id:o.id, color:o.state.color, owner:o.state.interaction_actor})),
+        organize:this.turnVoice.organizeMemory?.bind(this.turnVoice), background:true}) : null;
+      // Archive retrieval may yield. Never send its input-time position as current.
+      observed = await c.observe(signal);
+      if (signal.aborted || scopeOf(observed) !== scope) return null;
+      const freshContext = c.cooperation.input('user', observed, [], []);
+      const freshLevers = freshContext.observation.objects.filter(o => o.state?.kind === 'lever' && o.state.device_active === false &&
+        freshContext.observation.affordances.some(a => a.action === 'interact' && a.target_id === o.id));
+      if (opportunity && cooperationOpportunity(observed)?.key !== opportunity.key) return null;
+      const payload = { purpose, dialogue, ...(opportunity ? {initiative:{ai_targets:opportunity.ai, player_targets:opportunity.player, blocked_targets:opportunity.blocked}} : {}), scene: freshContext.observation,
+        conversation_context: c.memory.conversationContext?.() ?? null,
+        cooperation_state: c.cooperation.snapshot(),
+        voice_resume_context: c.cooperation.voiceContinuation ?? null,
+        offerable_levers: freshLevers.map(o => ({id:o.id, color:o.state.color, owner:o.state.interaction_actor})),
         execution: { kind: execution.kind, text: execution.text },
         current_player_separation:playerSeparation(observed),
         recent_observation_events:(observed.agent_context?.recent_experiences??[]).filter(e=>e.type==='observation_gap').slice(-2),
-        witnessed: context.witnessed_history, witnessed_episodes:witnessed,
+        witnessed: freshContext.witnessed_history, witnessed_episodes:witnessed,
         ...(agentic ? {agentic_memory:agentic} : {}),
         transfer_hypotheses:transferHypotheses(observed,witnessed),
-        lift_routes: context.lift_routes };
+        lift_routes: freshContext.lift_routes };
       this.diagnose('turn_voice.context',{purpose,observation_revision:observed.observation_revision,
         episode_ids:[...new Set([...witnessed.map(e=>e.event),...(agentic?.notes??[]).map(n=>n.id)])],payload_bytes:Buffer.byteLength(JSON.stringify(payload)),payload});
       const line = await this.turnVoice.reply(payload, signal);
       this.diagnose('turn_voice.evidence',{purpose,offered_episode_ids:[...new Set([...witnessed.map(e=>e.event),...(agentic?.notes??[]).map(n=>n.id)])],used_episode_ids:line.evidence_ids??[]});
-      if (signal.aborted || scopeOf(await c.observe(signal)) !== scope || line.mode === 'quiet') return null;
+      if (signal.aborted || line.mode === 'quiet') return null;
+      const latest = await c.observe(signal);
+      if (scopeOf(latest) !== scope) return null;
+      if (opportunity) {
+        if (!current() || cooperationOpportunity(latest)?.key !== opportunity.key) return null;
+        if (line.mode === 'offer' && opportunity.ai.includes(line.offered_lever))
+          return {...line, offerObservation:latest};
+        if (line.mode === 'help' && (opportunity.player.includes(line.help_target) || opportunity.blocked.includes(line.help_target))) return line;
+        return null;
+      }
+      if (line.continuity) c.memory.rememberConversation?.(line.continuity, dialogue);
       if (line.mode === 'status') { this.sayFact('status', true); return null; }
-      if (line.mode === 'offer' && levers.some(o => o.id === line.offered_lever))
+      if (line.mode === 'offer' && freshLevers.some(o => o.id === line.offered_lever))
         return {...line, offerObservation:observed};
       return line;
-    }, () => (!executionKey || executionSpeech(c).key === executionKey) &&
-      (!scope || !c.cooperation.lastObservation || scopeOf(c.cooperation.lastObservation) === scope));
+    }, () => current() && (!executionKey || executionSpeech(c).key === executionKey) &&
+      (!scope || !c.cooperation.lastObservation || scopeOf(c.cooperation.lastObservation) === scope), onStart);
   }
   async deliver(key, compose, current = () => true, onStart) {
     if (this.closed || this.inputs.size || this.lastKey === key || !current()) return;
@@ -282,7 +311,9 @@ export class Test1016Dialogue {
       if (!played || !valid()) return;
       const entry = this.coordinator.memory.add({ speaker: 'assistant', source: 'confirmed_text', text: line.text });
       this.coordinator.cooperation.receipt(entry);
-      if (line.mode === 'offer') {
+      // A user-delegated objective may be accepted in ordinary reply wording.
+      // Only the same action AI may turn that speech into one validated step.
+      if (line.mode === 'offer' || this.coordinator.cooperation.objective?.state === 'available') {
         if (line.offerObservation)
           this.coordinator.cooperation.rememberLeverOffer(entry,line.offered_lever,line.offerObservation);
         else this.coordinator.cooperation.assistant(entry);
@@ -291,7 +322,15 @@ export class Test1016Dialogue {
       this.diagnose('turn_voice.played', { key, utterance_id: entry.utterance_id });
       return true;
     } catch (error) {
-      if (!output.signal.aborted && !this.closed) this.fail(error.code ?? 'companion_speech_failed');
+      if (!output.signal.aborted && !this.closed) {
+        const code=error.code??error.message??'companion_speech_failed';
+        this.fail(code);
+        if(!key.startsWith('conversation/initiative/') && /^invalid_dialogue|^incomplete_dialogue/.test(code) && valid()) {
+          const text='대답을 제대로 만들지 못했어. 방금 부탁을 다시 확인해 줄래?';
+          this.diagnose('turn_voice.selected',{key:key+'/error',text,mode:'fact',reason:code});
+          try {await this.turnVoice.speak(text,output.signal,valid);}catch{/* Original failure remains visible. */}
+        }
+      }
     } finally {
       if (output.signal.aborted) this.diagnose('turn_voice.interrupted', { key, reason: output.signal.reason });
       if (this.output === output) this.output = null;
@@ -315,7 +354,10 @@ export class Test1016Dialogue {
         ['session_id','map_instance_id','observer_id'].every(k => op[k] === c.context[k]);
       const ownsPassage = c.task?.cooperative?.agreement_id && c.task.cooperative.agreement_id === c.cooperation.memory.agreement?.id &&
         c.cooperation.memory.agreement.map_event?.kind === 'door_opened';
+      c.cooperation.captureVoiceContinuation?.();
+      const continuation=c.cooperation.voiceContinuation;
       if (!held && (c.task?.source?.startsWith('voice') || ownsPassage) && !finished.has(c.task.state)) c.cancel();
+      c.cooperation.voiceContinuation=continuation;
       c.cooperation.detachDialogue();
     }
     this.discardPendingRequest('dialogue_closed');

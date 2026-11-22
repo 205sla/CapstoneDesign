@@ -19,7 +19,7 @@ export class AgenticPuzzleMemory {
     const c=o.agent_context;
     if(!c?.observation_session || !c.agent_id)return;
     const key=identity(o);
-    if(this.identity!==key){this.identity=key;this.notes.clear();this.rooms.clear();this.revision=0;this.archiveAt=0;this.scope=null;}
+    if(this.identity!==key){this.cancelOrganization();this.identity=key;this.notes.clear();this.rooms.clear();this.revision=0;this.archiveAt=0;this.scope=null;}
     this.context={session:c.observation_session,agent:c.agent_id};
     const scope=JSON.stringify([...(c.active_scope_ids??[])].sort());
     if(this.scope && this.scope!==scope) {
@@ -41,7 +41,7 @@ export class AgenticPuzzleMemory {
       !/^experience:\d+$/.test(record.episode_id??'') || !Number.isFinite(record.last_sequence) ||
       record.last_sequence>c.experience_sequence || record.target_metadata?.valid!==true)return;
     const effects=[];
-    for(const change of record.changes??[]) {
+    for(const change of [...(record.changes??[]),...(record.physical_changes??[])]) {
       if(change.entity_id===a.entity_id)continue;
       const before=change.before?.state??{},after=change.after?.state??{};
       for(const key of new Set([...Object.keys(before),...Object.keys(after)])) {
@@ -101,11 +101,24 @@ export class AgenticPuzzleMemory {
   }
   publicNote(n) {return {id:n.id,fact:structuredClone(n.fact),context:n.context,keywords:n.keywords,
     links:n.links.filter(id=>this.notes.has(id)),version:n.version,interpretation_is_not_new_observation:true};}
-  async prepare(o,{query='',organize,signal}={}) {
+  cancelOrganization() { this.backgroundController?.abort(); }
+  async prepare(o,{query='',organize,signal,background=false}={}) {
     await this.refreshArchive(o);
     const captured=this.identity;
     const candidates=this.retrieve(query,16);
     if(!candidates.length)return this.export(query,[]);
+    if(background) {
+      // Retrieval is immediate; interpretation/evolution never holds a spoken reply.
+      if(organize && !this.backgroundJob && candidates.some(n=>this.notes.get(n.id)?.dirty) && !signal?.aborted) {
+        const controller=new AbortController();this.backgroundController=controller;
+        this.backgroundJob=this.prepare(o,{query,organize,signal:controller.signal})
+          .catch(error=>this.diagnose('amem.background_failed',{code:error.code??'organization_failed'}))
+          .finally(()=>{if(this.backgroundController===controller){this.backgroundJob=null;this.backgroundController=null;}});
+      }
+      return this.export(query);
+    }
+    const capturedScope=this.scope;
+    const signatures=new Map(candidates.map(n=>[n.id,this.notes.get(n.id)?.signature]));
     let selected=this.retrieve(query,3).map(n=>n.id);
     if(organize) {
       const started=performance.now();
@@ -118,11 +131,11 @@ export class AgenticPuzzleMemory {
           current_scene:o.known_objects.filter(x=>x.visibility==='visible').map(x=>({id:x.id,kind:x.state?.kind,color:x.state?.color,
             actor:x.state?.interaction_actor,route:x.state?.approach_route,active:x.state?.device_active})),
           rooms:[...this.rooms.values()].slice(-8)},signal);
-        if(signal?.aborted || this.identity!==captured)return this.export(query,[]);
+        if(signal?.aborted || this.identity!==captured || this.scope!==capturedScope)return this.export(query,[]);
         const allowed=new Set(this.notes.keys());
         for(const edit of decision.notes??[]) {
           const n=this.notes.get(edit.id);
-          if(!n || !allowed.has(edit.id) || !Array.isArray(edit.keywords) || edit.keywords.length>12 ||
+          if(!n || !allowed.has(edit.id) || (signatures.has(edit.id) && signatures.get(edit.id)!==n.signature) || !Array.isArray(edit.keywords) || edit.keywords.length>12 ||
             edit.keywords.some(k=>typeof k!=='string'||k.length>60) || typeof edit.context!=='string' || edit.context.length>500 ||
             !Array.isArray(edit.links) || edit.links.some(id=>id===edit.id||!allowed.has(id)))continue;
           n.keywords=[...new Set(edit.keywords)];n.context=edit.context;n.links=[...new Set(edit.links)].slice(0,6);n.dirty=false;
