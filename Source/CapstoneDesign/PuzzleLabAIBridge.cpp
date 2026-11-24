@@ -284,6 +284,56 @@ FVector UPuzzleLabAIComponent::ApproachDestination(AActor* Target) const
     return Point;
 }
 
+bool UPuzzleLabAIComponent::FindInteractionApproach(AActor* Target, FVector& Destination, FString* Failure) const
+{
+    if (Failure) Failure->Reset();
+    auto* Pawn = Companion();
+    auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+    if (!IsValid(Target) || !Pawn || !Nav)
+    {
+        if (Failure) *Failure = TEXT("route_projection_failed");
+        return false;
+    }
+    const FVector Center = Target->GetActorLocation();
+    FVector TowardPawn = (Pawn->GetActorLocation() - Center).GetSafeNormal2D();
+    if (TowardPawn.IsNearlyZero()) TowardPawn = FVector::ForwardVector;
+    const float Radius = Pawn->GetSimpleCollisionRadius(), HalfHeight = Pawn->GetSimpleCollisionHalfHeight();
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(PuzzleLabApproachClearance), false, Pawn);
+    TArray<FVector, TInlineAllocator<16>> Tried;
+    FString FirstFailure;
+    // Keep the ordinary approach first. Search both sides and a second radius
+    // only when it fails; no target names, room coordinates or collision edits.
+    for (float Distance : {PuzzleLabAI::ApproachDistance, 180.f})
+    {
+        for (float Angle : {0.f, 45.f, -45.f, 90.f, -90.f, 135.f, -135.f, 180.f})
+        {
+            const FVector Requested = Center + Distance * TowardPawn.RotateAngleAxis(Angle, FVector::UpVector);
+            FNavLocation Goal;
+            FString Reason;
+            if (!Nav->ProjectPointToNavigation(Requested, Goal, FVector(40,40,200))) Reason = TEXT("route_projection_failed");
+            else
+            {
+                if (Tried.ContainsByPredicate([&](const FVector& P) { return P.Equals(Goal.Location, 5.f); })) continue;
+                Tried.Add(Goal.Location);
+                const FVector Body = Goal.Location + FVector(0,0,HalfHeight);
+                if (!CanReachInteractionFrom(Target, Body)) Reason = TEXT("route_interaction_unreachable");
+                else if (GetWorld()->OverlapBlockingTestByChannel(Body, FQuat::Identity, ECC_Pawn,
+                    FCollisionShape::MakeCapsule(Radius, HalfHeight), Params)) Reason = TEXT("route_destination_blocked");
+                else if (HasWalkableRoute(Goal.Location, &Reason))
+                {
+                    // The executor receives this validated nav point, not the
+                    // unprojected offset that could land across a wall or gap.
+                    Destination = Goal.Location;
+                    return true;
+                }
+            }
+            if (FirstFailure.IsEmpty()) FirstFailure = Reason;
+        }
+    }
+    if (Failure) *Failure = FirstFailure.IsEmpty() ? TEXT("route_no_interaction_approach") : FirstFailure;
+    return false;
+}
+
 bool UPuzzleLabAIComponent::OpenPassageDestination(AActor* Door, FVector& Destination) const
 {
     const auto* Pair = Door->FindComponentByClass<URainbowCoopDoorComponent>();
@@ -521,7 +571,9 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         {
             const bool InReach = CanReachInteraction(Actor);
             FString Failure;
-            const bool Walkable = InReach || HasWalkableRoute(ApproachDestination(Actor), &Failure);
+            FVector Approach;
+            const bool Walkable = InReach || (D && D->Mode != EPuzzleDeviceMode::Hold
+                ? FindInteractionApproach(Actor, Approach, &Failure) : HasWalkableRoute(ApproachDestination(Actor), &Failure));
             State->SetStringField(TEXT("approach_route"), InReach ? TEXT("in_reach") : Walkable ? TEXT("walkable") : TEXT("blocked"));
             if (!Walkable) State->SetStringField(TEXT("route_reason"), Failure);
         }
@@ -706,18 +758,32 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
             }
             if (PuzzleLabAI::Field(CurrentState, TEXT("approach_route")) == TEXT("blocked")) continue;
             if (auto* Lift = Cast<ARainbowPuzzleMechanism>(Actor))
+            {
                 for (bool bUpper : {false, true})
                     if (CanBoardLift(Lift, Id, bUpper))
                         for (const TCHAR* Party : {TEXT("solo"), TEXT("together")})
                             Add(TEXT("ride_lift"), Id, bUpper ? TEXT("upper") : TEXT("lower"), Party);
+                if (Lift->EffectColor == ERainbowPuzzleColor::Purple)
+                {
+                    FString Failure;
+                    const bool CanBoard = CanStandOnLift(Lift, &Failure);
+                    CurrentState->SetStringField(TEXT("movement_goal"), TEXT("stand_on_platform"));
+                    CurrentState->SetStringField(TEXT("approach_route"), CanBoard ? TEXT("walkable") : TEXT("blocked"));
+                    if (CanBoard) Add(TEXT("move_to"), Id);
+                    else CurrentState->SetStringField(TEXT("route_reason"), Failure);
+                    continue;
+                }
+            }
             if (Actor && PuzzleObservationMetadata::Read(*Actor).bNavigationTarget) { Add(TEXT("move_to"), Id); continue; }
             const auto* Pawn = Cast<APawn>(Actor);
             if (Actor == Companion() || (!D && !(Pawn && Pawn->IsPlayerControlled()))) continue;
             // A Hold device's destination is its trigger center: even a plain
             // move physically occupies it. Publish one entry action so the
             // model cannot omit the real-contact check by choosing move_to.
+            FVector Approach;
+            const bool bInteractionApproach = IsTest1016() && PuzzleObservationMetadata::Read(*Actor).Kind == TEXT("lever");
             if ((!D || D->Mode != EPuzzleDeviceMode::Hold) && (PuzzleLabAI::Field(CurrentState, TEXT("approach_route")) != TEXT("in_reach")
-                || HasWalkableRoute(ApproachDestination(Actor)))) Add(TEXT("move_to"), Id);
+                || (bInteractionApproach ? FindInteractionApproach(Actor, Approach) : HasWalkableRoute(ApproachDestination(Actor))))) Add(TEXT("move_to"), Id);
             if (D && PuzzleLabAI::AllowsAI(Actor)) Add(D->Mode == EPuzzleDeviceMode::Hold ?
                 (Actor->IsA<AProceduralCoopDevice>() ? TEXT("hold_plate") : TEXT("occupy_plate")) : TEXT("interact"), Id);
         }
@@ -824,21 +890,23 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
         && PuzzleObservationMetadata::Read(*ActiveTarget.Get()).Kind == TEXT("door")
         && FindFProperty<FBoolProperty>(ActiveTarget->GetClass(),TEXT("bDoorOpen"));
     bPlayerLocationMove = ActiveAction == TEXT("move_to") && ActiveTarget.IsValid() && ActiveTarget.Get() == PlayerPawn();
+    const auto* LiftTarget = Cast<ARainbowPuzzleMechanism>(ActiveTarget.Get());
+    bBoardLiftOnly = ActiveAction == TEXT("move_to") && LiftTarget && LiftTarget->EffectColor == ERainbowPuzzleColor::Purple;
     MoveRequest = FAIRequestID::InvalidRequest; bAwaitingContact = false;
     bReportedMotion = false;
     bPersistentHold = ActiveAction == TEXT("hold_plate") && A->GetObjectField(TEXT("arguments"))->GetStringField(TEXT("until")) == TEXT("cancelled") && ActiveTarget.IsValid() && ActiveTarget->IsA<AProceduralCoopDevice>();
     bHolding = bReleasing = false;
     Deadline = FPlatformTime::Seconds() + 60; NextHeartbeat = FPlatformTime::Seconds() + 1;
-    if (ActiveAction == TEXT("ride_lift"))
+    if (ActiveAction == TEXT("ride_lift") || bBoardLiftOnly)
     {
         const auto Args = A->GetObjectField(TEXT("arguments"));
-        bRideUpper = PuzzleLabAI::Field(Args, TEXT("destination")) == TEXT("upper");
-        bRideTogether = PuzzleLabAI::Field(Args, TEXT("party")) == TEXT("together");
+        bRideUpper = bBoardLiftOnly ? LiftTarget->bAtStart : PuzzleLabAI::Field(Args, TEXT("destination")) == TEXT("upper");
+        bRideTogether = !bBoardLiftOnly && PuzzleLabAI::Field(Args, TEXT("party")) == TEXT("together");
         bRideBoarded = bRidePairBoarded = bRideAtDestination = bRideHumanAtDestination = false;
         RidePartner = PlayerPawn(); LiftExit.Reset(); LastRidePhase.Reset(); RideContactLostAt = 0;
         bBoardingJumpUsed = false; BoardingProgressAt = FPlatformTime::Seconds();
         BoardingProgressPosition = ActivePawn.IsValid() ? ActivePawn->GetActorLocation() : FVector::ZeroVector;
-        if (!CanBoardLift(Cast<ARainbowPuzzleMechanism>(ActiveTarget.Get()), ActiveEntityId, bRideUpper))
+        if (!(bBoardLiftOnly ? CanStandOnLift(LiftTarget) : CanBoardLift(LiftTarget, ActiveEntityId, bRideUpper)))
         { Finish(TEXT("failed"), TEXT("No local boarding point for this observed stop"), TEXT("lift_unavailable")); return; }
         TargetAtDispatch = ActiveTarget->GetActorLocation();
         TickLiftRide(FPlatformTime::Seconds()); return;
@@ -868,7 +936,10 @@ void UPuzzleLabAIComponent::ExecuteGameAction_Implementation(const FString& Oper
         Finish(TEXT("failed"), TEXT("Open passage has no supported route"), TEXT("passage_unavailable")); return;
     }
     FString RouteFailure;
-    if (IsTest1016() && !HasWalkableRoute(Destination, &RouteFailure))
+    const bool bInteractionApproach = IsTest1016() && D && D->Mode != EPuzzleDeviceMode::Hold &&
+        PuzzleObservationMetadata::Read(*ActiveTarget.Get()).Kind == TEXT("lever");
+    if (IsTest1016() && !(bInteractionApproach ? FindInteractionApproach(ActiveTarget.Get(), Destination, &RouteFailure)
+        : HasWalkableRoute(Destination, &RouteFailure)))
     {
         UE_LOG(LogTest1016Route, Display, TEXT("Rejected operation=%s reason=%s start=%s destination=%s"),
             *ActiveOperation, *RouteFailure, *ActivePawn->GetActorLocation().ToString(), *Destination.ToString());
@@ -908,10 +979,17 @@ void UPuzzleLabAIComponent::MoveCompleted(FAIRequestID RequestId, EPathFollowing
 bool UPuzzleLabAIComponent::CanReachInteraction(AActor* Target) const
 {
     auto* Pawn = Companion();
+    return Pawn && CanReachInteractionFrom(Target, Pawn->GetActorLocation());
+}
+
+bool UPuzzleLabAIComponent::CanReachInteractionFrom(AActor* Target, const FVector& PawnLocation) const
+{
+    auto* Pawn = Companion();
     if (!IsValid(Target) || !Pawn) return false;
-    const FVector Delta = Target->GetActorLocation() - Pawn->GetActorLocation();
+    const FVector Delta = Target->GetActorLocation() - PawnLocation;
     if (Delta.Size2D() > PuzzleLabAI::InteractionDistance || FMath::Abs(Delta.Z) > 180.f) return false;
     FVector Eye; FRotator Rotation; Pawn->GetActorEyesViewPoint(Eye, Rotation);
+    Eye += PawnLocation - Pawn->GetActorLocation();
     FVector Center, Extent; Target->GetActorBounds(true, Center, Extent);
     FHitResult Hit; FCollisionQueryParams Params(SCENE_QUERY_STAT(PuzzleLabInteraction), false, Pawn);
     // A transparent collision wall must not enable reaching through it merely
@@ -987,7 +1065,7 @@ void UPuzzleLabAIComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
     if (const auto* Memory = AgentMemory(); Memory && Memory->GetRespawnEpoch() != ActiveRespawnEpoch)
     { Finish(TEXT("failed"), TEXT("Physical location reset invalidated the previous operation"), TEXT("stage_respawn")); return; }
     const double Now = FPlatformTime::Seconds();
-    if (ActiveAction == TEXT("ride_lift")) { TickLiftRide(Now); return; }
+    if (ActiveAction == TEXT("ride_lift") || bBoardLiftOnly) { TickLiftRide(Now); return; }
     if (bReleasing)
     {
         auto* D = PuzzleLabAI::Device(ActiveTarget.Get());
@@ -1062,16 +1140,17 @@ void UPuzzleLabAIComponent::Finish(const FString& Status, const FString& Detail,
         Result->SetBoolField(TEXT("stopped"), ActiveController.IsValid() && ActiveController->GetMoveStatus()==EPathFollowingStatus::Idle);
     }
     if (bArrived) Result->SetBoolField(TEXT("arrived"), true);
-    if (ActiveAction == TEXT("ride_lift"))
+    if (ActiveAction == TEXT("ride_lift") || bBoardLiftOnly)
     {
         Result->SetBoolField(TEXT("ai_boarded"), bRideBoarded);
-        Result->SetBoolField(TEXT("ai_disembarked"), Status == TEXT("completed"));
+        Result->SetBoolField(TEXT("ai_disembarked"), !bBoardLiftOnly && Status == TEXT("completed"));
         Result->SetBoolField(TEXT("pair_boarded"), bRidePairBoarded);
         Result->SetBoolField(TEXT("pair_at_stop"), bRideHumanAtDestination);
         if (auto* Rider = Cast<ACharacter>(ActivePawn.Get()))
         {
             Rider->ConsumeMovementInputVector();
-            if (Status == TEXT("cancelled"))
+            Rider->StopJumping();
+            if (bBoardLiftOnly || Status == TEXT("cancelled") || Status == TEXT("failed"))
             {
                 Rider->GetCharacterMovement()->StopMovementImmediately();
                 Result->SetBoolField(TEXT("stopped"), true);
@@ -1090,6 +1169,7 @@ void UPuzzleLabAIComponent::Finish(const FString& Status, const FString& Detail,
     if (IsValid(MoveTarget)) MoveTarget->DestroyComponent();
     MoveTarget = nullptr; MoveRequest = FAIRequestID::InvalidRequest; bAwaitingContact = false; bPlayerLocationMove = false;
     bPersistentHold=bHolding=bReleasing=false;
+    bBoardLiftOnly=false;
     if (auto* Observer = GetWorld()->GetSubsystem<UPuzzleObservationSubsystem>()) Observer->SampleNow();
 }
 void UPuzzleLabAIComponent::CancelGameAction_Implementation(const FString& OperationId)

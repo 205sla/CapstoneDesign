@@ -23,6 +23,11 @@ export function routeExplanation(object) {
   if (state?.kind === 'door' && state.passage_walkable === false)
     return [true,'True'].includes(state['property.bDoorOpen']) ? '문은 열렸는데 여기선 건너편까지 이어지는 길을 못 찾겠어.' : '아직 문이 닫혀 있어서 못 지나가겠어.';
   if (state?.approach_route === 'blocked') {
+    if (state.kind === 'platform') {
+      if (state.route_reason === 'lift_not_docked') return '발판이 아직 정차하지 않아서 지금 올라설 수 없어. 멈추면 다시 확인하자.';
+      if (state.route_reason === 'lift_dock_too_far') return '여기서는 발판 탑승 구역이 멀어. 먼저 가까운 바닥 쪽에서 합류하자.';
+      return '발판은 보이지만 지금 위치에서 발판 위까지 안전하게 올라설 경로를 확인하지 못했어. 다른 접근 방법을 같이 확인하자.';
+    }
     if (state.role==='player') return '지금 네 위치까지 안전하게 갈 경로를 확인하지 못했어. 다른 곳에서 합류하거나 이동 수단을 같이 확인하자.';
     const color = {yellow:'노란',orange:'주황',red:'빨간',green:'초록',blue:'파란',purple:'보라'}[state.color];
     return `${color ? color+' ' : '그 '}레버는 보이지만, 현재 위치에서 안전하게 접근할 경로를 확인하지 못했어. 다른 접근 방법을 같이 확인하자.`;
