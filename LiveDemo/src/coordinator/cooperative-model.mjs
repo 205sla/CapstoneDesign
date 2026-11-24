@@ -345,6 +345,8 @@ next_step은 현재 바로 시작할 AI 단계 key 또는 null. assistant 제안
   }
   const planned=await structuredModelCall(model,{name:'cooperative_plan',schema:planSchema,policy:spatialPolicy+memoryPolicy+'\n'+companionExperiencePolicy+'\n'+planPolicy,maxTokens:1000,input:{
     intent:result.intent,meaning:frame.meaning,timing:frame.timing,current_utterances:turns,
+    available_actions:input.observation.affordances,
+    platform_boarding:'A platform move_to with movement_goal=stand_on_platform ends on actual deck contact and stays there. Use it for boarding or standing only. A requested trip to another stop uses an advertised ride_lift; do not add a trip to a boarding-only request.',
     ...(input.observation.affordances.some(a=>a.action==='ride_lift') ? {lift_choices:input.observation.affordances.filter(a=>a.action==='ride_lift')} : {}),
     ...(input.witnessed_history ? {witnessed_history:input.witnessed_history} : {}),
     ...(input.agentic_memory ? {agentic_memory:input.agentic_memory} : {}),

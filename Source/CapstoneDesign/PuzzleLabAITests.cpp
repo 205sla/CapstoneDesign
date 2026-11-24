@@ -154,6 +154,14 @@ bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Beyond horizontal reach rejected"), CanReach(FVector(221, 0, 0)));
     TestTrue(TEXT("Vertical reach boundary allowed"), CanReach(FVector(120, 0, 180)));
     TestFalse(TEXT("Beyond vertical reach rejected"), CanReach(FVector(120, 0, 181)));
+    Lever->SetActorLocation(FVector(400, 0, 0));
+    const FVector OriginalPawnLocation = Pawn->GetActorLocation();
+    TestFalse(TEXT("Current pawn cannot reach a distant lever"), Bridge->PuzzleAI->CanReachInteraction(Lever));
+    TestTrue(TEXT("Candidate body position uses the same interaction reach"),
+        Bridge->PuzzleAI->CanReachInteractionFrom(Lever, FVector(280, 0, 0)));
+    TestFalse(TEXT("Candidate beyond vertical reach is rejected"),
+        Bridge->PuzzleAI->CanReachInteractionFrom(Lever, FVector(280, 0, -181)));
+    TestTrue(TEXT("Testing candidate positions never moves the real pawn"), Pawn->GetActorLocation().Equals(OriginalPawnLocation));
     Lever->SetActorLocation(FVector(120, 0, 0));
     Lever->Tags = { TEXT("Observation.Kind.Lever"), TEXT("Observation.Color.Yellow"), TEXT("Observation.Use.Player") };
     ExecuteNear(); TestEqual(TEXT("Player-only device remains guarded"), Interactions, 2);
@@ -164,6 +172,10 @@ bool FPuzzleLabAIBridgeTest::RunTest(const FString& Parameters)
     Barrier->SetCollisionResponseToAllChannels(ECR_Ignore); Barrier->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
     Barrier->RegisterComponent(); Wall->SetActorLocation(FVector(60, 0, 0));
     TestFalse(TEXT("Transparent pawn-blocking wall prevents reaching through"), CanReach(FVector(120, 0, 0)));
+    TestFalse(TEXT("Candidate eye trace also rejects a transparent blocking wall"),
+        Bridge->PuzzleAI->CanReachInteractionFrom(Lever, FVector(0, 20, 0)));
+    TestTrue(TEXT("An unobstructed candidate on the target side can reach"),
+        Bridge->PuzzleAI->CanReachInteractionFrom(Lever, FVector(150, 0, 0)));
     ExecuteNear(); TestEqual(TEXT("Blocked near interaction does not touch device"), Interactions, 2);
     Barrier->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); Barrier->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     TestFalse(TEXT("Visibility-blocking wall prevents reaching through"), CanReach(FVector(120, 0, 0)));

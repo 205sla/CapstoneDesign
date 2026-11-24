@@ -53,10 +53,14 @@ private:
     bool OpenPassageDestination(AActor* Door, FVector& Destination) const;
     bool HasWalkableRoute(const FVector& Destination, FString* Failure = nullptr) const;
     FVector ApproachDestination(AActor* Target) const;
+    bool FindInteractionApproach(AActor* Target, FVector& Destination, FString* Failure = nullptr) const;
+    bool CanReachInteractionFrom(AActor* Target, const FVector& PawnLocation) const;
     TMap<TWeakObjectPtr<AActor>, FVector> ObservedDoorExits;
     bool bCrossingPassage = false;
     bool CanBoardLift(const ARainbowPuzzleMechanism* Lift, const FString& Id, bool bUpper) const;
+    bool CanStandOnLift(const ARainbowPuzzleMechanism* Lift, FString* Failure = nullptr) const;
     void TickLiftRide(double Now);
+    bool bBoardLiftOnly = false;
     bool bRideUpper = false, bRideTogether = false, bRideBoarded = false, bRidePairBoarded = false;
     bool bRideAtDestination = false, bRideHumanAtDestination = false;
     TWeakObjectPtr<APawn> RidePartner;

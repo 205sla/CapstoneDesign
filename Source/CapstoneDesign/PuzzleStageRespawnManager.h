@@ -27,10 +27,21 @@ public:
     UFUNCTION(BlueprintCallable, Category="Stage Respawn")
     void RespawnBoth();
 
+    /** Authored start markers only. Does not solve or reset any puzzle device. */
+    UFUNCTION(BlueprintPure, Category="Stage Respawn|Debug")
+    TArray<FName> GetDebugStartStageIds() const;
+
+    /** Development-only placement, locked after voice starts in this Play session. */
+    UFUNCTION(BlueprintCallable, Category="Stage Respawn|Debug")
+    bool TrySetDebugStartStage(FName StageId, FString& Result);
+
+    bool CanSetDebugStartStage() const;
+
     virtual void Tick(float DeltaSeconds) override;
 protected:
     virtual void BeginPlay() override;
 private:
+    bool RespawnAt(APuzzleContextVolume* Stage);
     TArray<TWeakObjectPtr<APuzzleContextVolume>> StageVolumes;
     bool bRespawning = false;
 };

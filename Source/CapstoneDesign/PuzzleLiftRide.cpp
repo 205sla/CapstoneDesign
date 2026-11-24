@@ -47,6 +47,18 @@ namespace PuzzleLift
         return FMath::Abs(Prev.Z - Goal.Z) <= Move->MaxStepHeight + 3;
     }
 
+    // The edge of an axis-aligned box need not be on a round or sloped deck.
+    // Use a real walkable surface on the cabin instead of an invented edge height.
+    TOptional<FVector> BoardingPoint(ACharacter* Character, const ARainbowPuzzleMechanism* Lift)
+    {
+        const FBox Box = Lift->MechanismMesh->Bounds.GetBox();
+        FVector Center = Box.GetCenter(); Center.Z = Box.Max.Z;
+        FHitResult Hit;
+        if (WalkableFloor(Character, Center, Character->GetCharacterMovement()->MaxStepHeight + 3, Hit) &&
+            Hit.GetComponent() == Lift->MechanismMesh.Get()) return Hit.ImpactPoint;
+        return {};
+    }
+
     TOptional<FVector> ExitPoint(ACharacter* Character, const ARainbowPuzzleMechanism* Lift, const FVector& Feet)
     {
         const FBox Box = Lift->MechanismMesh->Bounds.GetBox();
@@ -70,6 +82,29 @@ namespace PuzzleLift
     }
 }
 
+bool UPuzzleLabAIComponent::CanStandOnLift(const ARainbowPuzzleMechanism* Lift, FString* Failure) const
+{
+    const auto Reject = [&](const TCHAR* Reason) { if (Failure) *Failure = Reason; return false; };
+    auto* Character = Cast<ACharacter>(Companion());
+    const auto* Memory = AgentMemory();
+    if (!IsValid(Lift) || !Character || !Memory || !Memory->CanCurrentlyObserve(Lift) ||
+        !IsValid(Lift->MechanismMesh) || Lift->EffectColor != ERainbowPuzzleColor::Purple)
+        return Reject(TEXT("lift_unobserved"));
+    if (!Lift->bConfigurationValid || !Lift->bPowered || Lift->bBlocked)
+        return Reject(TEXT("lift_unavailable"));
+    if (Lift->bMoving || (!Lift->bAtStart && !Lift->bAtEnd))
+        return Reject(TEXT("lift_not_docked"));
+    if (!Character->GetCharacterMovement()->IsMovingOnGround()) return Reject(TEXT("lift_rider_airborne"));
+    const FVector Feet = Character->GetCharacterMovement()->GetActorFeetLocation();
+    const FBox Box = Lift->MechanismMesh->Bounds.GetBox();
+    if (FVector::Dist2D(Box.GetClosestPointTo(Feet), Feet) > 300.f)
+        return Reject(TEXT("lift_dock_too_far"));
+    const auto Board = PuzzleLift::BoardingPoint(Character, Lift);
+    if (!Board) return Reject(TEXT("lift_deck_unwalkable"));
+    if (!PuzzleLift::SupportedWalk(Character, Feet, *Board)) return Reject(TEXT("lift_boarding_unsupported"));
+    return true;
+}
+
 bool UPuzzleLabAIComponent::CanBoardLift(const ARainbowPuzzleMechanism* Lift, const FString& Id, bool bUpper) const
 {
     const auto* Memory = AgentMemory();
@@ -81,13 +116,13 @@ bool UPuzzleLabAIComponent::CanBoardLift(const ARainbowPuzzleMechanism* Lift, co
     if (!Source) return false;
     const bool bDocked = !Lift->bMoving && (bUpper ? Lift->bAtStart : Lift->bAtEnd);
     if (PuzzleLift::Aboard(Character, Lift)) return bDocked;
+    if (bDocked) return CanStandOnLift(Lift);
     const FVector Feet = Character->GetCharacterMovement()->GetActorFeetLocation();
     const FBox Box = Lift->MechanismMesh->Bounds.GetBox().ShiftBy(*Source - Lift->MechanismMesh->GetComponentLocation());
     FVector Boarding = Box.GetClosestPointTo(Feet); Boarding.Z = Box.Max.Z;
     return Character->GetCharacterMovement()->IsMovingOnGround() && FVector::Dist2D(Boarding, Feet) <= 300.f &&
         FMath::Abs(Boarding.Z - Feet.Z) <= Character->GetCharacterMovement()->MaxStepHeight + 3 &&
-        (bDocked ? PuzzleLift::SupportedWalk(Character, Feet, Boarding) :
-            FVector::Dist2D(Boarding, Feet) >= Character->GetCapsuleComponent()->GetScaledCapsuleRadius());
+        FVector::Dist2D(Boarding, Feet) >= Character->GetCapsuleComponent()->GetScaledCapsuleRadius();
 }
 
 void UPuzzleLabAIComponent::TickLiftRide(double Now)
@@ -102,6 +137,8 @@ void UPuzzleLabAIComponent::TickLiftRide(double Now)
 
     const bool bAtSource = !Lift->bMoving && (bRideUpper ? Lift->bAtStart : Lift->bAtEnd);
     const bool bAtGoal = !Lift->bMoving && (bRideUpper ? Lift->bAtEnd : Lift->bAtStart);
+    if (bBoardLiftOnly && !bAtSource)
+    { Finish(TEXT("failed"), TEXT("Platform departed before boarding completed"), TEXT("lift_departed")); return; }
     const bool bAboard = PuzzleLift::Aboard(Character, Lift);
     const bool bPartnerAboard = PuzzleLift::Aboard(RidePartner.Get(), Lift);
     const FVector Feet = Character->GetCharacterMovement()->GetActorFeetLocation();
@@ -126,8 +163,10 @@ void UPuzzleLabAIComponent::TickLiftRide(double Now)
             FMath::Abs(DeckOffset.Y) <= Deck.GetExtent().Y * .45;
         if (!bAboard || !bInside)
         {
-            const FVector Center = Lift->MechanismMesh->Bounds.Origin;
-            FVector Board = Center; Board.Z = Lift->MechanismMesh->Bounds.GetBox().Max.Z;
+            const auto Boarding = PuzzleLift::BoardingPoint(Character, Lift);
+            if (!Boarding)
+            { Finish(TEXT("failed"), TEXT("No walkable surface on the cabin"), TEXT("lift_deck_unwalkable")); return; }
+            const FVector Board = *Boarding;
             auto* Movement = Character->GetCharacterMovement();
             if (!(bBoardingJumpUsed && Movement->IsFalling()) && !PuzzleLift::SupportedWalk(Character, Feet, Board))
             { Finish(TEXT("failed"), TEXT("Boarding path has no continuous support"), TEXT("lift_boarding_blocked")); return; }
@@ -149,6 +188,8 @@ void UPuzzleLabAIComponent::TickLiftRide(double Now)
         Character->GetCharacterMovement()->StopMovementImmediately();
         bRideBoarded = true;
     }
+    if (bBoardLiftOnly)
+    { Finish(TEXT("completed"), TEXT("Companion is standing on the docked platform; no lift trip requested")); return; }
     if (!bRideAtDestination)
     {
         if (!bAboard)
