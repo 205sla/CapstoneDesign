@@ -5,6 +5,7 @@
 #include "PuzzleObservationPolicy.h"
 #include "PuzzleObservationMetadata.h"
 #include "PuzzleAgentMemoryComponent.h"
+#include "PuzzleFileWriter.h"
 #include "GameFramework/Pawn.h"
 #include "AIController.h"
 #include "NavigationSystem.h"
@@ -64,12 +65,19 @@ FString UPuzzleObservationSubsystem::GetCurrentStateJson() const
     }
     return CurrentStateJson;
 }
+void UPuzzleObservationSubsystem::FlushDiagnosticFiles()
+{
+    if (FileWriter) { FileWriter->Flush(); if (!FileWriter->GetError().IsEmpty()) LastError = FileWriter->GetError(); }
+}
 
 bool UPuzzleObservationSubsystem::StartRecording(float SampleInterval)
 {
     if (bRecording || !GetWorld() || !FMath::IsFinite(SampleInterval) || SampleInterval < 0.02f || SampleInterval > 1.f)
         return false;
     LastError.Reset(); LastValidationError.Reset(); Entities.Reset(); TestEvents.Reset(); Layout.Reset(); ExclusionCounts.Reset();
+    if (FileWriter) FileWriter->Flush();
+    FileWriter.Reset();
+    if (bWriteOutputFiles) FileWriter = MakeShared<FPuzzleFileWriter, ESPMode::ThreadSafe>();
     ReportedLayoutSignature.Reset();
     CurrentStateSnapshot.Reset(); CurrentStateJson.Reset(); bCurrentStateJsonDirty = true;
     LastSnapshotWrite = -1;
@@ -112,6 +120,11 @@ void UPuzzleObservationSubsystem::StopRecording()
     bRecording = false;
     WriteCurrentState(true);
     OnSampled.Broadcast();
+    if (FileWriter)
+    {
+        FileWriter->Flush();
+        if (!FileWriter->GetError().IsEmpty()) { LastError = FileWriter->GetError(); UE_LOG(LogTemp, Error, TEXT("%s"), *LastError); }
+    }
 }
 
 void UPuzzleObservationSubsystem::Deinitialize()
@@ -146,12 +159,9 @@ void UPuzzleObservationSubsystem::AppendEvent(const TSharedRef<FJsonObject>& Eve
     OnRecorded.Broadcast(Event);
     if (!bWriteOutputFiles) { TestEvents.Add(Event); return; }
     const FString Line = PuzzleObservation::Json(Event) + TEXT("\n");
-    if (!FFileHelper::SaveStringToFile(Line, *FPaths::Combine(SessionDirectory, TEXT("Observations.jsonl")),
-        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append))
-    {
-        LastError = TEXT("event_write_failed");
-        UE_LOG(LogTemp, Error, TEXT("Puzzle observation event write failed: %s"), *SessionDirectory);
-    }
+    if (!FileWriter) FileWriter = MakeShared<FPuzzleFileWriter, ESPMode::ThreadSafe>();
+    FileWriter->Enqueue(FPaths::Combine(SessionDirectory, TEXT("Observations.jsonl")), Line, true);
+    if (!FileWriter->GetError().IsEmpty()) LastError = FileWriter->GetError();
 }
 
 bool UPuzzleObservationSubsystem::Capture(TMap<FString, FEntity>& Out)
@@ -615,9 +625,8 @@ void UPuzzleObservationSubsystem::WriteCurrentState(bool bForceDiskWrite)
     const double Now = GetWorld()->GetTimeSeconds();
     if (!bForceDiskWrite && LastSnapshotWrite >= 0 && Now - LastSnapshotWrite < 1.0) return;
     const FString Path = FPaths::Combine(SessionDirectory, TEXT("CurrentState.json"));
-    const FString Temp = Path + TEXT(".tmp");
-    if (!FFileHelper::SaveStringToFile(GetCurrentStateJson(), *Temp, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
-        || !IFileManager::Get().Move(*Path, *Temp, true, true))
-    { LastError = TEXT("current_state_write_failed"); UE_LOG(LogTemp, Error, TEXT("Puzzle snapshot write failed: %s"), *Path); }
-    else LastSnapshotWrite = Now;
+    if (!FileWriter) FileWriter = MakeShared<FPuzzleFileWriter, ESPMode::ThreadSafe>();
+    FileWriter->Enqueue(Path, GetCurrentStateJson(), false);
+    if (!FileWriter->GetError().IsEmpty()) LastError = FileWriter->GetError();
+    LastSnapshotWrite = Now;
 }

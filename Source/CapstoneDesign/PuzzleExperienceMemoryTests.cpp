@@ -84,6 +84,27 @@ bool FPuzzleExperienceMemoryTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("No changes after leaving added to old episode"), Memory.Select(Seen, Current, RoomB)[0]->AsObject()->GetStringField(TEXT("detail")), Selected[0]->AsObject()->GetStringField(TEXT("detail")));
     }
     TestEqual(TEXT("Unknown rooms cannot trigger global retrieval"), Memory.Select(Seen, {}, {}).Num(), 0);
+    {
+        FPuzzleExperienceMemory Diverse;
+        auto OtherColor = PuzzleExperienceTest::Entity(TEXT("lever"));
+        OtherColor->GetObjectField(TEXT("public_metadata"))->SetStringField(TEXT("color"), TEXT("blue"));
+        Seen.Add(TEXT("other_color"), OtherColor);
+        TSet<FString> Both { TEXT("new_lever"), TEXT("other_color") };
+        Diverse.Record(PuzzleExperienceTest::Event(1, TEXT("action"), PuzzleExperienceTest::Action(TEXT("other_color"), TEXT("a:1"))), Seen, Both, RoomA);
+        for (int32 I = 2; I < 6; ++I)
+            Diverse.Record(PuzzleExperienceTest::Event(I, TEXT("action"), PuzzleExperienceTest::Action(TEXT("new_lever"), FString::FromInt(I))), Seen, Both, RoomA);
+        const auto Retrieved = Diverse.Select(Seen, Both, RoomB);
+        bool bOtherColor = false;
+        for (const auto& Value : Retrieved)
+        {
+            TSharedPtr<FJsonObject> Detail;
+            FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Value->AsObject()->GetStringField(TEXT("detail"))), Detail);
+            bOtherColor |= Detail->GetObjectField(TEXT("target_metadata"))->GetStringField(TEXT("color")) == TEXT("blue");
+        }
+        TestTrue(TEXT("Recent same-colour duplicates cannot evict another visible category"), bOtherColor);
+        TestEqual(TEXT("Retrieval remains within the wire contract"), Retrieved.Num(), 3);
+        TestEqual(TEXT("Projection leaves the full archive intact"), Diverse.Export().Num(), 5);
+    }
     for (int32 I = 209; I < 280; ++I)
         Memory.Record(PuzzleExperienceTest::Event(I, TEXT("action"), PuzzleExperienceTest::Action(TEXT("new_lever"), FString::FromInt(I))), Seen, Current, RoomB);
     TestEqual(TEXT("Archive bounded"), Memory.Export().Num(), 64);
@@ -93,6 +114,32 @@ bool FPuzzleExperienceMemoryTest::RunTest(const FString& Parameters)
     Memory.Reset();
     TestEqual(TEXT("New session clears episodes"), Memory.Export().Num(), 0);
     TestEqual(TEXT("New session clears omitted count"), Memory.GetEvictedCount(), 0);
+    // A location discontinuity closes attribution, not the exact-ID outcome ledger.
+    TMap<FString, TSharedPtr<FJsonObject>> LocalSeen;
+    LocalSeen.Add(TEXT("control"), PuzzleExperienceTest::Entity(TEXT("lever")));
+    TSet<FString> LocalIds { TEXT("control") };
+    Memory.Record(PuzzleExperienceTest::Event(1, TEXT("action"), PuzzleExperienceTest::Action(TEXT("control"), TEXT("relocation:1"))), LocalSeen, LocalIds, RoomA);
+    auto Relocation = MakeShared<FJsonObject>();
+    auto Delta = MakeShared<FJsonObject>(); Delta->SetStringField(TEXT("entity_id"), TEXT("observer"));
+    auto Before = MakeShared<FJsonObject>(), After = MakeShared<FJsonObject>();
+    auto OldFields = MakeShared<FJsonObject>(), NewFields = MakeShared<FJsonObject>(), Meta = MakeShared<FJsonObject>();
+    Meta->SetStringField(TEXT("kind"), TEXT("agent")); Meta->SetStringField(TEXT("color"), TEXT("unknown"));
+    OldFields->SetStringField(TEXT("actor.location"), TEXT("0,0,0")); NewFields->SetStringField(TEXT("actor.location"), TEXT("3000,100,0"));
+    Before->SetObjectField(TEXT("metadata"), Meta); Before->SetObjectField(TEXT("state"), OldFields);
+    After->SetObjectField(TEXT("metadata"), Meta); After->SetObjectField(TEXT("state"), NewFields);
+    Delta->SetObjectField(TEXT("before"), Before); Delta->SetObjectField(TEXT("after"), After);
+    Relocation->SetArrayField(TEXT("changes"), { MakeShared<FJsonValueObject>(Delta) });
+    Memory.Record(PuzzleExperienceTest::Event(2, TEXT("physical_relocation"), Relocation), LocalSeen, LocalIds, RoomA);
+    Memory.Record(PuzzleExperienceTest::Event(3, TEXT("observation_gap"), MakeShared<FJsonObject>()), LocalSeen, LocalIds, RoomA);
+    auto Outcome = PuzzleExperienceTest::Action(TEXT("control"), TEXT("relocation:1")); Outcome->SetStringField(TEXT("outcome"), TEXT("accepted"));
+    Memory.Record(PuzzleExperienceTest::Event(4, TEXT("action_result"), Outcome), LocalSeen, LocalIds, RoomB);
+    const auto Episode = Memory.Export()[0]->AsObject();
+    TestTrue(TEXT("Exact result survives closed observation window"), Episode->HasField(TEXT("action_result")));
+    TestEqual(TEXT("Disclosed physical change remains"), Episode->GetArrayField(TEXT("physical_changes")).Num(), 1);
+    TestEqual(TEXT("Result does not reopen attribution"), Episode->GetStringField(TEXT("closed_by")), FString(TEXT("observation_gap")));
+    auto Unrelated = PuzzleExperienceTest::Action(TEXT("control"), TEXT("other:1")); Unrelated->SetStringField(TEXT("outcome"), TEXT("rejected"));
+    Memory.Record(PuzzleExperienceTest::Event(5, TEXT("action_result"), Unrelated), LocalSeen, LocalIds, RoomB);
+    TestEqual(TEXT("Unrelated result cannot overwrite accepted outcome"), Episode->GetObjectField(TEXT("action_result"))->GetStringField(TEXT("outcome")), FString(TEXT("accepted")));
     return true;
 }
 #endif

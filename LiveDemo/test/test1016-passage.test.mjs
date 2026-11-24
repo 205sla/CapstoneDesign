@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Test1016Passage, roomClue } from '../src/coordinator/test1016-passage.mjs';
+import { Test1016Passage, cooperationOpportunity } from '../src/coordinator/test1016-passage.mjs';
 
 function observation(open, route=true, scope='A', epoch=0) {
   return {map_instance_id:'game',observation_revision:3,execution_idle:true,agent_context:{active_scope_ids:[scope],respawn_epoch:epoch},
@@ -55,12 +55,44 @@ test('a held operation never yields to map travel and a missing engine affordanc
   const f=await fixture(t);f.allow(false);await f.poll(frame(true));await f.poll(frame(true));assert.equal(f.speech.length,0);
   f.allow(true);const o=frame(true);o.available_actions=[];await f.poll(o);assert.equal(f.moves.length,0);assert.equal(f.speech.length,0);
 });
-test('lever clue compares currently visible available levers in their own room',()=>{
- const lever=(id,scope,route,visibility='visible')=>({id,visibility,state:{last_seen_scope:scope,kind:'lever',color:'orange',interaction_actor:'ai',approach_route:route}});
- const o={known_objects:[lever('local','B','walkable'),lever('far','B','blocked'),lever('other','A','walkable')],
-   available_actions:[{target_id:'local',action:'interact'},{target_id:'other',action:'interact'}]};
- assert.match(roomClue(o),/하나야/);
- o.known_objects[1].visibility='remembered';assert.equal(roomClue(o),null);
- o.known_objects[1].visibility='visible';o.known_objects[1].state.approach_route='walkable';o.available_actions.push({target_id:'far',action:'interact'});
- assert.equal(roomClue(o),null);
+test('only current visible work enters an initiative, with separate AI and player roles',()=>{
+ const o=frame(false);
+ const lever=(id,owner,visibility='visible',active=false)=>({id,visibility,state:{kind:'lever',device_active:active,interaction_actor:owner}});
+ o.known_objects.push(lever('mine','ai'),lever('theirs','player'),lever('far','ai'),lever('old','player','remembered'),lever('done','player','visible',true));
+ o.available_actions.push({target_id:'mine',action:'interact'});
+ const first=cooperationOpportunity(o);
+ assert.deepEqual(first.ai,['mine']);assert.deepEqual(first.player,['theirs']);
+ o.observation_revision++;o.known_objects.reverse();
+ assert.equal(cooperationOpportunity(o).key,first.key);
+ o.available_actions=[];assert.deepEqual(cooperationOpportunity(o).ai,[]);
+});
+
+test('the idle watcher takes the first turn once, yields to input, and notices changed work',async t=>{
+ const f=await fixture(t);const offers=[];
+ f.d.converse=(purpose,opportunity,current)=>{assert.equal(purpose,'initiative');offers.push({opportunity,current});};
+ const o=frame(false);
+ o.known_objects.push({id:'theirs',visibility:'visible',state:{kind:'lever',device_active:false,interaction_actor:'player'}});
+ await f.poll(o);f.watcher.changedAt=-3000;
+ f.d.inputs.set('voice',null);await f.poll(o);assert.equal(offers.length,0);
+ f.d.inputs.clear();await f.poll(o);assert.equal(offers.length,1);
+ f.watcher.nextInitiativeAt=0;await f.poll(o);assert.equal(offers.length,1);
+ o.known_objects[1].state.device_active=true;await f.poll(o);assert.equal(offers[0].current(),false);
+ o.known_objects.push({id:'new',visibility:'visible',state:{kind:'lever',device_active:false,interaction_actor:'ai'}});
+ o.available_actions.push({action:'interact',target_id:'new'});await f.poll(o);f.watcher.changedAt=-3000;
+ f.cooperation.voiceContinuation={};await f.poll(o);assert.equal(offers.length,1);
+ f.cooperation.voiceContinuation=null;await f.poll(o);assert.deepEqual(offers[1].opportunity.ai,['new']);
+ assert.deepEqual(f.moves,[]);
+});
+
+test('an interruption before the first audio does not consume the opportunity',async t=>{
+ const f=await fixture(t);
+ let finish, attempts=0;
+ f.d.converse=()=>{attempts++;return new Promise(resolve=>{finish=resolve;});};
+ const o=frame(false);
+ o.known_objects.push({id:'ledge',visibility:'visible',state:{kind:'lever',device_active:false,interaction_actor:'ai',approach_route:'blocked'}});
+ await f.poll(o);f.watcher.changedAt=-3000;await f.poll(o);
+ assert.deepEqual(cooperationOpportunity(o).blocked,['ledge']);
+ f.d.generation++;finish(false);await new Promise(setImmediate);
+ f.watcher.nextInitiativeAt=0;await f.poll(o);
+ assert.equal(attempts,2);finish(true);
 });

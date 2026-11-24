@@ -1,0 +1,47 @@
+[
+  {
+    "path": "/Game/Platformer_8_Underworld/Blueprints/Components/BML_Platformer",
+    "loaded": true,
+    "class": "Blueprint"
+  },
+  {
+    "path": "/Game/Platformer_8_Underworld/Blueprints/Components/Common/BML_Platformer",
+    "loaded": true,
+    "class": "Blueprint"
+  },
+  {
+    "path": "/Game/Platformer_8_Underworld/Blueprints/Components/BP_AngleRotator",
+    "loaded": true,
+    "class": "Blueprint"
+  },
+  {
+    "path": "/Game/Platformer_8_Underworld/Blueprints/Components/Common/BP_DeformatorBase",
+    "loaded": true,
+    "class": "Blueprint"
+  },
+  {
+    "path": "/Game/Platformer_8_Underworld/Blueprints/Components/BP_DeformatorBase",
+    "loaded": true,
+    "class": "Blueprint"
+  },
+  {
+    "path": "/Game/Platformer_8_Underworld/Blueprints/Components/BP_Mover",
+    "loaded": true,
+    "class": "Blueprint"
+  },
+  {
+    "path": "/Game/Platformer_8_Underworld/Blueprints/Components/BP_Mover_Betwean",
+    "loaded": true,
+    "class": "Blueprint"
+  },
+  {
+    "path": "/Game/Platformer_8_Underworld/Blueprints/Components/BP_Rotator",
+    "loaded": true,
+    "class": "Blueprint"
+  },
+  {
+    "path": "/Game/Platformer_8_Underworld/Blueprints/Components/BP_Scaler",
+    "loaded": true,
+    "class": "Blueprint"
+  }
+]

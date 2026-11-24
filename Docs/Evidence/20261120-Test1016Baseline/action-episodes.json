@@ -1,0 +1,2278 @@
+[
+  {
+    "episode_id": "experience:7",
+    "trigger_sequence": 7,
+    "last_sequence": 9,
+    "game_time_seconds": 54.68680550158024,
+    "window_seconds": 5,
+    "semantics": "witnessed_action_window_not_causal_proof",
+    "closed_by": "next_action",
+    "action": {
+      "entity_id": "entity-1490e8c471c540250089634d01926104",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:549",
+      "action": "Interact",
+      "origin": "interaction",
+      "instigator_id": "entity-75bd3a816db0c23fa89a3358ce4df98c"
+    },
+    "target_metadata": {
+      "kind": "lever",
+      "color": "yellow",
+      "interaction_actor": "ai",
+      "valid": true
+    },
+    "scope_ids": [
+      "Stage_01"
+    ],
+    "observed_before": [
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-1170.000,47370.000,80.000",
+          "actor.rotation": "0.000,-90.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-1170.000,47370.000,80.000",
+          "component.BaseMesh.rotation": "0.000,-90.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-1490e8c471c540250089634d01926104"
+      },
+      {
+        "metadata": {
+          "kind": "door",
+          "color": "unknown",
+          "interaction_actor": "unknown",
+          "valid": true
+        },
+        "state": {
+          "component.PuzzleCondition.property.bEvaluationEnabled": "False",
+          "component.PuzzleCondition.property.bIsSatisfied": "False",
+          "component.RainbowDoor.property.bConfigurationValid": "True",
+          "component.RainbowDoor.property.bOpenRequested": "False",
+          "property.bAIOnPlate": "False",
+          "property.bDoorOpen": "False",
+          "property.bPlayerOnPlate": "False",
+          "property.openDistance": "150.000000",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false"
+        },
+        "omitted_fields": 10,
+        "entity_id": "entity-a05fda780b80f18c2af2ee430261d627"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "player",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "1285.000,47365.000,105.000",
+          "actor.rotation": "0.000,90.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "1285.000,47365.000,105.000",
+          "component.BaseMesh.rotation": "0.000,90.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-a4383b1e0dbbf149727f676d6e601d4c"
+      }
+    ],
+    "changes": [
+      {
+        "entity_id": "entity-1490e8c471c540250089634d01926104",
+        "before": {
+          "metadata": {
+            "kind": "lever",
+            "color": "yellow",
+            "interaction_actor": "ai",
+            "valid": true
+          },
+          "device_active": false,
+          "state": {
+            "component.Device.property.bDeviceActive": "False",
+            "component.HandleMesh.rotation": "0.000,-90.000,45.000",
+            "component.HandleMesh1.location": "-1124.000,47384.000,117.000",
+            "component.HandleMesh1.rotation": "-90.000,-90.000,0.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "-1170.000,47370.000,80.000",
+            "actor.rotation": "0.000,-90.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "-1170.000,47370.000,80.000"
+          },
+          "omitted_fields": 7
+        },
+        "first_event_id": "experience:8",
+        "sample_count": 1,
+        "after": {
+          "metadata": {
+            "kind": "lever",
+            "color": "yellow",
+            "interaction_actor": "ai",
+            "valid": true
+          },
+          "device_active": true,
+          "state": {
+            "component.Device.property.bDeviceActive": "True",
+            "component.HandleMesh.rotation": "0.000,-90.000,135.000",
+            "component.HandleMesh1.location": "-1123.000,47384.000,44.000",
+            "component.HandleMesh1.rotation": "0.000,-180.000,90.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "-1170.000,47370.000,80.000",
+            "actor.rotation": "0.000,-90.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "-1170.000,47370.000,80.000"
+          },
+          "omitted_fields": 7
+        },
+        "last_event_id": "experience:8"
+      }
+    ],
+    "omitted_entities": 0,
+    "omitted_changes": 0,
+    "action_result": {
+      "entity_id": "entity-1490e8c471c540250089634d01926104",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:549",
+      "outcome": "accepted",
+      "reason": "device_applied"
+    }
+  },
+  {
+    "episode_id": "experience:10",
+    "trigger_sequence": 10,
+    "last_sequence": 25,
+    "game_time_seconds": 56.26230180263519,
+    "window_seconds": 5,
+    "semantics": "witnessed_action_window_not_causal_proof",
+    "closed_by": "window_elapsed",
+    "action": {
+      "entity_id": "entity-a4383b1e0dbbf149727f676d6e601d4c",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:572",
+      "action": "Interact",
+      "origin": "interaction",
+      "instigator_id": "entity-b26764ea8fc4dcf7bb9b70cc3c9b9640"
+    },
+    "target_metadata": {
+      "kind": "lever",
+      "color": "yellow",
+      "interaction_actor": "player",
+      "valid": true
+    },
+    "scope_ids": [
+      "Stage_01"
+    ],
+    "observed_before": [
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "player",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "1285.000,47365.000,105.000",
+          "actor.rotation": "0.000,90.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "1285.000,47365.000,105.000",
+          "component.BaseMesh.rotation": "0.000,90.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-a4383b1e0dbbf149727f676d6e601d4c"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": true,
+        "state": {
+          "component.Device.property.bDeviceActive": "True",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-1170.000,47370.000,80.000",
+          "actor.rotation": "0.000,-90.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-1170.000,47370.000,80.000",
+          "component.BaseMesh.rotation": "0.000,-90.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-1490e8c471c540250089634d01926104"
+      },
+      {
+        "metadata": {
+          "kind": "door",
+          "color": "unknown",
+          "interaction_actor": "unknown",
+          "valid": true
+        },
+        "state": {
+          "component.PuzzleCondition.property.bEvaluationEnabled": "False",
+          "component.PuzzleCondition.property.bIsSatisfied": "False",
+          "component.RainbowDoor.property.bConfigurationValid": "True",
+          "component.RainbowDoor.property.bOpenRequested": "False",
+          "property.bAIOnPlate": "False",
+          "property.bDoorOpen": "False",
+          "property.bPlayerOnPlate": "False",
+          "property.openDistance": "150.000000",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false"
+        },
+        "omitted_fields": 10,
+        "entity_id": "entity-a05fda780b80f18c2af2ee430261d627"
+      }
+    ],
+    "changes": [
+      {
+        "entity_id": "entity-a05fda780b80f18c2af2ee430261d627",
+        "before": {
+          "metadata": {
+            "kind": "door",
+            "color": "unknown",
+            "interaction_actor": "unknown",
+            "valid": true
+          },
+          "state": {
+            "component.RainbowDoor.property.bOpenRequested": "False",
+            "component.PuzzleCondition.property.bEvaluationEnabled": "False",
+            "component.PuzzleCondition.property.bIsSatisfied": "False",
+            "component.RainbowDoor.property.bConfigurationValid": "True",
+            "property.bAIOnPlate": "False",
+            "property.bDoorOpen": "False",
+            "property.bPlayerOnPlate": "False",
+            "property.openDistance": "150.000000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false"
+          },
+          "omitted_fields": 10
+        },
+        "first_event_id": "experience:11",
+        "sample_count": 13,
+        "after": {
+          "metadata": {
+            "kind": "door",
+            "color": "unknown",
+            "interaction_actor": "unknown",
+            "valid": true
+          },
+          "state": {
+            "property.bDoorOpen": "True",
+            "component.DoorLeft.location": "633.500,45890.000,30.000",
+            "component.DoorRight.location": "-513.500,45890.000,30.000",
+            "component.PuzzleCondition.property.bEvaluationEnabled": "False",
+            "component.PuzzleCondition.property.bIsSatisfied": "False",
+            "component.RainbowDoor.property.bConfigurationValid": "True",
+            "component.RainbowDoor.property.bOpenRequested": "True",
+            "property.bAIOnPlate": "False",
+            "property.bPlayerOnPlate": "False",
+            "property.openDistance": "150.000000"
+          },
+          "omitted_fields": 10
+        },
+        "last_event_id": "experience:25"
+      },
+      {
+        "entity_id": "entity-a4383b1e0dbbf149727f676d6e601d4c",
+        "before": {
+          "metadata": {
+            "kind": "lever",
+            "color": "yellow",
+            "interaction_actor": "player",
+            "valid": true
+          },
+          "device_active": false,
+          "state": {
+            "component.Device.property.bDeviceActive": "False",
+            "component.HandleMesh.rotation": "0.000,90.000,45.000",
+            "component.HandleMesh1.location": "1239.000,47351.000,142.000",
+            "component.HandleMesh1.rotation": "-90.000,90.000,0.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "1285.000,47365.000,105.000",
+            "actor.rotation": "0.000,90.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "1285.000,47365.000,105.000"
+          },
+          "omitted_fields": 7
+        },
+        "first_event_id": "experience:12",
+        "sample_count": 1,
+        "after": {
+          "metadata": {
+            "kind": "lever",
+            "color": "yellow",
+            "interaction_actor": "player",
+            "valid": true
+          },
+          "device_active": true,
+          "state": {
+            "component.Device.property.bDeviceActive": "True",
+            "component.HandleMesh.rotation": "0.000,90.000,135.000",
+            "component.HandleMesh1.location": "1238.000,47351.000,69.000",
+            "component.HandleMesh1.rotation": "0.000,0.000,90.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "1285.000,47365.000,105.000",
+            "actor.rotation": "0.000,90.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "1285.000,47365.000,105.000"
+          },
+          "omitted_fields": 7
+        },
+        "last_event_id": "experience:12"
+      }
+    ],
+    "omitted_entities": 0,
+    "omitted_changes": 0,
+    "action_result": {
+      "entity_id": "entity-a4383b1e0dbbf149727f676d6e601d4c",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:572",
+      "outcome": "accepted",
+      "reason": "device_applied"
+    }
+  },
+  {
+    "episode_id": "experience:42",
+    "trigger_sequence": 42,
+    "last_sequence": 45,
+    "game_time_seconds": 125.03535460680723,
+    "window_seconds": 5,
+    "semantics": "witnessed_action_window_not_causal_proof",
+    "closed_by": "window_elapsed",
+    "action": {
+      "entity_id": "entity-eb6c24e0449d8018b32485651d13fe40",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:1372",
+      "action": "Interact",
+      "origin": "interaction",
+      "instigator_id": "entity-75bd3a816db0c23fa89a3358ce4df98c"
+    },
+    "target_metadata": {
+      "kind": "lever",
+      "color": "orange",
+      "interaction_actor": "ai",
+      "valid": true
+    },
+    "scope_ids": [
+      "Stage_02"
+    ],
+    "observed_before": [
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "orange",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-900.000,43720.000,180.000",
+          "actor.rotation": "0.000,-90.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-900.000,43720.000,180.000",
+          "component.BaseMesh.rotation": "0.000,-90.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-eb6c24e0449d8018b32485651d13fe40"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "orange",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-950.000,40990.000,170.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-950.000,40990.000,170.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-0e779b9977bbff234a51119d7f0bd76c"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "False",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-26f08ae594e537b20c619073822bf9d2"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-360.000,38640.000,190.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-360.000,38640.000,190.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-2bd95b4d59e6007872901b3504771043"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "False",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-55cc721b2cbbec5546172e26f9bf8892"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "player",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "480.000,38640.000,190.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "480.000,38640.000,190.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-5a91c5941b791b1199b8de66b5bbc1d0"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "False",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-7b095ee1f2f79fdb51bfea2e6017dccb"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "False",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-7e05dff34125e35961b3fbdcfa7c16e5"
+      }
+    ],
+    "changes": [
+      {
+        "entity_id": "entity-7e05dff34125e35961b3fbdcfa7c16e5",
+        "before": {
+          "metadata": {
+            "kind": "bridge",
+            "color": "orange",
+            "interaction_actor": "none",
+            "valid": true
+          },
+          "state": {
+            "property.bEffectActive": "False",
+            "component.MechanismMesh.collision": "NoCollision",
+            "component.MechanismMesh.visible": "false",
+            "property.bAtEnd": "False",
+            "property.bAtStart": "True",
+            "property.bBlocked": "False",
+            "property.bConfigurationValid": "True",
+            "property.bHazardRunning": "False",
+            "property.bHeadingToEnd": "True",
+            "property.bMoving": "False"
+          },
+          "omitted_fields": 12
+        },
+        "first_event_id": "experience:43",
+        "sample_count": 1,
+        "after": {
+          "metadata": {
+            "kind": "bridge",
+            "color": "orange",
+            "interaction_actor": "none",
+            "valid": true
+          },
+          "state": {
+            "property.bEffectActive": "True",
+            "component.MechanismMesh.collision": "QueryAndPhysics",
+            "component.MechanismMesh.visible": "true",
+            "property.bAtEnd": "False",
+            "property.bAtStart": "True",
+            "property.bBlocked": "False",
+            "property.bConfigurationValid": "True",
+            "property.bHazardRunning": "False",
+            "property.bHeadingToEnd": "True",
+            "property.bMoving": "False"
+          },
+          "omitted_fields": 12
+        },
+        "last_event_id": "experience:43"
+      },
+      {
+        "entity_id": "entity-eb6c24e0449d8018b32485651d13fe40",
+        "before": {
+          "metadata": {
+            "kind": "lever",
+            "color": "orange",
+            "interaction_actor": "ai",
+            "valid": true
+          },
+          "device_active": false,
+          "state": {
+            "component.Device.property.bDeviceActive": "False",
+            "component.HandleMesh.rotation": "0.000,-90.000,45.000",
+            "component.HandleMesh1.location": "-854.000,43734.000,217.000",
+            "component.HandleMesh1.rotation": "-90.000,-90.000,0.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "-900.000,43720.000,180.000",
+            "actor.rotation": "0.000,-90.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "-900.000,43720.000,180.000"
+          },
+          "omitted_fields": 7
+        },
+        "first_event_id": "experience:44",
+        "sample_count": 1,
+        "after": {
+          "metadata": {
+            "kind": "lever",
+            "color": "orange",
+            "interaction_actor": "ai",
+            "valid": true
+          },
+          "device_active": true,
+          "state": {
+            "component.Device.property.bDeviceActive": "True",
+            "component.HandleMesh.rotation": "0.000,-90.000,135.000",
+            "component.HandleMesh1.location": "-853.000,43734.000,144.000",
+            "component.HandleMesh1.rotation": "0.000,-180.000,90.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "-900.000,43720.000,180.000",
+            "actor.rotation": "0.000,-90.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "-900.000,43720.000,180.000"
+          },
+          "omitted_fields": 7
+        },
+        "last_event_id": "experience:44"
+      }
+    ],
+    "omitted_entities": 3,
+    "omitted_changes": 0,
+    "action_result": {
+      "entity_id": "entity-eb6c24e0449d8018b32485651d13fe40",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:1372",
+      "outcome": "accepted",
+      "reason": "device_applied"
+    }
+  },
+  {
+    "episode_id": "experience:52",
+    "trigger_sequence": 52,
+    "last_sequence": 55,
+    "game_time_seconds": 328.1516860127449,
+    "window_seconds": 5,
+    "semantics": "witnessed_action_window_not_causal_proof",
+    "closed_by": "window_elapsed",
+    "action": {
+      "entity_id": "entity-8304f4d55ef4a79892fa3f043adfae98",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:3697",
+      "action": "Interact",
+      "origin": "interaction",
+      "instigator_id": "entity-b26764ea8fc4dcf7bb9b70cc3c9b9640"
+    },
+    "target_metadata": {
+      "kind": "lever",
+      "color": "orange",
+      "interaction_actor": "player",
+      "valid": true
+    },
+    "scope_ids": [
+      "Stage_01",
+      "Stage_02"
+    ],
+    "observed_before": [
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "orange",
+          "interaction_actor": "player",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "1060.000,40990.000,170.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "1060.000,40990.000,170.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-8304f4d55ef4a79892fa3f043adfae98"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "orange",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-950.000,40990.000,170.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-950.000,40990.000,170.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-0e779b9977bbff234a51119d7f0bd76c"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": true,
+        "state": {
+          "component.Device.property.bDeviceActive": "True",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-1170.000,47370.000,80.000",
+          "actor.rotation": "0.000,-90.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-1170.000,47370.000,80.000",
+          "component.BaseMesh.rotation": "0.000,-90.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-1490e8c471c540250089634d01926104"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "False",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-26f08ae594e537b20c619073822bf9d2"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-360.000,38640.000,190.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-360.000,38640.000,190.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-2bd95b4d59e6007872901b3504771043"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "False",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-55cc721b2cbbec5546172e26f9bf8892"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "player",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "480.000,38640.000,190.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "480.000,38640.000,190.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-5a91c5941b791b1199b8de66b5bbc1d0"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "False",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-7b095ee1f2f79fdb51bfea2e6017dccb"
+      }
+    ],
+    "changes": [
+      {
+        "entity_id": "entity-55cc721b2cbbec5546172e26f9bf8892",
+        "before": {
+          "metadata": {
+            "kind": "bridge",
+            "color": "orange",
+            "interaction_actor": "none",
+            "valid": true
+          },
+          "state": {
+            "property.bEffectActive": "False",
+            "component.MechanismMesh.collision": "NoCollision",
+            "component.MechanismMesh.visible": "false",
+            "property.bAtEnd": "False",
+            "property.bAtStart": "True",
+            "property.bBlocked": "False",
+            "property.bConfigurationValid": "True",
+            "property.bHazardRunning": "False",
+            "property.bHeadingToEnd": "True",
+            "property.bMoving": "False"
+          },
+          "omitted_fields": 12
+        },
+        "first_event_id": "experience:53",
+        "sample_count": 1,
+        "after": {
+          "metadata": {
+            "kind": "bridge",
+            "color": "orange",
+            "interaction_actor": "none",
+            "valid": true
+          },
+          "state": {
+            "property.bEffectActive": "True",
+            "component.MechanismMesh.collision": "QueryAndPhysics",
+            "component.MechanismMesh.visible": "true",
+            "property.bAtEnd": "False",
+            "property.bAtStart": "True",
+            "property.bBlocked": "False",
+            "property.bConfigurationValid": "True",
+            "property.bHazardRunning": "False",
+            "property.bHeadingToEnd": "True",
+            "property.bMoving": "False"
+          },
+          "omitted_fields": 12
+        },
+        "last_event_id": "experience:53"
+      },
+      {
+        "entity_id": "entity-8304f4d55ef4a79892fa3f043adfae98",
+        "before": {
+          "metadata": {
+            "kind": "lever",
+            "color": "orange",
+            "interaction_actor": "player",
+            "valid": true
+          },
+          "device_active": false,
+          "state": {
+            "component.Device.property.bDeviceActive": "False",
+            "component.HandleMesh.rotation": "0.000,-0.000,45.000",
+            "component.HandleMesh1.location": "1046.000,41036.000,207.000",
+            "component.HandleMesh1.rotation": "-90.000,-0.000,0.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "1060.000,40990.000,170.000",
+            "actor.rotation": "0.000,0.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "1060.000,40990.000,170.000"
+          },
+          "omitted_fields": 7
+        },
+        "first_event_id": "experience:54",
+        "sample_count": 1,
+        "after": {
+          "metadata": {
+            "kind": "lever",
+            "color": "orange",
+            "interaction_actor": "player",
+            "valid": true
+          },
+          "device_active": true,
+          "state": {
+            "component.Device.property.bDeviceActive": "True",
+            "component.HandleMesh.rotation": "-0.000,0.000,135.000",
+            "component.HandleMesh1.location": "1046.000,41037.000,134.000",
+            "component.HandleMesh1.rotation": "0.000,-90.000,90.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "1060.000,40990.000,170.000",
+            "actor.rotation": "0.000,0.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "1060.000,40990.000,170.000"
+          },
+          "omitted_fields": 7
+        },
+        "last_event_id": "experience:54"
+      }
+    ],
+    "omitted_entities": 5,
+    "omitted_changes": 0,
+    "action_result": {
+      "entity_id": "entity-8304f4d55ef4a79892fa3f043adfae98",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:3697",
+      "outcome": "accepted",
+      "reason": "device_applied"
+    }
+  },
+  {
+    "episode_id": "experience:60",
+    "trigger_sequence": 60,
+    "last_sequence": 64,
+    "game_time_seconds": 392.70387191325426,
+    "window_seconds": 5,
+    "semantics": "witnessed_action_window_not_causal_proof",
+    "closed_by": "window_elapsed",
+    "action": {
+      "entity_id": "entity-0e779b9977bbff234a51119d7f0bd76c",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:4510",
+      "action": "Interact",
+      "origin": "interaction",
+      "instigator_id": "entity-75bd3a816db0c23fa89a3358ce4df98c"
+    },
+    "target_metadata": {
+      "kind": "lever",
+      "color": "orange",
+      "interaction_actor": "ai",
+      "valid": true
+    },
+    "scope_ids": [
+      "Stage_02"
+    ],
+    "observed_before": [
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "orange",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-950.000,40990.000,170.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-950.000,40990.000,170.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-0e779b9977bbff234a51119d7f0bd76c"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "False",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-26f08ae594e537b20c619073822bf9d2"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-360.000,38640.000,190.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-360.000,38640.000,190.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-2bd95b4d59e6007872901b3504771043"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "True",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-55cc721b2cbbec5546172e26f9bf8892"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "player",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "480.000,38640.000,190.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "480.000,38640.000,190.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-5a91c5941b791b1199b8de66b5bbc1d0"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "False",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-7b095ee1f2f79fdb51bfea2e6017dccb"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "True",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-7e05dff34125e35961b3fbdcfa7c16e5"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "orange",
+          "interaction_actor": "player",
+          "valid": true
+        },
+        "device_active": true,
+        "state": {
+          "component.Device.property.bDeviceActive": "True",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "1060.000,40990.000,170.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "1060.000,40990.000,170.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-8304f4d55ef4a79892fa3f043adfae98"
+      }
+    ],
+    "changes": [
+      {
+        "entity_id": "entity-0e779b9977bbff234a51119d7f0bd76c",
+        "before": {
+          "metadata": {
+            "kind": "lever",
+            "color": "orange",
+            "interaction_actor": "ai",
+            "valid": true
+          },
+          "device_active": false,
+          "state": {
+            "component.Device.property.bDeviceActive": "False",
+            "component.HandleMesh.rotation": "0.000,-0.000,45.000",
+            "component.HandleMesh1.location": "-964.000,41036.000,207.000",
+            "component.HandleMesh1.rotation": "-90.000,-0.000,0.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "-950.000,40990.000,170.000",
+            "actor.rotation": "0.000,0.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "-950.000,40990.000,170.000"
+          },
+          "omitted_fields": 7
+        },
+        "first_event_id": "experience:61",
+        "sample_count": 1,
+        "after": {
+          "metadata": {
+            "kind": "lever",
+            "color": "orange",
+            "interaction_actor": "ai",
+            "valid": true
+          },
+          "device_active": true,
+          "state": {
+            "component.Device.property.bDeviceActive": "True",
+            "component.HandleMesh.rotation": "-0.000,0.000,135.000",
+            "component.HandleMesh1.location": "-964.000,41037.000,134.000",
+            "component.HandleMesh1.rotation": "0.000,-90.000,90.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "-950.000,40990.000,170.000",
+            "actor.rotation": "0.000,0.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "-950.000,40990.000,170.000"
+          },
+          "omitted_fields": 7
+        },
+        "last_event_id": "experience:61"
+      },
+      {
+        "entity_id": "entity-26f08ae594e537b20c619073822bf9d2",
+        "before": {
+          "metadata": {
+            "kind": "bridge",
+            "color": "orange",
+            "interaction_actor": "none",
+            "valid": true
+          },
+          "state": {
+            "property.bEffectActive": "False",
+            "component.MechanismMesh.collision": "NoCollision",
+            "component.MechanismMesh.visible": "false",
+            "property.bAtEnd": "False",
+            "property.bAtStart": "True",
+            "property.bBlocked": "False",
+            "property.bConfigurationValid": "True",
+            "property.bHazardRunning": "False",
+            "property.bHeadingToEnd": "True",
+            "property.bMoving": "False"
+          },
+          "omitted_fields": 12
+        },
+        "first_event_id": "experience:62",
+        "sample_count": 1,
+        "after": {
+          "metadata": {
+            "kind": "bridge",
+            "color": "orange",
+            "interaction_actor": "none",
+            "valid": true
+          },
+          "state": {
+            "property.bEffectActive": "True",
+            "component.MechanismMesh.collision": "QueryAndPhysics",
+            "component.MechanismMesh.visible": "true",
+            "property.bAtEnd": "False",
+            "property.bAtStart": "True",
+            "property.bBlocked": "False",
+            "property.bConfigurationValid": "True",
+            "property.bHazardRunning": "False",
+            "property.bHeadingToEnd": "True",
+            "property.bMoving": "False"
+          },
+          "omitted_fields": 12
+        },
+        "last_event_id": "experience:62"
+      },
+      {
+        "entity_id": "entity-7b095ee1f2f79fdb51bfea2e6017dccb",
+        "before": {
+          "metadata": {
+            "kind": "bridge",
+            "color": "orange",
+            "interaction_actor": "none",
+            "valid": true
+          },
+          "state": {
+            "property.bEffectActive": "False",
+            "component.MechanismMesh.collision": "NoCollision",
+            "component.MechanismMesh.visible": "false",
+            "property.bAtEnd": "False",
+            "property.bAtStart": "True",
+            "property.bBlocked": "False",
+            "property.bConfigurationValid": "True",
+            "property.bHazardRunning": "False",
+            "property.bHeadingToEnd": "True",
+            "property.bMoving": "False"
+          },
+          "omitted_fields": 12
+        },
+        "first_event_id": "experience:63",
+        "sample_count": 1,
+        "after": {
+          "metadata": {
+            "kind": "bridge",
+            "color": "orange",
+            "interaction_actor": "none",
+            "valid": true
+          },
+          "state": {
+            "property.bEffectActive": "True",
+            "component.MechanismMesh.collision": "QueryAndPhysics",
+            "component.MechanismMesh.visible": "true",
+            "property.bAtEnd": "False",
+            "property.bAtStart": "True",
+            "property.bBlocked": "False",
+            "property.bConfigurationValid": "True",
+            "property.bHazardRunning": "False",
+            "property.bHeadingToEnd": "True",
+            "property.bMoving": "False"
+          },
+          "omitted_fields": 12
+        },
+        "last_event_id": "experience:63"
+      }
+    ],
+    "omitted_entities": 3,
+    "omitted_changes": 0,
+    "action_result": {
+      "entity_id": "entity-0e779b9977bbff234a51119d7f0bd76c",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:4510",
+      "outcome": "accepted",
+      "reason": "device_applied"
+    }
+  },
+  {
+    "episode_id": "experience:65",
+    "trigger_sequence": 65,
+    "last_sequence": 67,
+    "game_time_seconds": 431.65316481515765,
+    "window_seconds": 5,
+    "semantics": "witnessed_action_window_not_causal_proof",
+    "closed_by": "next_action",
+    "action": {
+      "entity_id": "entity-2bd95b4d59e6007872901b3504771043",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:4976",
+      "action": "Interact",
+      "origin": "interaction",
+      "instigator_id": "entity-75bd3a816db0c23fa89a3358ce4df98c"
+    },
+    "target_metadata": {
+      "kind": "lever",
+      "color": "yellow",
+      "interaction_actor": "ai",
+      "valid": true
+    },
+    "scope_ids": [
+      "Stage_02"
+    ],
+    "observed_before": [
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-360.000,38640.000,190.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-360.000,38640.000,190.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-2bd95b4d59e6007872901b3504771043"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "orange",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": true,
+        "state": {
+          "component.Device.property.bDeviceActive": "True",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-950.000,40990.000,170.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-950.000,40990.000,170.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-0e779b9977bbff234a51119d7f0bd76c"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "True",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-26f08ae594e537b20c619073822bf9d2"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "True",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-55cc721b2cbbec5546172e26f9bf8892"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "player",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "480.000,38640.000,190.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "480.000,38640.000,190.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-5a91c5941b791b1199b8de66b5bbc1d0"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "True",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-7b095ee1f2f79fdb51bfea2e6017dccb"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "True",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-7e05dff34125e35961b3fbdcfa7c16e5"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "orange",
+          "interaction_actor": "player",
+          "valid": true
+        },
+        "device_active": true,
+        "state": {
+          "component.Device.property.bDeviceActive": "True",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "1060.000,40990.000,170.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "1060.000,40990.000,170.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-8304f4d55ef4a79892fa3f043adfae98"
+      }
+    ],
+    "changes": [
+      {
+        "entity_id": "entity-2bd95b4d59e6007872901b3504771043",
+        "before": {
+          "metadata": {
+            "kind": "lever",
+            "color": "yellow",
+            "interaction_actor": "ai",
+            "valid": true
+          },
+          "device_active": false,
+          "state": {
+            "component.Device.property.bDeviceActive": "False",
+            "component.HandleMesh.rotation": "0.000,-0.000,45.000",
+            "component.HandleMesh1.location": "-374.000,38686.000,227.000",
+            "component.HandleMesh1.rotation": "-90.000,-0.000,0.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "-360.000,38640.000,190.000",
+            "actor.rotation": "0.000,0.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "-360.000,38640.000,190.000"
+          },
+          "omitted_fields": 7
+        },
+        "first_event_id": "experience:66",
+        "sample_count": 1,
+        "after": {
+          "metadata": {
+            "kind": "lever",
+            "color": "yellow",
+            "interaction_actor": "ai",
+            "valid": true
+          },
+          "device_active": true,
+          "state": {
+            "component.Device.property.bDeviceActive": "True",
+            "component.HandleMesh.rotation": "-0.000,0.000,135.000",
+            "component.HandleMesh1.location": "-374.000,38687.000,154.000",
+            "component.HandleMesh1.rotation": "0.000,-90.000,90.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "-360.000,38640.000,190.000",
+            "actor.rotation": "0.000,0.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "-360.000,38640.000,190.000"
+          },
+          "omitted_fields": 7
+        },
+        "last_event_id": "experience:66"
+      }
+    ],
+    "omitted_entities": 3,
+    "omitted_changes": 0,
+    "action_result": {
+      "entity_id": "entity-2bd95b4d59e6007872901b3504771043",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:4976",
+      "outcome": "accepted",
+      "reason": "device_applied"
+    }
+  },
+  {
+    "episode_id": "experience:68",
+    "trigger_sequence": 68,
+    "last_sequence": 82,
+    "game_time_seconds": 432.43369541317225,
+    "window_seconds": 5,
+    "semantics": "witnessed_action_window_not_causal_proof",
+    "closed_by": "window_elapsed",
+    "action": {
+      "entity_id": "entity-5a91c5941b791b1199b8de66b5bbc1d0",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:4988",
+      "action": "Interact",
+      "origin": "interaction",
+      "instigator_id": "entity-b26764ea8fc4dcf7bb9b70cc3c9b9640"
+    },
+    "target_metadata": {
+      "kind": "lever",
+      "color": "yellow",
+      "interaction_actor": "player",
+      "valid": true
+    },
+    "scope_ids": [
+      "Stage_02"
+    ],
+    "observed_before": [
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "player",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "480.000,38640.000,190.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "480.000,38640.000,190.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-5a91c5941b791b1199b8de66b5bbc1d0"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "orange",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": true,
+        "state": {
+          "component.Device.property.bDeviceActive": "True",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-950.000,40990.000,170.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-950.000,40990.000,170.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-0e779b9977bbff234a51119d7f0bd76c"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "True",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-26f08ae594e537b20c619073822bf9d2"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": true,
+        "state": {
+          "component.Device.property.bDeviceActive": "True",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-360.000,38640.000,190.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-360.000,38640.000,190.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-2bd95b4d59e6007872901b3504771043"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "True",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-55cc721b2cbbec5546172e26f9bf8892"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "True",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-7b095ee1f2f79fdb51bfea2e6017dccb"
+      },
+      {
+        "metadata": {
+          "kind": "bridge",
+          "color": "orange",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "True",
+          "property.bHazardRunning": "False",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 12,
+        "entity_id": "entity-7e05dff34125e35961b3fbdcfa7c16e5"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "orange",
+          "interaction_actor": "player",
+          "valid": true
+        },
+        "device_active": true,
+        "state": {
+          "component.Device.property.bDeviceActive": "True",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "1060.000,40990.000,170.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "1060.000,40990.000,170.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-8304f4d55ef4a79892fa3f043adfae98"
+      }
+    ],
+    "changes": [
+      {
+        "entity_id": "entity-5a91c5941b791b1199b8de66b5bbc1d0",
+        "before": {
+          "metadata": {
+            "kind": "lever",
+            "color": "yellow",
+            "interaction_actor": "player",
+            "valid": true
+          },
+          "device_active": false,
+          "state": {
+            "component.Device.property.bDeviceActive": "False",
+            "component.HandleMesh.rotation": "0.000,-0.000,45.000",
+            "component.HandleMesh1.location": "466.000,38686.000,227.000",
+            "component.HandleMesh1.rotation": "-90.000,-0.000,0.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "480.000,38640.000,190.000",
+            "actor.rotation": "0.000,0.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "480.000,38640.000,190.000"
+          },
+          "omitted_fields": 7
+        },
+        "first_event_id": "experience:69",
+        "sample_count": 1,
+        "after": {
+          "metadata": {
+            "kind": "lever",
+            "color": "yellow",
+            "interaction_actor": "player",
+            "valid": true
+          },
+          "device_active": true,
+          "state": {
+            "component.Device.property.bDeviceActive": "True",
+            "component.HandleMesh.rotation": "-0.000,0.000,135.000",
+            "component.HandleMesh1.location": "466.000,38687.000,154.000",
+            "component.HandleMesh1.rotation": "0.000,-90.000,90.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "480.000,38640.000,190.000",
+            "actor.rotation": "0.000,0.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "480.000,38640.000,190.000"
+          },
+          "omitted_fields": 7
+        },
+        "last_event_id": "experience:69"
+      },
+      {
+        "entity_id": "entity-c63a48ab28e7cabca6d40eb8c1aa431b",
+        "before": {
+          "metadata": {
+            "kind": "door",
+            "color": "unknown",
+            "interaction_actor": "unknown",
+            "valid": true
+          },
+          "state": {
+            "component.PuzzleCondition.property.bIsSatisfied": "False",
+            "component.PuzzleCondition.property.bEvaluationEnabled": "True",
+            "property.bAIOnPlate": "False",
+            "property.bDoorOpen": "False",
+            "property.bPlayerOnPlate": "False",
+            "property.openDistance": "150.000000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "50.000,38440.000,450.000",
+            "actor.rotation": "0.000,0.000,0.000"
+          },
+          "omitted_fields": 8
+        },
+        "first_event_id": "experience:70",
+        "sample_count": 12,
+        "after": {
+          "metadata": {
+            "kind": "door",
+            "color": "unknown",
+            "interaction_actor": "unknown",
+            "valid": true
+          },
+          "state": {
+            "property.bDoorOpen": "True",
+            "component.DoorLeft.location": "623.500,38440.000,30.000",
+            "component.DoorRight.location": "-523.500,38440.000,30.000",
+            "component.PuzzleCondition.property.bEvaluationEnabled": "True",
+            "component.PuzzleCondition.property.bIsSatisfied": "True",
+            "property.bAIOnPlate": "False",
+            "property.bPlayerOnPlate": "False",
+            "property.openDistance": "150.000000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false"
+          },
+          "omitted_fields": 8
+        },
+        "last_event_id": "experience:82"
+      }
+    ],
+    "omitted_entities": 3,
+    "omitted_changes": 0,
+    "action_result": {
+      "entity_id": "entity-5a91c5941b791b1199b8de66b5bbc1d0",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:4988",
+      "outcome": "accepted",
+      "reason": "device_applied"
+    }
+  },
+  {
+    "episode_id": "experience:1527",
+    "trigger_sequence": 1527,
+    "last_sequence": 1584,
+    "game_time_seconds": 503.31838001310825,
+    "window_seconds": 5,
+    "semantics": "witnessed_action_window_not_causal_proof",
+    "closed_by": "window_elapsed",
+    "action": {
+      "entity_id": "entity-27e4a28a88db6f4365fd46c9d397e16e",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:5869",
+      "action": "Interact",
+      "origin": "interaction",
+      "instigator_id": "entity-75bd3a816db0c23fa89a3358ce4df98c"
+    },
+    "target_metadata": {
+      "kind": "lever",
+      "color": "red",
+      "interaction_actor": "ai",
+      "valid": true
+    },
+    "scope_ids": [
+      "Stage_03"
+    ],
+    "observed_before": [
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "red",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-820.000,35750.000,650.000",
+          "actor.rotation": "0.000,-90.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-820.000,35750.000,650.000",
+          "component.BaseMesh.rotation": "0.000,-90.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-27e4a28a88db6f4365fd46c9d397e16e"
+      },
+      {
+        "metadata": {
+          "kind": "door",
+          "color": "unknown",
+          "interaction_actor": "unknown",
+          "valid": true
+        },
+        "state": {
+          "component.PuzzleCondition.property.bEvaluationEnabled": "True",
+          "component.PuzzleCondition.property.bIsSatisfied": "False",
+          "property.bAIOnPlate": "False",
+          "property.bDoorOpen": "False",
+          "property.bPlayerOnPlate": "False",
+          "property.openDistance": "150.000000",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "50.000,31300.000,450.000",
+          "actor.rotation": "0.000,0.000,0.000"
+        },
+        "omitted_fields": 8,
+        "entity_id": "entity-0ca047ede76c044b85a06f9b16ee58da"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "red",
+          "interaction_actor": "player",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "2880.000,35710.000,650.000",
+          "actor.rotation": "0.000,90.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "2880.000,35710.000,650.000",
+          "component.BaseMesh.rotation": "0.000,90.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-1b4c0161254bdc99f4cabacb735b53a1"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "player",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "480.000,31500.000,190.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "480.000,31500.000,190.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-49b2a3edeb30c2fa9cfb3da92e37659d"
+      },
+      {
+        "metadata": {
+          "kind": "lever",
+          "color": "yellow",
+          "interaction_actor": "ai",
+          "valid": true
+        },
+        "device_active": false,
+        "state": {
+          "component.Device.property.bDeviceActive": "False",
+          "actor.collision_enabled": "true",
+          "actor.hidden": "false",
+          "actor.location": "-360.000,31500.000,190.000",
+          "actor.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.collision": "QueryAndPhysics",
+          "component.BaseMesh.location": "-360.000,31500.000,190.000",
+          "component.BaseMesh.rotation": "0.000,0.000,0.000",
+          "component.BaseMesh.visible": "true",
+          "component.HandleMesh.collision": "QueryAndPhysics"
+        },
+        "omitted_fields": 7,
+        "entity_id": "entity-4d502faf131071719c7153a2d0534b45"
+      },
+      {
+        "metadata": {
+          "kind": "hazard",
+          "color": "red",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "False",
+          "property.bHazardRunning": "True",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 16,
+        "entity_id": "entity-7ccaed7b299335298cbd8a76be55d9be"
+      },
+      {
+        "metadata": {
+          "kind": "hazard",
+          "color": "red",
+          "interaction_actor": "none",
+          "valid": true
+        },
+        "state": {
+          "property.bAtEnd": "False",
+          "property.bAtStart": "True",
+          "property.bBlocked": "False",
+          "property.bConfigurationValid": "True",
+          "property.bEffectActive": "False",
+          "property.bHazardRunning": "True",
+          "property.bHeadingToEnd": "True",
+          "property.bMoving": "False",
+          "property.bPowered": "True",
+          "property.TravelAlpha": "0.000000"
+        },
+        "omitted_fields": 16,
+        "entity_id": "entity-9e2d48b92b92fff63ba023d784b55063"
+      }
+    ],
+    "changes": [
+      {
+        "entity_id": "entity-27e4a28a88db6f4365fd46c9d397e16e",
+        "before": {
+          "metadata": {
+            "kind": "lever",
+            "color": "red",
+            "interaction_actor": "ai",
+            "valid": true
+          },
+          "device_active": false,
+          "state": {
+            "component.Device.property.bDeviceActive": "False",
+            "component.HandleMesh.rotation": "0.000,-90.000,45.000",
+            "component.HandleMesh1.location": "-774.000,35764.000,687.000",
+            "component.HandleMesh1.rotation": "-90.000,-90.000,0.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "-820.000,35750.000,650.000",
+            "actor.rotation": "0.000,-90.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "-820.000,35750.000,650.000"
+          },
+          "omitted_fields": 7
+        },
+        "first_event_id": "experience:1528",
+        "sample_count": 1,
+        "after": {
+          "metadata": {
+            "kind": "lever",
+            "color": "red",
+            "interaction_actor": "ai",
+            "valid": true
+          },
+          "device_active": true,
+          "state": {
+            "component.Device.property.bDeviceActive": "True",
+            "component.HandleMesh.rotation": "0.000,-90.000,135.000",
+            "component.HandleMesh1.location": "-773.000,35764.000,614.000",
+            "component.HandleMesh1.rotation": "0.000,-180.000,90.000",
+            "actor.collision_enabled": "true",
+            "actor.hidden": "false",
+            "actor.location": "-820.000,35750.000,650.000",
+            "actor.rotation": "0.000,-90.000,0.000",
+            "component.BaseMesh.collision": "QueryAndPhysics",
+            "component.BaseMesh.location": "-820.000,35750.000,650.000"
+          },
+          "omitted_fields": 7
+        },
+        "last_event_id": "experience:1528"
+      },
+      {
+        "entity_id": "entity-7ccaed7b299335298cbd8a76be55d9be",
+        "before": {
+          "metadata": {
+            "kind": "hazard",
+            "color": "red",
+            "interaction_actor": "none",
+            "valid": true
+          },
+          "state": {
+            "property.bEffectActive": "False",
+            "property.bHazardRunning": "True",
+            "property.bAtEnd": "False",
+            "property.bAtStart": "True",
+            "property.bBlocked": "False",
+            "property.bConfigurationValid": "True",
+            "property.bHeadingToEnd": "True",
+            "property.bMoving": "False",
+            "property.bPowered": "True",
+            "property.TravelAlpha": "0.000000"
+          },
+          "omitted_fields": 16
+        },
+        "first_event_id": "experience:1529",
+        "sample_count": 1,
+        "after": {
+          "metadata": {
+            "kind": "hazard",
+            "color": "red",
+            "interaction_actor": "none",
+            "valid": true
+          },
+          "state": {
+            "property.bEffectActive": "True",
+            "property.bHazardRunning": "False",
+            "property.bAtEnd": "False",
+            "property.bAtStart": "True",
+            "property.bBlocked": "False",
+            "property.bConfigurationValid": "True",
+            "property.bHeadingToEnd": "True",
+            "property.bMoving": "False",
+            "property.bPowered": "True",
+            "property.TravelAlpha": "0.000000"
+          },
+          "omitted_fields": 16
+        },
+        "last_event_id": "experience:1529"
+      },
+      {
+        "entity_id": "entity-9e2d48b92b92fff63ba023d784b55063",
+        "before": {
+          "metadata": {
+            "kind": "hazard",
+            "color": "red",
+            "interaction_actor": "none",
+            "valid": true
+          },
+          "state": {
+            "component.HitBox.location": "181.754,35473.129,680.000",
+            "component.HitBox.rotation": "-0.000,-61.407,-0.000",
+            "component.MechanismMesh.rotation": "-0.000,-61.407,-0.000",
+            "property.bAtEnd": "False",
+            "property.bAtStart": "True",
+            "property.bBlocked": "False",
+            "property.bConfigurationValid": "True",
+            "property.bEffectActive": "False",
+            "property.bHazardRunning": "True",
+            "property.bHeadingToEnd": "True"
+          },
+          "omitted_fields": 16
+        },
+        "first_event_id": "experience:1531",
+        "sample_count": 54,
+        "after": {
+          "metadata": {
+            "kind": "hazard",
+            "color": "red",
+            "interaction_actor": "none",
+            "valid": true
+          },
+          "state": {
+            "component.HitBox.location": "312.474,35822.744,680.000",
+            "component.HitBox.rotation": "0.000,20.406,-0.000",
+            "component.MechanismMesh.rotation": "0.000,20.406,-0.000",
+            "property.bAtEnd": "False",
+            "property.bAtStart": "True",
+            "property.bBlocked": "False",
+            "property.bConfigurationValid": "True",
+            "property.bEffectActive": "False",
+            "property.bHazardRunning": "True",
+            "property.bHeadingToEnd": "True"
+          },
+          "omitted_fields": 16
+        },
+        "last_event_id": "experience:1584"
+      }
+    ],
+    "omitted_entities": 0,
+    "omitted_changes": 0,
+    "action_result": {
+      "entity_id": "entity-27e4a28a88db6f4365fd46c9d397e16e",
+      "action_event_id": "68670BEE-408F-7227-7585-119CB4EE9E98:5869",
+      "outcome": "accepted",
+      "reason": "device_applied"
+    }
+  }
+]

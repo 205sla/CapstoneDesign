@@ -293,11 +293,14 @@ bool FPuzzleLabPlayerLocationTest::RunTest(const FString& Parameters)
             Command->SetObjectField(TEXT("action"), Action);
             FString Encoded; FJsonSerializer::Serialize(Command, TJsonWriterFactory<>::Create(&Encoded));
             Player->SetActorLocation(FVector(2300, 0, 0));
-            Pawn->SetActorLocation(FVector(1000, 0, 0)); // Neither room contains the AI.
+            // Keep this a continuous sub-threshold move. The old fixture's
+            // 1000 horizontal + 100 vertical jump was a physical-reset event.
+            Pawn->SetActorLocation(FVector(900, 0, 100)); // Neither room contains the AI.
             TestTrue(TEXT("Fresh player position and scope transition preserve movement guard"), Component->CanExecuteGameAction_Implementation(Encoded));
             Component->ActiveTarget = Player; Component->ActiveEntityId = PlayerId;
             Component->ActiveAction = TEXT("move_to"); Component->bPlayerLocationMove = true;
             Component->TargetAtDispatch = Player->GetActorLocation();
+            Component->ActiveRespawnEpoch = Memory->GetRespawnEpoch();
             Player->SetActorLocation(FVector(2400, 0, 0));
             TestTrue(TEXT("Player movement does not cancel snapshot move"), Component->ActiveTargetValid());
             Component->bPlayerLocationMove = false;

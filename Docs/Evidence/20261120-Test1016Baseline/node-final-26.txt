@@ -1,0 +1,35 @@
+✔ a completed rendezvous cannot claim current arrival after either participant moves (1.388ms)
+✔ missing, remembered or non-metric geometry cannot justify present proximity (0.16ms)
+✔ vertical separation counts and absent agent identity is not inferred from another pawn (0.0887ms)
+✔ cross-room recall preserves historical provenance without exposing unseen action candidates (0.7756ms)
+✔ foreign sessions, rejected results, mismatched action IDs and corrupt records cannot become recall (0.1618ms)
+✔ transfer provides sourced untested comparisons, never a fabricated connection or a different colour (0.209ms)
+✔ diagnostic records are readable before shutdown and exclude credentials/media recursively (13.4524ms)
+✔ rotation/caps and oversized records are explicit and never overwrite earlier evidence (25.8235ms)
+Gameplay diagnostics unavailable: ENOTDIR
+✔ disabled/unwritable log destinations and throwing sinks do not stop gameplay (20.9309ms)
+✔ late transcript invalidation, stale confirm, and unsupported progress speech remain distinguishable (10.6721ms)
+✔ transcript without delegation and out-of-order transcript rejection have separate evidence (7.7061ms)
+✔ native socket records automatic voice request through model/execution without confirmation, key or audio (10715.3028ms)
+✔ slow assessment reports actual pending state once and never survives a new utterance (104.6918ms)
+✔ streamed TTS starts before the whole sentence arrives and preserves split PCM samples (59.4025ms)
+✔ quiet world and unfinished microphone turns never speak, a greeting plays once without action evaluation (633.0314ms)
+✔ a new onset interrupts synthesis and an unplayed offer grants no authority (30.4514ms)
+✔ unresolved transcript segments dispatch in onset order and discard a failed prefix (763.6302ms)
+✔ only the current operation can announce an outcome, duplicate completion is silent (567.2185ms)
+✔ an arrival during speech synthesis replaces an unplayed moving answer with the current result (3.0783ms)
+✔ a completed interaction lets a spoken role acknowledgment finish before announcing the result (26.0962ms)
+✔ a greeting attached to a request speaks immediately and retains the entire instruction for the action model (365.0816ms)
+✔ an on-time clarification survives inference past its deadline and a late reply does not revive it (3.7206ms)
+✔ single-step decisions consider related turns and require an available, distinct onward device (1.7724ms)
+✔ accepting a heard lever offer keeps the exact proposal and does not build a second plan (0.4949ms)
+✔ a newly reachable peer can resolve onward while an explicit repeat keeps its target (0.5464ms)
+✔ a named lever owner constrains the target, while pointing to a player lever explains the role (0.5133ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11222.1841

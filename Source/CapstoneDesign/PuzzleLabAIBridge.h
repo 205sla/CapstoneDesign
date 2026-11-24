@@ -51,7 +51,7 @@ private:
     bool ActiveTargetValid() const;
     bool IsTest1016() const;
     bool OpenPassageDestination(AActor* Door, FVector& Destination) const;
-    bool HasWalkableRoute(const FVector& Destination) const;
+    bool HasWalkableRoute(const FVector& Destination, FString* Failure = nullptr) const;
     FVector ApproachDestination(AActor* Target) const;
     TMap<TWeakObjectPtr<AActor>, FVector> ObservedDoorExits;
     bool bCrossingPassage = false;

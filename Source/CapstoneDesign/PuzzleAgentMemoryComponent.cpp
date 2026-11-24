@@ -1,4 +1,5 @@
 #include "PuzzleAgentMemoryComponent.h"
+#include "PuzzleFileWriter.h"
 #include "PuzzleObservationSubsystem.h"
 #include "PuzzleObservationPolicy.h"
 #include "PuzzleContextVolume.h"
@@ -7,6 +8,8 @@
 #include "RainbowPuzzleMechanism.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "Dom/JsonObject.h"
@@ -42,6 +45,11 @@ void UPuzzleAgentMemoryComponent::BeginPlay() { Super::BeginPlay(); InitializeOb
 void UPuzzleAgentMemoryComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
     WriteSnapshot(true);
+    if (FileWriter)
+    {
+        FileWriter->Flush();
+        if (!FileWriter->GetError().IsEmpty()) UE_LOG(LogTemp, Error, TEXT("%s"), *FileWriter->GetError());
+    }
     if (Observer.IsValid()) { Observer->OnSampled.RemoveAll(this); Observer->OnRecorded.RemoveAll(this); }
     Super::EndPlay(Reason);
 }
@@ -61,6 +69,42 @@ void UPuzzleAgentMemoryComponent::RefreshObservation()
 {
     InitializeObservation();
     if (Observer.IsValid()) Observer->SampleNow();
+}
+void UPuzzleAgentMemoryComponent::RecordPhysicalRelocation(const FString& Cause, const FVector& From, const FVector& To,
+    AActor* ObservedOther, const FVector& OtherFrom)
+{
+    ++RespawnEpoch;
+    LastViewPosition = To; LastViewEpoch = RespawnEpoch;
+    LastViewTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1;
+    if (Session.IsEmpty() || !bValidSample) return;
+    auto Data = MakeShared<FJsonObject>();
+    Data->SetStringField(TEXT("reason"), Cause);
+    Data->SetStringField(TEXT("from_position"), From.ToString());
+    Data->SetStringField(TEXT("to_position"), To.ToString());
+    TArray<TSharedPtr<FJsonValue>> Changes;
+    auto AddPosition = [&Changes](const FString& Id, const FString& Kind, const FVector& Before, const FVector& After)
+    {
+        auto Change = MakeShared<FJsonObject>(); Change->SetStringField(TEXT("entity_id"), Id);
+        auto Tags = MakeShared<FJsonObject>(); Tags->SetStringField(TEXT("kind"), Kind);
+        Tags->SetStringField(TEXT("color"), TEXT("unknown")); Tags->SetBoolField(TEXT("valid"), true);
+        for (const TCHAR* Side : { TEXT("before"), TEXT("after") })
+        {
+            auto Snapshot = MakeShared<FJsonObject>(), Fields = MakeShared<FJsonObject>();
+            Fields->SetStringField(TEXT("actor.location"), (FCString::Strcmp(Side, TEXT("before")) == 0 ? Before : After).ToString());
+            Snapshot->SetObjectField(TEXT("metadata"), Tags); Snapshot->SetObjectField(TEXT("state"), Fields);
+            Change->SetObjectField(Side, Snapshot);
+        }
+        Changes.Add(MakeShared<FJsonValueObject>(Change));
+    };
+    AddPosition(AgentId, TEXT("agent"), From, To);
+    if (IsValid(ObservedOther) && ObservedOther->GetWorld() == GetWorld())
+    {
+        const FString OtherId = PuzzleObservationPolicy::AutomaticId(*ObservedOther, TEXT("entity-"));
+        if (CurrentIds.Contains(OtherId)) AddPosition(OtherId, TEXT("character"), OtherFrom, ObservedOther->GetActorLocation());
+    }
+    Data->SetArrayField(TEXT("changes"), Changes);
+    Remember(TEXT("physical_relocation"), Data);
+    Remember(TEXT("observation_gap"), Data);
 }
 FString UPuzzleAgentMemoryComponent::GetAgentStateJson() const
 { return View ? PuzzleAgentMemory::Encode(View.ToSharedRef()) : TEXT(""); }
@@ -82,7 +126,8 @@ TSharedRef<FJsonObject> UPuzzleAgentMemoryComponent::GetModelContext() const
         const auto Event = Recent[I]->AsObject(), Data = Event->GetObjectField(TEXT("data"));
         auto Compact = MakeShared<FJsonObject>();
         for (const TCHAR* Key : { TEXT("entity_id"), TEXT("action_event_id"), TEXT("action"), TEXT("origin"),
-            TEXT("instigator_id"), TEXT("outcome"), TEXT("reason"), TEXT("previous_scopes"), TEXT("current_scopes") })
+            TEXT("instigator_id"), TEXT("outcome"), TEXT("reason"), TEXT("previous_scopes"), TEXT("current_scopes"),
+            TEXT("from_position"), TEXT("to_position") })
             if (Data->HasField(Key)) Compact->SetField(Key, Data->Values[Key]);
         bool bRelevant = true;
         for (const TCHAR* Side : { TEXT("before"), TEXT("after") })
@@ -155,10 +200,12 @@ void UPuzzleAgentMemoryComponent::Remember(const FString& Type, const TSharedRef
     ExperienceMemory.Record(Event, Memory, CurrentIds, ActiveScopes);
     Recent.Add(MakeShared<FJsonValueObject>(Event));
     if (Recent.Num() > 128) { Recent.RemoveAt(0); ++OmittedEvents; }
-    if (bWriteFiles && !Directory.IsEmpty() &&
-        !FFileHelper::SaveStringToFile(PuzzleAgentMemory::Encode(Event) + TEXT("\n"),
-            *FPaths::Combine(Directory, TEXT("Experiences.jsonl")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
-            &IFileManager::Get(), FILEWRITE_Append)) IoError = TEXT("agent_journal_write_failed");
+    if (bWriteFiles && !Directory.IsEmpty())
+    {
+        if (!FileWriter) FileWriter = MakeShared<FPuzzleFileWriter, ESPMode::ThreadSafe>();
+        FileWriter->Enqueue(FPaths::Combine(Directory, TEXT("Experiences.jsonl")), PuzzleAgentMemory::Encode(Event) + TEXT("\n"), true);
+        if (!FileWriter->GetError().IsEmpty()) IoError = FileWriter->GetError();
+    }
 }
 void UPuzzleAgentMemoryComponent::CaptureView()
 {
@@ -166,7 +213,7 @@ void UPuzzleAgentMemoryComponent::CaptureView()
     if (!Observer.IsValid() || !Observer->IsRecording())
     {
         ExperienceMemory.Close(TEXT("recording_stopped"));
-        bValidSample = false; CurrentIds.Reset(); ActiveScopes.Reset();
+        bValidSample = false; LastViewTime = -1; CurrentIds.Reset(); ActiveScopes.Reset();
         if (!Session.IsEmpty()) Publish(true);
         return;
     }
@@ -175,7 +222,7 @@ void UPuzzleAgentMemoryComponent::CaptureView()
     if (!Snapshot)
     {
         ExperienceMemory.Close(TEXT("observation_gap"));
-        bValidSample = false; CurrentIds.Reset(); ActiveScopes.Reset(); ++ScopeRevision;
+        bValidSample = false; LastViewTime = -1; CurrentIds.Reset(); ActiveScopes.Reset(); ++ScopeRevision;
         if (!Session.IsEmpty()) Publish();
         return;
     }
@@ -187,17 +234,38 @@ void UPuzzleAgentMemoryComponent::CaptureView()
         ExperienceMemory.Reset(); LiftStops.Reset();
         Sequence = OmittedEvents = OmittedEntities = ScopeRevision = 0; IoError.Reset();
         LastSnapshotWrite = -1;
+        LastViewTime = -1;
         Directory = FPaths::Combine(Observer->GetSessionDirectory(), TEXT("Agents"), AgentId);
         if (bWriteFiles && !IFileManager::Get().MakeDirectory(*Directory, true)) IoError = TEXT("agent_directory_failed");
     }
     bValidSample = Snapshot->GetBoolField(TEXT("sample_valid"));
     if (!bValidSample)
     {
+        LastViewTime = -1;
         ExperienceMemory.Close(TEXT("observation_gap"));
         if (!CurrentIds.IsEmpty()) Remember(TEXT("observation_gap"), MakeShared<FJsonObject>());
         CurrentIds.Reset(); ActiveScopes.Reset(); ++ScopeRevision; Publish(); return;
     }
-    ExperienceMemory.Advance(GetWorld()->GetTimeSeconds());
+    const double ViewTime = GetWorld()->GetTimeSeconds();
+    const FVector ObserverPosition = GetOwner()->GetActorLocation();
+    const auto* Character = Cast<ACharacter>(GetOwner());
+    const float MaxSpeed = Character && Character->GetCharacterMovement() ? Character->GetCharacterMovement()->GetMaxSpeed() : 0.f;
+    // BP hazard returns and scripted teleports may bypass the stage manager.
+    // Retire physical plans on a large discontinuity without guessing its cause.
+    if (LastViewTime >= 0 && LastViewEpoch == RespawnEpoch && ViewTime >= LastViewTime &&
+        FVector::Dist(ObserverPosition, LastViewPosition) > FMath::Max(1000., (ViewTime - LastViewTime) * FMath::Max(MaxSpeed, 1200.f) + 500.))
+    {
+        ++RespawnEpoch;
+        auto Data = MakeShared<FJsonObject>();
+        Data->SetStringField(TEXT("reason"), TEXT("abrupt_relocation_cause_unknown"));
+        Data->SetStringField(TEXT("from_position"), LastViewPosition.ToString());
+        Data->SetStringField(TEXT("to_position"), ObserverPosition.ToString());
+        Remember(TEXT("observation_gap"), Data);
+        UE_LOG(LogTemp, Display, TEXT("PuzzleRelocation: pawn=%s from=%s to=%s epoch=%d cause=unknown"),
+            *GetOwner()->GetName(), *LastViewPosition.ToString(), *ObserverPosition.ToString(), RespawnEpoch);
+    }
+    LastViewPosition = ObserverPosition; LastViewTime = ViewTime; LastViewEpoch = RespawnEpoch;
+    ExperienceMemory.Advance(ViewTime);
     TArray<APuzzleContextVolume*> Volumes;
     TArray<FString> Scopes;
     for (TActorIterator<APuzzleContextVolume> It(GetWorld()); It; ++It)
@@ -366,10 +434,8 @@ void UPuzzleAgentMemoryComponent::WriteSnapshot(bool bForceDiskWrite)
     if (!bForceDiskWrite && LastSnapshotWrite >= 0 && Now - LastSnapshotWrite < 1.0) return;
     TRACE_CPUPROFILER_EVENT_SCOPE(PuzzleMemory_WriteSnapshot);
     const FString Path = FPaths::Combine(Directory, TEXT("CurrentState.json"));
-    const FString Temp = Path + TEXT(".tmp");
-    if (!FFileHelper::SaveStringToFile(PuzzleAgentMemory::Encode(View.ToSharedRef()),
-        *Temp, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
-        || !IFileManager::Get().Move(*Path, *Temp, true, true))
-    { IoError = TEXT("agent_snapshot_write_failed"); View->SetStringField(TEXT("io_error"), IoError); }
-    else LastSnapshotWrite = Now;
+    if (!FileWriter) FileWriter = MakeShared<FPuzzleFileWriter, ESPMode::ThreadSafe>();
+    FileWriter->Enqueue(Path, PuzzleAgentMemory::Encode(View.ToSharedRef()), false);
+    if (!FileWriter->GetError().IsEmpty()) { IoError = FileWriter->GetError(); View->SetStringField(TEXT("io_error"), IoError); }
+    LastSnapshotWrite = Now;
 }

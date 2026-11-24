@@ -1,0 +1,79 @@
+[
+  {
+    "path": "Saved\\GameplayDiagnostics\\2026-11-22T09-38-36-474Z-17948-b4aa12a1\\events-001.jsonl",
+    "bytes": 5162973,
+    "sha256": "1a113cf62c69bff1aa525b180ef283e9d16385954c908da7d2c575c7269a1a7f",
+    "rows": 1076,
+    "parse_errors": 0
+  },
+  {
+    "path": "Saved\\GameplayDiagnostics\\2026-11-22T09-38-36-474Z-17948-b4aa12a1\\events-002.jsonl",
+    "bytes": 5201820,
+    "sha256": "f7a7ff6d08f97f83a6b4525d700e6cbd33aeb68d1152556d64964ef4f2bdb38d",
+    "rows": 866,
+    "parse_errors": 0
+  },
+  {
+    "path": "Saved\\GameplayDiagnostics\\2026-11-22T09-38-36-474Z-17948-b4aa12a1\\events-003.jsonl",
+    "bytes": 5183205,
+    "sha256": "7f616f3437e35fbff6397520e3af3811ed02762dfcedfe97fe5350fd58eca090",
+    "rows": 696,
+    "parse_errors": 0
+  },
+  {
+    "path": "Saved\\GameplayDiagnostics\\2026-11-22T09-38-36-474Z-17948-b4aa12a1\\events-004.jsonl",
+    "bytes": 5135724,
+    "sha256": "643b3dbd4e58a7c391049470e89771c7669b86dc527993200b4c83e3d7e29f98",
+    "rows": 581,
+    "parse_errors": 0
+  },
+  {
+    "path": "Saved\\GameplayDiagnostics\\2026-11-22T09-38-36-474Z-17948-b4aa12a1\\events-005.jsonl",
+    "bytes": 5182806,
+    "sha256": "f9327a42ff30ac3d31a547b743b070ba33f9b7446d1f70b84223b894c924fe76",
+    "rows": 495,
+    "parse_errors": 0
+  },
+  {
+    "path": "Saved\\GameplayDiagnostics\\2026-11-22T09-38-36-474Z-17948-b4aa12a1\\events-006.jsonl",
+    "bytes": 5094834,
+    "sha256": "f7bc63268d2e1a874380fb1479427fcb4940c6496aadd12abe9ab2a2267f9af2",
+    "rows": 511,
+    "parse_errors": 0
+  },
+  {
+    "path": "Saved\\GameplayDiagnostics\\2026-11-22T09-38-36-474Z-17948-b4aa12a1\\events-007.jsonl",
+    "bytes": 4635463,
+    "sha256": "97f4db95f9b7df6e63be679b37fb50ccfb4e5d2813c457aac54543fa7053cb6d",
+    "rows": 547,
+    "parse_errors": 0
+  },
+  {
+    "path": "Saved\\AI\\Sessions\\431856BB-48B8-DB2C-856E-CD95F0B7591E\\Observations.jsonl",
+    "bytes": 118857362,
+    "sha256": "e317528963c9daf4e830eccf9c7c44dc7f46d52e5892c2fa9e3e941140694276",
+    "rows": 25343,
+    "parse_errors": 0
+  },
+  {
+    "path": "Saved\\AI\\Sessions\\431856BB-48B8-DB2C-856E-CD95F0B7591E\\Agents\\entity-75bd3a816db0c23fa89a3358ce4df98c\\Experiences.jsonl",
+    "bytes": 137211534,
+    "sha256": "d5b2a6937fac82fca689606b1722c5a450b11b19f4705e56b167579301c71b78",
+    "rows": 26865,
+    "parse_errors": 0
+  },
+  {
+    "path": "Saved\\VoiceDiagnostics\\50D9F1024C40DBC23D9E2EAF1B528ED0\\playback-timing.jsonl",
+    "bytes": 1084713,
+    "sha256": "cdb5b20457c789a20bbfc22106a57705b8fc2331fa233719e3a1c55670d7f6e2",
+    "rows": 4322,
+    "parse_errors": 0
+  },
+  {
+    "path": "Saved\\VoiceDiagnostics\\220938574A81D924E59204884593049F\\playback-timing.jsonl",
+    "bytes": 895761,
+    "sha256": "8884244b3d3830547aeda5aae4dcc5501e9802cb4ed5cc2fa9d5d6b0e2d3c724",
+    "rows": 3562,
+    "parse_errors": 0
+  }
+]

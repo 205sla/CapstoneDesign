@@ -53,7 +53,40 @@ namespace PuzzleExperience
         auto Out = MakeShared<FJsonObject>();
         for (const TCHAR* Key : { TEXT("episode_id"), TEXT("trigger_sequence"), TEXT("last_sequence"), TEXT("game_time_seconds"), TEXT("scope_ids") })
             Out->SetField(Key, Episode->Values[Key]);
-        Out->SetStringField(TEXT("detail"), Encode(Episode.ToSharedRef()));
+        // Keep the full archive intact; the model needs changed values rather
+        // than eight repeated, mostly unchanged scene snapshots per action.
+        auto Compact = MakeShared<FJsonObject>(); Compact->Values = Episode->Values;
+        TArray<TSharedPtr<FJsonValue>> Before, Changes;
+        for (const auto& Value : Episode->GetArrayField(TEXT("observed_before")))
+        {
+            const auto Raw = Value->AsObject(); auto Item = MakeShared<FJsonObject>();
+            for (const TCHAR* Key : { TEXT("entity_id"), TEXT("metadata"), TEXT("device_active") })
+                if (Raw->HasField(Key)) Item->SetField(Key, Raw->Values[Key]);
+            Before.Add(MakeShared<FJsonValueObject>(Item));
+        }
+        for (const auto& Value : Episode->GetArrayField(TEXT("changes")))
+        {
+            const auto Raw = Value->AsObject(); auto Item = MakeShared<FJsonObject>(); Item->Values = Raw->Values;
+            const auto A = Raw->GetObjectField(TEXT("before")), B = Raw->GetObjectField(TEXT("after"));
+            for (const TCHAR* Side : { TEXT("before"), TEXT("after") })
+            {
+                const auto Source = Raw->GetObjectField(Side); auto Snapshot = MakeShared<FJsonObject>();
+                Snapshot->Values = Source->Values; auto Fields = MakeShared<FJsonObject>();
+                for (const auto& Pair : Source->GetObjectField(TEXT("state"))->Values)
+                {
+                    const FString Key(*Pair.Key);
+                    FString Old, New;
+                    const bool bOld = A->GetObjectField(TEXT("state"))->TryGetStringField(Key, Old);
+                    const bool bNew = B->GetObjectField(TEXT("state"))->TryGetStringField(Key, New);
+                    if (bOld != bNew || Old != New) Fields->SetField(Key, Pair.Value);
+                }
+                Snapshot->SetObjectField(TEXT("state"), Fields); Item->SetObjectField(Side, Snapshot);
+            }
+            Changes.Add(MakeShared<FJsonValueObject>(Item));
+        }
+        Compact->SetArrayField(TEXT("observed_before"), Before);
+        Compact->SetArrayField(TEXT("changes"), Changes);
+        Out->SetStringField(TEXT("detail"), Encode(Compact));
         return Out;
     }
 }
@@ -79,6 +112,31 @@ void FPuzzleExperienceMemory::Record(const TSharedRef<FJsonObject>& Event,
     if (Type == TEXT("scope_changed") || Type == TEXT("observation_gap")) { Close(Type); return; }
     const auto Data = Event->GetObjectField(TEXT("data"));
     const int32 Sequence = FCString::Atoi(*Event->GetStringField(TEXT("event_id")).RightChop(11));
+    if (Type == TEXT("action_result"))
+    {
+        // Results correlate by action ID, even when a relocation retired its window.
+        // Never reopen that window or attribute later scene changes to it.
+        for (int32 I = Episodes.Num() - 1; I >= 0; --I)
+            if (Episodes[I]->GetObjectField(TEXT("action"))->GetStringField(TEXT("action_event_id")) == Data->GetStringField(TEXT("action_event_id")))
+            {
+                if (!Episodes[I]->HasField(TEXT("action_result")))
+                {
+                    Episodes[I]->SetObjectField(TEXT("action_result"), Data);
+                    Episodes[I]->SetNumberField(TEXT("last_sequence"), Sequence);
+                }
+                return;
+            }
+        return;
+    }
+    if (Type == TEXT("physical_relocation"))
+    {
+        if (Active && Data->HasTypedField<EJson::Array>(TEXT("changes")))
+        {
+            Active->SetArrayField(TEXT("physical_changes"), Data->GetArrayField(TEXT("changes")));
+            Active->SetNumberField(TEXT("last_sequence"), Sequence);
+        }
+        return;
+    }
     if (Type == TEXT("action"))
     {
         Close(TEXT("next_action"));
@@ -119,12 +177,6 @@ void FPuzzleExperienceMemory::Record(const TSharedRef<FJsonObject>& Event,
         return;
     }
     if (!Active) return;
-    if (Type == TEXT("action_result") && Data->GetStringField(TEXT("action_event_id")) ==
-        Active->GetObjectField(TEXT("action"))->GetStringField(TEXT("action_event_id")))
-    {
-        Active->SetObjectField(TEXT("action_result"), Data);
-        Active->SetNumberField(TEXT("last_sequence"), Sequence);
-    }
     if (Type != TEXT("entity_changed") || !Data->HasField(TEXT("before"))) return;
     const auto RawBefore = Data->GetObjectField(TEXT("before")), RawAfter = Data->GetObjectField(TEXT("after"));
     TSet<FString> ChangedKeys;
@@ -189,18 +241,28 @@ TArray<TSharedPtr<FJsonValue>> FPuzzleExperienceMemory::Select(
         if (!Score) continue;
         bool bSameScope = false;
         for (const auto& Scope : Episode->GetArrayField(TEXT("scope_ids"))) bSameScope |= Scopes.Contains(Scope->AsString());
-        if (!bSameScope) Score += 2;
+        if (bSameScope) Score += 2;
         Matches.Add({ I, Score });
     }
     Matches.Sort([](const FMatch& A, const FMatch& B) { return A.Score != B.Score ? A.Score > B.Score : A.Index > B.Index; });
     TArray<TSharedPtr<FJsonValue>> Out;
+    TSet<FString> Groups;
+    TSet<int32> Selected;
     int32 Characters = 0;
+    // First cover distinct device categories. Two old same-colour levers must
+    // not crowd out the only witnessed example of another visible category.
+    for (int32 Pass = 0; Pass < 2 && Out.Num() < 3; ++Pass)
     for (const auto& Match : Matches)
     {
+        if (Selected.Contains(Match.Index)) continue;
+        const auto Tags = Episodes[Match.Index]->GetObjectField(TEXT("target_metadata"));
+        const FString Group = Tags->GetStringField(TEXT("kind")) + TEXT(":") + Tags->GetStringField(TEXT("color"));
+        if (Pass == 0 && Groups.Contains(Group)) continue;
         auto Item = PuzzleExperience::Envelope(Episodes[Match.Index]);
         const int32 Length = Item->GetStringField(TEXT("detail")).Len();
         if (Length > 10000 || Characters + Length > 14000) continue;
         Out.Add(MakeShared<FJsonValueObject>(Item)); Characters += Length;
+        Groups.Add(Group); Selected.Add(Match.Index);
         if (Out.Num() == 3) break;
     }
     return Out; // Relevance order; each episode carries its own chronological event IDs.

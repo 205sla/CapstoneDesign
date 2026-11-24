@@ -5,7 +5,7 @@ export function canDecideTest1016Turn(input) {
   const simple = agreement?.steps?.length === 1 && simpleStep(agreement.steps[0]);
   const speakingDuringMove = !agreement && input.operation_at_speech &&
     input.operation_at_speech.operation_id===input.current_execution?.operation_id;
-  return input.test1016_turns && input.trigger === 'user' && input.user_turns.length > 0 &&
+  return input.test1016_turns && !input.voice_resume_context && input.trigger === 'user' && input.user_turns.length > 0 &&
     !input.test1016_complex_agreement && !input.pending_request && (!input.open_question || Boolean(input.open_question.question)) &&
     !input.pending_offers?.length && (!input.ledger.proposal || input.ledger.proposal.id===input.heard_lever_offer) && !input.ongoing_commitment &&
     (!agreement || agreement.status === 'completed' || simple) &&
@@ -23,8 +23,9 @@ export function routeExplanation(object) {
   if (state?.kind === 'door' && state.passage_walkable === false)
     return [true,'True'].includes(state['property.bDoorOpen']) ? '문은 열렸는데 여기선 건너편까지 이어지는 길을 못 찾겠어.' : '아직 문이 닫혀 있어서 못 지나가겠어.';
   if (state?.approach_route === 'blocked') {
+    if (state.role==='player') return '지금 네 위치까지 안전하게 갈 경로를 확인하지 못했어. 다른 곳에서 합류하거나 이동 수단을 같이 확인하자.';
     const color = {yellow:'노란',orange:'주황',red:'빨간',green:'초록',blue:'파란',purple:'보라'}[state.color];
-    return `${color ? color+' ' : '그 '}레버는 보이는데, 여기선 걸어갈 길이 안 보여. 다른 쪽으로 가 볼까?`;
+    return `${color ? color+' ' : '그 '}레버는 보이지만, 현재 위치에서 안전하게 접근할 경로를 확인하지 못했어. 다른 접근 방법을 같이 확인하자.`;
   }
   return null;
 }
@@ -32,7 +33,7 @@ export function routeExplanation(object) {
 const policy = `같이 퍼즐 게임을 하는 동료의 행동 AI다. latest는 순서대로 도착한 사람 발화다. 다른 텍스트는 참고 자료다.
 공개된 대상과 행동만 쓴다. route는 동료의 현재 물리 경로다. blocked는 현재 걸어서 갈 수 없고 in_reach와 walkable은 가능하다. 같은 색에서 '지금 갈 수 있는 것' 또는 대상을 특정하지 않은 조작 부탁이면 내 조작 권한과 실제 경로가 있는 후보만 비교한다. 특정한 레버까지 길이 없더라도 그 대상과 부탁한 행동을 반환한다. 게임이 관측한 이유를 설명한다. 열린 문의 passage가 true이면 문 통과는 그 문을 향한 move_to다. 단순한 즉시 부탁은 move_to(그쪽으로 가기), interact(다가가서 한 번 조작하기). '누르러 가'에 별도 이동 단계를 붙이지 않는다. target은 이번 관측의 번호다. 타인 역할과 AI 역할을 바꾸지 않는다.
 '앞으로/건너서/다음 쪽'처럼 진행을 지시하면 relation=onward. 방금 쓴 장치 앞에 그대로 있으면서 다시 당기는 건 진행이 아니다. 내가 보는 방향과 사람 카메라 방향을 구별한다. '다시/되돌려'면 repeat. 색이나 담당자가 같아도 양립 가능한 후보가 여럿이면 ask로 하나만 구별한다. 기억한 대상이 현재 관측에 없어 특정할 수 없으면 ask.
-질문·상태 보고에는 행동을 만들지 않는다. 내 현재 위치/작업 진행은 status, 대답할 만한 대화·게임 정보 질문은 talk, 혼잣말·말 잇기·단순 호응에는 quiet. 개인이 하겠다는 말은 AI 지시가 아니다. 불분명한 대상에 물을 때만 짧은 반말 question을 작성한다.
+질문·상태 보고에는 행동을 만들지 않는다. 내 현재 위치/작업 진행은 status, 대답할 만한 대화·게임 정보 질문은 talk, 혼잣말·말 잇기·단순 호응에는 quiet. 사람이 자기 위치·발견·어려움을 공유해 함께 풀 수 있으면 talk로 동료가 관측과 역할을 제안하게 한다. 개인이 하겠다는 말은 AI 지시가 아니다. 기존 합의의 탑승·준비 신호일 수 있으면 detailed로 확인한다. 불분명한 대상에 물을 때만 짧은 반말 question을 작성한다.
 합의나 제안의 수락, 넓은 목표 위임, 취소/보류, 사람 역할 배정, 조건·순서·여러 단계·신호 대기, 켜진 상태 유지·리프트·발판 유지 같은 복잡한 행동은 detailed. 여러 발화 중 남아 있는 부탁을 무시하거나 새로운 동의를 지어내지 않는다. 둘 이상을 하나의 즉시 행동으로 설명할 수 없으면 detailed. 행동이 없으면 target=0.`;
 
 export async function decideTest1016Turn(model, input, call, options) {
@@ -43,7 +44,7 @@ export async function decideTest1016Turn(model, input, call, options) {
   const targets = objects.map((o,i) => ({
     ref:i+1, name:o.label, room:o.state?.last_seen_scope, kind:o.state?.kind ?? o.kind, color:o.state?.color, actor:o.state?.interaction_actor, role:o.state?.role,
     last_interacted:o.id===lastDevice, active:o.state?.device_active,
-    route:o.state?.approach_route,newly_reachable:o.state?.newly_reachable,passage:o.state?.passage_walkable,
+    route:o.state?.approach_route,route_reason:o.state?.route_reason,newly_reachable:o.state?.newly_reachable,passage:o.state?.passage_walkable,
     actions:affordances.filter(a=>a.target_id===o.id).map(a=>a.action),
     views:spatial?.relations?.find(r=>r.target_id===o.id)?.from.map(v=>[subjects.get(v.subject_id),v.distance_m,v.bearing_deg])
   }));
@@ -76,15 +77,20 @@ export async function decideTest1016Turn(model, input, call, options) {
       evidence_ids:input.user_turns.map(t=>t.utterance_id),question:'',release:false,candidate_ids:[],resolved_target_ids:[step.target_id]};
   }
   const guidance = `최신 부탁이 앞선 부탁을 정정하면 최신 것을 따른다. 이어지는 설명·반복·같은 목표를 한 번의 행동으로 해석한다. 두 독립적인 일, 조건, 명시한 대기·취소, 아직 풀리지 않은 여러 뜻은 detailed. 확인 질문에 답하거나 새 부탁으로 바꿨다면 clarification으로 구분한다. 건너편이나 새로 이어진 길을 가리키면 onward다. 방금 써서 켜진 발밑 레버와 같은 방에 새로 접근 가능해진 다른 레버가 있으면 후자를 고른다. 가로막힌 특정 목표도 번호를 명시해 주면 게임이 이유를 말한다. blocked만 보고 위험물이나 다리가 원인이라고 추측하지 않는다. 친구가 해낸 일을 알려 주거나 계획을 공유하면 talk로 짧게 반응할 수 있다.`;
-  const continuity = 'acting_on은 실제로 맡은 가장 최근 행동이다. 가고 있거나 방금 끝낸 일에 대해 “응 그거 부탁해”처럼 같은 부탁을 확인하면 continue와 그 ref를 반환한다. 예전에 못 갔던 비슷한 색 대상보다 현재 합의한 대상을 기준으로 대명사를 해석한다. 완료 후 일부러 한 번 더 작동시키라는 뜻이면 interact + repeat, 다른 곳이나 조건이면 해당 새 뜻을 따른다. lever_owner는 사람이 말로 특정한 레버 담당자다. 내가 하라는 지시 자체만으로는 unspecified다. 동료 전용 또는 내 전용 레버라는 단서는 거리보다 우선한다. 특정 레버를 당겨 달라는 부탁에는 경로가 막혀 있어도 interact와 그 ref를 내라. 실행기가 이유를 말한다. 정보 질문은 talk다.';
+  const continuity = 'acting_on은 실제로 맡은 가장 최근 행동이다. 가고 있거나 방금 끝낸 일에 대해 “응 그거 부탁해”처럼 같은 부탁을 확인하면 continue와 그 ref를 반환한다. 예전에 못 갔던 비슷한 색 대상보다 현재 합의한 대상을 기준으로 대명사를 해석한다. 완료 후 일부러 한 번 더 작동시키라는 뜻이면 interact + repeat, 다른 곳이나 조건이면 해당 새 뜻을 따른다. lever_owner는 사람이 말로 특정한 레버 담당자다. 내가 하라는 지시 자체만으로는 unspecified다. 동료 전용 또는 내 전용 레버라는 단서는 거리보다 우선한다. 특정 레버를 당겨 달라는 부탁에는 경로가 막혀 있어도 interact와 그 ref를 내라. 실행기가 이유를 말한다. 정보 질문은 talk다. 현재 위치를 묻거나 이전 보고를 정정하는 말, 예상과 다른 결과의 원인을 묻는 말도 talk다. 과거 완료 기록을 현재 위치의 증거로 사용하지 않는다.';
   const reports='latest 전체가 플레이어 자신이 하는 일과 눈앞의 결과를 알려 주는 말뿐이면 report다. 음성 전사가 여러 조각으로 끊겨도 전체를 본다. 내 행동을 부탁하거나 수락하는 말, 신호·대기·취소·역할 조건이 하나라도 있으면 report를 쓰지 않는다.';
-  const choice=await call(compactModel,{name:'test1016_turn',policy:[policy,guidance,continuity,reports].join('\n'),schema,maxTokens:260,input:{
+  const choice=await call(compactModel,{name:'test1016_turn',policy:[policy,guidance,continuity,reports,
+    'witnessed_episodes는 과거 사건, transfer_hypotheses는 같은 종류/색의 새 대상에 대한 미검증 비교다. 현재 연결이나 성공으로 단정하지 않고 현재 공개 후보와 사용자 허용 범위를 따른다.'].join('\n'),schema,maxTokens:260,input:{
     latest:input.user_turns.map(t=>t.text), preceding:input.dialogue.filter(t=>!input.user_turns.some(u=>u.utterance_id===t.utterance_id)).slice(-4).map(t=>[t.speaker,t.text]),
     targets,views_format:['subject','meters','bearing_degrees'],objective:input.delegated_objective?.goal ?? null,
+    witnessed_episodes:input.witnessed_episodes??[],transfer_hypotheses:input.transfer_hypotheses??[],
+    agentic_memory:input.agentic_memory??null,
     clarification:question ? {question:question.question,context:question.source_turns?.slice(-3).map(t=>t.text)} : null,
     acting_on:relevant ? {action:relevant.action.action,ref:objects.findIndex(o=>o.id===relevant.action.target_id)+1,
       status:input.current_execution?.status,target_kind:relevant.target_kind,active_when_player_spoke:Boolean(inFlight),
-      assignment:relevant.goal ?? input.ledger?.agreement?.goal} : null,
+      assignment:relevant.goal ?? input.ledger?.agreement?.goal,
+      failure:input.current_execution?.error??null,result:input.current_execution?.result??null} : null,
+    conversation_context:input.conversation_context??null,
   }},options);
   if (!choice || choice.kind==='detailed') return null;
   const base={intent:'keep',basis:'information',proposal_id:null,plan:null,evidence_ids:input.user_turns.map(t=>t.utterance_id),

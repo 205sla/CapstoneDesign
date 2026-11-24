@@ -1,0 +1,27 @@
+[
+  {
+    "path": "Saved\\GameplayDiagnostics\\2026-11-19T16-24-13-259Z-29348-825172ae\\events-001.jsonl",
+    "bytes": 2620109,
+    "sha256": "48b838ad5b16fb6fe02f6ef55416c378bcdf09ae7d57a6d48e9c28710c316e23"
+  },
+  {
+    "path": "Saved\\GameplayDiagnostics\\2026-11-19T16-24-13-259Z-29348-825172ae\\summary.json",
+    "bytes": 514,
+    "sha256": "f85067148bd82f4e5bc4dd281d2472f83564273d9017cb642fc85049a7f41f08"
+  },
+  {
+    "path": "Saved\\AI\\Sessions\\68670BEE-408F-7227-7585-119CB4EE9E98\\Observations.jsonl",
+    "bytes": 26623839,
+    "sha256": "27b8b712f5fe440ba1f0f6f31280b5cab84f84afaf94d419fdcea2ebdb3133bf"
+  },
+  {
+    "path": "Saved\\AI\\Sessions\\68670BEE-408F-7227-7585-119CB4EE9E98\\Agents\\entity-75bd3a816db0c23fa89a3358ce4df98c\\CurrentState.json",
+    "bytes": 851709,
+    "sha256": "e082eb9102ae0e48a21122d132d8a698112d7bc1fa2edae0e3bb16d9418653f8"
+  },
+  {
+    "path": "Saved\\AI\\Sessions\\68670BEE-408F-7227-7585-119CB4EE9E98\\Agents\\entity-75bd3a816db0c23fa89a3358ce4df98c\\Experiences.jsonl",
+    "bytes": 15783741,
+    "sha256": "2539fded399b4e1c906e24e5b1ad3f7d033a66c3d917ac428bd50d2a5ee5cd44"
+  }
+]

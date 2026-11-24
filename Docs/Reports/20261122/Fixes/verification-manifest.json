@@ -1,0 +1,142 @@
+{
+  "branch": "codex/fix-playtest-20261122",
+  "base": "530e9ef975cad427dd5ae2f2b47a61b222677535",
+  "sources": [
+    {
+      "path": "LiveDemo/src/coordinator/agentic-puzzle-memory.mjs",
+      "sha256": "375f6c7028383e16c98138decb9866c188761585f734488ee5535170181eb079"
+    },
+    {
+      "path": "LiveDemo/src/coordinator/companion-experience-policy.mjs",
+      "sha256": "5787ca85c0bcfe5ec37afa94d6cae05dee7a0d251b4fe2ea9c9a98a9adc88d4b"
+    },
+    {
+      "path": "LiveDemo/src/coordinator/cooperative-controller.mjs",
+      "sha256": "bf69dd148fbcce403a82fc50e1345bf2ab58867eced7e757f2dfb8f24a8ad224"
+    },
+    {
+      "path": "LiveDemo/src/coordinator/cooperative-model.mjs",
+      "sha256": "8f04cbd9c13e5e5b6bf8999f8a69fc05fc3dfb90b1b95febdb96933e992b639a"
+    },
+    {
+      "path": "LiveDemo/src/coordinator/memory.mjs",
+      "sha256": "61c1f3fdd914bd68ec891f6352ee0a48209cefb8e0f42c0dad032a6ab6f2bfec"
+    },
+    {
+      "path": "LiveDemo/src/coordinator/test1016-action.mjs",
+      "sha256": "24a811b7988f5a3ad4a2f21ec7b3f3f047b7902ccab30c63f66a6e8ae093fe99"
+    },
+    {
+      "path": "LiveDemo/src/coordinator/test1016-dialogue.mjs",
+      "sha256": "071a20197f205fb0d5bfeccef4d826ee8fe1a69bcefe631289df1e5d19c30a8a"
+    },
+    {
+      "path": "LiveDemo/src/test1016-voice-session.mjs",
+      "sha256": "e19634360bdc223504055236d6fcab781fe88d3b2a2c0bf9a802e0f933165d53"
+    },
+    {
+      "path": "README.md",
+      "sha256": "5124e9b941523e8da9c760e331470b4fca973875ac038accf39b8c76fbcf16ea"
+    },
+    {
+      "path": "Source/CapstoneDesign/PuzzleAgentMemoryComponent.cpp",
+      "sha256": "7cae1ca246fda5877543f3ad200f31e05a8f43fc05fb8bc38edde451717fb003"
+    },
+    {
+      "path": "Source/CapstoneDesign/PuzzleAgentMemoryComponent.h",
+      "sha256": "e9a6c14c6667e76c40081023f6264656ca48e29ff01ac59c9b8d1c990eb6b3b3"
+    },
+    {
+      "path": "Source/CapstoneDesign/PuzzleCharacterLibrary.cpp",
+      "sha256": "64269110901ab1408500478882c2b7a17cb5b46e137b4a87967581cea82b0f16"
+    },
+    {
+      "path": "Source/CapstoneDesign/PuzzleExperienceMemory.cpp",
+      "sha256": "4184c790081775af808b9617a016178416cc878364d46603034ba0f62087ac22"
+    },
+    {
+      "path": "Source/CapstoneDesign/PuzzleExperienceMemoryTests.cpp",
+      "sha256": "d8400ef4ac4dab6eff10a192616397cf5b61ca83108881c9df4942b56d84e3ac"
+    },
+    {
+      "path": "Source/CapstoneDesign/PuzzleLabAIBridge.cpp",
+      "sha256": "bc8f1aae2a89cf767ad480a720a5b35c70ab8b02cd7192ac56717854a6fa0a26"
+    },
+    {
+      "path": "Source/CapstoneDesign/PuzzleLabAIBridge.h",
+      "sha256": "5d8ccdac49c01669a7d8218a25ef66a7afe7dae6d874dd3c94cf40ab4032868d"
+    },
+    {
+      "path": "Source/CapstoneDesign/PuzzleLabAITests.cpp",
+      "sha256": "3db8b54644a292954dbd52ec4e526dc0a1cc532fd348a790517f43659a51e282"
+    },
+    {
+      "path": "Source/CapstoneDesign/PuzzleObservationSchedulingTests.cpp",
+      "sha256": "bf219221f8dd7348eeaec91c565792973cc98209c31f09740e6299a8be76ba41"
+    },
+    {
+      "path": "Source/CapstoneDesign/PuzzleObservationSubsystem.cpp",
+      "sha256": "69bf65a60682161ddd28645df7d78facc5f6f8ab395284b068814659da58ce9c"
+    },
+    {
+      "path": "Source/CapstoneDesign/PuzzleObservationSubsystem.h",
+      "sha256": "b8745f7bf84a258f6625e9e2f04c7a767510aeb4d323117db03eb2101937b94e"
+    },
+    {
+      "path": "LiveDemo/scripts/test-playtest-assets.py",
+      "sha256": "f5f70326e0c91f0bb677c840aa3683644f4ff5add4b1504a8a7a401706c48d4f"
+    },
+    {
+      "path": "LiveDemo/scripts/test-playtest-fixes-engine.mjs",
+      "sha256": "5ffa25de5f8966ab763ea23a5297233ca10dc8bc7992f19c569bf7abac61b1f0"
+    },
+    {
+      "path": "LiveDemo/scripts/test-playtest-fixes-fixture.py",
+      "sha256": "a103569208fdb1201232b92312150261948f318ffeefbbde90af69b1ad194215"
+    },
+    {
+      "path": "LiveDemo/scripts/test-playtest-fixes-models.mjs",
+      "sha256": "c872c94989dd96ef60343fd9e075624897c1e19bacd81a1f4a50b0394b551e1c"
+    },
+    {
+      "path": "LiveDemo/test/playtest-20261122-regression.test.mjs",
+      "sha256": "5a3b5680a26a1f4c37e99c144ea77a5a80992e7a4eacc0ac1801dc72ba579dfc"
+    },
+    {
+      "path": "Source/CapstoneDesign/PuzzleFileWriter.cpp",
+      "sha256": "e0c14021e4d4d20a36334306f56795a98b7281557971f4daf7c97d23c9c0ca2e"
+    },
+    {
+      "path": "Source/CapstoneDesign/PuzzleFileWriter.h",
+      "sha256": "18fd93d0503da2ba46734ad6c83813315f81e3edb0e188a0ae14adbe8369d6a5"
+    },
+    {
+      "path": "Source/CapstoneDesign/PuzzleFileWriterTests.cpp",
+      "sha256": "68cf023470fef28ec3580d3d06f1b68e1cce9c129db65acf4a40d4bc90b0835f"
+    }
+  ],
+  "legacy": [
+    {
+      "path": "Source/CapstoneDesign/CoordinatorPuzzleBridge.cpp",
+      "unchanged_from_base": true
+    },
+    {
+      "path": "Source/CapstoneDesign/InitialLevelStateExporterSubsystem.cpp",
+      "unchanged_from_base": true
+    },
+    {
+      "path": "Source/CapstoneDesignTools/CoordinatorPanelTests.cpp",
+      "unchanged_from_base": true
+    }
+  ],
+  "latest_native": {
+    "total": 55,
+    "success": 54,
+    "failures": [
+      {
+        "name": "Capstone.Coordinator.PanelShortcutPIE",
+        "state": "Fail"
+      }
+    ]
+  }
+}

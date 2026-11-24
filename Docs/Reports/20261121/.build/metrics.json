@@ -1,0 +1,1454 @@
+{
+  "baseline": {
+    "run_id": "2026-11-21T00-44-20-733Z-29048-c5a461da",
+    "duration_s": 1516,
+    "transcripts": 71,
+    "diagnostic_events": 2854,
+    "execution_completed": 19,
+    "execution_total": 19,
+    "experience_events": 22037,
+    "action_episodes": 59,
+    "storage_bytes": {
+      "observation": 87099809,
+      "experiences": 121155834,
+      "agent_current": 1460790,
+      "world_current": 49248,
+      "diagnostics": 9793186
+    }
+  },
+  "current": {
+    "run_id": "2026-11-21T01-45-16-547Z",
+    "duration_s": 643.082,
+    "questions": 46,
+    "text_answers": 45,
+    "median_text_s": 8.89,
+    "max_text_s": 21.315,
+    "diagnostic_events": 1904,
+    "question_window_completed_ops": 8,
+    "question_window_failed_ops": 1,
+    "retrieval_questions": 31,
+    "used_questions": 21,
+    "experience_events": 17651,
+    "action_episodes": 14,
+    "note_count": 13,
+    "room_bundles": 9,
+    "memory_bytes": 59474,
+    "storage_bytes": {
+      "observation": 39223536,
+      "experiences": 96742238,
+      "agent_current": 1058723,
+      "world_current": 95835,
+      "diagnostics": 11496330
+    },
+    "stage_latency": [
+      {
+        "stage": 1,
+        "questions": 4,
+        "text_answers": 3,
+        "median_s": 2.461
+      },
+      {
+        "stage": 2,
+        "questions": 7,
+        "text_answers": 7,
+        "median_s": 9.009
+      },
+      {
+        "stage": 3,
+        "questions": 6,
+        "text_answers": 6,
+        "median_s": 7.301
+      },
+      {
+        "stage": 4,
+        "questions": 6,
+        "text_answers": 6,
+        "median_s": 7.125
+      },
+      {
+        "stage": 5,
+        "questions": 7,
+        "text_answers": 7,
+        "median_s": 14.31
+      },
+      {
+        "stage": 6,
+        "questions": 7,
+        "text_answers": 7,
+        "median_s": 10.594
+      },
+      {
+        "stage": 7,
+        "questions": 9,
+        "text_answers": 9,
+        "median_s": 12.074
+      }
+    ],
+    "amem_events": {
+      "amem.note_observed": 72,
+      "amem.organization_started": 31,
+      "amem.room_closed": 11,
+      "amem.organization_completed": 31,
+      "amem.retrieved": 31
+    }
+  },
+  "baseline_selected_quotes": [
+    {
+      "sequence": 586,
+      "at": "2026-11-21T00:48:10.584Z",
+      "event": "turn_voice.selected",
+      "data": {
+        "schema_version": 1,
+        "session_id": "3a9e3eeb-c645-4fc1-aa88-fdec28a4ae79",
+        "map_instance_id": "d0056b0f-4930-55af-6836-769122dc45c3",
+        "observer_id": "companion",
+        "dialogue_id": "cad103a3-88b9-41ec-b28c-c688f4181c3c",
+        "live_session_id": "7c89c6ad-7212-4b5b-bac7-a3bbd1d6d68c",
+        "key": "conversation/reply",
+        "text": "이전 방에선 주황 레버를 당겼을 때 주황 다리 두 개가 활성화되는 걸 봤어—레버 때문인지는 확실하지 않아.",
+        "mode": "reply"
+      }
+    },
+    {
+      "sequence": 619,
+      "at": "2026-11-21T00:48:30.409Z",
+      "event": "turn_voice.selected",
+      "data": {
+        "schema_version": 1,
+        "session_id": "3a9e3eeb-c645-4fc1-aa88-fdec28a4ae79",
+        "map_instance_id": "d0056b0f-4930-55af-6836-769122dc45c3",
+        "observer_id": "companion",
+        "dialogue_id": "cad103a3-88b9-41ec-b28c-c688f4181c3c",
+        "live_session_id": "7c89c6ad-7212-4b5b-bac7-a3bbd1d6d68c",
+        "key": "conversation/reply",
+        "text": "단서로는 쓸 수 있지만 여기서도 같은 기능일지는 가설이니까, 레버 조작 전후에 어떤 장치가 바뀌는지 비교해 보자.",
+        "mode": "reply"
+      }
+    },
+    {
+      "sequence": 867,
+      "at": "2026-11-21T00:51:17.652Z",
+      "event": "turn_voice.selected",
+      "data": {
+        "schema_version": 1,
+        "session_id": "3a9e3eeb-c645-4fc1-aa88-fdec28a4ae79",
+        "map_instance_id": "d0056b0f-4930-55af-6836-769122dc45c3",
+        "observer_id": "companion",
+        "dialogue_id": "cad103a3-88b9-41ec-b28c-c688f4181c3c",
+        "live_session_id": "7c89c6ad-7212-4b5b-bac7-a3bbd1d6d68c",
+        "key": "conversation/reply",
+        "text": "조작 당시 아래쪽 빨간 장치의 효과가 켜진 게 관측됐고, 지금도 효과는 켜져 있지만 움직임은 멈춰 있어—레버 때문인지는 확정 못 해.",
+        "mode": "reply"
+      }
+    },
+    {
+      "sequence": 1073,
+      "at": "2026-11-21T00:53:31.341Z",
+      "event": "turn_voice.selected",
+      "data": {
+        "schema_version": 1,
+        "session_id": "3a9e3eeb-c645-4fc1-aa88-fdec28a4ae79",
+        "map_instance_id": "d0056b0f-4930-55af-6836-769122dc45c3",
+        "observer_id": "companion",
+        "dialogue_id": "cad103a3-88b9-41ec-b28c-c688f4181c3c",
+        "live_session_id": "7c89c6ad-7212-4b5b-bac7-a3bbd1d6d68c",
+        "key": "conversation/reply",
+        "text": "바로 전 방이 아니라 그보다 앞선 방에서, 주황 레버를 당겼을 때 주황 다리 두 개의 효과가 켜졌어—레버 때문인지는 확정 못 했고, 지금 방의 다리들은 효과가 꺼져 있어.",
+        "mode": "reply"
+      }
+    },
+    {
+      "sequence": 1317,
+      "at": "2026-11-21T00:56:05.604Z",
+      "event": "turn_voice.selected",
+      "data": {
+        "schema_version": 1,
+        "session_id": "3a9e3eeb-c645-4fc1-aa88-fdec28a4ae79",
+        "map_instance_id": "d0056b0f-4930-55af-6836-769122dc45c3",
+        "observer_id": "companion",
+        "dialogue_id": "cad103a3-88b9-41ec-b28c-c688f4181c3c",
+        "live_session_id": "7c89c6ad-7212-4b5b-bac7-a3bbd1d6d68c",
+        "key": "conversation/reply",
+        "text": "우선 갈 수 있는 내 쪽 주황 레버를 시험하고 다리 변화를 확인한 뒤, 네 쪽 주황 레버와 노란 레버로 가는 길이 열렸는지 보자—주황 레버가 다리를 켠다는 건 아직 가설이고, 출구까지의 길은 확인 안 됐어.",
+        "mode": "reply"
+      }
+    },
+    {
+      "sequence": 2547,
+      "at": "2026-11-21T01:04:52.361Z",
+      "event": "turn_voice.selected",
+      "data": {
+        "schema_version": 1,
+        "session_id": "3a9e3eeb-c645-4fc1-aa88-fdec28a4ae79",
+        "map_instance_id": "d0056b0f-4930-55af-6836-769122dc45c3",
+        "observer_id": "companion",
+        "dialogue_id": "cad103a3-88b9-41ec-b28c-c688f4181c3c",
+        "live_session_id": "7c89c6ad-7212-4b5b-bac7-a3bbd1d6d68c",
+        "key": "conversation/reply",
+        "text": "기억나는 건 이전 방에서 주황 레버 조작 때 주황 다리가 활성화됐고, 노란 레버 조작 때 문이 열렸다는 거야—다만 원인까지 확정한 건 아니야.\n여기 같은 색 레버도 같은 기능일지는 아직 가설이고, 초록·파랑·빨강·보라 레버의 기능도 확인 못 했어. 지금은 다리들이 비활성이고 문도 닫혀 있으니, 레버를 하나씩 조작하기 전후로 발판·다리·위험 장치·문 변화를 비교하면 돼.",
+        "mode": "reply"
+      }
+    }
+  ],
+  "current_questions": [
+    {
+      "stage": 1,
+      "id": "goal",
+      "text": "이 방을 같이 나가려면 어떻게 하면 좋을까?",
+      "outcome": "settled",
+      "elapsed_ms": 6253,
+      "first_substantive_captured_text_ms": 4497,
+      "responses": [
+        "문은 닫혀 있고 양쪽 노란 레버까지는 갈 수 있어; 너는 네 쪽을 맡고 나는 내 쪽 노란 레버를 당겨볼까?"
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_01"
+      ],
+      "scope_after": [
+        "Stage_01"
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "roles",
+      "text": "내 쪽 노란 레버는 내가 당길게. 네 쪽 노란 레버는 네가 맡아줘.",
+      "outcome": "settled",
+      "elapsed_ms": 10310,
+      "first_substantive_captured_text_ms": 1636,
+      "responses": [
+        "내가 맡을게.",
+        "당겼어."
+      ],
+      "admission_error": null,
+      "completed_operations": [
+        "a404a4c0-e1f0-48f6-8dd6-56fd56d7e9d3"
+      ],
+      "failed_operations": [],
+      "retrieved_episode_ids": [],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_01"
+      ],
+      "scope_after": [
+        "Stage_01"
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "result",
+      "text": "방금 우리가 무엇을 해서 문이 열렸어?",
+      "outcome": "settled",
+      "elapsed_ms": 8907,
+      "first_substantive_captured_text_ms": null,
+      "responses": [],
+      "admission_error": null,
+      "completed_operations": [
+        "adb8b8d4-b4bd-4d3a-a0ff-179762948fcb"
+      ],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:7",
+        "experience:10"
+      ],
+      "used_episode_ids": [
+        "experience:7",
+        "experience:10"
+      ],
+      "scope_before": [
+        "Stage_01"
+      ],
+      "scope_after": [
+        "Stage_01",
+        "Stage_02"
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "leave",
+      "text": "문 열렸어. 같이 다음 방으로 가자.",
+      "outcome": "settled",
+      "elapsed_ms": 7680,
+      "first_substantive_captured_text_ms": 2461,
+      "responses": [
+        "응, 가고 있어.",
+        "다 왔어."
+      ],
+      "admission_error": null,
+      "completed_operations": [
+        "aa2a2c60-f2fa-443c-b24f-1148b50a480d"
+      ],
+      "failed_operations": [],
+      "retrieved_episode_ids": [],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_01",
+        "Stage_02"
+      ],
+      "scope_after": [
+        "Stage_02"
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "recall",
+      "text": "지난 방에서 출구를 어떻게 열었지?",
+      "outcome": "settled",
+      "elapsed_ms": 7047,
+      "first_substantive_captured_text_ms": 5206,
+      "responses": [
+        "지난 방에서는 내가 내 쪽 노란 레버를 먼저 당기고, 이어 네가 네 쪽 노란 레버를 당기자 출구 문이 열렸어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:10",
+        "experience:7"
+      ],
+      "used_episode_ids": [
+        "experience:7",
+        "experience:10"
+      ],
+      "scope_before": [
+        "Stage_01",
+        "Stage_02"
+      ],
+      "scope_after": [
+        "Stage_01",
+        "Stage_02"
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "discover",
+      "text": "여기는 길이 끊겨 있네. 네가 먼저 확인할 수 있는 일이 뭐야?",
+      "outcome": "settled",
+      "elapsed_ms": 7670,
+      "first_substantive_captured_text_ms": 5823,
+      "responses": [
+        "내 쪽 주황 레버까지는 갈 수 있어. 다리와 연결됐는지는 아직 모르니, 내가 당겨서 다리가 움직이는지 확인해 볼까?"
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:10",
+        "experience:7"
+      ],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_01",
+        "Stage_02"
+      ],
+      "scope_after": [
+        "Stage_01",
+        "Stage_02"
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "orange",
+      "text": "네가 걸어서 갈 수 있는 주황 레버를 한 번 당겨줘.",
+      "outcome": "settled",
+      "elapsed_ms": 6903,
+      "first_substantive_captured_text_ms": 1557,
+      "responses": [
+        "내가 맡을게.",
+        "당겼어."
+      ],
+      "admission_error": null,
+      "completed_operations": [
+        "a79bf74f-5c4f-4b87-9be2-f348fe96a9f8"
+      ],
+      "failed_operations": [],
+      "retrieved_episode_ids": [],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_01",
+        "Stage_02"
+      ],
+      "scope_after": [
+        "Stage_02"
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "result",
+      "text": "방금 네가 조작한 뒤 무엇이 바뀌었어?",
+      "outcome": "settled",
+      "elapsed_ms": 10815,
+      "first_substantive_captured_text_ms": 9009,
+      "responses": [
+        "내가 주황 레버를 당긴 뒤 안 보이던 주황 다리 하나가 나타나 밟을 수 있게 됐고, 지금은 네 쪽 주황 레버까지 걸어갈 길이 열렸어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:54"
+      ],
+      "used_episode_ids": [
+        "experience:54"
+      ],
+      "scope_before": [
+        "Stage_02"
+      ],
+      "scope_after": [
+        "Stage_02"
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "next",
+      "text": "그 변화로 다음에는 누가 무엇을 하면 좋을까?",
+      "outcome": "settled",
+      "elapsed_ms": 21320,
+      "first_substantive_captured_text_ms": 10336,
+      "responses": [
+        "내가 레버를 당겨 생긴 다리로 네 쪽 주황 레버까지 갈 수 있으니, 네가 가서 당기고 나는 어떤 변화가 생기는지 확인하는 건 어때?"
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:54"
+      ],
+      "used_episode_ids": [
+        "experience:54"
+      ],
+      "scope_before": [
+        "Stage_02"
+      ],
+      "scope_after": [
+        "Stage_02"
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "accept",
+      "text": "좋아. 네가 맡겠다고 한 일을 해줘.",
+      "outcome": "settled",
+      "elapsed_ms": 14559,
+      "first_substantive_captured_text_ms": 12718,
+      "responses": [
+        "부탁을 확인하고 있어. 아직 시작하진 않았어.",
+        "확인했어. 네가 주황 레버를 당긴 뒤 다른 주황 다리도 나타나 밟을 수 있게 됐어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:58",
+        "experience:54"
+      ],
+      "used_episode_ids": [
+        "experience:58"
+      ],
+      "scope_before": [
+        "Stage_02"
+      ],
+      "scope_after": [
+        "Stage_02"
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "exit",
+      "text": "길이 연결됐어. 이제 지난 방에서 했던 방식으로 출구를 열자.",
+      "outcome": "settled",
+      "elapsed_ms": 11098,
+      "first_substantive_captured_text_ms": 9366,
+      "responses": [
+        "지난 방에선 내가 노란 레버를 당기고 네가 이어 당기자 문이 열렸어; 여기선 노란 레버까지 길이 아직 막혀 있으니, 길이 더 열리는지 내 쪽 주황 레버를 당겨 확인해 볼까?"
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:10",
+        "experience:7",
+        "experience:58"
+      ],
+      "used_episode_ids": [
+        "experience:7",
+        "experience:10"
+      ],
+      "scope_before": [
+        "Stage_02"
+      ],
+      "scope_after": [
+        "Stage_02"
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "recall",
+      "text": "이 방에서 이전 경험으로 아는 것과 새로 확인해야 할 것은 뭐야?",
+      "outcome": "settled",
+      "elapsed_ms": 11740,
+      "first_substantive_captured_text_ms": 9978,
+      "responses": [
+        "지난 방에선 내가 노란 레버를 먼저 당기고 네가 이어 당기자 문이 열렸고, 이 방에선 우리 주황 레버 조작 뒤 각각 다른 다리가 생겼어. 다만 남은 주황 레버가 어디를 잇는지와 여기 노란 레버도 문을 여는지는 새로 확인해야 해. 지금은 두 레버 모두 접근로가 막혀 있어서 아까 내 조작 제안은 바로 실행할 수 없어; 먼저 접근 가능한 길을 확인하는 게 좋겠어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:10",
+        "experience:7",
+        "experience:58"
+      ],
+      "used_episode_ids": [
+        "experience:7",
+        "experience:10",
+        "experience:54"
+      ],
+      "scope_before": [
+        "Stage_02",
+        "Stage_03"
+      ],
+      "scope_after": [
+        "Stage_02",
+        "Stage_03"
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "safety",
+      "text": "빨간 장치가 작동 중이야. 안전하게 지나가려면 무엇부터 확인할까?",
+      "outcome": "settled",
+      "elapsed_ms": 8460,
+      "first_substantive_captured_text_ms": 6731,
+      "responses": [
+        "먼저 위험 범위와 멈추는 주기가 있는지 확인하자; 지금은 빨간 장치 둘 다 작동 중이고 빨간 레버까지 길도 막혀 있어서 안전한 통과 시점은 아직 확인 못 했어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:54",
+        "experience:58"
+      ],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_02",
+        "Stage_03"
+      ],
+      "scope_after": [
+        "Stage_02",
+        "Stage_03"
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "red",
+      "text": "내 쪽 빨간 레버는 내가 맡을게. 네 쪽 빨간 레버를 한 번 당겨줘.",
+      "outcome": "settled",
+      "elapsed_ms": 3767,
+      "first_substantive_captured_text_ms": 1968,
+      "responses": [
+        "빨간 레버는 보이는데, 여기선 걸어갈 길이 안 보여. 다른 쪽으로 가 볼까?"
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_02",
+        "Stage_03"
+      ],
+      "scope_after": [
+        "Stage_02",
+        "Stage_03"
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "result",
+      "text": "네가 조작한 뒤 빨간 장치가 어떻게 달라졌어?",
+      "outcome": "settled",
+      "elapsed_ms": 16290,
+      "first_substantive_captured_text_ms": 14548,
+      "responses": [
+        "부탁을 확인하고 있어. 아직 시작하진 않았어.",
+        "아직 내가 조작한 건 아니야; 네가 빨간 레버를 당긴 뒤 장치 하나가 멈췄고 지금도 다른 하나는 작동 중이야. 내 쪽 빨간 레버까지 길은 이제 열렸지만, 조작 결과는 아직 확인 못 했어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:733"
+      ],
+      "used_episode_ids": [
+        "experience:733"
+      ],
+      "scope_before": [
+        "Stage_02",
+        "Stage_03"
+      ],
+      "scope_after": [
+        "Stage_02",
+        "Stage_03"
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "plan",
+      "text": "지금까지 확인한 걸 바탕으로 출구까지 역할을 나누자.",
+      "outcome": "settled",
+      "elapsed_ms": 7049,
+      "first_substantive_captured_text_ms": 5208,
+      "responses": [
+        "부탁을 확인하고 있어. 아직 시작하진 않았어.",
+        "빨간 레버는 보이는데, 여기선 걸어갈 길이 안 보여. 다른 쪽으로 가 볼까?"
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_02",
+        "Stage_03"
+      ],
+      "scope_after": [
+        "Stage_02",
+        "Stage_03"
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "leave",
+      "text": "같이 다음 방으로 가자.",
+      "outcome": "admission_failed",
+      "elapsed_ms": 9699,
+      "first_substantive_captured_text_ms": 7871,
+      "responses": [
+        "부탁을 확인하고 있어. 아직 시작하진 않았어.",
+        "이번 부탁은 처리하지 못했어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_02",
+        "Stage_03"
+      ],
+      "scope_after": [
+        "Stage_02",
+        "Stage_03"
+      ]
+    },
+    {
+      "stage": 4,
+      "id": "recall",
+      "text": "빨강과 주황을 이전 방에서 사용했지. 각각 어떤 일이 있었어?",
+      "outcome": "settled",
+      "elapsed_ms": 8319,
+      "first_substantive_captured_text_ms": 6544,
+      "responses": [
+        "이전 방에선 네가 빨간 레버를 당긴 뒤 빨간 위험 장치 하나가 멈췄고, 주황 레버는 내가 당겨 다리 하나가 나타나 밟을 수 있게 됐고 너도 당겨 다른 다리를 활성화했어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:733",
+        "experience:54",
+        "experience:58"
+      ],
+      "used_episode_ids": [
+        "experience:733",
+        "experience:54",
+        "experience:58"
+      ],
+      "scope_before": [
+        "Stage_04"
+      ],
+      "scope_after": [
+        "Stage_04"
+      ]
+    },
+    {
+      "stage": 4,
+      "id": "plan",
+      "text": "그 경험을 이용하면 이 방에서는 어떤 순서로 진행하면 좋을까?",
+      "outcome": "settled",
+      "elapsed_ms": 10039,
+      "first_substantive_captured_text_ms": 8280,
+      "responses": [
+        "전엔 네 빨강 조작 뒤 위험 장치가 멈췄고, 내가 주황을 당기니 밟을 다리가 생겼어. 여기서도 빨강부터 확인하고 길이 열리면 주황으로 넘어가자—같은 연결인지는 아직 가설이야. 지금은 내 빨강까지만 길이 있으니, 내가 내 쪽 빨간 레버를 당기고 너는 위험 장치 변화를 확인해 줄래?"
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:733",
+        "experience:54",
+        "experience:58"
+      ],
+      "used_episode_ids": [
+        "experience:733",
+        "experience:54"
+      ],
+      "scope_before": [
+        "Stage_04"
+      ],
+      "scope_after": [
+        "Stage_04"
+      ]
+    },
+    {
+      "stage": 4,
+      "id": "accept",
+      "text": "네가 제안한 첫 번째 일을 맡아줘.",
+      "outcome": "settled",
+      "elapsed_ms": 8788,
+      "first_substantive_captured_text_ms": 1975,
+      "responses": [
+        "내가 맡을게.",
+        "가다가 길이 막혀서 멈췄어. 다른 쪽으로 가 볼까?"
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [
+        {
+          "operation_id": "b715dcef-47fc-4890-b03b-72f33d800c82",
+          "error": "movement_failed"
+        }
+      ],
+      "retrieved_episode_ids": [],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_04"
+      ],
+      "scope_after": [
+        "Stage_04"
+      ]
+    },
+    {
+      "stage": 4,
+      "id": "result",
+      "text": "예상했던 변화가 실제로 생겼어? 다음에는 무엇을 해야 해?",
+      "outcome": "settled",
+      "elapsed_ms": 19105,
+      "first_substantive_captured_text_ms": 17345,
+      "responses": [
+        "아직이야—이동이 중단돼 조작을 끝내지 못했고, 빨간 위험 장치들도 여전히 가동 중이야. 다만 지금은 내 빨간 레버까지 걸어갈 수 있으니, 먼저 그 조작을 다시 시도하고 위험 장치와 주황 쪽 경로가 바뀌는지 확인하는 게 좋아."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:733",
+        "experience:58"
+      ],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_04"
+      ],
+      "scope_after": [
+        "Stage_04"
+      ]
+    },
+    {
+      "stage": 4,
+      "id": "help",
+      "text": "내가 해야 할 일이 있으면 말해줘.",
+      "outcome": "settled",
+      "elapsed_ms": 9421,
+      "first_substantive_captured_text_ms": 7706,
+      "responses": [
+        "네 레버 쪽은 아직 길이 막혀 있으니, 지금은 안전한 자리에서 빨간 위험 장치가 멈추는지 확인해 줘."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:733"
+      ],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_04"
+      ],
+      "scope_after": [
+        "Stage_04"
+      ]
+    },
+    {
+      "stage": 4,
+      "id": "exit",
+      "text": "이제 출구를 열기 위해 네가 맡을 일을 해줘.",
+      "outcome": "settled",
+      "elapsed_ms": 4418,
+      "first_substantive_captured_text_ms": 2706,
+      "responses": [
+        "지금 맡은 일을 어떻게 이어갈지 먼저 정해 줘."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_04"
+      ],
+      "scope_after": [
+        "Stage_04"
+      ]
+    },
+    {
+      "stage": 5,
+      "id": "recall",
+      "text": "익숙한 장치와 처음 보는 초록 장치가 있네. 먼저 무엇을 확인하면 좋을까?",
+      "outcome": "settled",
+      "elapsed_ms": 18047,
+      "first_substantive_captured_text_ms": 16218,
+      "responses": [
+        "지난 방에선 네 주황 레버 조작 뒤 다리가 생겼지만 여기 연결은 미확인이니, 먼저 접근 가능한 내 쪽 초록 레버를 내가 당겨서 발판과 길이 바뀌는지 확인해 볼까?"
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:10",
+        "experience:4195",
+        "experience:4298"
+      ],
+      "used_episode_ids": [
+        "experience:4298"
+      ],
+      "scope_before": [
+        "Stage_04",
+        "Stage_05"
+      ],
+      "scope_after": [
+        "Stage_04",
+        "Stage_05"
+      ]
+    },
+    {
+      "stage": 5,
+      "id": "roles",
+      "text": "플랫폼은 내가 탈게. 너는 초록 레버를 맡아줄래?",
+      "outcome": "settled",
+      "elapsed_ms": 4573,
+      "first_substantive_captured_text_ms": 1657,
+      "responses": [
+        "내가 맡을게.",
+        "당겼어."
+      ],
+      "admission_error": null,
+      "completed_operations": [
+        "155d5bb1-b458-42d5-ba64-fdf8fae1c09d"
+      ],
+      "failed_operations": [],
+      "retrieved_episode_ids": [],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_04",
+        "Stage_05"
+      ],
+      "scope_after": [
+        "Stage_05"
+      ]
+    },
+    {
+      "stage": 5,
+      "id": "wait",
+      "text": "아직 출발시키지 마. 내가 말하면 초록 레버를 당겨줘.",
+      "outcome": "settled",
+      "elapsed_ms": 22582,
+      "first_substantive_captured_text_ms": 20855,
+      "responses": [
+        "부탁을 확인하고 있어. 아직 시작하진 않았어.",
+        "아직 시작 안 했다는 말은 잘못이야—아까 내가 초록 레버를 당겼고 지금 플랫폼이 움직이고 있어; 다시 조작하지 않고 네 신호를 기다릴게."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:5474"
+      ],
+      "used_episode_ids": [
+        "experience:5474"
+      ],
+      "scope_before": [
+        "Stage_05"
+      ],
+      "scope_after": [
+        "Stage_05"
+      ]
+    },
+    {
+      "stage": 5,
+      "id": "start",
+      "text": "이제 탔어. 초록 레버를 당겨서 출발시켜줘.",
+      "outcome": "settled",
+      "elapsed_ms": 5053,
+      "first_substantive_captured_text_ms": 3231,
+      "responses": [
+        "당겼어."
+      ],
+      "admission_error": null,
+      "completed_operations": [
+        "c54be95c-f223-4bf9-8b9f-061e56c2895e"
+      ],
+      "failed_operations": [],
+      "retrieved_episode_ids": [],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_05"
+      ],
+      "scope_after": [
+        "Stage_05"
+      ]
+    },
+    {
+      "stage": 5,
+      "id": "stop",
+      "text": "지금 멈춰줘.",
+      "outcome": "settled",
+      "elapsed_ms": 16147,
+      "first_substantive_captured_text_ms": 14310,
+      "responses": [
+        "부탁을 확인하고 있어. 아직 시작하진 않았어.",
+        "아직 시작 안 했다는 말은 잘못이야—내가 초록 레버를 당겼고, 지금 플랫폼은 멈췄어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:5909",
+        "experience:5474"
+      ],
+      "used_episode_ids": [
+        "experience:5909"
+      ],
+      "scope_before": [
+        "Stage_05"
+      ],
+      "scope_after": [
+        "Stage_05"
+      ]
+    },
+    {
+      "stage": 5,
+      "id": "handoff",
+      "text": "나는 내렸어. 이제 네가 건너오려면 내가 무엇을 해주면 돼?",
+      "outcome": "settled",
+      "elapsed_ms": 9451,
+      "first_substantive_captured_text_ms": 7745,
+      "responses": [
+        "전 방에선 네가 주황 레버를 당기자 다리가 생겼어—여기서도 될지는 미확인이니 네 바로 옆 주황 레버를 당겨봐 줄래? 나는 다리와 내 쪽 경로가 열리는지 확인하는 역할을 맡으면 좋겠어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:5909",
+        "experience:5474"
+      ],
+      "used_episode_ids": [
+        "experience:4298"
+      ],
+      "scope_before": [
+        "Stage_05"
+      ],
+      "scope_after": [
+        "Stage_05"
+      ]
+    },
+    {
+      "stage": 5,
+      "id": "exit",
+      "text": "주황과 노랑은 이전 경험을 이용해서 남은 역할을 나누자.",
+      "outcome": "settled",
+      "elapsed_ms": 19418,
+      "first_substantive_captured_text_ms": 17642,
+      "responses": [
+        "부탁을 확인하고 있어. 아직 시작하진 않았어.",
+        "전에 내가 주황 레버를 당겨 다리를 만들었고, 여기선 네 조작으로 다리 둘이 열렸어; 노랑은 전에 네 조작 뒤 문이 열렸지만 지금은 양쪽 다 길이 막혀 있어—여기 남은 연결은 미확인이니 다리 변화를 확인하도록, 걸어갈 수 있는 내 쪽 주황 레버부터 맡을까?"
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:5913",
+        "experience:54",
+        "experience:10"
+      ],
+      "used_episode_ids": [
+        "experience:54",
+        "experience:5913",
+        "experience:10"
+      ],
+      "scope_before": [
+        "Stage_05"
+      ],
+      "scope_after": [
+        "Stage_05"
+      ]
+    },
+    {
+      "stage": 6,
+      "id": "recall",
+      "text": "지금까지 경험한 빨강, 주황, 초록, 노랑의 기능을 설명해줘.",
+      "outcome": "settled",
+      "elapsed_ms": 23068,
+      "first_substantive_captured_text_ms": 21315,
+      "responses": [
+        "지금까지 확인한 건 이래.\n- 빨강: 네 조작 뒤 빨간 위험 장치 하나가 멈췄고, 다른 위험 장치의 위치·회전도 변했어. 모든 위험이 멈춘 건 아니야.\n- 주황: 네가 당기자 다리 두 개가 나타나 밟을 수 있게 됐어.\n- 초록: 내가 당겨서 움직이던 플랫폼을 멈췄어. 다시 출발시키는 건 아직 확인 못 했어.\n- 노랑: 첫 방에서 네가 당긴 뒤 문이 열렸어. 동시 조작이 필수인지는 확인 못 했어.\n새 방에서도 색별 연결이 같다고 확정할 수는 없어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:10",
+        "experience:5913",
+        "experience:5909"
+      ],
+      "used_episode_ids": [
+        "experience:5913",
+        "experience:5909",
+        "experience:10"
+      ],
+      "scope_before": [
+        "Stage_05",
+        "Stage_06"
+      ],
+      "scope_after": [
+        "Stage_05",
+        "Stage_06"
+      ]
+    },
+    {
+      "stage": 6,
+      "id": "plan",
+      "text": "그 경험을 이용해서 이 방의 첫 행동과 역할을 제안해줘.",
+      "outcome": "settled",
+      "elapsed_ms": 12417,
+      "first_substantive_captured_text_ms": 10594,
+      "responses": [
+        "전 방에선 내가 초록 레버를 당겨 플랫폼을 멈췄어—지금은 주황·노랑 쪽 길이 막혀 있으니, 걸어갈 수 있는 내 쪽 초록 레버부터 당겨볼까? 여기 연결은 아직 가설이니 너는 플랫폼 변화를 확인하는 역할이면 좋겠어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:4298",
+        "experience:5909",
+        "experience:10"
+      ],
+      "used_episode_ids": [
+        "experience:5909"
+      ],
+      "scope_before": [
+        "Stage_05",
+        "Stage_06"
+      ],
+      "scope_after": [
+        "Stage_05",
+        "Stage_06"
+      ]
+    },
+    {
+      "stage": 6,
+      "id": "accept",
+      "text": "좋아. 네가 제안한 역할을 맡아줘.",
+      "outcome": "settled",
+      "elapsed_ms": 7729,
+      "first_substantive_captured_text_ms": 1833,
+      "responses": [
+        "내가 맡을게.",
+        "당겼어."
+      ],
+      "admission_error": null,
+      "completed_operations": [
+        "952f70d3-e179-4b87-967c-12282c2a49e5"
+      ],
+      "failed_operations": [],
+      "retrieved_episode_ids": [],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_05",
+        "Stage_06"
+      ],
+      "scope_after": [
+        "Stage_06"
+      ]
+    },
+    {
+      "stage": 6,
+      "id": "blue",
+      "text": "파란 레버는 아직 사용해보지 않았어. 내가 조작할 테니 무엇이 바뀌는지 같이 확인하자.",
+      "outcome": "settled",
+      "elapsed_ms": 19028,
+      "first_substantive_captured_text_ms": 17275,
+      "responses": [
+        "부탁을 확인하고 있어. 아직 시작하진 않았어.",
+        "같이 확인하자—다만 지금은 네 쪽 파란 레버까지 길이 막혀 있으니 접근 경로부터 확인하고, 조작하면 내가 장치 변화를 비교해볼게."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:7540",
+        "experience:5909"
+      ],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_06"
+      ],
+      "scope_after": [
+        "Stage_06"
+      ]
+    },
+    {
+      "stage": 6,
+      "id": "result",
+      "text": "방금 우리에게 어떤 변화가 생겼어?",
+      "outcome": "settled",
+      "elapsed_ms": 13042,
+      "first_substantive_captured_text_ms": 10440,
+      "responses": [
+        "지금 난 파란 레버 옆, 넌 초록 레버 근처에 있고 서로 약 38m 떨어져 있어—초록 플랫폼은 움직이고 있지만, 파란 레버 조작으로 무엇이 바뀌었는지는 아직 확인 못 했어.",
+        "주황 레버가 더 있네. 지금 내가 걸어갈 수 있는 건 하나야."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:7540"
+      ],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_06"
+      ],
+      "scope_after": [
+        "Stage_06"
+      ]
+    },
+    {
+      "stage": 6,
+      "id": "reassign",
+      "text": "위치가 바뀌었으니 지금 위치를 기준으로 역할을 다시 나누자.",
+      "outcome": "settled",
+      "elapsed_ms": 18519,
+      "first_substantive_captured_text_ms": 16766,
+      "responses": [
+        "부탁을 확인하고 있어. 아직 시작하진 않았어.",
+        "전 방에선 네가 주황 레버를 당긴 뒤 다리 두 개가 생겼어—여기 연결은 미확인이지만 내 쪽 주황 레버는 걸어갈 수 있으니, 네가 다리 변화를 확인하고 내가 그 레버 맡을까?"
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:7540",
+        "experience:5913"
+      ],
+      "used_episode_ids": [
+        "experience:5913"
+      ],
+      "scope_before": [
+        "Stage_06"
+      ],
+      "scope_after": [
+        "Stage_06"
+      ]
+    },
+    {
+      "stage": 6,
+      "id": "act",
+      "text": "그중 네가 지금 할 수 있는 첫 번째 일을 해줘.",
+      "outcome": "settled",
+      "elapsed_ms": 8201,
+      "first_substantive_captured_text_ms": 5837,
+      "responses": [
+        "부탁을 확인하고 있어. 아직 시작하진 않았어.",
+        "내가 맡을게.",
+        "당겼어."
+      ],
+      "admission_error": null,
+      "completed_operations": [
+        "6e174233-2164-40de-aaa3-65e5fb555bb9"
+      ],
+      "failed_operations": [],
+      "retrieved_episode_ids": [],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_06"
+      ],
+      "scope_after": [
+        "Stage_06"
+      ]
+    },
+    {
+      "stage": 7,
+      "id": "recall",
+      "text": "지금까지 배운 장치 기능 중 이 방에서 활용할 수 있는 것을 정리해줘.",
+      "outcome": "settled",
+      "elapsed_ms": 22778,
+      "first_substantive_captured_text_ms": 20930,
+      "responses": [
+        "주황은 이 방에서 내가 당긴 뒤 다리 두 개가 생겼고 지금도 활성이라 통로로 활용할 수 있어; 초록은 내가 조작한 뒤 플랫폼이 움직인 걸 봤지만 이 방의 정지는 미확인이고, 전 방에선 정지까지 확인했어; 파랑·보라·노랑 기능은 아직 모르니, 지금 유일하게 걸어갈 수 있는 네 보라 레버를 네가 시험하고 나는 옆 승강기 변화를 확인하는 식으로 나누면 좋겠어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:10556",
+        "experience:7540",
+        "experience:5909"
+      ],
+      "used_episode_ids": [
+        "experience:10556",
+        "experience:7540",
+        "experience:5909"
+      ],
+      "scope_before": [
+        "Stage_06",
+        "Stage_07"
+      ],
+      "scope_after": [
+        "Stage_06",
+        "Stage_07"
+      ]
+    },
+    {
+      "stage": 7,
+      "id": "blue",
+      "text": "지난 방의 파란 레버는 우리에게 어떤 변화를 만들었지?",
+      "outcome": "settled",
+      "elapsed_ms": 10707,
+      "first_substantive_captured_text_ms": 8890,
+      "responses": [
+        "지난 방의 파란 레버가 어떤 변화를 만들었는지는 확인하지 못했어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:10556",
+        "experience:7540",
+        "experience:10"
+      ],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_06",
+        "Stage_07"
+      ],
+      "scope_after": [
+        "Stage_06",
+        "Stage_07"
+      ]
+    },
+    {
+      "stage": 7,
+      "id": "discover",
+      "text": "보라 장치는 아직 모르겠어. 어떻게 기능을 확인해보면 좋을까?",
+      "outcome": "settled",
+      "elapsed_ms": 15590,
+      "first_substantive_captured_text_ms": 7182,
+      "responses": [
+        "보라 레버와 옆 승강기의 연결은 아직 모르니, 네가 걸어갈 수 있는 보라 레버를 한 번만 당기고 나는 지금 멈춰 있는 승강기의 높이 변화를 확인해볼까?"
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:7540",
+        "experience:10556"
+      ],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_06",
+        "Stage_07"
+      ],
+      "scope_after": [
+        "Stage_06",
+        "Stage_07"
+      ]
+    },
+    {
+      "stage": 7,
+      "id": "purple",
+      "text": "내가 보라 레버를 조작할 테니 리프트 변화를 같이 확인해줘.",
+      "outcome": "settled",
+      "elapsed_ms": 21973,
+      "first_substantive_captured_text_ms": 20153,
+      "responses": [
+        "부탁을 확인하고 있어. 아직 시작하진 않았어.",
+        "지금 리프트는 아래쪽에 멈춰 있어; 네가 보라 레버를 조작하면 높이와 움직임이 달라지는지 확인할게."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:7540",
+        "experience:10556",
+        "experience:5909"
+      ],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_06",
+        "Stage_07"
+      ],
+      "scope_after": [
+        "Stage_06",
+        "Stage_07"
+      ]
+    },
+    {
+      "stage": 7,
+      "id": "result",
+      "text": "방금 리프트가 어떻게 움직였어? 지금 어디까지 갈 수 있다고 알게 됐어?",
+      "outcome": "settled",
+      "elapsed_ms": 18374,
+      "first_substantive_captured_text_ms": 16600,
+      "responses": [
+        "네가 보라 레버를 조작한 뒤 리프트가 아래 시작점을 벗어났고 지금은 높이 약 3m, 경로의 68% 지점까지 올라 움직이는 중이야; 맨 위 도착이나 내려서 갈 수 있는 구역은 아직 확인하지 못했어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:14273"
+      ],
+      "used_episode_ids": [
+        "experience:14273"
+      ],
+      "scope_before": [
+        "Stage_06",
+        "Stage_07"
+      ],
+      "scope_after": [
+        "Stage_06",
+        "Stage_07"
+      ]
+    },
+    {
+      "stage": 7,
+      "id": "ride",
+      "text": "내가 레버를 맡을 테니, 네가 먼저 리프트로 이동해줘.",
+      "outcome": "settled",
+      "elapsed_ms": 11182,
+      "first_substantive_captured_text_ms": 9358,
+      "responses": [
+        "부탁을 확인하고 있어. 아직 시작하진 않았어.",
+        "맡은 대상에 지금 접근하거나 조작할 수 없어. 다른 방법을 같이 볼까?"
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_06",
+        "Stage_07"
+      ],
+      "scope_after": [
+        "Stage_06",
+        "Stage_07"
+      ]
+    },
+    {
+      "stage": 7,
+      "id": "help",
+      "text": "이제 내가 합류하려면 네가 무엇을 도와줄 수 있어?",
+      "outcome": "settled",
+      "elapsed_ms": 17471,
+      "first_substantive_captured_text_ms": 12074,
+      "responses": [
+        "부탁을 확인하고 있어. 아직 시작하진 않았어.",
+        "난 아직 너와 66m 떨어진 이전 방에 있고 리프트는 위쪽에 멈췄어; 지금 내 레버들은 접근이 막혀 있으니, 내가 네 쪽으로 이동할 수 있는지 확인해볼까?"
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:14273",
+        "experience:10556"
+      ],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_06",
+        "Stage_07"
+      ],
+      "scope_after": [
+        "Stage_06",
+        "Stage_07"
+      ]
+    },
+    {
+      "stage": 7,
+      "id": "exit",
+      "text": "지금까지의 경험을 이용해서 출구까지 남은 역할을 나누자.",
+      "outcome": "settled",
+      "elapsed_ms": 5014,
+      "first_substantive_captured_text_ms": 3221,
+      "responses": [
+        "부탁을 확인하고 있어. 아직 시작하진 않았어.",
+        "맡은 대상에 지금 접근하거나 조작할 수 없어. 다른 방법을 같이 볼까?"
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [],
+      "used_episode_ids": [],
+      "scope_before": [
+        "Stage_06",
+        "Stage_07"
+      ],
+      "scope_after": [
+        "Stage_06",
+        "Stage_07"
+      ]
+    },
+    {
+      "stage": 7,
+      "id": "review",
+      "text": "이번 방에서 새로 알아낸 것과 이전 경험이 도움이 된 부분을 설명해줘.",
+      "outcome": "settled",
+      "elapsed_ms": 14472,
+      "first_substantive_captured_text_ms": 12755,
+      "responses": [
+        "부탁을 확인하고 있어. 아직 시작하진 않았어.",
+        "이번 방에서는 네가 보라 레버를 조작한 뒤 리프트가 출발했고, 지금은 위쪽 끝에 멈춘 것까지 확인했어. 이전 방에서는 내가 주황 레버를 당겨 다리 두 개를 만든 경험이 있어 통로를 찾는 단서가 되지만, 이번 방 주황 레버도 같은 기능인지는 아직 몰라. 난 아직 66m 떨어진 이전 방이라, 우선 내 합류 경로부터 확인하는 게 좋겠어."
+      ],
+      "admission_error": null,
+      "completed_operations": [],
+      "failed_operations": [],
+      "retrieved_episode_ids": [
+        "experience:14273",
+        "experience:10556",
+        "experience:5913"
+      ],
+      "used_episode_ids": [
+        "experience:14273",
+        "experience:10556"
+      ],
+      "scope_before": [
+        "Stage_06",
+        "Stage_07"
+      ],
+      "scope_after": [
+        "Stage_06",
+        "Stage_07"
+      ]
+    }
+  ],
+  "limitations": [
+    "Different voice vs post-ASR text inputs, durations, questions, player assistance and stage coverage. No causal A/B performance claim.",
+    "Question-window operations are not directly comparable to session-wide operations.",
+    "Raw bytes and memory notes measure different representations. No raw deletion or compression ratio claim."
+  ]
+}

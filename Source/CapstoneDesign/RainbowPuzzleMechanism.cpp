@@ -1,6 +1,7 @@
 #include "RainbowPuzzleMechanism.h"
 #include "RainbowCoopDoorComponent.h"
 #include "PuzzleObservationMetadata.h"
+#include "PuzzleAgentMemoryComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -339,8 +340,17 @@ void ARainbowPuzzleMechanism::Advance(float DeltaSeconds)
                     ContactElapsed = 0.f;
                     for (APawn* Pawn : Pawns)
                     {
+                        if (!IsValid(Pawn)) continue;
+                        const FVector BeforeContact = Pawn->GetActorLocation();
                         OnHazardContact.Broadcast(Pawn);
                         if (ContactDamage > 0.f && IsValid(Pawn)) UGameplayStatics::ApplyDamage(Pawn, ContactDamage, nullptr, this, UDamageType::StaticClass());
+                        if (IsValid(Pawn) && FVector::DistSquared(BeforeContact, Pawn->GetActorLocation()) > FMath::Square(100.f))
+                        {
+                            if (auto* Memory = Pawn->FindComponentByClass<UPuzzleAgentMemoryComponent>())
+                                Memory->RecordPhysicalRelocation(TEXT("hazard_contact_relocation"), BeforeContact, Pawn->GetActorLocation());
+                            UE_LOG(LogTemp, Display, TEXT("PuzzleHazardReturn: hazard=%s pawn=%s from=%s to=%s"),
+                                *GetName(), *Pawn->GetName(), *BeforeContact.ToString(), *Pawn->GetActorLocation().ToString());
+                        }
                     }
                 }
             }

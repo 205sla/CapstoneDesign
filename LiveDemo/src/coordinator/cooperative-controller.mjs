@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { fail, stableJSON, liftDockIdentity } from './contracts.mjs';
 import { CooperativeMemory, scopeOf, conditionsHold } from './cooperative-memory.mjs';
 import { auditCompanionClaims } from './companion-claims.mjs';
-import { cooperationTargets, witnessedInteraction, liftRoutes } from './companion-context.mjs';
+import { cooperationTargets, witnessedInteraction, witnessedInteractions, transferHypotheses, liftRoutes } from './companion-context.mjs';
+import {AgenticPuzzleMemory} from './agentic-puzzle-memory.mjs';
 import { spatialFacts } from './spatial-context.mjs';
 import { confirmedMotion } from './execution-speech.mjs';
 
@@ -25,6 +26,8 @@ const holdSafetyEvidence=input=>({operation:input.current_execution?.operation_i
 export class CooperativeController {
   constructor(coordinator,{schedule=true}={}) {
     this.c = coordinator; this.memory = new CooperativeMemory(); this.generation = 0;
+    if(coordinator.config?.agenticMemory && coordinator.config.companionRecall)
+      this.agentMemory=new AgenticPuzzleMemory({diagnose:(event,data)=>coordinator.diagnose(event,data),persist:coordinator.config.mode==='unreal'});
     this.users = []; this.assistants = new Map(); this.processedAssistants = new Map(); this.worldDirty = false;
     this.auditOnlyAssistants=new Map();this.lastAssistantMeaningOrder=0;
     this.provisional=null;this.openQuestion=null;this.provisionalTtlMs=45000;this.questionTtlMs=60000;this.auditedAssistants=new Map();
@@ -43,6 +46,16 @@ export class CooperativeController {
     },500);this.observationTimer.unref?.();}
   }
   snapshot() { return { ...this.memory.snapshot(), delegated_objective:this.objectiveInput(), generation:this.generation, busy:this.busy, pending_user_count:this.users.length,open_question:this.openQuestion?this.questionInput():null,provisional:Boolean(this.provisional) }; }
+  captureVoiceContinuation() {
+    const data={question:this.openQuestion ? {question:this.openQuestion.question,source_turns:this.openQuestion.source_turns,candidate_ids:this.openQuestion.candidate_ids} : null,
+      objective:this.objective?.state==='available'?{goal:this.objective.goal,source_turns:this.objective.source_turns}:null,
+      proposal:planDigest(this.memory.proposal),agreement:planDigest(this.memory.agreement),roles:planDigest(this.memory.roles),
+      requests:this.users.filter(t=>t.source?.startsWith('voice')).map(t=>({text:t.text,utterance_ids:t.utterance_ids})).slice(-4)};
+    if(!data.question&&!data.objective&&!data.proposal&&!data.agreement&&!data.roles&&!data.requests.length)return;
+    this.voiceContinuation=structuredClone({...data,identity:this.c.context,scope:this.lastObservation?scopeOf(this.lastObservation):null,
+      expires_at:Date.now()+600000,permission:'context_only_requires_new_user_confirmation_and_current_validation'});
+    this.c.diagnose('cooperation.voice_continuation_saved',{scope:this.voiceContinuation.scope,has_question:!!data.question,requests:data.requests.length});
+  }
   objectiveInput() {
     const d=this.objective;if(!d)return null;
     const candidates=d.state==='available'?(this.lastObservation?.available_actions??[])
@@ -302,6 +315,8 @@ export class CooperativeController {
     this.deferred=null;
   }
   expirePending() {
+    if(this.voiceContinuation && (Date.now()>=this.voiceContinuation.expires_at ||
+        Object.keys(this.voiceContinuation.identity).some(k=>this.voiceContinuation.identity[k]!==this.c.context[k]))) this.voiceContinuation=null;
     if(this.objective?.state==='available'&&Date.now()>=this.objective.expires_at)this.revokeObjective('expired');
     if(this.provisional&&performance.now()-this.provisional.returnedAt>=this.provisionalTtlMs)this.dropProvisional('expired',true);
     if(this.openQuestion && this.users.at(-1)?.replyToQuestion!==this.openQuestion.id &&
@@ -425,6 +440,7 @@ export class CooperativeController {
     if(!this.worldTimer){this.worldTimer=setTimeout(()=>{this.worldTimer=null;this.kick();},700);this.worldTimer.unref?.();}
   }
   cancel(reason='cancelled') {
+    this.voiceContinuation=null;
     if(reason==='cancelled') this.mapTravelPaused=true;
     this.revokeObjective(reason);
     this.evaluationController?.abort();
@@ -435,6 +451,7 @@ export class CooperativeController {
     this.c.diagnose('cooperation.queue_changed',{reason,...this.diagnosticState()});
   }
   detachDialogue() {
+    this.agentMemory?.cancelOrganization();
     this.revokeObjective('dialogue_detached');
     this.evaluationController?.abort();
     this.dropProvisional('dialogue_detached');this.clearQuestion('dialogue_detached');
@@ -449,6 +466,7 @@ export class CooperativeController {
     // operation completed can resolve its postcondition; cached eligible() reads cannot.
     const verifying = this.memory.agreement?.steps.find(step => step.status === 'verifying');
     const observation=await this.c.observe();
+    this.agentMemory?.observe(observation);
     if (this.lastObservation && (this.lastObservation.agent_context?.respawn_epoch ?? 0) !== (observation.agent_context?.respawn_epoch ?? 0)) {
       this.cancel('stage_respawn');
     } else if(this.lastObservation&&scopeOf(this.lastObservation)!==scopeOf(observation)){this.revokeObjective('scope_changed');this.revocation++;this.deferred=null;this.evaluationController?.abort();this.dropProvisional('scope_changed',true);this.clearQuestion('scope_changed');}
@@ -462,10 +480,16 @@ export class CooperativeController {
   }
   input(trigger,observation,turns,assistantTurns) {
     this.observeLeverRoutes(observation);
+    this.agentMemory?.observe(observation);
     const witnessed = this.c.config?.companionRecall && witnessedInteraction(observation, cooperationTargets(this.c));
+    const episodes = this.c.config?.companionRecall ? witnessedInteractions(observation) : [];
     const userFloor = Math.max(-Infinity,...turns.map(t=>t.order));
     return {trigger,test1016_turns:this.c.config?.test1016Turns===true,question_tracking:true,reference_tracking:true,execution_intent_tracking:true,delegated_objective:this.objectiveInput(),...(this.openQuestion?{open_question:this.questionInput()}:{}),
+      conversation_context:this.c.memory.conversationContext?.()??null,
+      ...(this.voiceContinuation?{voice_resume_context:{...this.voiceContinuation,same_scope:this.voiceContinuation.scope===scopeOf(observation)}}:{}),
       ...(witnessed ? {witnessed_history:witnessed} : {}),
+      ...(episodes.length ? {witnessed_episodes:episodes,transfer_hypotheses:transferHypotheses(observation,episodes)} : {}),
+      ...(this.agentMemory ? {agentic_memory:this.agentMemory.export(turns.map(t=>t.text).join(' '))} : {}),
       lift_routes:liftRoutes(observation),
       ...(this.provisional?{pending_request:{evaluation_id:this.provisional.evaluationId,turn_ids:this.provisional.turns.map(t=>t.utterance_id),
         source_turns:evidence(this.provisional.turns),intent:this.provisional.answer.intent,plan:this.provisional.answer.plan}}:{}),identity:{...this.c.context},ledger:{revision:this.memory.revision,proposal:planDigest(this.memory.proposal),agreement:planDigest(this.memory.agreement),roles:planDigest(this.memory.roles)},invalidated:this.invalidation,
@@ -776,6 +800,7 @@ export class CooperativeController {
           ?requests.filter(r=>r===task||r.utterance_ids.some(id=>answer.evidence_ids.includes(id))):requests;
         this.users=this.users.filter(r=>!consumed.includes(r));
         for(const r of consumed)if(r!==task)this.c.admissionNotice('merged',{},r);
+        if(['objective','request','revise','accept','cancel','pause','resume'].includes(answer.intent))this.voiceContinuation=null;
         if(answer.intent==='objective'){this.rememberObjective(answer,selected,fresh,task);return false;}
         if(!readOnly(answer))this.revokeObjective('new_user_direction');
         if(answer.compiled_offer){
@@ -925,6 +950,8 @@ export class CooperativeController {
     this.memory.start(a.step_key,operationId,fresh);this.publish('started');
   }
   close() {
+    this.agentMemory?.cancelOrganization();
+    this.voiceContinuation=null;
     this.revokeObjective('session_closed');
     this.evaluationController?.abort();
     this.dropProvisional('session_closed');this.clearQuestion('session_closed');

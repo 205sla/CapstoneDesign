@@ -1,0 +1,43 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {chromium} from 'playwright';
+const dir=path.dirname(fileURLToPath(import.meta.url));
+const root=path.resolve(dir,'../../../..');
+const out=path.resolve(dir,'../evidence-images');await fs.mkdir(out,{recursive:true});
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const source='LiveDemo/src/coordinator/agentic-puzzle-memory.mjs';
+const code=(await fs.readFile(path.join(root,source),'utf8')).split(/\r?\n/);
+const browser=await chromium.launch({headless:true,channel:'msedge'});
+const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1.5});
+const manifest=[];
+async function snap(name,label,html,width=1440){
+ const doc=`<!doctype html><html lang="ko"><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#122333;color:#e7eef6;font-family:'Malgun Gothic',sans-serif}header{padding:21px 28px;border-bottom:1px solid #456074;font-size:24px;color:#9edcdb}main{padding:22px 28px}.row{display:flex;gap:20px;font-family:Consolas,'Malgun Gothic',monospace;font-size:23px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}.no{flex:0 0 40px;color:#7893a9;text-align:right}.code{flex:1}mark{background:#26495c;color:#e7eef6}.key{color:#a7d6ff}.value{color:#94e0bf}.quote{font-size:28px;line-height:1.65;word-break:keep-all}.muted{color:#9cb2c6;font-size:22px}.section{color:#94e0bf;font-size:24px;margin:0 0 12px}.sep{height:1px;background:#456074;margin:22px 0}pre{font:24px/1.42 Consolas,'Malgun Gothic',monospace;white-space:pre-wrap;word-break:break-word;margin:0}</style><header>${esc(label)}</header><main>${html}</main></html>`;
+ await fs.writeFile(path.join(out,name+'.html'),doc);await page.setViewportSize({width,height:1000});await page.setContent(doc);await page.evaluate(()=>document.fonts.ready);
+ const height=Math.ceil(await page.locator('main').evaluate(e=>e.getBoundingClientRect().bottom));await page.setViewportSize({width,height});
+ await page.screenshot({path:path.join(out,name+'.png'),fullPage:true});
+ manifest.push({name,label,width,height,provenance:'Browser-rendered exact source excerpt or field-selected real saved data. Not Computer Use or Unreal gameplay screenshot.'});
+}
+function lines(start,end,highlight=[]){return code.slice(start-1,end).map((s,i)=>`<div class="row"><span class="no">${start+i}</span><span class="code">${highlight.includes(start+i)?'<mark>':''}${esc(s)}${highlight.includes(start+i)?'</mark>':''}</span></div>`).join('');}
+await snap('01-note-generation','원본 코드 발췌  ·  agentic-puzzle-memory.mjs  ·  L60–71',lines(60,71,[62,64,66,71]));
+await snap('02-memory-selection','원본 코드 발췌  ·  agentic-puzzle-memory.mjs  ·  L123–134',lines(123,134,[128,131,132]));
+await snap('07-core-implementation','원본 코드 발췌  ·  agentic-puzzle-memory.mjs',lines(62,66,[62,64,66])+'<div class="sep"></div>'+lines(131,132,[131,132]));
+const runner='LiveDemo/scripts/test1016-seven-stage-engine.mjs';
+const run=(await fs.readFile(path.join(root,runner),'utf8')).split(/\r?\n/);
+const idx=run.findIndex(s=>s.includes('const voice=new Test1016VoiceSession'));
+const runhtml=run.slice(idx,idx+9).map((s,i)=>`<div class="row"><span class="no">${idx+1+i}</span><span class="code">${esc(s)}</span></div>`).join('');
+await snap('03-real-model-test','원본 코드 발췌  ·  test1016-seven-stage-engine.mjs',runhtml);
+const evidence=path.join(root,'Docs/Evidence/20261121-SevenStageAutomation');
+const memory=JSON.parse(await fs.readFile(path.join(evidence,'agentic-memory-final.json'),'utf8'));
+const n=memory.notes.find(n=>n.id==='experience:54');
+const selected={id:n.id,scope_ids:n.scope_ids,kind:n.fact.kind,color:n.fact.color,by:n.fact.by,effect:n.fact.effects[0],version:n.version,links:n.links};
+delete selected.effect.target_id;
+await snap('04-memory-record','실제 저장 데이터 발췌  ·  agentic-memory-final.json',`<pre>${esc(JSON.stringify(selected,null,2))}</pre>`,1060);
+const compact=`"id": "${n.id}",\n"scope_ids": ${JSON.stringify(n.scope_ids)},\n"kind": "${n.fact.kind}", "color": "${n.fact.color}",\n"by": "${n.fact.by}",\n"effect.field": "${n.fact.effects[0].field}",\n"effect.before": ${JSON.stringify(n.fact.effects[0].before)},\n"effect.after": ${JSON.stringify(n.fact.effects[0].after)},\n"version": ${n.version},\n"links": ${JSON.stringify(n.links,null,2)}`;
+await snap('08-memory-fields','실제 기억의 핵심 필드  ·  experience:54',`<pre>${esc(compact)}</pre>`,1000);
+const report=JSON.parse(await fs.readFile(path.join(evidence,'summary.json'),'utf8'));
+const q=report.questions.find(q=>q.stage===2&&q.id==='next');
+await snap('05-observed-dialogue','실제 시험 로그 발췌  ·  Stage_02 / next',`<div class="muted">질문</div><div class="quote">${esc(q.text)}</div><div class="sep"></div><div class="section">AI 응답 원문</div><div class="quote">${esc(q.responses.join('\n'))}</div><div class="sep"></div><pre>retrieved_episode_ids: ${esc(JSON.stringify(q.retrieved_episode_ids))}\nused_episode_ids:      ${esc(JSON.stringify(q.used_episode_ids))}</pre>`);
+await snap('06-semantic-links','실제 저장 데이터 발췌  ·  experience:54 / version 7',`<div class="section">맥락(context) 원문</div><div class="quote">${esc(n.context)}</div><div class="sep"></div><pre>links: ${esc(JSON.stringify(n.links))}\nversion: ${n.version}</pre>`);
+await fs.writeFile(path.join(out,'provenance.json'),JSON.stringify({source,runner,source_capture_method:'Local HTML rendering with headless browser. No OS screen or new engine run captured.',images:manifest},null,2));
+await browser.close();console.log(manifest);

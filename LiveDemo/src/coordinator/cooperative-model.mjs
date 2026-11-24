@@ -4,6 +4,9 @@ import { randomUUID, createHash } from 'node:crypto';
 import { conditionHolds } from './cooperative-memory.mjs';
 import { decideTest1016Turn, canDecideTest1016Turn } from './test1016-action.mjs';
 import { spatialPolicy as spatialGrounding } from './spatial-context.mjs';
+import {companionExperiencePolicy} from './companion-experience-policy.mjs';
+
+const memoryPolicy = '\n검증된 witnessed_episodes는 과거 관측 사건이며 현재 상태나 인과 법칙이 아니다. transfer_hypotheses는 공개 종류와 색이 비슷한 다른 장치에서의 미검증 가설이다. 관련 경험을 참고하되 현재 후보·담당·조건을 다시 확인한다. 같은 색만으로 숨겨진 연결이나 실행 성공을 확정하지 않는다. 정보 질문은 대화로 설명하고, 사용자가 허용한 행동 범위를 경험 때문에 확대하지 않는다.';
 
 const spatialPolicy = spatialGrounding + '\nTreat witnessed_history as a past accepted interaction. also_observed records a change during that window. Only current public observations and permissions can justify action or completion. User reports are attributed to the speaker. Route questions need explanation, with no action. An assignment to take a lift is ride_lift only when advertised. Choose the requested observed destination and party from its arguments as step.ride. Solo means only the AI rides (the human may work a lever). Together waits for actual human contact and never moves the human. An unknown stop is unknown. Do not substitute an interact or a walk for a ride.';
 
@@ -254,13 +257,20 @@ signal은 유효한 agreement와 eligible_steps에서 고른다. 완료된 일·
   const referencePolicy = `실행 가능한 한 가지 제안을 실제로 해 보라는 응답은 accept/proposal_acceptance다. pending_offers에 있는 경우 proposal_source를 고르고 resolved_target_ids로 관측 대상과 대조한다. 이미 시작했다는 AI의 후속 발언은 수락의 선행 제안이 아니다. 제안의 색·역할·대상이 현재 관측과 어긋나면 대체 실행하지 말고 ask한다. 단순 인사·감탄·정보 동의에는 행동을 만들지 않는다.
 사람이 내게 맡긴 행동의 대상을 구별하려면 source_turns와 최신 답을 누적한다. 명시적으로 지목한 금지 대상을 다른 대상으로 바꾸지 않는다. 미지정 대안은 내가 요청받은 action을 할 수 있는 것만 비교한다. previously_interacted_by_ai는 최근 확인된 내 조작 이력이다. 사용자가 제외해 달라고 했을 때만 그 이력을 제외 조건으로 쓴다. 켜져 있다는 사실은 내가 조작했다는 증거가 아니다.
 target_question 항목이 있을 때는 여러 대상 중 어느 것인지 묻는 ask에만 채운다. candidate_ids와 options는 같은 후보들이며 description은 공개된 차이 하나로 짧게 지칭하는 한국어 명사구다. 색이나 담당이 같으면 실제 측정된 같은 주체 기준 방향을 사용한다. 직선거리만으로 다리 건너편이나 경로를 단정하지 않는다. 구체적인 기관명이나 내부 ID를 읽지 않는다. 나머지 의도와 대상 미발견·허가·시점 질문은 null이다.`;
-  const frame=await structuredModelCall(model,{name:'cooperative_meaning',schema,policy:spatialPolicy+'\n'+policy+(assistant?'':'\n'+referencePolicy)+'\n현재 역할을 끝내라는 말만 있으면 cancel, 내려온 뒤 다른 곳으로 오라는 새 역할까지 명확하면 revise와 hold_transition=release_explicit로 전체 의도를 보존한다.',maxTokens:assistant?700+200*(input.audit_turns?.length??0):700,input:{speaker:input.trigger,audit_only:Boolean(input.audit_only),
+  // Classification needs no full high-effort plan. Preserve the configured
+  // effort for the subsequent planner and every authority/condition check.
+  const meaningModel = input.test1016_turns && model.backend==='openai' && ['medium','high','xhigh'].includes(model.reasoningEffort)
+    ? Object.assign(Object.create(model),{reasoningEffort:'low'}) : model;
+  const frame=await structuredModelCall(meaningModel,{name:'cooperative_meaning',schema,policy:spatialPolicy+memoryPolicy+'\n'+companionExperiencePolicy+'\n'+policy+(assistant?'':'\n'+referencePolicy)+'\n현재 역할을 끝내라는 말만 있으면 cancel, 내려온 뒤 다른 곳으로 오라는 새 역할까지 명확하면 revise와 hold_transition=release_explicit로 전체 의도를 보존한다.\n대상을 AI가 고르도록 맡긴 포괄적인 허가는 objective다. request/revise는 사용자의 말과 문맥으로 resolved_target_ids를 먼저 확정한다. 대상을 모르면 ask이며 뒤 계획 단계에 추측을 맡기지 않는다. conversation_context는 과거 대화의 해석이고 실행 허가가 아니다. voice_resume_context는 음성 재연결 전에 멈춘 협의다. 최신 사용자 발화로 재확인/정정/취소를 판정하고 현재 대상·권한·경로로 새로 검증한다. same_scope=false면 이전 대상을 그대로 재개하지 않는다.',maxTokens:assistant?700+200*(input.audit_turns?.length??0):700,input:{speaker:input.trigger,audit_only:Boolean(input.audit_only),
     ...(assistant?{audit_utterances:input.audit_turns??[]}:{}),reference_tracking:referenceTracking,
     pending_request:input.pending_request??null,open_question:input.open_question??null,
     ...(input.witnessed_history ? {witnessed_history:input.witnessed_history} : {}),
+    ...(input.agentic_memory ? {agentic_memory:input.agentic_memory} : {}),
+    ...(input.witnessed_episodes?.length ? {witnessed_episodes:input.witnessed_episodes,transfer_hypotheses:input.transfer_hypotheses} : {}),
     ...(input.lift_routes?.length ? {observed_lift_routes:input.lift_routes} : {}),
     execution_intent_tracking:intentions,delegated_objective:input.delegated_objective??null,roles:brief(input.ledger.roles),available_actions:input.observation.affordances,
     prior_dialogue:input.dialogue.filter(t=>!turns.some(u=>u.utterance_id===t.utterance_id)),proposal:brief(input.ledger.proposal),agreement:brief(input.ledger.agreement),
+    conversation_context:input.conversation_context??null,voice_resume_context:input.voice_resume_context??null,
     invalidated:input.invalidated,current_execution:input.current_execution,recent_results:input.recent_results,
     pending_offers:pendingOffers,ongoing_commitment:input.ongoing_commitment??null,release_permitted:input.release_permitted,
     ...(holding?{public_state:input.observation.objects}:{}),
@@ -309,6 +319,11 @@ target_question 항목이 있을 때는 여러 대상 중 어느 것인지 묻�
     result.next_step=input.proposal_startable_steps[0];
   if(frame.intent==='self_role')return {...result,plan:null,next_step:null,role_note:frame.meaning};
   if(frame.intent==='objective')return {...result,plan:null,next_step:null,objective_goal:frame.meaning};
+  // An unbound request is not evidence that a later planner may choose a referent.
+  // Open delegation belongs to objective; an ambiguous reference needs an answer.
+  if(referenceTracking && ['request','revise'].includes(result.intent) && !frame.resolved_target_ids.length)
+    return {...result,intent:'ask',basis:'ambiguous_reference',plan:null,next_step:null,
+      question:frame.question || '어떤 대상을 맡으면 될까?',candidate_ids:frame.candidate_ids??[]};
   // Alternatives are an unresolved offer, never an executable multi-action plan.
   // Keep the model's meaning and original provenance; compile only after a clear choice.
   if(frame.intent==='offer_choices')return {...result,plan:{goal:frame.meaning,steps:[]},next_step:null};
@@ -328,10 +343,12 @@ next_step은 현재 바로 시작할 AI 단계 key 또는 null. assistant 제안
   if(options.beforePlan&&!await options.beforePlan()){
     model.diagnose('model.cooperative_plan_skipped',{evaluation_id:options.evaluationId,reason:'public_scope_retired'});return null;
   }
-  const planned=await structuredModelCall(model,{name:'cooperative_plan',schema:planSchema,policy:spatialPolicy+'\n'+planPolicy,maxTokens:1000,input:{
+  const planned=await structuredModelCall(model,{name:'cooperative_plan',schema:planSchema,policy:spatialPolicy+memoryPolicy+'\n'+companionExperiencePolicy+'\n'+planPolicy,maxTokens:1000,input:{
     intent:result.intent,meaning:frame.meaning,timing:frame.timing,current_utterances:turns,
     ...(input.observation.affordances.some(a=>a.action==='ride_lift') ? {lift_choices:input.observation.affordances.filter(a=>a.action==='ride_lift')} : {}),
     ...(input.witnessed_history ? {witnessed_history:input.witnessed_history} : {}),
+    ...(input.agentic_memory ? {agentic_memory:input.agentic_memory} : {}),
+    ...(input.witnessed_episodes?.length ? {witnessed_episodes:input.witnessed_episodes,transfer_hypotheses:input.transfer_hypotheses} : {}),
     ...(input.lift_routes?.length ? {observed_lift_routes:input.lift_routes} : {}),
     open_question:input.open_question??null,
     ...(acceptedOffer?{accepted_offer:acceptedOffer,contract:'Compile only this offered scope accepted by the current user, not another plan from dialogue.'}:{}),

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 import { CoordinatorRuntime } from '../src/coordinator/runtime.mjs';
+import { cooperationOpportunity } from '../src/coordinator/test1016-passage.mjs';
 import { Test1016VoiceSession } from '../src/test1016-voice-session.mjs';
 import { canDecideTest1016Turn, decideTest1016Turn } from '../src/coordinator/test1016-action.mjs';
 
@@ -21,6 +22,17 @@ function fixture(t, voice = {}) {
   function final(id, text) { dialogue.completedTranscript({ id, text, start_ms: 50, end_ms: 1250 }); }
   return { c: runtime.coordinator, dialogue, inputs, spoken, final };
 }
+
+test('slow assessment reports actual pending state once and never survives a new utterance', async t=>{
+  const f=fixture(t);f.dialogue.assessmentDelayMs=10;
+  f.dialogue.lastCommand='slow';f.c.admission={state:'assessing'};f.c.cooperation.busy=true;
+  f.dialogue.scheduleAssessment('slow');await wait(30);
+  assert.deepEqual(f.spoken,['부탁을 확인하고 있어. 아직 시작하진 않았어.']);
+  f.dialogue.scheduleAssessment('slow');await wait(30);assert.equal(f.spoken.length,1);
+  f.dialogue.lastCommand='later';f.dialogue.scheduleAssessment('later');
+  f.dialogue.transcriptionStarted({id:'interrupt'});await wait(30);assert.equal(f.spoken.length,1);
+  f.c.cooperation.busy=false;
+});
 
 test('streamed TTS starts before the whole sentence arrives and preserves split PCM samples', async () => {
   let emitNext, firstPacket;
@@ -215,4 +227,38 @@ test('a named lever owner constrains the target, while pointing to a player leve
   assert.match((await choose('player')).question,/네 쪽/);
   input.observation.objects.push(lever('another','ai'));
   assert.equal((await choose('ai')).intent,'ask');
+});
+
+test('initiative speech binds help to the current player device or blocked route and cannot offer it as AI work',async()=>{
+  const scene={ai_targets:[],player_targets:['wheel'],blocked_targets:['ledge']};
+  const voice = new Test1016VoiceSession({});
+  for(const [mode,help,offered,ok] of [
+    ['help','wheel',null,true], ['help','ledge',null,true],
+    ['help','hidden',null,false], ['offer',null,'wheel',false], ['help','wheel','wheel',false]
+  ]) {
+    voice.client={chat:{completions:{create:async request=>{
+      const schema=request.response_format.json_schema.schema;
+      assert.deepEqual(schema.properties.mode.enum,['quiet','help']);
+      return {choices:[{finish_reason:'stop',message:{content:JSON.stringify({mode,text:'같이 확인해 줄래?',help_target:help,offered_lever:offered,evidence_ids:[],continuity:null})}}]};
+    }}}};
+    const result=voice.replyOnce({purpose:'initiative',initiative:scene,offerable_levers:[]});
+    if(ok)assert.equal((await result).help_target,help);
+    else await assert.rejects(result,/invalid_dialogue_target/);
+  }
+});
+
+test('a device used during initiative inference yields no spoken request or executable offer',async t=>{
+ let started,finish;
+ const composing=new Promise(resolve=>{started=resolve;});
+ const f=fixture(t,{reply:async()=>{started();return new Promise(resolve=>{finish=resolve;});}});
+ const o=await f.c.observe();
+ const device={id:'wheel',kind:'interactable',position:[0,0,0],visibility:'visible',label:'wheel',
+   state:{kind:'lever',device_active:false,interaction_actor:'player'}};
+ o.known_objects.push(device);
+ f.c.observe=async()=>structuredClone(o);
+ const pending=f.dialogue.converse('initiative',cooperationOpportunity(o));
+ await composing;device.state.device_active=true;
+ finish({mode:'help',help_target:'wheel',text:'그 바퀴를 살펴줄래?'});
+ await pending;
+ assert.deepEqual(f.spoken,[]);assert.equal(f.c.cooperation.memory.proposal,null);assert.equal(f.c.operation,null);
 });

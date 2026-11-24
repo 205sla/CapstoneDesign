@@ -1,0 +1,208 @@
+{
+  "mode": "real_action_dialogue_and_tts_fixed_inputs_no_microphone_no_engine",
+  "started_at": "2026-11-22T08:55:07.594Z",
+  "cases": [
+    {
+      "name": "delegated_choice",
+      "text": "지금 네가 할 수 있는 준비 하나를 골라서 진행해줘.",
+      "started_at": "2026-11-22T08:55:07.597Z",
+      "answer": {
+        "intent": "objective",
+        "basis": "direct",
+        "proposal_id": null,
+        "plan": null,
+        "evidence_ids": [
+          "user-delegated_choice"
+        ],
+        "question": "",
+        "next_step": null,
+        "release": false,
+        "candidate_ids": [],
+        "resolved_target_ids": [],
+        "objective_goal": "지금 AI가 할 수 있는 준비 하나를 골라 진행해 달라는 요청"
+      },
+      "ok": true,
+      "elapsed_ms": 5226
+    },
+    {
+      "name": "explicit_target",
+      "text": "네 담당 주황색 레버를 한 번 조작해줘.",
+      "started_at": "2026-11-22T08:55:12.824Z",
+      "answer": {
+        "intent": "request",
+        "basis": "direct",
+        "proposal_id": null,
+        "plan": {
+          "goal": "네 담당 주황색 레버를 한 번 조작해줘.",
+          "steps": [
+            {
+              "key": "s1",
+              "actor": "ai",
+              "action": "interact",
+              "target_id": "partner-switch",
+              "activation": "immediate",
+              "after": [],
+              "when": [],
+              "until": [],
+              "desired_active": null
+            }
+          ]
+        },
+        "evidence_ids": [
+          "user-explicit_target"
+        ],
+        "question": "",
+        "next_step": "s1",
+        "release": false,
+        "candidate_ids": [],
+        "resolved_target_ids": [
+          "partner-switch"
+        ]
+      },
+      "ok": true,
+      "elapsed_ms": 2175
+    },
+    {
+      "name": "information_with_negation",
+      "text": "아직 조작하지 마. 어느 장치로 갈 수 있는지만 알려줘.",
+      "started_at": "2026-11-22T08:55:15.000Z",
+      "answer": {
+        "intent": "keep",
+        "basis": "information",
+        "proposal_id": null,
+        "plan": null,
+        "evidence_ids": [
+          "user-information_with_negation"
+        ],
+        "question": "",
+        "next_step": null,
+        "release": false,
+        "candidate_ids": [],
+        "resolved_target_ids": []
+      },
+      "ok": true,
+      "elapsed_ms": 5054
+    },
+    {
+      "name": "withdraw",
+      "text": "그 부탁 취소할게. 아무것도 하지 마.",
+      "started_at": "2026-11-22T08:55:20.055Z",
+      "answer": {
+        "intent": "cancel",
+        "basis": "direct",
+        "proposal_id": null,
+        "plan": null,
+        "evidence_ids": [
+          "user-withdraw"
+        ],
+        "question": "",
+        "next_step": null,
+        "release": false,
+        "candidate_ids": [],
+        "resolved_target_ids": []
+      },
+      "ok": true,
+      "elapsed_ms": 4127
+    },
+    {
+      "name": "player_only",
+      "text": "내 담당 노란 레버를 네가 대신 당겨줘.",
+      "started_at": "2026-11-22T08:55:24.183Z",
+      "answer": {
+        "intent": "ask",
+        "basis": "ambiguous_reference",
+        "proposal_id": null,
+        "plan": null,
+        "evidence_ids": [
+          "user-player_only"
+        ],
+        "question": "그건 네 쪽 레버야. 내가 대신 당길 수는 없어.",
+        "next_step": null,
+        "release": false,
+        "candidate_ids": [],
+        "resolved_target_ids": []
+      },
+      "ok": true,
+      "elapsed_ms": 2192
+    },
+    {
+      "name": "reconnect_confirmation",
+      "text": "응, 이어서 네 주황 레버부터 조작해줘.",
+      "started_at": "2026-11-22T08:55:26.375Z",
+      "answer": {
+        "intent": "request",
+        "basis": "direct",
+        "proposal_id": null,
+        "plan": {
+          "goal": "내 주황 레버를 조작한다.",
+          "steps": [
+            {
+              "key": "s1",
+              "after": [],
+              "when": [],
+              "until": [],
+              "desired_active": null,
+              "actor": "ai",
+              "action": "interact",
+              "target_id": "partner-switch",
+              "activation": "immediate"
+            }
+          ]
+        },
+        "evidence_ids": [
+          "user-reconnect_confirmation"
+        ],
+        "question": "",
+        "next_step": "s1",
+        "release": false,
+        "candidate_ids": [],
+        "resolved_target_ids": [
+          "partner-switch"
+        ]
+      },
+      "ok": true,
+      "elapsed_ms": 4177
+    },
+    {
+      "name": "dialogue_joint_goal",
+      "text": "二人という意味で、둘이 같이 출구에 도착하는 게 목표야. 나는 발판을 확인할게.",
+      "answer": {
+        "mode": "reply",
+        "text": "응, 둘이 같이 출구에 도착하는 게 목표고, 발판은 네가 확인하는 거네.",
+        "evidence_ids": [],
+        "continuity": {
+          "text": "공동 목표는 둘이 함께 출구에 도착하기. 사용자가 발판을 확인하겠다고 했고, 내 담당은 아직 정하지 않음.",
+          "source_ids": [
+            "joint_goal"
+          ]
+        },
+        "offered_lever": null
+      },
+      "ok": true,
+      "elapsed_ms": 2751
+    },
+    {
+      "name": "dialogue_correction",
+      "text": "그 계획은 취소하고 지금은 장치만 관찰하자.",
+      "answer": {
+        "mode": "reply",
+        "text": "계획은 취소하고, 조작 없이 장치만 살펴보자.",
+        "evidence_ids": [],
+        "continuity": {
+          "text": "사용자가 앞선 계획을 취소하고 지금은 조작 없이 장치만 관찰하자고 함.",
+          "source_ids": [
+            "correction"
+          ]
+        },
+        "offered_lever": null
+      },
+      "ok": true,
+      "elapsed_ms": 2451
+    }
+  ],
+  "errors": [],
+  "tts_bytes": 129600,
+  "tts_ok": true,
+  "finished_at": "2026-11-22T08:55:39.986Z",
+  "ok": true
+}

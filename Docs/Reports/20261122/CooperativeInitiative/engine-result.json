@@ -1,0 +1,121 @@
+{
+  "mode": "real_engine_scripted_local_models",
+  "map": "/Game/Maps/LV_Test1016",
+  "ok": true,
+  "started": "2026-11-22T09:32:47.329Z",
+  "finished": "2026-11-22T09:33:34.822Z",
+  "initiatives": [
+    {
+      "scene": {
+        "ai_targets": [
+          "entity-1490e8c471c540250089634d01926104"
+        ],
+        "player_targets": [
+          "entity-a4383b1e0dbbf149727f676d6e601d4c"
+        ],
+        "blocked_targets": []
+      },
+      "line": {
+        "mode": "help",
+        "help_target": "entity-a4383b1e0dbbf149727f676d6e601d4c",
+        "offered_lever": null,
+        "text": "네 쪽 레버를 한번 확인해 줄래?"
+      }
+    },
+    {
+      "scene": {
+        "ai_targets": [
+          "entity-1490e8c471c540250089634d01926104"
+        ],
+        "player_targets": [],
+        "blocked_targets": []
+      },
+      "line": {
+        "mode": "offer",
+        "offered_lever": "entity-1490e8c471c540250089634d01926104",
+        "help_target": null,
+        "text": "그럼 내가 내 쪽 레버를 맡아볼까?"
+      }
+    }
+  ],
+  "spoken": [
+    {
+      "at": 1795339984526,
+      "text": "네 쪽 레버를 한번 확인해 줄래?",
+      "delivery": "captured_text_not_audio"
+    },
+    {
+      "at": 1795339999580,
+      "text": "그럼 내가 내 쪽 레버를 맡아볼까?",
+      "delivery": "captured_text_not_audio"
+    },
+    {
+      "at": 1795340000146,
+      "text": "내가 맡을게.",
+      "delivery": "captured_text_not_audio"
+    },
+    {
+      "at": 1795340006875,
+      "text": "당겼어.",
+      "delivery": "captured_text_not_audio"
+    },
+    {
+      "at": 1795340008041,
+      "text": "문 열렸네. 다음 구역으로 가자!",
+      "delivery": "captured_text_not_audio"
+    }
+  ],
+  "player_inputs": [
+    {
+      "step": "inspect"
+    },
+    {
+      "step": "player_interact",
+      "accepted": true
+    }
+  ],
+  "accepted_role": {
+    "target": "entity-1490e8c471c540250089634d01926104",
+    "commands": [
+      {
+        "schema_version": 1,
+        "session_id": "f1cc5641-f847-4106-a307-a4b5914d9ed0",
+        "map_instance_id": "0dd84078-4b68-1e50-eeca-42bedbc21438",
+        "request_id": "a0f26d59-c5be-44df-b85d-8988d6e7a60c",
+        "task_id": "2bab5abe-f883-4a7d-b0b2-efc01c8f8cc1",
+        "task_epoch": 1,
+        "observation_revision": 42,
+        "operation_id": "cb6abeb9-956d-4fe3-80d4-42485ffbf0af",
+        "candidate_id": "interact:entity-1490e8c471c540250089634d01926104",
+        "action": {
+          "action": "interact",
+          "target_id": "entity-1490e8c471c540250089634d01926104",
+          "arguments": {}
+        },
+        "guard_token": "4C0C79AB4B8BE793BCDC1596962B2A65",
+        "deadline_unix_ms": 1795340005130
+      }
+    ],
+    "completion": {
+      "at": 1795340006862,
+      "schema_version": 1,
+      "session_id": "f1cc5641-f847-4106-a307-a4b5914d9ed0",
+      "map_instance_id": "0dd84078-4b68-1e50-eeca-42bedbc21438",
+      "task_id": "2bab5abe-f883-4a7d-b0b2-efc01c8f8cc1",
+      "task_epoch": 1,
+      "operation_id": "cb6abeb9-956d-4fe3-80d4-42485ffbf0af",
+      "sequence": 9,
+      "status": "completed",
+      "phase": null,
+      "result": {
+        "confirmed": true,
+        "detail": "Device accepted one interaction; this is not proof of a door effect",
+        "arrived": true,
+        "interaction_applied": true,
+        "observation_revision_floor": 62
+      },
+      "error": null
+    }
+  },
+  "source_report_sha256": "44c1398da8b4a2a957e31b06328bb78ccff6beb770bfaea95c181baf757749ee"
+}
