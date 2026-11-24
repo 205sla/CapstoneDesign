@@ -12,6 +12,7 @@ class IWebSocket;
 class SWidget;
 class SEditableTextBox;
 class SScrollBox;
+class SBox;
 class UAudioComponent;
 class USoundWaveProcedural;
 class FJsonObject;
@@ -60,6 +61,9 @@ public:
     UFUNCTION(BlueprintCallable, Category="GPT Live")
     void SetPanelVisible(bool bVisible);
     bool IsPanelVisible() const;
+    /** Optional game-owned setup, available only before this Play session starts voice. */
+    void SetPreVoiceSetupWidget(const TSharedPtr<SWidget>& Widget);
+    bool CanConfigureBeforeVoice() const;
     /** Set by the game only when it supplies an I-key binding to reopen the panel. */
     bool bAllowPanelToggle = false;
 
@@ -106,6 +110,8 @@ private:
 
     TSharedPtr<IWebSocket> Control;
     TSharedPtr<SWidget> Panel;
+    TSharedPtr<SWidget> PreVoiceSetupWidget;
+    TSharedPtr<SBox> PreVoiceSetupBox;
     TSharedPtr<SEditableTextBox> KeyInput, PrintInput, TypedInput;
     TSharedPtr<SScrollBox> TranscriptScroll;
     TSharedPtr<Audio::FAudioCapture> Capture;
@@ -144,6 +150,7 @@ private:
     double AudioTraceStartedAt = 0;
     bool bEnding = false, bServerLaunchAttempted = false, bStartRequested = false, bMuted = false;
     bool bAwaitingStartStatus = false;
+    bool bPreVoiceSetupLocked = false;
     bool bWasMouseVisible = false, bSmokePrinted = false;
     bool bEnabled = false;
     bool bPanelVisible = true;

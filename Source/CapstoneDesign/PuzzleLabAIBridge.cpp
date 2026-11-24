@@ -1,4 +1,5 @@
 #include "PuzzleLabAIBridge.h"
+#include "PuzzleDebugStage.h"
 #include "RainbowPuzzleMechanism.h"
 #include "RainbowCoopDoorComponent.h"
 #include "PuzzleContextVolume.h"
@@ -105,6 +106,7 @@ APuzzleLabAIBridge::APuzzleLabAIBridge()
 void APuzzleLabAIBridge::BeginPlay()
 {
     Super::BeginPlay();
+    if (Voice) Voice->SetPreVoiceSetupWidget(MakePuzzleDebugStagePanel(this));
     if(bUseTVHead && TVHead)TVHead->InitializeHead(Cast<ACharacter>(Companion),Voice);
     TVHeadCompanion = Companion; bTVHeadEnabled = bUseTVHead;
 }

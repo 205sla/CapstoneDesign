@@ -38,6 +38,7 @@
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
+#include "Widgets/SNullWidget.h"
 #include "Widgets/Text/STextBlock.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGPTLiveVoice, Log, All);
@@ -168,6 +169,11 @@ void UGPTLiveVoiceComponent::BuildPanel()
             .Visibility_Lambda([this] { return bTypedVoice ? EVisibility::Visible : EVisibility::Collapsed; })
             .Text(Text(TEXT("입력 문장을 Microsoft 온라인 TTS로 합성해 음성 AI에 보냅니다."))) ]
         + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
+        [ SAssignNew(PreVoiceSetupBox, SBox)
+            .Visibility_Lambda([this] { return PreVoiceSetupWidget ? EVisibility::Visible : EVisibility::Collapsed; })
+            .IsEnabled_Lambda([this] { return CanConfigureBeforeVoice(); })
+            [ PreVoiceSetupWidget ? PreVoiceSetupWidget.ToSharedRef() : SNullWidget::NullWidget ] ]
+        + SVerticalBox::Slot().AutoHeight().Padding(0, 3)
         [ SNew(SHorizontalBox)
             + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 4, 0)
             [ SNew(SButton).TextStyle(&ButtonText).Text(Text(TEXT("음성 연결")))
@@ -261,7 +267,8 @@ void UGPTLiveVoiceComponent::BuildPanel()
     Panel = SNew(SOverlay)
         + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(12)
         [ SNew(SBox).WidthOverride(600).MaxDesiredHeight(900)
-            [ SNew(SBorder).Padding(14).BorderBackgroundColor(FLinearColor(0.035f, 0.06f, 0.085f, 0.98f))
+            [ SNew(SBorder).Padding(14).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+                .BorderBackgroundColor(FLinearColor(0.035f, 0.06f, 0.085f, 0.98f))
                 [ SNew(SScrollBox) + SScrollBox::Slot()[Content] ] ] ];
     GEngine->GameViewport->AddViewportWidgetContent(Panel.ToSharedRef(), 50);
     SetPanelVisible(bPanelVisible);
@@ -306,6 +313,18 @@ void UGPTLiveVoiceComponent::SetPanelVisible(bool bVisible)
 bool UGPTLiveVoiceComponent::IsVoiceBusy() const
 {
     return bStartRequested || LiveState == TEXT("connecting") || LiveState == TEXT("connected") || LiveState == TEXT("closing");
+}
+
+bool UGPTLiveVoiceComponent::CanConfigureBeforeVoice() const
+{
+    return !bEnding && !bPreVoiceSetupLocked && !IsVoiceBusy();
+}
+
+void UGPTLiveVoiceComponent::SetPreVoiceSetupWidget(const TSharedPtr<SWidget>& Widget)
+{
+    PreVoiceSetupWidget = Widget;
+    if (PreVoiceSetupBox)
+        PreVoiceSetupBox->SetContent(Widget ? Widget.ToSharedRef() : SNullWidget::NullWidget);
 }
 
 FString UGPTLiveVoiceComponent::StatusText() const
@@ -625,6 +644,7 @@ void UGPTLiveVoiceComponent::StartVoice()
     if (bTypedVoice) StopMicrophone();
     TypedState = TEXT("idle"); TypedPendingId.Empty(); TypedNotice.Empty();
     StartAudioTrace();
+    bPreVoiceSetupLocked = true;
     bStartRequested = true; bAwaitingStartStatus = true; bMuted = false;
     if (!FParse::Param(FCommandLine::Get(), TEXT("GPTLiveNoBackgroundPolicy"))) BackgroundLease.Acquire();
     CapturedBytes = PlayedBytes = 0; Transcript.Empty(); LastSpeaker.Empty();
@@ -757,6 +777,7 @@ void UGPTLiveVoiceComponent::HandleMessage(const FString& Message)
             bAwaitingStartStatus = false;
             const FString PreviousState = LiveState;
             LiveState = StringField(*Live, TEXT("state"));
+            if (LiveState == TEXT("connecting") || LiveState == TEXT("connected")) bPreVoiceSetupLocked = true;
             const FString Transcription = StringField(*Live, TEXT("command_transcription"));
             CommandTranscription = Transcription == TEXT("gpt_live_transcribe") ? TEXT("온라인 한국어 확정 전사") :
                 Transcription == TEXT("connecting") ? TEXT("전사 서비스 연결 중") :
@@ -967,6 +988,7 @@ void UGPTLiveVoiceComponent::EndPlay(const EEndPlayReason::Type Reason)
         StopVoice(); ResetControl();
         if (GEngine && GEngine->GameViewport && Panel) GEngine->GameViewport->RemoveViewportWidgetContent(Panel.ToSharedRef());
         Panel.Reset(); KeyInput.Reset(); PrintInput.Reset(); TypedInput.Reset(); TranscriptScroll.Reset();
+        PreVoiceSetupBox.Reset(); PreVoiceSetupWidget.Reset();
         if (LocalController.IsValid())
         {
             LocalController->bShowMouseCursor = bWasMouseVisible;

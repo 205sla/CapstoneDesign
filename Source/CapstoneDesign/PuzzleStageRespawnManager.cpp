@@ -44,14 +44,19 @@ void APuzzleStageRespawnManager::Tick(float DeltaSeconds)
 
 void APuzzleStageRespawnManager::RespawnBoth()
 {
+    RespawnAt(CurrentStage);
+}
+
+bool APuzzleStageRespawnManager::RespawnAt(APuzzleContextVolume* Stage)
+{
     auto* Player = UGameplayStatics::GetPlayerCharacter(this, 0);
-    if (bRespawning || !IsValid(Player) || !IsValid(Companion) || Player == Companion || !IsValid(CurrentStage)) return;
-    auto* PlayerPoint = CurrentStage->PlayerRespawnPoint.Get();
-    auto* AIPoint = CurrentStage->AIRespawnPoint.Get();
-    if (!IsValid(PlayerPoint) || !IsValid(AIPoint)) return;
+    if (bRespawning || !IsValid(Player) || !IsValid(Companion) || Player == Companion || !IsValid(Stage)) return false;
+    auto* PlayerPoint = Stage->PlayerRespawnPoint.Get();
+    auto* AIPoint = Stage->AIRespawnPoint.Get();
+    if (!IsValid(PlayerPoint) || !IsValid(AIPoint)) return false;
     TGuardValue<bool> Guard(bRespawning, true);
     UE_LOG(LogTemp, Display, TEXT("PuzzleRespawn: stage=%s player=%s companion=%s fall_z=%.1f player_fell=%d companion_fell=%d"),
-        *CurrentStage->GetName(), *Player->GetActorLocation().ToString(), *Companion->GetActorLocation().ToString(),
+        *Stage->GetName(), *Player->GetActorLocation().ToString(), *Companion->GetActorLocation().ToString(),
         FallZ, Player->GetActorLocation().Z < FallZ, Companion->GetActorLocation().Z < FallZ);
     if (auto* Commands = Companion->FindComponentByClass<UNPCCommandComponent>()) Commands->StopCommand();
     auto ReturnTo = [](ACharacter* Character, ATargetPoint* Point)
@@ -78,4 +83,5 @@ void APuzzleStageRespawnManager::RespawnBoth()
         if (auto* Memory = Companion->FindComponentByClass<UPuzzleAgentMemoryComponent>())
             Memory->RecordStageRespawn();
     }
+    return bPlayerReturned && bCompanionReturned;
 }
