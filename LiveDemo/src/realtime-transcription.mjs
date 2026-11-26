@@ -2,32 +2,51 @@ import WebSocket from 'ws';
 import { MicrophoneUtterances } from './microphone-utterances.mjs';
 
 export function transcriptionConfig(env = {}) {
+  const backend = env.COMMAND_TRANSCRIPTION_BACKEND ?? 'cloud';
+  if (!['cloud','local_whisper'].includes(backend)) throw new Error('transcription_config_invalid');
   const model = env.COMMAND_TRANSCRIPTION_MODEL ?? 'gpt-live-transcribe';
   const delay = env.COMMAND_TRANSCRIPTION_DELAY ?? 'medium';
+  const silenceMs = Number(env.COMMAND_TRANSCRIPTION_SILENCE_MS ?? 800);
+  if (!Number.isInteger(silenceMs) || silenceMs < 400 || silenceMs > 2000)
+    throw new Error('transcription_config_invalid');
+  if (backend === 'local_whisper') {
+    const partialMs = Number(env.COMMAND_LOCAL_ASR_PARTIAL_MS ?? 200);
+    if (!env.COMMAND_LOCAL_ASR_PYTHON || !env.COMMAND_LOCAL_ASR_MODEL_PATH ||
+        !Number.isInteger(partialMs) || partialMs < 100 || partialMs > 2000)
+      throw new Error('transcription_config_invalid');
+    return {backend, model:'local-whisper', silenceMs, partialMs,
+      python:env.COMMAND_LOCAL_ASR_PYTHON, modelPath:env.COMMAND_LOCAL_ASR_MODEL_PATH,
+      runtimePath:env.COMMAND_LOCAL_ASR_RUNTIME_PATH, dllPath:env.COMMAND_LOCAL_ASR_DLL_PATH};
+  }
   if (model !== 'gpt-live-transcribe' || !['minimal', 'low', 'medium', 'high', 'xhigh'].includes(delay))
     throw new Error('transcription_config_invalid');
-  return { model, delay };
+  return { model, delay, silenceMs };
 }
 
 // A speech service, not an action/reasoning model. Its only input is microphone
 // PCM and fixed vocabulary hints; no observations, instructions or dialogue.
 export class RealtimeTranscription {
   constructor({ config = transcriptionConfig(), onEvent, diagnose = () => {}, timeoutMs = 20000, streamPartials = false,
-    startupTimeoutMs = 20000, socketFactory = (url, options) => new WebSocket(url, options) }) {
-    Object.assign(this, { config: transcriptionConfig({ COMMAND_TRANSCRIPTION_MODEL: config.model, COMMAND_TRANSCRIPTION_DELAY: config.delay }),
+    streamAudio = streamPartials, startupTimeoutMs = 20000, socketFactory = (url, options) => new WebSocket(url, options) }) {
+    Object.assign(this, { config: transcriptionConfig({ COMMAND_TRANSCRIPTION_MODEL: config.model, COMMAND_TRANSCRIPTION_DELAY: config.delay,
+      COMMAND_TRANSCRIPTION_SILENCE_MS: config.silenceMs }),
       onEvent, diagnose, timeoutMs, startupTimeoutMs, socketFactory, streamPartials });
+    // Transport audio while speaking without granting authority to partial text.
+    this.streamingAudio = streamAudio || streamPartials;
     this.epoch = 0; this.closed = false; this.ready = false;
     this.pending = new Map(); this.turns = []; this.awaitingCommits = [];
     this.items = new Map(); this.earlyFinals = new Map(); this.lastItem = null;
     this.metrics = { committed_turns: 0, completed_turns: 0, ignored_events: 0, audio_bytes: 0, billed_audio_seconds: 0 };
     this.segmenter = new MicrophoneUtterances({
-      onStart: event => {if(this.streamPartials)this.streaming={id:event.id,epoch:this.epoch};this.emit({ type: 'speech_start', ...event });},
-      onAudio: event => {if(this.streamPartials)this.streamAudio(event);},
+      silenceMs: this.config.silenceMs,
+      onStart: event => {if(this.streamingAudio)this.streaming={id:event.id,epoch:this.epoch};this.emit({ type: 'speech_start', ...event });},
+      onAudio: event => {if(this.streamingAudio)this.streamAudio(event);},
       onEnd: event => this.transcribe(event),
       onReject: event => {if(event.id){this.discardStreaming();this.emit({ type: 'rejected', ...event });}else this.diagnose('transcription.noise_ignored', { reason: event.reason });},
     });
   }
-  snapshot() { return { model: this.config.model, delay: this.config.delay, ready: this.ready, closed: this.closed, ...this.metrics }; }
+  snapshot() { return { model: this.config.model, delay: this.config.delay, silence_ms: this.config.silenceMs,
+    streaming_audio: this.streamingAudio, ready: this.ready, closed: this.closed, ...this.metrics }; }
   emit(event) { if (!this.closed) this.onEvent(event); }
   send(event) {
     if (this.closed || this.socket?.readyState !== WebSocket.OPEN) throw new Error('transcription_not_connected');
@@ -80,13 +99,13 @@ export class RealtimeTranscription {
       this.failure('transcription_capacity'); return;
     }
     const turn = { id: event.id, start_ms: event.start_ms, end_ms: event.end_ms, epoch: this.epoch, sent_at: performance.now() };
-    if(this.streamPartials){turn.partial_item_id=this.streaming?.item_id;this.streaming=null;}
+    if(this.streamingAudio){turn.partial_item_id=this.streaming?.item_id;this.streaming=null;}
     turn.timer = setTimeout(() => this.failure('transcription_timeout'), this.timeoutMs);
     this.pending.set(turn.id, turn); this.turns.push(turn); this.awaitingCommits.push(turn);
     try {
       // Delimit using client VAD, then commit a complete microphone utterance.
       // Partial deltas are never promoted to an executable user request.
-      if(!this.streamPartials)for (let offset = 0; offset < event.audio.length; offset += 24000)
+      if(!this.streamingAudio)for (let offset = 0; offset < event.audio.length; offset += 24000)
         this.send({ type: 'input_audio_buffer.append', audio: event.audio.subarray(offset, offset + 24000).toString('base64') });
       this.send({ type: 'input_audio_buffer.commit' });
       this.metrics.audio_bytes += event.audio.length; this.metrics.committed_turns++;
@@ -163,7 +182,7 @@ export class RealtimeTranscription {
     catch{this.failure('transcription_send_failed');}
   }
   discardStreaming(){
-    if(!this.streamPartials||!this.streaming)return;
+    if(!this.streamingAudio||!this.streaming)return;
     if(this.streaming.item_id)this.items.set(this.streaming.item_id,{...this.streaming,completed:true});
     this.streaming=null;this.blockPartialBinding=true;
     if(!this.closed&&this.ready)try{this.send({type:'input_audio_buffer.clear'});}catch{this.failure('transcription_reset_failed');}

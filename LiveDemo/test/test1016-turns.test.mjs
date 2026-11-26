@@ -23,6 +23,20 @@ function fixture(t, voice = {}) {
   return { c: runtime.coordinator, dialogue, inputs, spoken, final };
 }
 
+for (const enabled of [true,false]) test('Test1016 streams audio independently of presentation: '+enabled, async t=>{
+  let settings;
+  const session=new Test1016VoiceSession({env:{COMMAND_TRANSCRIPTION_STREAM_AUDIO:enabled?'1':'0',
+    COMMAND_TRANSCRIPTION_SILENCE_MS:'500',TV_HEAD_EXPRESSIONS:'0'},
+    speechFactory:options=>{settings=options;return {start:async()=>{},close(){},reset(){}};},
+    clientFactory:()=>({})});
+  session.createExecutor=()=>({dispose(){}});
+  t.after(()=>session.close());
+  await session.create('synthetic-key');
+  assert.equal(settings.streamAudio,enabled);
+  assert.equal(settings.streamPartials,false);
+  assert.equal(settings.config.silenceMs,500);
+});
+
 test('slow assessment reports actual pending state once and never survives a new utterance', async t=>{
   const f=fixture(t);f.dialogue.assessmentDelayMs=10;
   f.dialogue.lastCommand='slow';f.c.admission={state:'assessing'};f.c.cooperation.busy=true;

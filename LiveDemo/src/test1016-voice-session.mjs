@@ -3,20 +3,33 @@ import {setTimeout as wait} from 'node:timers/promises';
 import {NativeLiveSession} from './native-live-session.mjs';
 import {validateApiKey} from './live-session.mjs';
 import {transcriptionConfig} from './realtime-transcription.mjs';
+import {LocalTranscription} from './local-transcription.mjs';
 import {companionExperiencePolicy,memoryOrganizationPolicy} from './coordinator/companion-experience-policy.mjs';
 
 // The microphone goes to transcription only. The dialogue model gets a completed
 // turn plus public game context. Engine facts go directly to the same speech voice.
 export class Test1016VoiceSession extends NativeLiveSession {
+  constructor(options = {}) {
+    super(options);
+    const env=options.env??process.env;
+    for (const key of ['COMMAND_TRANSCRIPTION_BACKEND','COMMAND_LOCAL_ASR_PYTHON','COMMAND_LOCAL_ASR_MODEL_PATH',
+      'COMMAND_LOCAL_ASR_RUNTIME_PATH','COMMAND_LOCAL_ASR_DLL_PATH','COMMAND_LOCAL_ASR_PARTIAL_MS']) this.speechEnv[key]=env[key];
+    if (!options.speechFactory && env.COMMAND_TRANSCRIPTION_BACKEND === 'local_whisper')
+      this.speechFactory=settings=>new LocalTranscription(settings);
+  }
   snapshot() {
-    return {...super.snapshot(),transport:'native_turns',dialogue_model:'gpt-6.1-sol',speech_model:'gpt-4o-mini-tts'};
+    return {...super.snapshot(),transport:'native_turns',dialogue_model:'gpt-6.1-sol',speech_model:'gpt-4o-mini-tts',
+      ...(this.speech?.ready && this.speechEnv.COMMAND_TRANSCRIPTION_BACKEND==='local_whisper'
+        ? {command_transcription:'local_whisper'} : {})};
   }
   async create(apiKey) {
     this.timelineStartedAt=performance.now();
     const key=validateApiKey(apiKey);
     this.update('connecting');
     try {
-      this.speech=this.speechFactory({config:transcriptionConfig(this.speechEnv),streamPartials:this.speechEnv.TV_HEAD_EXPRESSIONS==='1',
+      this.speech=this.speechFactory({config:transcriptionConfig(this.speechEnv),
+        streamAudio:this.speechEnv.COMMAND_TRANSCRIPTION_STREAM_AUDIO!=='0',
+        streamPartials:this.speechEnv.TV_HEAD_EXPRESSIONS==='1',
         onEvent:e=>this.transcriptionEvent(e),diagnose:(n,d)=>this.executor?.diagnose(n,d)});
       await this.speech.start(key);
       if(this.state!=='connecting') throw new Error('session_cancelled');

@@ -12,6 +12,44 @@ class Socket extends EventEmitter {
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const voice = Buffer.alloc(960 * 8); for (let i = 0; i < voice.length; i += 2) voice.writeInt16LE(1200, i);
 const silence = Buffer.alloc(960 * 40);
+
+test('audio-only streaming overlaps capture without extra audio, commits or partial authority', async t => {
+  const buffered = await fixture(t);
+  const streaming = await fixture(t, {streamAudio:true});
+  buffered.transcriber.push(voice); streaming.transcriber.push(voice);
+  assert.equal(buffered.socket.sent.filter(e=>e.type==='input_audio_buffer.append').length,0);
+  assert.ok(streaming.socket.sent.some(e=>e.type==='input_audio_buffer.append'));
+  streaming.socket.receive({type:'conversation.item.input_audio_transcription.delta',item_id:'item1',content_index:0,delta:'당겨'});
+  assert.deepEqual(streaming.events.map(e=>e.type),['speech_start']);
+  buffered.transcriber.push(silence); streaming.transcriber.push(silence);
+  const audio = f=>Buffer.concat(f.socket.sent.filter(e=>e.type==='input_audio_buffer.append').map(e=>Buffer.from(e.audio,'base64')));
+  assert.deepEqual(audio(streaming),audio(buffered));
+  assert.equal(streaming.socket.sent.filter(e=>e.type==='input_audio_buffer.commit').length,1);
+  streaming.final('item1','당기지 마.');
+  assert.equal(streaming.events.filter(e=>e.type==='transcript').length,0);
+  streaming.commit('item1');
+  assert.equal(streaming.events.at(-1).text,'당기지 마.');
+});
+
+test('audio-only streaming clears interrupted capture and rejects late pre-reset results', async t => {
+  const f=await fixture(t,{streamAudio:true});
+  f.transcriber.push(voice); f.transcriber.reset();
+  assert.ok(f.socket.sent.some(e=>e.type==='input_audio_buffer.clear'));
+  f.final('old','당겨');
+  f.speak(); f.commit('new'); f.final('new','기다려');
+  assert.deepEqual(f.events.filter(e=>e.type==='transcript').map(e=>e.text),['기다려']);
+});
+
+test('configurable silence preserves speech across short pauses and commits once at its boundary', async t => {
+  const f=await fixture(t,{streamAudio:true,config:{silenceMs:500}});
+  f.transcriber.push(voice); f.transcriber.push(Buffer.alloc(960*20));
+  assert.equal(f.socket.sent.filter(e=>e.type==='input_audio_buffer.commit').length,0);
+  f.transcriber.push(voice); f.transcriber.push(Buffer.alloc(960*24));
+  assert.equal(f.socket.sent.filter(e=>e.type==='input_audio_buffer.commit').length,0);
+  f.transcriber.push(Buffer.alloc(960));
+  assert.equal(f.socket.sent.filter(e=>e.type==='input_audio_buffer.commit').length,1);
+  for(const value of ['NaN','399','2001','450.5'])assert.throws(()=>transcriptionConfig({COMMAND_TRANSCRIPTION_SILENCE_MS:value}),/config_invalid/);
+});
 async function fixture(t, options = {}) {
   const socket = new Socket(), events = [], traces = [];
   let connection;

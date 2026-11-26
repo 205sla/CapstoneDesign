@@ -78,7 +78,7 @@ export class CoordinatorRuntime {
     this.dialogue?.invalidate('game_reconnected');
     this.transport?.close();
     this.bridgeInitialScene = bridgeScene ? structuredClone(bridgeScene) : null;
-    this.bridgeModel = !this.injectedModel && !this.config.modelUrl && this.config.modelProtocol !== 'contract' ?
+    this.bridgeModel = this.config.actionBackend === 'local' && !this.injectedModel && !this.config.modelUrl && this.config.modelProtocol !== 'contract' ?
       discoveredChatModel(game.action_model ? { ...game.action_model, model: this.config.modelId ?? game.action_model.model } : null,
         { onDiagnostic: diagnosticEmitter(this.diagnostics), reasoningEffort: this.config.modelReasoningEffort, maxOutputTokens: this.config.modelMaxOutputTokens, profile: this.config.modelProfile }) : null;
     if (this.bridgeModel) this.bridgeModel.timeoutMs = this.config.modelTimeoutMs + 10000;

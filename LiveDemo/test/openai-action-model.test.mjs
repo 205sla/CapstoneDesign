@@ -8,7 +8,25 @@ import {ActionModelStatus} from '../src/coordinator/action-model-status.mjs';
 import {structuredModelCall} from '../src/coordinator/cooperative-model.mjs';
 import {coordinatorConfig} from '../src/coordinator/config.mjs';
 import {createDemoServer} from '../src/server.mjs';
+import {CoordinatorRuntime} from '../src/coordinator/runtime.mjs';
+import {EventEmitter} from 'node:events';
 async function keyFixture(t){const dir=await mkdtemp(join(tmpdir(),'coop-api-test-')),file=join(dir,'key.txt');await writeFile(file,'test-only-credential');t.after(async()=>{await unlink(file);await rmdir(dir);});return file;}
+
+test('explicit API backend ignores discovered local model and its incompatible token limit',async t=>{
+ const keyFile=await keyFixture(t);
+ for(const budget of ['8192','256']){
+  const runtime=new CoordinatorRuntime({env:{COORDINATOR_MODE:'unreal',COORD_ACTION_BACKEND:'openai',
+   COORD_ACTION_API_KEY_FILE:keyFile,ACTION_MODEL_ID:'gpt-6.1-terra',ACTION_MODEL_MAX_OUTPUT_TOKENS:budget}});
+  t.after(()=>runtime.close());
+  const socket=new EventEmitter();socket.readyState=1;socket.send=()=>{};socket.close=()=>{socket.readyState=3;socket.emit('close');};
+  runtime.attachUnreal(socket,{game:{schema_version:1,map_instance_id:'api-test-world',observer_id:'companion',
+   action_model:{protocol:'chat_completions',url:'http://127.0.0.1:1234/v1/chat/completions',model:'local-advertised'}}});
+  assert.equal(runtime.bridgeModel,null);
+  assert.equal(runtime.coordinator.actionModel.backend,'openai');
+  assert.equal(runtime.coordinator.actionModel.model,'gpt-6.1-terra');
+  runtime.close();
+ }
+});
 
 test('API launcher budget can start a relay while local and excessive budgets remain rejected',async t=>{
  const env={COORDINATOR_MODE:'unreal',COORD_ACTION_BACKEND:'openai',COORD_COOPERATIVE_PLAY:'1',

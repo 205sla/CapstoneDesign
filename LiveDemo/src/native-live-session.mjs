@@ -28,6 +28,8 @@ export class NativeLiveSession extends LiveSession {
     this.speechFactory = speechFactory;
     this.speechEnv = { COORDINATOR_MODE: options.env?.COORDINATOR_MODE ?? this.env.COORDINATOR_MODE,
       TV_HEAD_EXPRESSIONS: (options.env ?? process.env).TV_HEAD_EXPRESSIONS,
+      COMMAND_TRANSCRIPTION_STREAM_AUDIO: (options.env ?? process.env).COMMAND_TRANSCRIPTION_STREAM_AUDIO,
+      COMMAND_TRANSCRIPTION_SILENCE_MS: (options.env ?? process.env).COMMAND_TRANSCRIPTION_SILENCE_MS,
       COMMAND_TRANSCRIPTION_MODEL: (options.env ?? process.env).COMMAND_TRANSCRIPTION_MODEL,
       COMMAND_TRANSCRIPTION_DELAY: (options.env ?? process.env).COMMAND_TRANSCRIPTION_DELAY };
   }

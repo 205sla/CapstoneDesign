@@ -85,3 +85,5 @@ LiveDemo/config/action-model.local.json
 
 # Retired local configuration remains ignored for existing checkouts; runtime does not read it.
 LiveDemo/config/local-speech.local.json
+
+LiveDemo/docs/coordinator/evidence/preparation-*/

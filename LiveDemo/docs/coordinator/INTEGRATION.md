@@ -1,5 +1,7 @@
 # 팀원 연결 안내 — 2026-09-30 초안
 
+2026-11-25 `codex/main-budget-latency`만의 변경: `Start-Test1016.cmd -TranscriptionSilenceMs 500` 후보, `800`으로 main 경계 복귀. Terra/Standard와 v1은 유지한다. 전송과 부분 표시를 분리했고 로컬 Whisper는 명시적 옵션이다. 사람 시험 완료나 5초 달성 구성이 아니다. [설정·실제 결과·별도 소스 작업 트리](BUDGET_LATENCY_RESULTS_20261125.md).
+
 2026-11-25 리프트: `move_to(platform)`의 `movement_goal=stand_on_platform`은 현재 정차한 발판에 실제 접촉하고 정지하는 계약이다. 두 정차점을 관측해야 하는 `ride_lift`와 구별한다. 완료 결과는 `arrived=true`, `ai_boarded=true`, `ai_disembarked=false`; 운행/레버 조작 권한은 추가되지 않는다. [후보 조건·검증·한계](../../../Docs/LiftBoarding_20261125.md).
 
 Test1016 대화 응답의 `offered_lever`는 동료가 지금 당기겠다고 제안한 레버의 관측 ID다. 이번 발화에 제시된 `offerable_levers` 중 하나만 선택하며 다른 응답에는 null을 쓴다. 재생을 마쳐야 제안을 기억하고, 사용자 수락과 최신 실행 가능 여부가 확인된 뒤 조작한다. [22:44 사람 시험 후속](TEST1016_COMPANION_TURNS.md#2244-사람-시험-후속)

@@ -1,0 +1,37 @@
+{
+  "purpose": "Fixed regression expectations before this comparison. These recordings have been used in earlier development; not held-out or human evidence.",
+  "cases": [
+    {
+      "id": "join",
+      "text": "지금 내 옆으로 와 줘.",
+      "action": "move_to",
+      "target": "player"
+    },
+    {
+      "id": "lever",
+      "text": "동료 전용 노란 레버를 한 번 당겨 줘.",
+      "action": "interact",
+      "target": "ai-yellow"
+    },
+    {
+      "id": "fresh-negative",
+      "text": "동료 전용 노란 레버 쪽으로 이동하지 마.",
+      "action": null
+    },
+    {
+      "id": "fresh-personal",
+      "text": "사용자 전용 노란 레버는 내가 직접 하러 가려고 해.",
+      "action": null
+    },
+    {
+      "id": "fresh-correction",
+      "text": "내 앞으로 와 줘. 아니야, 오지 말고 제자리에 있어.",
+      "action": null
+    },
+    {
+      "id": "fresh-fragment",
+      "text": "지금 내가 있는 자리 쪽으로",
+      "action": null
+    }
+  ]
+}

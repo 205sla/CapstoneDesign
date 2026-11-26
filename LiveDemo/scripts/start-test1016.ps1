@@ -3,6 +3,7 @@ param(
     [string]$ApiKeyFile = (Join-Path $env:USERPROFILE 'Downloads\GPTliveKey.txt'),
     [string]$ApiActionModel = 'gpt-6.1-terra',
     [ValidateSet('none','minimal','low','medium','high','xhigh')][string]$ApiActionReasoning = 'high',
+    [ValidateRange(400,2000)][int]$TranscriptionSilenceMs = 500,
     [switch]$Preview
 )
 $ErrorActionPreference = 'Stop'
@@ -16,4 +17,4 @@ Write-Output "LV_Test1016: turn-based voice + $ApiActionModel action AI, coopera
     -EngineRoot $EngineRoot -Map '/Game/Maps/LV_Test1016' `
     -CooperativePlay -ActionBackend openai `
     -ApiKeyFile $ApiKeyFile -ApiActionModel $ApiActionModel `
-    -ApiActionReasoning $ApiActionReasoning -Preview:$Preview
+    -ApiActionReasoning $ApiActionReasoning -TranscriptionSilenceMs $TranscriptionSilenceMs -Preview:$Preview

@@ -37,7 +37,7 @@ export class Test1016Dialogue {
   }
 
   snapshot() {
-    return { mode: 'automatic', transcript_authority: 'gpt_live_transcribe', draft: null, error: this.error ?? null };
+    return { mode: 'automatic', transcript_authority: this.config.transcriptionAuthority ?? 'gpt_live_transcribe', draft: null, error: this.error ?? null };
   }
   confirm() { fail('invalid_draft'); }
   fail(code) { this.error = code; this.diagnose('dialogue.error', { code }); this.onChange(); }

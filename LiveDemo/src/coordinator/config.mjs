@@ -30,6 +30,7 @@ export function coordinatorConfig(env = {}) {
     mode, actionBackend, actionApiKeyFile:env.COORD_ACTION_API_KEY_FILE||null, modelUrl: env.ACTION_MODEL_URL || null, modelProtocol, modelId: env.ACTION_MODEL_ID || null, initialScene, modelReasoningEffort, modelProfile,
     cooperativePlay: env.COORD_COOPERATIVE_PLAY === '1',
     test1016Turns: env.COORD_COOPERATIVE_PLAY === '1' && env.COORD_TEST1016_TURNS === '1',
+    transcriptionAuthority: env.COMMAND_TRANSCRIPTION_BACKEND === 'local_whisper' ? 'local_whisper' : 'gpt_live_transcribe',
     companionRecall: number('COORD_COMPANION_RECALL', 1, 0, 1) === 1,
     agenticMemory: env.COORD_COOPERATIVE_PLAY==='1' && env.COORD_TEST1016_TURNS==='1' &&
       number('COORD_AGENTIC_MEMORY',1,0,1)===1,

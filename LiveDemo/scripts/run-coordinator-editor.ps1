@@ -8,6 +8,7 @@ param(
     [ValidateSet('local','openai')][string]$ActionBackend = 'local',
     [string]$ApiActionModel = 'gpt-6.1-sol',
     [ValidateSet('none','minimal','low','medium','high','xhigh')][string]$ApiActionReasoning = 'low',
+    [Nullable[int]]$TranscriptionSilenceMs = $null,
     [Nullable[int]]$ProceduralSeed = $null,
     [switch]$Preview
 )
@@ -52,6 +53,10 @@ if ($ActionBackend -eq 'openai') {
     }
 }
 $modelEnvironment['COORD_ACTION_BACKEND'] = $ActionBackend
+if ($null -ne $TranscriptionSilenceMs) {
+    if ($TranscriptionSilenceMs -lt 400 -or $TranscriptionSilenceMs -gt 2000) { throw 'TranscriptionSilenceMs must be between 400 and 2000.' }
+    $modelEnvironment['COMMAND_TRANSCRIPTION_SILENCE_MS'] = [string]$TranscriptionSilenceMs
+}
 $modelEnvironment['TV_HEAD_EXPRESSIONS'] = $(if ($env:TV_HEAD_EXPRESSIONS -eq '0') { '0' } else { '1' })
 $modelEnvironment['COORD_COOPERATIVE_PLAY'] = $(if ($CooperativePlay) { '1' } else { '0' })
 $modelEnvironment['COORD_TEST1016_TURNS'] = $(if ($CooperativePlay -and $Map -eq '/Game/Maps/LV_Test1016') { '1' } else { '0' })

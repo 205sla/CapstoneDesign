@@ -173,7 +173,14 @@ async function until(check) {
 
 test('native control transport: header guard, key secrecy, manual ACK/dedup, no event injection, disconnect cleanup', async () => {
   let upstream;
-  const demo = createDemoServer({ port: 0, env: {}, nativeSessionFactory: (options) => {
+  const demo = createDemoServer({ port: 0, env: {COMMAND_TRANSCRIPTION_SILENCE_MS:'500',
+    COMMAND_TRANSCRIPTION_STREAM_AUDIO:'1',COMMAND_TRANSCRIPTION_BACKEND:'cloud',
+    COMMAND_LOCAL_ASR_MODEL_PATH:'fixture-model-path',PRIVATE_TEST_VALUE:'not-forwarded'}, nativeSessionFactory: (options) => {
+    assert.equal(options.env.COMMAND_TRANSCRIPTION_SILENCE_MS,'500');
+    assert.equal(options.env.COMMAND_TRANSCRIPTION_STREAM_AUDIO,'1');
+    assert.equal(options.env.COMMAND_TRANSCRIPTION_BACKEND,'cloud');
+    assert.equal(options.env.COMMAND_LOCAL_ASR_MODEL_PATH,'fixture-model-path');
+    assert.equal(options.env.PRIVATE_TEST_VALUE,undefined);
     upstream = new Upstream();
     upstream.on('command', (e) => {
       if (e.type === 'session.start') queueMicrotask(() => upstream.receive({ type: 'session.started', session: { id: 'live_local' } }));
