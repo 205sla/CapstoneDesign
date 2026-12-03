@@ -38,6 +38,20 @@ test('API status distinguishes authentication failure and model availability wit
  status.configure({kind:'openai',model:model.model,probe:model.probe});await new Promise(r=>setTimeout(r,20));assert.equal(status.snapshot().state,'auth_required');
  auth=true;await status.poll(status.generation);assert.equal(status.snapshot().state,'connected');assert.equal(calls,2);
 });
+
+test('the production autonomous adapter advertises every partner string and null in its wire schema',async t=>{
+ const keyFile=await keyFixture(t);
+ for(const partner of [null,'other-side']){
+  const model=new OpenAIActionModel({keyFile,fetchImpl:async(_url,request)=>{
+   const field=JSON.parse(request.body).response_format.json_schema.schema.properties.answer.properties.after_player;
+   assert.deepEqual(new Set(field.type),new Set(['string','null']));
+   assert.deepEqual(field.enum,[null,'other-side','wheel']);
+   return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify({answer:{choice:'0',after_player:partner}})}}]});
+  }});
+  const result=await model.chooseIndependentAction({options:[{action:'interact',target_id:'mine'}],cooperation:{player:['other-side','wheel']}},{});
+  assert.deepEqual(result,partner?{choice:'0',after_player:partner}:'0');
+ }
+});
 test('API errors and refusal never become usable model actions',async t=>{
  const keyFile=await keyFixture(t),model=new OpenAIActionModel({keyFile,fetchImpl:async()=>new Response('{"error":{"code":"invalid_api_key"}}',{status:401})});
  await assert.rejects(structuredModelCall(model,{name:'check',schema:{type:'object',properties:{}},policy:'JSON',input:{}}),/model_http_error/);

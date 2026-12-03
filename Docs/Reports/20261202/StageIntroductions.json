@@ -1,0 +1,56 @@
+{
+  "mode": "real_engine_scripted_local_models",
+  "map": "/Game/Maps/LV_Test1016",
+  "stage_tour_passed": true,
+  "introductions": [
+    {
+      "room": "Stage_01",
+      "text": "우리 쪽에 노란색 레버가 하나씩 있어. 저 문은 닫혀 있네. 우리 하나씩 맡아 보자."
+    },
+    {
+      "room": "Stage_02",
+      "text": "여긴 노란색, 주황색 레버가 보여. 저 문은 닫혀 있네."
+    },
+    {
+      "room": "Stage_03",
+      "text": "여긴 노란색, 빨간색 레버가 보여. 위험물도 보여."
+    },
+    {
+      "room": "Stage_04",
+      "text": "여긴 노란색, 주황색, 빨간색 레버가 보여. 위험물도 보여."
+    },
+    {
+      "room": "Stage_05",
+      "text": "여긴 노란색, 주황색, 초록색 레버가 보여. 발판도 보여."
+    },
+    {
+      "room": "Stage_06",
+      "text": "여긴 노란색, 주황색, 빨간색, 초록색, 파란색, 보라색 레버가 보여. 발판, 위험물도 보여."
+    },
+    {
+      "room": "Stage_07",
+      "text": "여긴 노란색, 주황색, 초록색, 파란색, 보라색 레버가 보여. 발판도 보여."
+    }
+  ],
+  "respawn_test_passed": true,
+  "respawn": {
+    "opening": "우리 쪽에 노란색 레버가 하나씩 있어. 저 문은 닫혀 있네.",
+    "exit_arrived": true,
+    "next_step": {
+      "action": "interact",
+      "target_id": "entity-eb6c24e0449d8018b32485651d13fe40",
+      "arguments": {}
+    },
+    "post_stop_commands": 0
+  },
+  "sources": [
+    {
+      "file": "Saved/AutomatedSevenStages/2026-12-02T13-58-03-370Z/report.json",
+      "sha256": "31775CB97CED5191AECE98450E4DEC394BA4685D381CFF9CCE0E55A5AA186EA8"
+    },
+    {
+      "file": "Saved/AutomatedSevenStages/2026-12-02T13-54-08-702Z/report.json",
+      "sha256": "575F7ABE578D6C4E5193ECEAFA9BBCE6C5206683BF9BC9D4BEEE59046B555D6B"
+    }
+  ]
+}

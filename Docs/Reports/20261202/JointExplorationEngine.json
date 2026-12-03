@@ -1,0 +1,42 @@
+{
+  "test": "Test1016 stage 2 joint exploration",
+  "setup": "Authored spawn; player positioned by fixture; scripted proposal and player input, actual navigation. Speech captured as text.",
+  "runs": [
+    {
+      "report": "Saved\\AutomatedSevenStages\\2026-12-02T09-06-27-763Z\\report.json",
+      "sha256": "07a651a9290db4ea5740a3999e024325b1127cfe4c3a658a16bd93827eb0e9a6",
+      "map": "/Game/Maps/LV_Test1016",
+      "mode": "real_engine_scripted_local_models",
+      "source": "entity-8304f4d55ef4a79892fa3f043adfae98",
+      "destination": "entity-0e779b9977bbff234a51119d7f0bd76c",
+      "spoken": [
+        "네 쪽 레버 당겨 봐. 여기서 내가 볼게.",
+        "어, 길 열렸어! 건너갈게."
+      ],
+      "player_interactions": 1,
+      "followup_instructions": 0,
+      "action": "move_to",
+      "engine_commands": 1,
+      "accepted_to_arrival_ms": 7619,
+      "arrived": true
+    },
+    {
+      "report": "Saved\\AutomatedSevenStages\\2026-12-02T09-09-37-238Z\\report.json",
+      "sha256": "5df7d4889d7e05145c3837ef1c56a988c9e5983a100751dc2b5b8fa5eb0179c9",
+      "map": "/Game/Maps/LV_Test1016",
+      "mode": "real_engine_scripted_local_models",
+      "source": "entity-8304f4d55ef4a79892fa3f043adfae98",
+      "destination": "entity-0e779b9977bbff234a51119d7f0bd76c",
+      "spoken": [
+        "네 쪽 레버 당겨 봐. 여기서 내가 볼게.",
+        "어, 길 열렸어! 건너갈게."
+      ],
+      "player_interactions": 1,
+      "followup_instructions": 0,
+      "action": "move_to",
+      "engine_commands": 1,
+      "accepted_to_arrival_ms": 7619,
+      "arrived": true
+    }
+  ]
+}

@@ -53,6 +53,27 @@ def tick(_delta):
                 height = pawn.get_component_by_class(unreal.CapsuleComponent).get_scaled_capsule_half_height()
                 pawn.set_actor_location(marker.get_actor_location()+unreal.Vector(0,0,height+2),False,True)
             result['companion_setup_teleport'] = True
+        elif step == 'player_fall':
+            manager = next(a for a in actors if isinstance(a,unreal.PuzzleStageRespawnManager))
+            pos = player.get_actor_location()
+            pos.z = manager.get_editor_property('fall_z') - 100
+            player.set_actor_location(pos,False,True)
+        elif step == 'setup_companion_at_device':
+            actor = next(a for a in actors if label(a) == cmd['actor'])
+            if not ai or not actor.get_component_by_class(unreal.PuzzleDeviceComponent): raise ValueError('Expected device and AI pawn')
+            ai.get_component_by_class(unreal.CharacterMovementComponent).stop_movement_immediately()
+            ai.set_actor_location(actor.get_actor_location()+unreal.Vector(*cmd.get('offset',[100,0,110])),False,True)
+            result['companion_setup_teleport'] = True
+        elif step == 'place_player_on_floor':
+            player.get_component_by_class(unreal.CharacterMovementComponent).stop_movement_immediately()
+            player.set_actor_location(unreal.Vector(*cmd['point']),False,True)
+            result['player_setup_teleport']=True
+        elif step == 'join_at_exit':
+            zone = next(a for a in actors if isinstance(a,unreal.PuzzleClearZone))
+            result['ai_position']=vec(ai.get_actor_location())
+            result['zone']=vec(zone.get_actor_location())
+            player.set_actor_location(zone.get_actor_location(),False,True)
+            result['player_setup_teleport']=True
         elif step in ('player_interact','place_player_at_actor'):
             actor = next(a for a in actors if label(a) == cmd['actor'])
             tags = [str(t).lower() for t in actor.tags]
@@ -96,6 +117,7 @@ def tick(_delta):
             'ai_marker':bool(prop(v,'ai_respawn_point','AIRespawnPoint'))} for v in volumes]
         result['pawns']=[{'label':label(a),'position':vec(a.get_actor_location())} for a in [player,ai] if a]
         result['ok']=True
+        result['clear']=any(prop(a,'cleared','bCleared') for a in actors if isinstance(a,unreal.PuzzleClearZone))
     except Exception: result.update(ok=False,error=traceback.format_exc())
     (directory/('result-'+cmd['id']+'.json')).write_text(json.dumps(result,ensure_ascii=False),encoding='utf-8')
 

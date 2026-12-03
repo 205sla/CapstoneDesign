@@ -675,6 +675,11 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
+        "position_exchange_epoch": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
         "active_scope_ids": {
           "type": "array",
           "items": {

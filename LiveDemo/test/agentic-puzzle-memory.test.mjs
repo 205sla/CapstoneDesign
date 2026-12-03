@@ -1,7 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {AgenticPuzzleMemory} from '../src/coordinator/agentic-puzzle-memory.mjs';
+import {AgenticPuzzleMemory,witnessedPatterns,memoryEvidenceIds} from '../src/coordinator/agentic-puzzle-memory.mjs';
 import {Test1016VoiceSession} from '../src/test1016-voice-session.mjs';
+
+test('room transfer preserves witnessed function across top-three eviction, without a fixed object count or an invented swap',()=>{
+  const m=new AgenticPuzzleMemory({persist:false});
+  const movement=(kind,before,after)=>({target_id:kind,kind,field:'actor.location',before,after});
+  const note=(id,color,effects)=>({id,fact:{id,kind:'lever',color,effects},keywords:[],context:'',links:[]});
+  const toggle=id=>({target_id:id,kind:'bridge',field:'property.bEffectActive',before:false,after:true});
+  const entries=[note('one','silver',[movement('agent','A','B'),movement('character','B','A')]),
+    note('two','umber',[toggle('one bridge'),toggle('second bridge')]),note('three','umber',[toggle('sole bridge')]),
+    note('four','lime',[movement('agent','C','D'),movement('character','E','F')]),note('five','violet',[])];
+  for(const n of entries)m.notes.set(n.id,n);
+  const context=m.export('', ['five','four','three']);
+  assert.equal(context.notes.some(n=>n.id==='one'),false);assert.ok(memoryEvidenceIds(context).includes('one'));
+  assert.deepEqual(context.witnessed_patterns.map(p=>[p.color,p.effect,p.witness_count]),
+    [['silver','companions_exchanged_positions',1],['umber','bridge.bEffectActive=true',2]]);
+  assert.equal(context.witnessed_patterns[1].observed_target_count_varied,true);
+  assert.deepEqual(witnessedPatterns([]),[]);
+});
 
 function episode(id=1,color='amber') {
   return {episode_id:'experience:'+id,trigger_sequence:id,last_sequence:id+1,game_time_seconds:id,

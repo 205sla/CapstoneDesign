@@ -7,6 +7,7 @@ import { PrintBroker } from './print-broker.mjs';
 import { LiveSession, validateApiKey } from './live-session.mjs';
 import { NativeLiveSession } from './native-live-session.mjs';
 import { Test1016VoiceSession } from './test1016-voice-session.mjs';
+import { test1016Speech } from './test1016-tts.mjs';
 import { attachNativeController } from './native-controller.mjs';
 import { CoordinatorRuntime } from './coordinator/runtime.mjs';
 import { GameplayDiagnostics, diagnosticEmitter, diagnosticCode, diagnosticSourceHashes } from './diagnostics.mjs';
@@ -15,7 +16,7 @@ export function createDemoServer({ port = 3000, timeoutMs = 5000, env = process.
   actionModel = null, diagnostics = null, typedVoiceFactory = undefined,
   sessionFactory = (options) => new LiveSession(options),
   nativeSessionFactory = options => options.env.COORD_TEST1016_TURNS === '1' && options.env.COORDINATOR_MODE === 'unreal' && options.env.COORD_COOPERATIVE_PLAY === '1'
-    ? new Test1016VoiceSession(options) : new NativeLiveSession(options) } = {}) {
+    ? new Test1016VoiceSession({...options,synthesis:test1016Speech(env)}) : new NativeLiveSession(options) } = {}) {
   const configuration = { LIVE_MODEL: env.LIVE_MODEL, RESPONSES_MODEL: env.RESPONSES_MODEL,
     COORDINATOR_MODE: env.COORDINATOR_MODE, COORD_TEST1016_TURNS:env.COORD_TEST1016_TURNS, COORD_COOPERATIVE_PLAY:env.COORD_COOPERATIVE_PLAY, COMMAND_TRANSCRIPTION_MODEL: env.COMMAND_TRANSCRIPTION_MODEL,
     COMMAND_TRANSCRIPTION_DELAY: env.COMMAND_TRANSCRIPTION_DELAY,

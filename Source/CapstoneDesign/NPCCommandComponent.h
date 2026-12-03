@@ -43,6 +43,9 @@ public:
     UFUNCTION(BlueprintCallable, Category="Natural Language")
     void StopCommand();
 
+    void StopForStageRespawn();
+    bool IsStoppingForStageRespawn() const { return bStoppingForStageRespawn; }
+
     UFUNCTION(BlueprintCallable, Category="Natural Language")
     void ToggleCommandUI();
 
@@ -76,6 +79,7 @@ protected:
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
 
 private:
+    bool bStoppingForStageRespawn = false;
     UPROPERTY(Transient) TObjectPtr<UNPCCommandWidget> CommandWidget;
     UPROPERTY(Transient) TObjectPtr<UInputComponent> CommandInput;
     TMap<FString, TWeakObjectPtr<UCommandTargetComponent>> Targets;

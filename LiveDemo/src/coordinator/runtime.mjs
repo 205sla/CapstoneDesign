@@ -107,13 +107,14 @@ export class CoordinatorRuntime {
     try {
       if (typeof message.command_id !== 'string' || !/^[A-Za-z0-9_.:-]{1,100}$/.test(message.command_id) ||
           !['submit', 'cancel'].includes(message.kind)) fail('invalid_game_input');
-      const signature = JSON.stringify([message.kind, message.text]);
+      const cancelReason = message.kind === 'cancel' && message.cancel_reason === 'stage_respawn' ? 'stage_respawn' : 'cancelled';
+      const signature = JSON.stringify([message.kind, message.text, cancelReason]);
       if (this.inputCommands.has(message.command_id)) {
         if (this.inputCommands.get(message.command_id) !== signature) fail('command_id_conflict');
         this.publishGameStatus(); return;
       }
       if (this.inputCommands.size >= this.config.maxCommands) fail('session_command_capacity');
-      if (message.kind === 'cancel') this.cancel();
+      if (message.kind === 'cancel') this.cancel(cancelReason);
       else this.submit({ command_id: message.command_id, text: message.text });
       this.inputCommands.set(message.command_id, signature); this.lastGameCommand = message.command_id;
       this.publishGameStatus();
@@ -182,12 +183,12 @@ export class CoordinatorRuntime {
     }
     catch (error) { this.diagnose('request.submit_rejected', { command_id: body?.command_id, code: diagnosticCode(error) }); throw error; }
   }
-  cancel() {
-    this.diagnose('request.cancel_received', { task_id: this.coordinator?.task?.task_id ?? null });
+  cancel(reason='cancelled') {
+    this.diagnose('request.cancel_received', { task_id: this.coordinator?.task?.task_id ?? null, reason });
     try {
       const coordinator = this.requireCoordinator();
-      this.dialogue?.discardPendingRequest('explicit_cancel');
-      return coordinator.cancel();
+      this.dialogue?.discardPendingRequest(reason==='stage_respawn'?'stage_respawn':'explicit_cancel');
+      return coordinator.cancel(reason);
     }
     catch (error) { this.diagnose('request.cancel_rejected', { code: diagnosticCode(error) }); throw error; }
   }

@@ -3,6 +3,7 @@ import { readModelResponse } from './model-http.mjs';
 import { createHash } from 'node:crypto';
 import { reliableLabMessages, incompleteVoiceQuestion, reliableLabOutput } from './voice-model-profile.mjs';
 import { cooperationPolicy } from './cooperation-policy.mjs';
+import {chooseIndependentAction} from './independent-action.mjs';
 import { cooperativeDecision, verifyCompanionSpeech } from './cooperative-model.mjs';
 
 // Live often omits a final full stop. Give complete words AND fragments the
@@ -57,7 +58,7 @@ function labModelCandidates(observation) {
       target_interaction_actor: target?.state?.interaction_actor ?? 'unknown',
       target_device_active: typeof target?.state?.device_active === 'boolean' ? target.state.device_active : null,
       target_player_side: side, target_view: target?.view_context ?? null,
-      ...(playerMove ? { target_role: 'player', movement_mode: 'snapshot_at_dispatch' } : {}) };
+      ...(playerMove ? { target_role: 'player', movement_mode: target.state.movement_mode } : {}) };
   });
 }
 
@@ -65,6 +66,7 @@ function labModelCandidates(observation) {
 // this boundary; only an exact candidate can become an execution command.
 export class ChatActionModel {
   cancellation = 'local_only';
+  chooseIndependentAction(input,options) { return chooseIndependentAction(this,input,options); }
   cooperate(input, options) { return cooperativeDecision(this, input, options); }
   verifySpeech(input, options) { return verifyCompanionSpeech(this,input,options); }
   constructor({ url, model, maxBytes = 65536, timeoutMs = 130000, fetchImpl = fetch, onDiagnostic = () => {},

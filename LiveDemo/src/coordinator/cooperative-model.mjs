@@ -151,7 +151,9 @@ reassess: ANY cancellation, negation, correction, pause/resume/start signal, cha
   if (canDecideTest1016Turn(input)) {
     const turn = await decideTest1016Turn(model,input,structuredModelCall,{signal,evaluationId,current});
     if (signal?.aborted || (current && !current())) return null;
-    if (turn) return turn;
+    // A concurrent confirmation of our solo operation can be consumed immediately.
+    // Changes to a guarded agreement still require the full planner.
+    if (turn && (!input.test1016_complex_agreement || turn.intent==='keep')) return turn;
     if (beforePlan && !await beforePlan()) return null;
   }
   const catalog=publicConditionCatalog(input);
@@ -188,6 +190,14 @@ async function interpretThenPlan(model,input,catalog,options){
     evidence_ids:{type:'array',items:turns.length?{enum:turns.map(t=>t.utterance_id)}:{type:'string'},maxItems:8},
     next_step:keys.length?nullable({enum:keys}):{type:'null'}});
   if(intentions&&!assistant)schema.properties.intent.enum.push('objective');
+  const roleChoices=input.test1016_turns && intentions && !assistant && !input.ledger.roles &&
+    !input.ledger.proposal && !input.open_question && !input.pending_request && !input.ongoing_commitment ?
+    input.observation.affordances.filter(a=>['move_to','interact'].includes(a.action) &&
+      (a.action==='move_to' || input.observation.objects.some(o=>o.id===a.target_id && o.state.device_active===false))) : [];
+  if(roleChoices.length){
+    schema.properties.delegated_choice={type:'integer',minimum:0,maximum:roleChoices.length};
+    schema.required.push('delegated_choice');
+  }
   if(intentions&&assistant){
     schema.properties.self_committed={type:'boolean'};
     schema.properties.objective_id=nullable(input.delegated_objective?.state==='available'?{enum:[input.delegated_objective.id]}:string(100));
@@ -269,8 +279,12 @@ target_question 항목이 있을 때는 여러 대상 중 어느 것인지 묻�
     ...(input.witnessed_episodes?.length ? {witnessed_episodes:input.witnessed_episodes,transfer_hypotheses:input.transfer_hypotheses} : {}),
     ...(input.lift_routes?.length ? {observed_lift_routes:input.lift_routes} : {}),
     execution_intent_tracking:intentions,delegated_objective:input.delegated_objective??null,roles:brief(input.ledger.roles),available_actions:input.observation.affordances,
+    ...(roleChoices.length?{delegated_choices:roleChoices.map((a,i)=>({choice:i+1,action:a.action,target_id:a.target_id})),
+      delegated_choice_policy:'플레이어가 네 판단에 맡기고 지금 하라고 허용한 objective라면 그 사람이 말한 제한에 맞는 한 가지 역할을 선택해. 단순 전략 질문·제안 요청·조건·보류·범위 불명은 0이다. 다른 의도도 0이다.'}:{}),
     prior_dialogue:input.dialogue.filter(t=>!turns.some(u=>u.utterance_id===t.utterance_id)),proposal:brief(input.ledger.proposal),agreement:brief(input.ledger.agreement),
     conversation_context:input.conversation_context??null,voice_resume_context:input.voice_resume_context??null,
+    exchange_context:input.exchange_context?{...input.exchange_context,
+      instruction:'위치 교환 전 합의했던 목표와 담당이다. 실행 허가는 만료됐다. 새 발화에서 재확인한 역할과 현재 관측으로만 행동하고, 대상이나 조건이 불명확하면 질문한다.'}:null,
     invalidated:input.invalidated,current_execution:input.current_execution,recent_results:input.recent_results,
     pending_offers:pendingOffers,ongoing_commitment:input.ongoing_commitment??null,release_permitted:input.release_permitted,
     ...(holding?{public_state:input.observation.objects}:{}),
@@ -318,7 +332,11 @@ target_question 항목이 있을 때는 여러 대상 중 어느 것인지 묻�
   if(result.intent==='accept'&&result.next_step===null&&input.proposal_startable_steps?.length===1)
     result.next_step=input.proposal_startable_steps[0];
   if(frame.intent==='self_role')return {...result,plan:null,next_step:null,role_note:frame.meaning};
-  if(frame.intent==='objective')return {...result,plan:null,next_step:null,objective_goal:frame.meaning};
+  if(frame.intent==='objective'){
+    const choice=frame.basis==='direct' && frame.timing==='now' && Number.isInteger(frame.delegated_choice) && roleChoices[frame.delegated_choice-1];
+    return {...result,plan:null,next_step:null,objective_goal:frame.meaning,
+      ...(choice?{delegated_action:{action:choice.action,target_id:choice.target_id}}:{})};
+  }
   // An unbound request is not evidence that a later planner may choose a referent.
   // Open delegation belongs to objective; an ambiguous reference needs an answer.
   if(referenceTracking && ['request','revise'].includes(result.intent) && !frame.resolved_target_ids.length)
@@ -412,7 +430,12 @@ export async function structuredModelCall(model, {name,schema,policy,input,maxTo
     body:wireBody,signal:model.isolatedStatelessRequests&&signal?AbortSignal.any([signal,AbortSignal.timeout(model.timeoutMs)]):AbortSignal.timeout(model.timeoutMs),redirect:'error',
     [modelRequestTrace]:{emit,layer:model.backend==='openai'?'adapter':'provider'}},model.maxBytes);
   if(signal?.aborted){outcome='discarded_after_abort';return null;}
-  if(!response.ok)fail('model_http_error');
+  if(!response.ok){
+    let code;
+    try { code=JSON.parse(response.text)?.error?.code; } catch { /* A non-JSON HTTP error has no provider code. */ }
+    if(code==='invalid_json_schema')fail('model_invalid_response_schema');
+    fail('model_http_error');
+  }
   let result;
   try{
     const reply=JSON.parse(response.text),choice=reply.choices?.[0];

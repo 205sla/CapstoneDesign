@@ -186,6 +186,7 @@ bool UCoordinatorPuzzleComponent::RouteCommand(const FString& Text, AActor* Targ
     Message->SetStringField(TEXT("type"), TEXT("game.input.request"));
     Message->SetStringField(TEXT("command_id"), PendingInput);
     Message->SetStringField(TEXT("kind"), bStop ? TEXT("cancel") : TEXT("submit"));
+    if (bStop && NPC->IsStoppingForStageRespawn()) Message->SetStringField(TEXT("cancel_reason"), TEXT("stage_respawn"));
     Message->SetStringField(TEXT("text"), Command);
     NPC->LastStatus = bStop ? TEXT("조정기에 취소를 요청했습니다.") : TEXT("조정기에 명령을 전달했습니다.");
     Send(Message);

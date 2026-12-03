@@ -290,8 +290,8 @@ export class Coordinator extends EventEmitter {
     sameIdentity(decision, input, ['session_id', 'map_instance_id', 'request_id', 'task_id', 'task_epoch', 'observation_revision']);
     this.emit('decision_response', structuredClone(decision));
   }
-  cancel() {
-    this.cooperation?.cancel();
+  cancel(reason='cancelled') {
+    this.cooperation?.cancel(reason);
     this.intentGeneration++;
     return this.stopOwnedTask();
   }

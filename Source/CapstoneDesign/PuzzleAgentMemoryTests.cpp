@@ -151,6 +151,11 @@ bool FPuzzleAgentMemoryTest::RunTest(const FString& Parameters)
     Memory->RecordStageRespawn();
     Pawn->SetActorLocation(Pawn->GetActorLocation() - FVector(3000, 0, 0)); Memory->RefreshObservation();
     TestEqual(TEXT("An explicit stage return is not counted twice"), Memory->GetRespawnEpoch(), BeforeRelocation + 2);
+    TestFalse(TEXT("Stage return never authorizes exchange continuity"), Memory->GetModelContext()->HasField(TEXT("position_exchange_epoch")));
+    Memory->RecordPhysicalRelocation(TEXT("runtime_position_exchange"), FVector::ZeroVector, Pawn->GetActorLocation());
+    TestEqual(TEXT("Only the current intentional exchange is identified"), int32(Memory->GetModelContext()->GetNumberField(TEXT("position_exchange_epoch"))), Memory->GetRespawnEpoch());
+    Memory->RecordPhysicalRelocation(TEXT("hazard_contact_relocation"), FVector::ZeroVector, Pawn->GetActorLocation());
+    TestFalse(TEXT("Hazard relocation invalidates the exchange marker"), Memory->GetModelContext()->HasField(TEXT("position_exchange_epoch")));
     Observer->StopRecording();
     TestFalse(TEXT("Stopped sample unusable"), Memory->GetView()->GetBoolField(TEXT("sample_valid")));
     TestEqual(TEXT("Stopped snapshot has no current entities"), Memory->GetView()->GetObjectField(TEXT("entities"))->Values.Num(), 0);

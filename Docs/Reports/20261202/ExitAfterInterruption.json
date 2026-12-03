@@ -1,0 +1,47 @@
+{
+  "source": "Saved/AutomatedSevenStages/2026-12-02T12-46-49-605Z/report.json",
+  "sha256": "082105566DADBC4B3BD018FFD3D093A7F8D11F4EF1FBA21B90BCB05A24AC202B",
+  "map": "/Game/Maps/LV_Test1016",
+  "mode": "real_engine_scripted_local_models",
+  "player_voice_turns": 0,
+  "interrupted_exit": {
+    "announcement_selected_ms": 1796215632653,
+    "destination": "entity-a05fda780b80f18c2af2ee430261d627",
+    "arrived": true,
+    "moves": 1
+  },
+  "execution": [
+    {
+      "at": 1796215633336,
+      "schema_version": 1,
+      "session_id": "a1498d56-a03a-4706-9dc9-b0befbb2ae11",
+      "map_instance_id": "4cf1ed47-4de0-3d5d-e30b-7097b3c490e4",
+      "task_id": "e8f90704-b899-42bc-9b9d-d2939b208cea",
+      "task_epoch": 2,
+      "operation_id": "3822bd79-0967-4f2f-ad36-7926cfebbd98",
+      "sequence": 1,
+      "status": "accepted",
+      "phase": null,
+      "result": null,
+      "error": null
+    },
+    {
+      "at": 1796215637642,
+      "schema_version": 1,
+      "session_id": "a1498d56-a03a-4706-9dc9-b0befbb2ae11",
+      "map_instance_id": "4cf1ed47-4de0-3d5d-e30b-7097b3c490e4",
+      "task_id": "e8f90704-b899-42bc-9b9d-d2939b208cea",
+      "task_epoch": 2,
+      "operation_id": "3822bd79-0967-4f2f-ad36-7926cfebbd98",
+      "sequence": 7,
+      "status": "completed",
+      "phase": null,
+      "result": {
+        "confirmed": true,
+        "detail": "Arrived at approach point; no interaction was invoked",
+        "arrived": true
+      },
+      "error": null
+    }
+  ]
+}

@@ -49,7 +49,7 @@ export class RealtimeTranscription {
           try {
             this.send({ type: 'session.update', session: { type: 'transcription', audio: { input: {
               format: { type: 'audio/pcm', rate: 24000 }, turn_detection: null,
-              transcription: { model: this.config.model, delay: this.config.delay, languages: ['ko'], keywords: ['레버', '버튼', '발판'] },
+              transcription: { model: this.config.model, delay: this.config.delay, languages: ['ko'], keywords: ['퍼즐','레버','버튼','발판','역할','맡다'] },
             } } } });
           } catch { this.failure('transcription_start_failed'); }
         });

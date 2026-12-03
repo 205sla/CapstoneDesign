@@ -211,6 +211,12 @@ void UNPCCommandComponent::CancelMovement()
     if (ACharacter* Character = Cast<ACharacter>(GetOwner())) Character->GetCharacterMovement()->StopMovementImmediately();
 }
 
+void UNPCCommandComponent::StopForStageRespawn()
+{
+    TGuardValue<bool> Guard(bStoppingForStageRespawn, true);
+    StopCommand();
+}
+
 void UNPCCommandComponent::StopCommand()
 {
     // An owning coordinator must finish its cancellation protocol first. Its

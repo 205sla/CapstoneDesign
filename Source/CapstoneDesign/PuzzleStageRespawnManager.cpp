@@ -58,7 +58,7 @@ bool APuzzleStageRespawnManager::RespawnAt(APuzzleContextVolume* Stage)
     UE_LOG(LogTemp, Display, TEXT("PuzzleRespawn: stage=%s player=%s companion=%s fall_z=%.1f player_fell=%d companion_fell=%d"),
         *Stage->GetName(), *Player->GetActorLocation().ToString(), *Companion->GetActorLocation().ToString(),
         FallZ, Player->GetActorLocation().Z < FallZ, Companion->GetActorLocation().Z < FallZ);
-    if (auto* Commands = Companion->FindComponentByClass<UNPCCommandComponent>()) Commands->StopCommand();
+    if (auto* Commands = Companion->FindComponentByClass<UNPCCommandComponent>()) Commands->StopForStageRespawn();
     auto ReturnTo = [](ACharacter* Character, ATargetPoint* Point)
     {
         if (auto* AI = Cast<AAIController>(Character->GetController())) AI->StopMovement();

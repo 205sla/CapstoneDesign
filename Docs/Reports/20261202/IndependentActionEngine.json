@@ -1,0 +1,38 @@
+{
+  "method": "Local scripted action choice, real Test1016 engine and player fixture. First probe sampled door at lever completion; second polled for opening.",
+  "results": [
+    {
+      "file": "Saved/AutomatedSevenStages/2026-12-02T10-07-01-371Z/report.json",
+      "sha256": "1327dfe88b5d4b9d631322e90f380db1f174448b5cb4372cb1e87fadec58c4a4",
+      "ok": false,
+      "initial_check_error": "Error: door_did_not_open",
+      "map": "/Game/Maps/LV_Test1016",
+      "engine_accepted_ms": 1796206039024,
+      "interaction_applied": true,
+      "player_interaction_utc": "2026-12-02T10:07:19.303Z",
+      "engine_completed_ms": 1796206045986,
+      "spoken": [
+        "내가 맡을게.",
+        "당겼어."
+      ],
+      "player_voice_turns": 0,
+      "door_open": null
+    },
+    {
+      "file": "Saved/AutomatedSevenStages/2026-12-02T10-10-03-813Z/report.json",
+      "sha256": "fd741456a9255b982ffd62ce248dcd20e031a8811c08f3a983b329513e7fe9ee",
+      "ok": true,
+      "map": "/Game/Maps/LV_Test1016",
+      "engine_accepted_ms": 1796206220977,
+      "interaction_applied": true,
+      "player_interaction_utc": "2026-12-02T10:10:21.256Z",
+      "engine_completed_ms": 1796206227938,
+      "spoken": [
+        "내 쪽 레버는 내가 맡을게.",
+        "당겼어."
+      ],
+      "player_voice_turns": 0,
+      "door_open": true
+    }
+  ]
+}

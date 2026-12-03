@@ -1,0 +1,273 @@
+{
+  "source": "local relay events in chronological order; archived notes limited to those exposed by that point; input replay only",
+  "before": {
+    "session": "2026-11-22T09-38-36-474Z-17948-b4aa12a1",
+    "records": 4772,
+    "commands": 36,
+    "completed": 36,
+    "ride_commands": 0,
+    "initiative_selected": 8,
+    "initiative_played": 5,
+    "moving_audio_began_during_command": 26,
+    "exchange_classified": 0,
+    "exchange_role_contexts": 0
+  },
+  "current": {
+    "session": "2026-11-26T16-11-44-658Z-5400-056455c6",
+    "records": 4264,
+    "commands": 32,
+    "completed": 32,
+    "ride_commands": 0,
+    "initiative_selected": 16,
+    "initiative_played": 9,
+    "moving_audio_began_during_command": 24,
+    "exchange_classified": 5,
+    "exchange_role_contexts": 2
+  },
+  "snapshots": [
+    {
+      "sequence": 223,
+      "old_top_three": [
+        "yellow",
+        "yellow"
+      ],
+      "prior_patterns": [
+        {
+          "kind": "lever",
+          "color": "yellow",
+          "effect": "door.bDoorOpen=true",
+          "witness_count": 1
+        }
+      ],
+      "handoffs": []
+    },
+    {
+      "sequence": 1038,
+      "old_top_three": [
+        "orange",
+        "red",
+        "red"
+      ],
+      "prior_patterns": [
+        {
+          "kind": "lever",
+          "color": "yellow",
+          "effect": "door.bDoorOpen=true",
+          "witness_count": 2
+        },
+        {
+          "kind": "lever",
+          "color": "orange",
+          "effect": "bridge.bEffectActive=true",
+          "witness_count": 3,
+          "observed_target_count_varied": true
+        },
+        {
+          "kind": "lever",
+          "color": "red",
+          "effect": "hazard.bEffectActive=true",
+          "witness_count": 2
+        },
+        {
+          "kind": "lever",
+          "color": "red",
+          "effect": "hazard.bHazardRunning=false",
+          "witness_count": 2
+        }
+      ],
+      "handoffs": []
+    },
+    {
+      "sequence": 3651,
+      "old_top_three": [
+        "green",
+        "purple",
+        "yellow"
+      ],
+      "prior_patterns": [
+        {
+          "kind": "lever",
+          "color": "yellow",
+          "effect": "door.bDoorOpen=true",
+          "witness_count": 6
+        },
+        {
+          "kind": "lever",
+          "color": "orange",
+          "effect": "bridge.bEffectActive=true",
+          "witness_count": 7,
+          "observed_target_count_varied": true
+        },
+        {
+          "kind": "lever",
+          "color": "red",
+          "effect": "hazard.bEffectActive=true",
+          "witness_count": 4,
+          "observed_target_count_varied": true
+        },
+        {
+          "kind": "lever",
+          "color": "red",
+          "effect": "hazard.bHazardRunning=false",
+          "witness_count": 4,
+          "observed_target_count_varied": true
+        },
+        {
+          "kind": "lever",
+          "color": "blue",
+          "effect": "companions_exchanged_positions",
+          "witness_count": 2
+        },
+        {
+          "kind": "lever",
+          "color": "purple",
+          "effect": "platform.bEffectActive=true",
+          "witness_count": 1
+        },
+        {
+          "kind": "lever",
+          "color": "purple",
+          "effect": "platform.bEffectActive=false",
+          "witness_count": 1
+        }
+      ],
+      "handoffs": [
+        {
+          "player_switch_color": "blue",
+          "ai_target_color": "yellow",
+          "player_distance_to_switch_m": 4.95,
+          "player_distance_to_target_m": 29.04,
+          "ai_distance_to_target_m": 33.28,
+          "prior_exchange_ids": [
+            "experience:8622",
+            "experience:15510"
+          ]
+        }
+      ]
+    },
+    {
+      "sequence": 3841,
+      "old_top_three": [
+        "purple",
+        "purple",
+        "yellow"
+      ],
+      "prior_patterns": [
+        {
+          "kind": "lever",
+          "color": "yellow",
+          "effect": "door.bDoorOpen=true",
+          "witness_count": 6
+        },
+        {
+          "kind": "lever",
+          "color": "orange",
+          "effect": "bridge.bEffectActive=true",
+          "witness_count": 7,
+          "observed_target_count_varied": true
+        },
+        {
+          "kind": "lever",
+          "color": "red",
+          "effect": "hazard.bEffectActive=true",
+          "witness_count": 4,
+          "observed_target_count_varied": true
+        },
+        {
+          "kind": "lever",
+          "color": "red",
+          "effect": "hazard.bHazardRunning=false",
+          "witness_count": 4,
+          "observed_target_count_varied": true
+        },
+        {
+          "kind": "lever",
+          "color": "blue",
+          "effect": "companions_exchanged_positions",
+          "witness_count": 2
+        },
+        {
+          "kind": "lever",
+          "color": "purple",
+          "effect": "platform.bEffectActive=true",
+          "witness_count": 1
+        },
+        {
+          "kind": "lever",
+          "color": "purple",
+          "effect": "platform.bEffectActive=false",
+          "witness_count": 1
+        }
+      ],
+      "handoffs": [
+        {
+          "player_switch_color": "blue",
+          "ai_target_color": "yellow",
+          "player_distance_to_switch_m": 5.77,
+          "player_distance_to_target_m": 12.43,
+          "ai_distance_to_target_m": 22.13,
+          "prior_exchange_ids": [
+            "experience:8622",
+            "experience:15510"
+          ]
+        }
+      ]
+    },
+    {
+      "sequence": 4143,
+      "old_top_three": [
+        "yellow",
+        "yellow",
+        "blue"
+      ],
+      "prior_patterns": [
+        {
+          "kind": "lever",
+          "color": "yellow",
+          "effect": "door.bDoorOpen=true",
+          "witness_count": 6
+        },
+        {
+          "kind": "lever",
+          "color": "orange",
+          "effect": "bridge.bEffectActive=true",
+          "witness_count": 7,
+          "observed_target_count_varied": true
+        },
+        {
+          "kind": "lever",
+          "color": "red",
+          "effect": "hazard.bEffectActive=true",
+          "witness_count": 4,
+          "observed_target_count_varied": true
+        },
+        {
+          "kind": "lever",
+          "color": "red",
+          "effect": "hazard.bHazardRunning=false",
+          "witness_count": 4,
+          "observed_target_count_varied": true
+        },
+        {
+          "kind": "lever",
+          "color": "blue",
+          "effect": "companions_exchanged_positions",
+          "witness_count": 2
+        },
+        {
+          "kind": "lever",
+          "color": "purple",
+          "effect": "platform.bEffectActive=true",
+          "witness_count": 1
+        },
+        {
+          "kind": "lever",
+          "color": "purple",
+          "effect": "platform.bEffectActive=false",
+          "witness_count": 1
+        }
+      ],
+      "handoffs": []
+    }
+  ]
+}

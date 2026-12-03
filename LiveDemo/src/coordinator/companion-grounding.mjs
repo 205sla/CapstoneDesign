@@ -16,7 +16,8 @@ export function groundedArrival(fact, operation, observation) {
   const target = observation?.known_objects?.find(o => o.id === operation?.action?.target_id);
   // Only player rendezvous has a public, unambiguous proximity criterion.
   const playerTarget = target?.state?.role === 'player' ||
-    operation?.result?.detail?.includes('player position sampled at dispatch');
+    operation?.result?.detail?.includes('player position sampled at dispatch') ||
+    operation?.result?.detail==='Arrived near the current player position';
   if (!playerTarget) return fact;
   const separation = playerSeparation(observation);
   const text = !separation ? '아까 이동은 끝났지만, 지금 네 옆에 있는지는 확인하지 못했어.' :

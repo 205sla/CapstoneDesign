@@ -7,6 +7,40 @@ const output=fileURLToPath(new URL('../../../Saved/AI/AgenticMemory/',import.met
 const terms=text=>[...new Set(String(text).toLowerCase().normalize('NFKC').match(/[\p{L}\p{N}]{2,}/gu)??[])];
 const identity=o=>JSON.stringify([o.map_instance_id,o.agent_context?.observation_session,o.agent_context?.agent_id]);
 const bool=x=>x===true||x==='True'?true:x===false||x==='False'?false:x;
+export function memoryEvidenceIds(memory){
+  return [...new Set([...(memory?.notes??[]).map(n=>n.id),
+    ...(memory?.witnessed_patterns??[]).flatMap(p=>p.example_ids)])];
+}
+
+// Retain observable state transitions across rooms. Multiple meshes or fields in
+// a single interaction are one witness, never a rule about how many objects move.
+export function witnessedPatterns(notes) {
+  const groups=new Map();
+  for(const {fact} of notes){
+    if(!fact?.color || fact.color==='unknown')continue;
+    const effects=new Map();
+    const moves=fact.effects.filter(e=>e.field==='actor.location' && typeof e.before==='string' &&
+      typeof e.after==='string' && e.before!==e.after);
+    if(moves.some(a=>a.kind==='agent' && moves.some(b=>b.kind==='character' && b.target_id!==a.target_id &&
+      a.before===b.after && a.after===b.before)))effects.set('companions_exchanged_positions',new Set());
+    for(const e of fact.effects){
+      if(typeof e.before!=='boolean' || typeof e.after!=='boolean' || e.before===e.after)continue;
+      if(!['property.bDoorOpen','property.bEffectActive','property.bHazardRunning','property.bMoving'].includes(e.field))continue;
+      const key=e.kind+'.'+e.field.slice(9)+'='+e.after;
+      if(!effects.has(key))effects.set(key,new Set());
+      effects.get(key).add(e.target_id);
+    }
+    for(const [effect,targets] of effects){
+      const key=JSON.stringify([fact.kind,fact.color,effect]);
+      const group=groups.get(key)??{kind:fact.kind,color:fact.color,effect,example_ids:[],witness_count:0,counts:new Set()};
+      if(targets.size && !fact.omitted_effects)group.counts.add(targets.size);
+      group.witness_count++;
+      group.example_ids=[...group.example_ids,fact.id].slice(-2);
+      groups.set(key,group);
+    }
+  }
+  return [...groups.values()].map(({counts,...g})=>counts.size>1?{...g,observed_target_count_varied:true}:g);
+}
 
 /** A-MEM-inspired notes, semantic links and revisions. Facts are immutable
  * engine witnesses; model-written note text is an interpretation, not authority. */
@@ -159,6 +193,7 @@ export class AgenticPuzzleMemory {
       if(ids.length<3 && this.notes.has(linked) && !ids.includes(linked))ids.push(linked);
     return {method:'A-MEM-inspired structured notes, semantic linking and evolution',revision:this.revision,
       notes:ids.filter(id=>this.notes.has(id)).map(id=>this.publicNote(this.notes.get(id))),
+      witnessed_patterns:witnessedPatterns(this.notes.values()),
       room_memories:[...this.rooms.values()].slice(-8).map(r=>({...r,episode_ids:r.episode_ids.filter(id=>this.notes.has(id)),
         lessons:r.episode_ids.filter(id=>this.notes.has(id)).slice(-3).map(id=>({episode_id:id,context:this.notes.get(id).context,
           observed_effects:this.notes.get(id).fact.effects.slice(0,4)}))})),stored_notes:this.notes.size,

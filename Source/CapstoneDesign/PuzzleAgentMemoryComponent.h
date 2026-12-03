@@ -34,6 +34,7 @@ public:
     void RecordPhysicalRelocation(const FString& Cause, const FVector& From, const FVector& To,
         AActor* ObservedOther = nullptr, const FVector& OtherFrom = FVector::ZeroVector);
     int32 GetRespawnEpoch() const { return RespawnEpoch; }
+    bool IsPositionExchangeEpoch() const { return RespawnEpoch == LastPositionExchangeEpoch; }
     TOptional<FVector> SeenLiftStop(const FString& EntityId, bool bUpper) const;
     // Disable disk writes in isolated native tests, never via gameplay input.
     bool bWriteFiles = true;
@@ -51,6 +52,7 @@ private:
     TSharedPtr<class FPuzzleFileWriter, ESPMode::ThreadSafe> FileWriter;
     int32 Sequence = 0, OmittedEvents = 0, OmittedEntities = 0, ScopeRevision = 0;
     int32 RespawnEpoch = 0;
+    int32 LastPositionExchangeEpoch = INDEX_NONE;
     FVector LastViewPosition = FVector::ZeroVector;
     double LastViewTime = -1;
     int32 LastViewEpoch = 0;

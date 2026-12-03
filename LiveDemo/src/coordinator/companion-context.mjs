@@ -156,3 +156,24 @@ export class DiscoveryCursor {
     return true;
   }
 }
+// Possible role handoffs are planning evidence. Distances don't establish
+// the player's route or grant the AI access from a hypothetical new position.
+export function exchangeHandoffs(scene,memory){
+  const patterns=memory?.witnessed_patterns?.filter(p=>p.effect==='companions_exchanged_positions')??[];
+  if(!patterns.length || !scene.spatial?.relations)return [];
+  const subjects=new Map(scene.spatial.subjects.map(s=>[s.id,s.role]));
+  const distances=new Map(scene.spatial.relations.map(r=>[r.target_id,
+    Object.fromEntries(r.from.map(v=>[subjects.get(v.subject_id),v.distance_m]))]));
+  const switches=scene.objects.filter(o=>o.state?.interaction_actor==='player')
+    .map(o=>({o,pattern:patterns.find(p=>p.kind===o.state.kind && p.color===o.state.color),range:distances.get(o.id)?.player}))
+    .filter(x=>x.pattern && Number.isFinite(x.range)).sort((a,b)=>a.range-b.range);
+  if(!switches.length)return [];
+  const nearest=switches[0];
+  return scene.objects.filter(o=>o.state?.kind==='lever' && o.state.interaction_actor==='ai' &&
+      o.state.approach_route==='blocked' && o.state.device_active===false)
+    .map(o=>({o,d:distances.get(o.id)})).filter(({d})=>Number.isFinite(d?.player)&&Number.isFinite(d.agent)&&d.player<d.agent)
+    .sort((a,b)=>a.d.player-b.d.player).slice(0,2)
+    .map(({o,d})=>({player_switch:nearest.o.id,blocked_ai_target:o.id,prior_exchange_ids:nearest.pattern.example_ids,
+      player_distance_to_switch_m:nearest.range,player_distance_to_ai_target_m:d.player,ai_distance_to_target_m:d.agent,
+      status:'possible_handoff_recheck_both_routes_after_exchange'}));
+}

@@ -11,7 +11,10 @@ export function strictStructuredSchema(schema){
  if(s.properties){s.type='object';s.required=Object.keys(s.properties);s.additionalProperties=false;
   s.properties=Object.fromEntries(Object.entries(s.properties).map(([k,v])=>[k,strictStructuredSchema(v)]));}
  if(s.items)s.items=strictStructuredSchema(s.items);
- if(!s.type&&s.enum?.length)s.type=s.enum[0]===null?'null':typeof s.enum[0];
+ if(!s.type&&s.enum?.length){
+  const types=[...new Set(s.enum.map(v=>v===null?'null':typeof v))];
+  s.type=types.length===1?types[0]:types;
+ }
  if(!s.type&&Object.hasOwn(s,'const'))s.type=s.const===null?'null':typeof s.const;
  return s;
 }

@@ -4,6 +4,7 @@
 #include "RainbowCoopDoorComponent.h"
 #include "PuzzleContextVolume.h"
 #include "Components/BoxComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "NavigationSystem.h"
 #include "NavigationPath.h"
 #include "NavMesh/NavMeshPath.h"
@@ -215,6 +216,7 @@ bool UPuzzleLabAIComponent::RouteCommand(const FString& Text, AActor* Target)
     Message->SetStringField(TEXT("type"), TEXT("game.input.request"));
     Message->SetStringField(TEXT("command_id"), PendingInput);
     Message->SetStringField(TEXT("kind"), bStop ? TEXT("cancel") : TEXT("submit"));
+    if (bStop && NPC->IsStoppingForStageRespawn()) Message->SetStringField(TEXT("cancel_reason"), TEXT("stage_respawn"));
     Message->SetStringField(TEXT("text"), Command);
     NPC->LastStatus = TEXT("조정기에 요청 전달 중");
     Send(Message);
@@ -567,6 +569,13 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         }
         State->SetNumberField(TEXT("omitted_state_fields"), Omitted);
         if (D) State->SetBoolField(TEXT("device_active"), D->bDeviceActive);
+        if (const auto* Lift = Cast<ARainbowPuzzleMechanism>(Actor); Lift && Lift->MechanismMesh &&
+            PuzzleLabAI::Field(State,TEXT("kind")) == TEXT("platform"))
+        {
+            State->SetBoolField(TEXT("ai_aboard"), Companion() && Companion()->GetMovementBaseObject() == Lift->MechanismMesh.Get());
+            if (PlayerTarget && Memory->CanCurrentlyObserve(PlayerTarget))
+                State->SetBoolField(TEXT("player_aboard"), PlayerTarget->GetMovementBaseObject() == Lift->MechanismMesh.Get());
+        }
         if (IsTest1016() && PuzzleLabAI::Field(State,TEXT("kind")) == TEXT("lever"))
         {
             const bool InReach = CanReachInteraction(Actor);
@@ -617,7 +626,7 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
         Object->SetArrayField(TEXT("position"), PuzzleLabAI::Point(PlayerTarget->GetActorLocation()));
         State->SetStringField(TEXT("role"), TEXT("player"));
         State->SetStringField(TEXT("observation_scope"), TEXT("player_location_exception"));
-        State->SetStringField(TEXT("movement_mode"), TEXT("snapshot_at_dispatch"));
+        State->SetStringField(TEXT("movement_mode"), TEXT("recheck_on_arrival"));
         Object->SetObjectField(TEXT("state"), State);
         Objects.Add(PlayerId, Object); Known.Add(MakeShared<FJsonValueObject>(Object)); Keys.AddUnique(PlayerId);
     }
@@ -768,6 +777,7 @@ TSharedPtr<FJsonObject> UPuzzleLabAIComponent::Observe(const TSharedPtr<FJsonObj
                     FString Failure;
                     const bool CanBoard = CanStandOnLift(Lift, &Failure);
                     CurrentState->SetStringField(TEXT("movement_goal"), TEXT("stand_on_platform"));
+                    CurrentState->SetBoolField(TEXT("ai_aboard"), Companion() && Companion()->GetMovementBaseObject() == Lift->MechanismMesh.Get());
                     CurrentState->SetStringField(TEXT("approach_route"), CanBoard ? TEXT("walkable") : TEXT("blocked"));
                     if (CanBoard) Add(TEXT("move_to"), Id);
                     else CurrentState->SetStringField(TEXT("route_reason"), Failure);
@@ -1009,8 +1019,21 @@ void UPuzzleLabAIComponent::Arrived()
     if (ActiveAction == TEXT("move_to"))
     {
         const FVector Actual = ActivePawn.IsValid() ? ActivePawn->GetActorLocation() : FVector::ZeroVector;
-        const FVector Goal = bPlayerLocationMove ? TargetAtDispatch :
+        const FVector Goal = bPlayerLocationMove ? ActiveTarget->GetActorLocation() :
             (IsValid(MoveTarget) ? MoveTarget->GetApproachLocation() : TargetAtDispatch);
+        if (bPlayerLocationMove && ActivePawn.IsValid() && IsValid(MoveTarget) &&
+            (FVector::Dist2D(Actual, Goal) > 300.f || FMath::Abs(Actual.Z - Goal.Z) > 200.f) &&
+            FVector::DistSquared(Goal, TargetAtDispatch) > FMath::Square(50.f) && FPlatformTime::Seconds() < Deadline)
+        {
+            const FVector Destination = ApproachDestination(ActiveTarget.Get());
+            if (!HasWalkableRoute(Destination))
+            { Finish(TEXT("failed"), TEXT("Player moved beyond a supported route"), TEXT("route_unavailable")); return; }
+            TargetAtDispatch = Goal;
+            MoveTarget->LocalApproachOffset = ActiveTarget->GetActorTransform().InverseTransformPosition(Destination);
+            const auto Result = BoundCommands->StartCoordinatedMove(MoveTarget);
+            MoveRequest = Result.MoveId;
+            if (Result.Code == EPathFollowingRequestResult::RequestSuccessful) return;
+        }
         UE_LOG(LogTemp, Display, TEXT("PuzzleLabAI arrival: operation=%s pawn=%s goal=%s distance=%.1f player_move=%d"),
             *ActiveOperation, *Actual.ToString(), *Goal.ToString(), FVector::Dist(Actual, Goal), bPlayerLocationMove);
         if (!ActivePawn.IsValid() || FVector::Dist2D(Actual, Goal) > (bPlayerLocationMove ? 300.f : 150.f) ||
@@ -1019,7 +1042,7 @@ void UPuzzleLabAIComponent::Arrived()
             Finish(TEXT("failed"), TEXT("Path completion did not confirm current physical arrival"), TEXT("arrival_not_confirmed"));
             return;
         }
-        Finish(TEXT("completed"), bPlayerLocationMove ? TEXT("Arrived near player position sampled at dispatch; not continuous following") :
+        Finish(TEXT("completed"), bPlayerLocationMove ? TEXT("Arrived near the current player position") :
             TEXT("Arrived at approach point; no interaction was invoked")); return;
     }
     auto* D = PuzzleLabAI::Device(ActiveTarget.Get());
@@ -1063,7 +1086,12 @@ void UPuzzleLabAIComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
         !BoundCommands->CommandInterceptor.IsBoundToObject(this))
     { Finish(TEXT("failed"), TEXT("Companion executor changed"), TEXT("executor_changed")); return; }
     if (const auto* Memory = AgentMemory(); Memory && Memory->GetRespawnEpoch() != ActiveRespawnEpoch)
-    { Finish(TEXT("failed"), TEXT("Physical location reset invalidated the previous operation"), TEXT("stage_respawn")); return; }
+    {
+        const bool bExchanged = Memory->IsPositionExchangeEpoch() && Memory->GetRespawnEpoch() == ActiveRespawnEpoch + 1;
+        Finish(TEXT("failed"), TEXT("Physical location reset invalidated the previous operation"),
+            bExchanged ? TEXT("position_exchange") : TEXT("stage_respawn"));
+        return;
+    }
     const double Now = FPlatformTime::Seconds();
     if (ActiveAction == TEXT("ride_lift") || bBoardLiftOnly) { TickLiftRide(Now); return; }
     if (bReleasing)

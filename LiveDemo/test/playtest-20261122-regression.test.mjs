@@ -60,7 +60,7 @@ test('empty input does not repeat a question already started on the speaker',asy
  config:{maxTranscriptEvents:100},diagnose:()=>{},coordinator:{operation:null,holdVoiceInput:()=>{},releaseVoiceInput:()=>{},
  memory:{add:x=>x},cooperation:{openQuestion:q,holdFailedInput:()=>{},receipt:()=>{}}},
  turnVoice:{speak:async(_text,_signal,_valid,onStart)=>{spoken++;onStart?.();return true;}}};
- for(const name of ['interrupt','transcriptionStarted','release','rejectTranscription','schedule','ask','deliver'])f[name]=Test1016Dialogue.prototype[name];
+ Object.setPrototypeOf(f,Test1016Dialogue.prototype);
  for(let id=0;id<5;id++){f.transcriptionStarted({id});f.rejectTranscription({id,reason:'no_recognized_speech'});await pause(0);}
  assert.equal(spoken,1);
 });

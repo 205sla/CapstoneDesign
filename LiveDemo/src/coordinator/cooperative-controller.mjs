@@ -8,7 +8,10 @@ import { spatialFacts } from './spatial-context.mjs';
 import { confirmedMotion } from './execution-speech.mjs';
 
 const readOnly = a => a?.intent==='keep'&&a.basis==='information'&&a.plan===null&&a.proposal_id===null&&a.next_step===null&&!a.release;
-import { passageCandidate } from './test1016-passage.mjs';
+import { passageCandidate, liftOfferAvailable } from './test1016-passage.mjs';
+import {explorationRoute} from './joint-exploration.mjs';
+import {actionReasons,independentOptions} from './independent-action.mjs';
+import {timingReason} from './joint-exit.mjs';
 import { routeExplanation } from './test1016-action.mjs';
 const terminal = op => !op || ['completed','cancelled','failed'].includes(op.status);
 const evidence = turns => turns.map(({utterance_id,speaker,text,order}) => ({utterance_id,speaker,text,order}));
@@ -84,6 +87,20 @@ export class CooperativeController {
     this.offerAuthorityFloor=Math.max(this.offerAuthorityFloor,...selected.map(t=>t.order));
     this.objective={id:randomUUID(),state:'available',goal:answer.objective_goal,source_turns:evidence(selected),task,
       scope:scopeOf(fresh),revocation:this.revocation,created_at:Date.now(),expires_at:Date.now()+this.objectiveTtlMs};
+    const chosen=answer.delegated_action;
+    const target=chosen && fresh.known_objects.find(o=>o.id===chosen.target_id && o.visibility==='visible');
+    if(this.c.config.test1016Turns && !this.memory.roles && target && (chosen.action==='move_to' ||
+       (chosen.action==='interact' && target.state?.device_active===false && !this.sharedTiming(fresh,target.id))) &&
+       fresh.available_actions.some(a=>a.action===chosen.action && a.target_id===target.id && !Object.keys(a.arguments??{}).length)){
+      const step={key:'s1',actor:'ai',action:chosen.action,target_id:target.id,activation:'immediate',
+        after:[],when:[],until:[],desired_active:chosen.action==='interact'?true:null};
+      const plan=this.memory.authorize({goal:answer.objective_goal,steps:[step]},evidence(selected),fresh);
+      plan.delegated_objective_id=this.objective.id;
+      plan.map_event={kind:'delegated_action',id:target.id,basis:actionReasons(fresh,step,this.agentMemory?.export('').witnessed_patterns,
+        this.leverRoutes?.get(target.id)?.opened)[0]};
+      Object.assign(this.objective,{state:'consumed',reason:'chosen_from_user_delegation',agreement_id:plan.id});
+      this.publish('objective_consumed');this.dispatch(plan.steps[0],fresh,task);return true;
+    }
     this.c.admissionNotice('awaiting_intent',{},task);this.publish('objective_available');
   }
   async acceptDelegatedOffer() {
@@ -104,6 +121,8 @@ export class CooperativeController {
       if(p.turns.some(t=>t.idle_at_speech!==true||!terminal(t.execution_at_speech)))fail('cooperation_delegation_execution_echo');
       const current=this.decisionEvidence(this.input('assistant',fresh,[],p.turns),fresh);
       if(this.decisionFingerprint(current,p.answer)!==p.fingerprint)fail('cooperation_delegation_evidence_changed');
+      const step=this.memory.proposal?.steps?.[0];
+      if(this.c.config.test1016Turns && step?.action==='interact' && this.sharedTiming(fresh,step.target_id))return false;
       const plan=this.memory.acceptDelegated(p.proposal_id,d,fresh);
       // Consume before dispatch, including failure/no-op. Later AI commentary
       // cannot retry a toggle or grant another autonomous step.
@@ -168,6 +187,7 @@ export class CooperativeController {
   }
   decisionFingerprint(captured,answer) {
     const value=JSON.parse(captured),ids=new Set(answer.candidate_ids??[]);
+    if(answer.delegated_action)ids.add(answer.delegated_action.target_id);
     const steps=answer.plan?.steps??(answer.intent==='accept'?value.plan_dependencies.proposal:answer.next_step?value.plan_dependencies.agreement:[])??[];
     for(const step of steps){if(step.target_id)ids.add(step.target_id);
       for(const c of [...(step.when??[]),...(step.until??[])]){if(c.target_id)ids.add(c.target_id);if(c.subject_id)ids.add(c.subject_id);}}
@@ -226,9 +246,12 @@ export class CooperativeController {
     if(answer.evidence_ids.some(id=>!turns.some(t=>t.utterance_id===id)))fail('cooperation_invalid_evidence');
     const consumed=requests.filter(r=>r===task||r.utterance_ids.some(id=>answer.evidence_ids.includes(id)));
     this.users=this.users.filter(r=>!consumed.includes(r));
+    if(answer.turn_reply==='blocked_route' && this.openQuestion && task.replyToQuestion===this.openQuestion.id &&
+        ['answer','supersede'].includes(answer.question_disposition))this.clearQuestion(answer.question_disposition);
     for(const r of consumed)this.c.admissionNotice(r===task?'unchanged':'merged',
       r===task && (answer.turn_reply || this.c.config?.test1016Turns) ?
-        {turn_reply:answer.turn_reply??'talk',continued_operation_id:answer.continued_operation_id} : {},r);
+        {turn_reply:answer.turn_reply??'talk',continued_operation_id:answer.continued_operation_id,
+          ...(answer.blocked_target?{blocked_target:answer.blocked_target,trip_destination:answer.trip_destination}:{})} : {},r);
     this.c.diagnose('cooperation.information_consumed',{request_ids:consumed.map(r=>r.command_id),provisional_retained:Boolean(this.provisional)});
   }
   questionInput() {
@@ -403,13 +426,18 @@ export class CooperativeController {
     this.kick(); return structuredClone(task);
   }
   rememberLeverOffer(entry,target,observation) {
-    // Called after this exact offer finished playing. It grants no authority to act.
-    const step={key:'s1',actor:'ai',action:'interact',target_id:target,activation:'immediate',
-      after:[],when:[],until:[],desired_active:true};
+    this.rememberActionOffer(entry,{action:'interact',target_id:target},observation);
+  }
+  rememberActionOffer(entry,action,observation) {
+    // A completed utterance creates a proposal. Only a later player turn can accept it.
+    const step={...action,key:'s1',actor:'ai',activation:'immediate',
+      after:[],when:[],until:[],desired_active:action.action==='interact'?true:null};
     const heard=this.receipt(entry);
     const proposal=this.memory.propose({goal:entry.text.slice(0,300),steps:[step]},evidence([heard]),observation);
+    if(action.action!=='interact')proposal.lift_offer=structuredClone(action);
     this.offerAuthorityFloor=Math.max(this.offerAuthorityFloor,heard.order);
     this.heardLeverOffer=proposal.id;
+    this.c.diagnose('cooperation.offer_heard',{proposal_id:proposal.id,utterance_id:entry.utterance_id,action:action.action,target_id:action.target_id});
     this.publish('proposed');
   }
   assistant(entry) {
@@ -440,6 +468,8 @@ export class CooperativeController {
     if(!this.worldTimer){this.worldTimer=setTimeout(()=>{this.worldTimer=null;this.kick();},700);this.worldTimer.unref?.();}
   }
   cancel(reason='cancelled') {
+    this.exchangeNotice=null;
+    this.exchangeContinuation=null;
     this.voiceContinuation=null;
     if(reason==='cancelled') this.mapTravelPaused=true;
     this.revokeObjective(reason);
@@ -461,16 +491,32 @@ export class CooperativeController {
     this.memory.retire('proposal','dialogue_closed');this.publish('dialogue_closed_hold_preserved');this.changed();
     this.c.diagnose('cooperation.queue_changed',{reason:'dialogue_detached',...this.diagnosticState()});
   }
-  async observe() {
+  async observe(signal) {
     // Older adapters have no engine revision fence. Only a read started after this
     // operation completed can resolve its postcondition; cached eligible() reads cannot.
     const verifying = this.memory.agreement?.steps.find(step => step.status === 'verifying');
-    const observation=await this.c.observe();
+    const observation=await this.c.observe(signal);
     this.agentMemory?.observe(observation);
     if (this.lastObservation && (this.lastObservation.agent_context?.respawn_epoch ?? 0) !== (observation.agent_context?.respawn_epoch ?? 0)) {
-      this.cancel('stage_respawn');
-    } else if(this.lastObservation&&scopeOf(this.lastObservation)!==scopeOf(observation)){this.revokeObjective('scope_changed');this.revocation++;this.deferred=null;this.evaluationController?.abort();this.dropProvisional('scope_changed',true);this.clearQuestion('scope_changed');}
+      const before=this.lastObservation, previous=before.agent_context, next=observation.agent_context;
+      const exchange=before.map_instance_id===observation.map_instance_id && previous?.observation_session &&
+        previous.observation_session===next?.observation_session && previous.agent_id && previous.agent_id===next.agent_id &&
+        next.respawn_epoch===previous.respawn_epoch+1 && next.position_exchange_epoch===next.respawn_epoch;
+      const context=exchange ? this.captureExchangeContext(before,observation) : null;
+      this.cancel(exchange?'position_exchange':'stage_respawn');
+      this.exchangeContinuation=context;
+      this.exchangeNotice=exchange?{scope:scopeOf(observation),at:performance.now()}:null;
+      this.recentExchange=exchange?{scope:scopeOf(observation),at:performance.now()}:null;
+      if(context)this.c.diagnose('cooperation.exchange_context_saved',{scope:context.scope,source_ids:context.commitments.map(p=>p.id)});
+    } else if(this.lastObservation&&scopeOf(this.lastObservation)!==scopeOf(observation)){this.exchangeContinuation=null;this.revokeObjective('scope_changed');this.revocation++;this.deferred=null;this.evaluationController?.abort();this.dropProvisional('scope_changed',true);this.clearQuestion('scope_changed');}
     this.lastObservation=observation;
+    const offer=this.memory.proposal;
+    if(offer?.lift_offer && !liftOfferAvailable(observation,offer.lift_offer)){
+      this.memory.retire('proposal','lift_offer_unavailable');
+      this.c.diagnose('cooperation.offer_withdrawn',{proposal_id:offer.id,reason:'lift_offer_unavailable',
+        offered_turn_ids:offer.provenance.map(t=>t.utterance_id)});
+      this.publish('lift_offer_unavailable');
+    }
     this.memory.observeHoldEffects(this.c.operation,observation);
     const previousRevision = this.memory.revision;
     const invalid=this.memory.observe(observation, verifying?.operation_id);
@@ -478,24 +524,57 @@ export class CooperativeController {
     else if (this.memory.revision !== previousRevision) this.publish(this.memory.agreement ? 'progress' : 'completed');
     return observation;
   }
+  captureExchangeContext(before,after) {
+    const commitments=[];
+    for(const plan of [this.memory.agreement,this.memory.roles,this.objective]) {
+      if(!plan || plan.scope!==scopeOf(before) || plan.expires_at<=Date.now())continue;
+      const interrupted=plan.status==='suspended' && this.c.operation?.error==='position_exchange' &&
+        plan.steps.some(s=>s.operation_id===this.c.operation.operation_id);
+      if(!interrupted && !['active','declared','paused'].includes(plan.status) && plan.state!=='available')continue;
+      const sources=[...(plan.provenance??[]),...(plan.accepted_by??[]),...(plan.source_turns??[])];
+      if(!sources.some(t=>t.speaker==='user'))continue;
+      commitments.push({id:plan.id,goal:plan.goal,status:plan.status??plan.state,...(plan.actor?{actor:plan.actor}:{}),
+        roles:(plan.steps??[]).filter(s=>!['completed','released','cancelled'].includes(s.status))
+          .map(s=>({actor:s.actor,action:s.action,label:s.target_label,activation:s.activation,...(s.ride?{ride:s.ride}:{})})),
+        source_turns:[...new Map(sources.map(t=>[t.utterance_id,{utterance_id:t.utterance_id,speaker:t.speaker,text:t.text}])).values()]});
+    }
+    if(!commitments.length){
+      const pending=this.exchangeContext(before);
+      return pending?{...pending,scope:scopeOf(after)}:null;
+    }
+    return {scope:scopeOf(after),agent:after.agent_context.agent_id,expires_at:Date.now()+this.memory.proposalTtlMs,
+      permission:'context_only_requires_new_confirmation',commitments};
+  }
+  exchangeContext(observation) {
+    const context=this.exchangeContinuation;
+    return context && context.expires_at>Date.now() && context.scope===scopeOf(observation) &&
+      context.agent===observation.agent_context?.agent_id ? context : null;
+  }
   input(trigger,observation,turns,assistantTurns) {
     this.observeLeverRoutes(observation);
     this.agentMemory?.observe(observation);
     const witnessed = this.c.config?.companionRecall && witnessedInteraction(observation, cooperationTargets(this.c));
     const episodes = this.c.config?.companionRecall ? witnessedInteractions(observation) : [];
+    const agentic=this.agentMemory?.export(turns.map(t=>t.text).join(' '));
     const userFloor = Math.max(-Infinity,...turns.map(t=>t.order));
     return {trigger,test1016_turns:this.c.config?.test1016Turns===true,question_tracking:true,reference_tracking:true,execution_intent_tracking:true,delegated_objective:this.objectiveInput(),...(this.openQuestion?{open_question:this.questionInput()}:{}),
       conversation_context:this.c.memory.conversationContext?.()??null,
+      exchange_context:this.exchangeContext(observation),
       ...(this.voiceContinuation?{voice_resume_context:{...this.voiceContinuation,same_scope:this.voiceContinuation.scope===scopeOf(observation)}}:{}),
       ...(witnessed ? {witnessed_history:witnessed} : {}),
       ...(episodes.length ? {witnessed_episodes:episodes,transfer_hypotheses:transferHypotheses(observation,episodes)} : {}),
-      ...(this.agentMemory ? {agentic_memory:this.agentMemory.export(turns.map(t=>t.text).join(' '))} : {}),
+      ...(agentic ? {agentic_memory:agentic} : {}),
+      ...(trigger==='user' && this.c.config?.test1016Turns?{timing_targets:observation.available_actions
+        .filter(a=>a.action==='interact' && this.sharedTiming(observation,a.target_id,agentic?.witnessed_patterns??[])).map(a=>a.target_id)}:{}),
       lift_routes:liftRoutes(observation),
       ...(this.provisional?{pending_request:{evaluation_id:this.provisional.evaluationId,turn_ids:this.provisional.turns.map(t=>t.utterance_id),
         source_turns:evidence(this.provisional.turns),intent:this.provisional.answer.intent,plan:this.provisional.answer.plan}}:{}),identity:{...this.c.context},ledger:{revision:this.memory.revision,proposal:planDigest(this.memory.proposal),agreement:planDigest(this.memory.agreement),roles:planDigest(this.memory.roles)},invalidated:this.invalidation,
       user_turns:evidence(turns),assistant_turns:evidence(assistantTurns),
       heard_lever_offer: this.memory.proposal && this.memory.proposal.id===this.heardLeverOffer ? this.heardLeverOffer : null,
       operation_at_speech:this.speakingOperations?.get(turns.at(-1)?.utterance_id),
+      ...(this.memory.agreement?.map_event?.kind==='independent_action' &&
+          this.memory.agreement.id===this.c.task?.cooperative?.agreement_id &&
+          this.memory.agreement.steps.length===1 ? {self_started_action:true} : {}),
       ...(this.c.config?.test1016Turns && this.memory.agreement?.status!=='completed' &&
         this.memory.agreement?.steps.some(s=>s.when?.length || s.until?.length || s.desired_active!=null) ?
         {test1016_complex_agreement:true} : {}),
@@ -801,7 +880,8 @@ export class CooperativeController {
         this.users=this.users.filter(r=>!consumed.includes(r));
         for(const r of consumed)if(r!==task)this.c.admissionNotice('merged',{},r);
         if(['objective','request','revise','accept','cancel','pause','resume'].includes(answer.intent))this.voiceContinuation=null;
-        if(answer.intent==='objective'){this.rememberObjective(answer,selected,fresh,task);return false;}
+        if(['objective','request','revise','accept','cancel','pause','resume','record_roles'].includes(answer.intent))this.exchangeContinuation=null;
+        if(answer.intent==='objective')return this.rememberObjective(answer,selected,fresh,task)===true;
         if(!readOnly(answer))this.revokeObjective('new_user_direction');
         if(answer.compiled_offer){
           const offer=input.pending_offers.find(t=>t.utterance_id===answer.compiled_offer.utterance_id);
@@ -848,7 +928,15 @@ export class CooperativeController {
             if(depended&&!same&&(depended.until.length||depended.observed_effects.length)&&!this.memory.mayRelease(this.c.operation.operation_id,fresh)&&
               !['release_explicit','replace_safe'].includes(answer.hold_transition))fail('cooperation_dependency_still_active');
             if(same&&answer.next_step!==null&&answer.next_step!==same.key)fail('cooperation_conflicting_active_role');
+            const proposal=this.memory.proposal;
+            if(proposal?.lift_offer && !liftOfferAvailable(fresh,proposal.lift_offer)){
+              this.c.diagnose('cooperation.offer_withdrawn',{proposal_id:proposal.id,reason:'lift_offer_unavailable',
+                offered_turn_ids:proposal.provenance.map(t=>t.utterance_id),reply_turn_ids:selected.map(t=>t.utterance_id)});
+              this.memory.retire('proposal','lift_offer_unavailable');fail('cooperation_lift_unavailable');
+            }
             this.memory.accept(answer.proposal_id,evidence(selected),fresh);
+            this.c.diagnose('cooperation.proposal_accepted',{proposal_id:answer.proposal_id,
+              offered_turn_ids:proposal.provenance.map(t=>t.utterance_id),accepted_turn_ids:selected.map(t=>t.utterance_id)});
             if(same){this.memory.carryExecution(depended.operation_id,this.memory.agreement.steps.find(s=>s.key===same.key));
               if(answer.next_step===same.key)answer.next_step=null;}
           } else if(['request','revise'].includes(answer.intent)){
@@ -866,11 +954,21 @@ export class CooperativeController {
           }
           else if(answer.plan!==null || answer.proposal_id!==null)fail('cooperation_unaccepted_plan');
         }catch(e){
-          this.c.diagnose('cooperation.authorization_rejected',{code:e.code,answer});
+          const ride=(answer.plan?.steps??input.ledger?.proposal?.steps??[]).find(s=>s.action==='ride_lift');
+          const cabin=e.code==='cooperation_lift_unavailable' && ride ?
+            fresh.known_objects.find(o=>o.id===ride.target_id && o.visibility==='visible') : null;
+          const rideFailure=e.code==='cooperation_lift_unavailable' && ride ? {
+            destination:ride.ride?.destination,party:ride.ride?.party,visible:Boolean(cabin),
+            moving:[true,'True'].includes(cabin?.state?.['property.bMoving']),route_reason:cabin?.state?.route_reason??null,
+            available:fresh.available_actions.filter(a=>a.action==='ride_lift'&&a.target_id===ride.target_id).map(a=>a.arguments)
+          }:null;
+          this.c.diagnose('cooperation.authorization_rejected',{code:e.code,answer,...(rideFailure?{ride:rideFailure}:{})});
           const evidenceProblem=['cooperation_acceptance_precedes_proposal','cooperation_missing_user_evidence','cooperation_invalid_evidence'].includes(e.code);
           const dependency=['cooperation_dependency_still_active','cooperation_hold_evidence_changed'].includes(e.code);
           this.c.admissionNotice('asking',{reason_class:evidenceProblem?'consent_uncertain':dependency?'dependent_hold':'scope_or_target',
-            question:evidenceProblem?'방금 제안한 일을 내가 맡으면 될까?':dependency?'지금 맡은 곳을 놓아도 되는지 아직 확인되지 않았어. 계속 유지할게.':'약속한 대상이나 조건을 지금 확인할 수 없어. 어떻게 이어갈까?'},task);return false;
+            question:rideFailure?(rideFailure.moving?(cabin?.state?.ai_aboard?'어, 발판이 벌써 움직여! 난 타고 있어. 너도 탔어?':'발판이 벌써 움직여! 다음에 멈출 때 같이 탈까?'):
+              rideFailure.visible?'지금은 이 발판으로 그 층까지 갈 수 없어. 어느 쪽에서 다시 탈까?':'아까 그 발판이 여기선 안 보여. 어디서 탈까?'):
+              evidenceProblem?'방금 제안한 일을 내가 맡으면 될까?':dependency?'지금 맡은 곳을 놓아도 되는지 아직 확인되지 않았어. 계속 유지할게.':'약속한 대상이나 조건을 지금 확인할 수 없어. 어떻게 이어갈까?'},task);return false;
         }
         this.publish(answer.intent);
       }
@@ -908,17 +1006,32 @@ export class CooperativeController {
       !this.openQuestion && !ledger.proposal && (!ledger.agreement || ledger.agreement.status==='completed') &&
       terminal(c.operation);
   }
+  sharedTiming(o,id,patterns=this.agentMemory?.export('',[]).witnessed_patterns??[]) {
+    return timingReason(o,id,patterns,this.recentExchange?.scope===scopeOf(o) && performance.now()-this.recentExchange.at<20000);
+  }
   startPassage(observation,id) {
     if (!this.canStartPassage() || !observation.execution_idle || !passageCandidate(observation,id)) return false;
-    const step={key:'cross',actor:'ai',action:'move_to',target_id:id,activation:'immediate',
-      after:[],when:[],until:[],desired_active:null};
-    const plan={goal:'열린 문을 지나 다음 구역으로 합류',steps:[step]};
+    return this.startObservedAction(observation,id,'door_opened','열린 문을 지나 다음 구역으로 합류');
+  }
+  startExplorationMove(observation,trial) {
+    if (!trial.event || trial.scope!==scopeOf(observation) || !this.canStartPassage() ||
+        !observation.execution_idle || explorationRoute(observation,trial.destination)!=='walkable') return false;
+    return this.startObservedAction(observation,trial.destination,'exploration_route_open','함께 확인한 길을 따라 이동');
+  }
+  startObservedAction(observation,id,kind,goal,action='move_to',suggestedPartner=null,continuedFrom=null,basis=null) {
+    const step={key:action==='move_to'?'cross':'activate',actor:'ai',action,target_id:id,activation:'immediate',
+      after:[],when:[],until:[],desired_active:action==='interact'?true:null};
+    const plan={goal,steps:[step]};
     this.memory.validatePlan(plan,observation);
     this.memory.retire('agreement','completed_before_passage');
     const agreement=this.memory.make(plan,[],observation,'active');
-    agreement.map_event={kind:'door_opened',id,observation_revision:observation.observation_revision};
+    agreement.map_event={kind,id,observation_revision:observation.observation_revision};
+    if(basis)agreement.map_event.basis=basis;
+    if(suggestedPartner)agreement.map_event.suggested_partner=suggestedPartner;
+    if(continuedFrom)agreement.map_event.continued_from=continuedFrom;
     this.memory.agreement=agreement;this.memory.revision++;
-    this.c.diagnose('passage.started',agreement.map_event);
+    const event=kind==='door_opened'?'passage.started':kind==='independent_action'?'cooperation.independent_action':'exploration.move_started';
+    this.c.diagnose(event,agreement.map_event);
     this.dispatch(agreement.steps[0],observation);
     return true;
   }
@@ -946,11 +1059,22 @@ export class CooperativeController {
   authorizeDispatch(task,fresh,operationId) {
     const a=task.cooperative;
     if(!a || this.openQuestion || a.revocation!==this.revocation || this.users.length || this.c.voiceInputs.size || this.memory.agreement?.id!==a.agreement_id)fail('cooperation_stale_authority');
+    if(this.memory.agreement.map_event?.continued_from && (!fresh.known_objects.some(x=>x.id===a.candidate.target_id &&
+        x.visibility==='visible' && x.state?.interaction_actor==='ai' && ['walkable','in_reach'].includes(x.state.approach_route)) ||
+        fresh.known_objects.some(x=>x.visibility==='visible' && x.state?.player_aboard===true)))fail('cooperation_stale_authority');
+    if(this.c.config.test1016Turns && (this.memory.agreement.map_event?.kind==='independent_action' || this.memory.agreement.delegated_objective_id) &&
+        a.candidate.action==='interact' && this.sharedTiming(fresh,a.candidate.target_id))
+      fail('cooperation_stale_authority');
+    if(this.memory.agreement.map_event?.kind==='independent_action' &&
+        (this.mapTravelPaused || scopeOf(fresh)!==this.memory.agreement.scope ||
+         !independentOptions(fresh,this.memory.roles).some(x=>x.action===a.candidate.action && x.target_id===a.candidate.target_id)))
+      fail('cooperation_stale_authority');
     const step=this.memory.agreement.steps.find(s=>s.key===a.step_key);if(step)step.attempts=(step.attempts??0)+1;
     this.memory.start(a.step_key,operationId,fresh);this.publish('started');
   }
   close() {
     this.agentMemory?.cancelOrganization();
+    this.exchangeContinuation=null;
     this.voiceContinuation=null;
     this.revokeObjective('session_closed');
     this.evaluationController?.abort();

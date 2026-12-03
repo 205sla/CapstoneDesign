@@ -74,6 +74,7 @@ void UPuzzleAgentMemoryComponent::RecordPhysicalRelocation(const FString& Cause,
     AActor* ObservedOther, const FVector& OtherFrom)
 {
     ++RespawnEpoch;
+    if (Cause == TEXT("runtime_position_exchange")) LastPositionExchangeEpoch = RespawnEpoch;
     LastViewPosition = To; LastViewEpoch = RespawnEpoch;
     LastViewTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1;
     if (Session.IsEmpty() || !bValidSample) return;
@@ -116,6 +117,7 @@ TSharedRef<FJsonObject> UPuzzleAgentMemoryComponent::GetModelContext() const
     Context->SetStringField(TEXT("agent_id"), AgentId);
     Context->SetStringField(TEXT("observation_session"), Session);
     Context->SetNumberField(TEXT("respawn_epoch"), RespawnEpoch);
+    if (IsPositionExchangeEpoch()) Context->SetNumberField(TEXT("position_exchange_epoch"), RespawnEpoch);
     Context->SetArrayField(TEXT("active_scope_ids"), PuzzleAgentMemory::Strings(ActiveScopes));
     Context->SetNumberField(TEXT("experience_sequence"), Sequence);
     Context->SetNumberField(TEXT("entity_samples_omitted"), OmittedEntities);

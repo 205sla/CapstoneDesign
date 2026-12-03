@@ -35,7 +35,7 @@ export function executionSpeech(coordinator, query = 'status') {
   else if (c.operation && !owned) set('unknown', '지금 내가 어디까지 했는지 확인할 수 없어.');
   else if (query==='motion' && currentMotion(c)) set('moving','응, 가고 있어.');
   else if(c.cooperation?.openQuestion) set('asking', '아직 확인할 게 있어. 새로 시작하진 않았어.');
-  else if (['assessing','provisional'].includes(admission?.state)) set('assessing', '지금 상황을 살펴보고 있어.');
+  else if (query!=='operation_event' && ['assessing','provisional'].includes(admission?.state)) set('assessing', '지금 상황을 살펴보고 있어.');
   else if (['received','observing','deciding','checking','blocked'].includes(task?.state) && op?.task_id !== task.task_id)
     set('assessing', '어떻게 도울지 살펴보고 있어. 아직 시작하진 않았어.');
   else if (task?.state === 'cancelling' || (op?.cancelRequested && !['completed','cancelled','failed'].includes(op.status)))
@@ -70,6 +70,7 @@ export function executionSpeech(coordinator, query = 'status') {
     const why = ({ move_request_failed: '가는 길을 확인하지 못해서', movement_failed: '이동이 중단돼서',
       interaction_precondition_failed: '거리나 시야 조건이 맞지 않아서', interaction_rejected: '장치가 조작을 받지 않아서',
       stage_respawn: '둘 다 복귀 지점으로 돌아와서', interaction_not_allowed: '내가 조작할 수 없는 대상이라서', target_changed: '대상이 도중에 바뀌어서',
+      position_exchange: '서로 자리가 바뀌어서',
       device_changed: '장치 상태가 도중에 바뀌어서' })[op.error];
     set('failed', `${why ? why + ' ' : ''}하려던 걸 끝내지 못했어.`);
   }

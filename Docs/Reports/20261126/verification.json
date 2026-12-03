@@ -1,0 +1,137 @@
+{
+  "date": "2026-11-26",
+  "branch": "kyungmin",
+  "head": "a9952e87d7e6ecc5d972be921ee54698b2ccd554",
+  "build": {
+    "engine": "5.8.2",
+    "target": "CapstoneDesignEditor",
+    "platform": "Win64",
+    "configuration": "Development",
+    "result": "Succeeded",
+    "actions": 15,
+    "seconds": 247.3
+  },
+  "file_inventory": {
+    "files": 2239,
+    "bytes": 654075617,
+    "types": {
+      "binary": 167,
+      "text": 866,
+      "ue-package": 1206
+    },
+    "errors": []
+  },
+  "asset_registry": {
+    "asset_count": 835,
+    "map_count": 16,
+    "default_map": "/Game/Maps/LV_Test1016",
+    "default_map_direct_dependencies": 77,
+    "default_map_sha256": "7cc86ab651ac7a1f07af3baeb79984d840465f1e9e09cfc4dff2f7c13089cdca"
+  },
+  "blueprints": {
+    "loads": 64,
+    "graphs": 460,
+    "nodes": 6147,
+    "map_loaded": true,
+    "actors": 1445,
+    "actor_types": {
+      "PlayerStart": 1,
+      "PuzzleContextVolume": 7,
+      "RecastNavMesh": 1,
+      "BP_StageRouteTest_C": 1,
+      "PuzzleLabAIBridge": 1,
+      "StaticMeshActor": 1303,
+      "SphereReflectionCapture": 1,
+      "SkyLight": 1,
+      "BP_Sky_Sphere_C": 1,
+      "DirectionalLight": 1,
+      "ExponentialHeightFog": 1,
+      "AtmosphericFog": 1,
+      "BP_PuzzleDoubleDoor_C": 8,
+      "BP_OrangeBridge_C": 17,
+      "BP_BlueRotator_C": 1,
+      "BP_IndigoPower_C": 1,
+      "TargetPoint": 17,
+      "BP_RedHazard_C": 10,
+      "NavMeshBoundsVolume": 1,
+      "PlayerLocationSharingVolume": 1,
+      "BP_GreenPlatform_C": 5,
+      "BP_LabLever_C": 16,
+      "BP_Lever_Blue_C": 8,
+      "BP_Lever_Green_C": 5,
+      "BP_Lever_Indigo_C": 1,
+      "BP_Lever_Orange_C": 11,
+      "BP_Lever_Purple_C": 6,
+      "BP_Lever_Red_C": 6,
+      "BP_Lever_Yellow_C": 2,
+      "BP_PurpleLift_C": 6,
+      "PuzzleClearZone": 1,
+      "BP_StageRespawnManger_C": 1,
+      "BP_AICharacter_C": 1
+    },
+    "inspection_errors": []
+  },
+  "probe": {
+    "input": "synthetic visible single device; candidate generator only",
+    "aiLever": {
+      "ai": [
+        "target"
+      ],
+      "player": [],
+      "blocked": [],
+      "key": "[\"[\\\"fixture\\\",null,[],0]\",[\"target\"],[],[]]"
+    },
+    "playerLever": {
+      "ai": [],
+      "player": [
+        "target"
+      ],
+      "blocked": [],
+      "key": "[\"[\\\"fixture\\\",null,[],0]\",[],[\"target\"],[]]"
+    },
+    "liftOnly": null
+  },
+  "tests": {
+    "action_interface": 31,
+    "focused": 66
+  },
+  "scope": "Editor target, no packaged game, no live voice or human play",
+  "sources": [
+    {
+      "path": "Saved/Logs/ArchitectureReview-20261126-Editor.log",
+      "sha256": "8431c004d49e552f8f8f1ae10079ca7a29102ce1f33c17f963cb5c7d674c8299"
+    },
+    {
+      "path": "Saved/ArchitectureAudit20261126/inventory.json",
+      "sha256": "a8b7422880e6b1c627b588e30f76d9769c47eefa3862000afc62ce5eff81ab9f"
+    },
+    {
+      "path": "Saved/ArchitectureAudit20261126/registry.json",
+      "sha256": "45ab72241bc62916e1a7b322cb0191ab47cddc31d4a8d14c74405d36b24dac10"
+    },
+    {
+      "path": "Saved/ArchitectureAudit20261126/blueprints.json",
+      "sha256": "3dbea9820c4d3ec68e236ba9cd754272a5f5414f8303f343793470448b5b76cf"
+    },
+    {
+      "path": "Saved/ArchitectureAudit20261126/opportunity-probe.json",
+      "sha256": "596ae572f9debcd27c5069a078e14676f762ce2a3bb4844609f82efe556937d3"
+    },
+    {
+      "path": "Saved/ArchitectureAudit20261126/interface.log",
+      "sha256": "192b38c69d68a5cb4cad0886dbb4e52e3caf57bf39296ec5067572ae237440a9"
+    },
+    {
+      "path": "Saved/ArchitectureAudit20261126/focused.log",
+      "sha256": "7309981d453a56183a9c070a69052775b0b6870849a880c8d605ec1397c1babf"
+    },
+    {
+      "path": "Saved/ArchitectureAudit20261126/blueprints.log",
+      "sha256": "d460fe54d7c17d0e6525b59d350dcb3a77cf4358a11a1df168fd028d5389b83a"
+    },
+    {
+      "path": "Saved/ArchitectureAudit20261126/registry-retry.log",
+      "sha256": "03c30a0f4804e19fe079248f8c898f85dfb7f30695d6f98c23116962efec55c3"
+    }
+  ]
+}

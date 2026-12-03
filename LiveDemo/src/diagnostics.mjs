@@ -46,7 +46,7 @@ export function diagnosticSourceHashes() {
     'src/coordinator/openai-action-model.mjs', 'src/coordinator/model-http.mjs',
     'src/coordinator/dialogue-game-context.mjs', 'src/coordinator/dialogue-context-layers.mjs', 'src/coordinator/dialogue-spatial-context.mjs',
     'src/coordinator/test1016-passage.mjs',
-    'src/test1016-voice-session.mjs', 'src/coordinator/test1016-action.mjs', 'src/coordinator/test1016-dialogue.mjs',
+    'src/test1016-voice-session.mjs', 'src/test1016-tts.mjs', 'src/coordinator/joint-exploration.mjs', 'src/coordinator/independent-action.mjs', 'src/coordinator/test1016-action.mjs', 'src/coordinator/test1016-dialogue.mjs',
     'src/coordinator/companion-grounding.mjs', 'src/coordinator/companion-context.mjs',
     'src/coordinator/agentic-puzzle-memory.mjs', 'src/coordinator/companion-experience-policy.mjs',
     'src/coordinator/config.mjs', 'src/coordinator/contracts.mjs',

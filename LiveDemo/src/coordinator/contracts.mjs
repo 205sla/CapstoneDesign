@@ -96,7 +96,7 @@ export const schemas = {
       direction_origin: nullable(point), forward: nullable(point),
       heading_source: nullable(enumeration('pawn_forward','player_camera')), moving: {type:'boolean'} }), 8),
     // Engine-owned, per-Pawn knowledge. Absence preserves legacy map contracts.
-    agent_context: object({ agent_id: id, observation_session: id, respawn_epoch: integer(),
+    agent_context: object({ agent_id: id, observation_session: id, respawn_epoch: integer(), position_exchange_epoch: integer(),
       active_scope_ids: array(str(200), 100), experience_sequence: integer(),
       entity_samples_omitted: integer(), omitted_remembered_objects: integer(), omitted_experiences: integer(),
       recent_experiences: array(object({ event_id: id, type: enumeration('scope_changed', 'observation_gap',
@@ -107,7 +107,7 @@ export const schemas = {
       omitted_episodes: integer(),
       past_lift_routes: array(object({id,label:str(100),scope:str(200),route:str(300)}),8),
       shared_object_session: {const:true},
-    }, ['related_episodes', 'omitted_episodes', 'respawn_epoch','past_lift_routes','shared_object_session']),
+    }, ['related_episodes', 'omitted_episodes', 'respawn_epoch','position_exchange_epoch','past_lift_routes','shared_object_session']),
   }, ['agent_context','spatial_subjects']),
   decision_response: { anyOf: [
     object({ ...taskIdentity, observation_revision: integer(), kind: { const: 'action' },
@@ -236,7 +236,7 @@ export function isPlayerLocationMove(observation, candidate) {
   const target = observation.known_objects.find(obj => obj.id === candidate.target_id);
   return observation.map_id === 'puzzle_lab' && candidate.action === 'move_to' &&
     target?.kind === 'character' && target.visibility === 'visible' && target.state?.role === 'player' &&
-    target.state.observation_scope === 'player_location_exception' && target.state.movement_mode === 'snapshot_at_dispatch';
+    target.state.observation_scope === 'player_location_exception' && ['snapshot_at_dispatch','recheck_on_arrival'].includes(target.state.movement_mode);
 }
 export function revalidateDecision(decision, before, after) {
   const old = allowedCandidate(decision, before), current = allowedCandidate(decision, after);

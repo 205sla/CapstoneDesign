@@ -1,0 +1,38 @@
+{
+  "source": "Saved/AutomatedSevenStages/2026-12-02T13-22-44-813Z/report.json",
+  "sha256": "8575041a0c104640a9414d335ee0f1cfdce6a4a6e5b4ba12741d2af906beb247",
+  "map": "/Game/Maps/LV_Test1016",
+  "mode": "real_engine_scripted_local_models",
+  "ok": true,
+  "opening": "저 문이 닫혀 있네. 우리 앞에 노란 레버가 하나씩 있어. 난 이쪽 걸 당겨볼게. 넌 그쪽 걸 맡아줄래?",
+  "exit_arrived": true,
+  "next_step": {
+    "action": "interact",
+    "target_id": "entity-eb6c24e0449d8018b32485651d13fe40",
+    "arguments": {}
+  },
+  "post_stop_commands": 0,
+  "question": "여기서는 뭐부터 할까?",
+  "question_to_accepted_ms": 330,
+  "question_to_completed_ms": 3941,
+  "cancel_reasons": [
+    "stage_respawn",
+    "stage_respawn"
+  ],
+  "choices": [
+    {
+      "source": "idle",
+      "action": "interact"
+    },
+    {
+      "source": "question",
+      "action": "interact"
+    }
+  ],
+  "stop_reply": [
+    "알겠어, 여기서 기다릴게."
+  ],
+  "after_respawn_question_reply": [
+    "기다리고 있어."
+  ]
+}
