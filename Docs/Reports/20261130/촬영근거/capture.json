@@ -1,0 +1,76 @@
+{
+  "map": "/Game/Maps/LV_Test1016",
+  "map_sha256": "7cc86ab651ac7a1f07af3baeb79984d840465f1e9e09cfc4dff2f7c13089cdca",
+  "method": "Unreal Engine HighResShot. Scene layout illustration from a separate local capture session with a positioned camera. No model, voice or human play test.",
+  "shots": [
+    {
+      "stage": 2,
+      "file": "stage2-near.png",
+      "actor": "BP_Lever_Orange",
+      "camera_request": [
+        -642.9613680133772,
+        44026.807988270266,
+        400.0
+      ],
+      "look_at": [
+        -900.0,
+        43720.0,
+        220.0
+      ],
+      "volume": "PuzzleContextVolume2",
+      "camera_actual": [
+        -634.3198889687638,
+        44037.12268234072,
+        405.36898346159467
+      ],
+      "sha256": "d9bbcf9266d420cff320e22fc494e2e685e8d6a232dc3fc0426e5884f4f1ac38",
+      "time_kst": "2026-11-30T00:30:26.765437+09:00"
+    },
+    {
+      "stage": 5,
+      "file": "stage5-aerial.png",
+      "actor": "BP_GreenPlatform2",
+      "camera_request": [
+        2123.7785986809586,
+        16193.105850127977,
+        1819.576904296875
+      ],
+      "look_at": [
+        60.001708984380286,
+        15559.998474121094,
+        -180.423095703125
+      ],
+      "volume": "PuzzleContextVolume5",
+      "camera_actual": [
+        2136.643033952254,
+        16197.052288901881,
+        1824.9458877584698
+      ],
+      "sha256": "87245c5076a4f04a00e51ab13170bc79a5b20a8021df395469009dedcfd64fa8",
+      "time_kst": "2026-11-30T00:31:53.340069+09:00"
+    },
+    {
+      "stage": 7,
+      "file": "stage7-near.png",
+      "actor": "BP_PurpleLift3",
+      "camera_request": [
+        66.53138515352657,
+        -761.4448741626388,
+        257.55188179016113
+      ],
+      "look_at": [
+        570.0002746582031,
+        -1099.999267578125,
+        77.55188179016113
+      ],
+      "volume": "PuzzleContextVolume7",
+      "camera_actual": [
+        55.36504959612655,
+        -753.9361443056684,
+        262.9208652517558
+      ],
+      "sha256": "6782206fabda5abb4a1f47b6debfa43d0020a019255c56ea921f0ef6221aed79",
+      "time_kst": "2026-11-30T00:30:41.630261+09:00"
+    }
+  ]
+}
